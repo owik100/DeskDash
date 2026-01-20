@@ -1,0 +1,39 @@
+@DeskDash.API_HostAddress = http://localhost:5267
+
+GET {{DeskDash.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+### DeskDash API - Requests
+
+# Zmienne
+@contentType = application/json
+
+################################
+### SYSTEM CONTROLLER
+################################
+
+### System - Pobierz aktualny status (CPU, RAM, GPU, temperatura)
+GET {{DeskDash.API_HostAddress}}/system/status
+Accept: {{contentType}}
+
+###
+### System - Pobierz tylko u¿ycie CPU
+GET {{DeskDash.API_HostAddress}}/system/cpu
+Accept: {{contentType}}
+
+###
+### System - Pobierz tylko u¿ycie RAM
+GET {{DeskDash.API_HostAddress}}/system/ram
+Accept: {{contentType}}
+
+###
+### System - Pobierz tylko status GPU
+GET {{DeskDash.API_HostAddress}}/system/gpu
+Accept: {{contentType}}
+
+###
+### System - Pobierz szczegó³owe informacje o sprzêcie
+GET {{DeskDash.API_HostAddress}}/system/hardware
+Accept: {{contentType}}

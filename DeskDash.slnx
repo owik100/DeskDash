@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DeskDash.API/DeskDash.API.csproj" />
+  </Folder>
+</Solution>
