@@ -8,10 +8,10 @@ namespace DeskDash.API.Controllers
     [Route("[controller]")]
     public class AudioController : ControllerBase
     {
-        private readonly AudioService _audioService;
+        private readonly IAudioService _audioService;
         private readonly ILogger<AudioController> _logger;
 
-        public AudioController(AudioService audioService, ILogger<AudioController> logger)
+        public AudioController(IAudioService audioService, ILogger<AudioController> logger)
         {
             _audioService = audioService;
             _logger = logger;

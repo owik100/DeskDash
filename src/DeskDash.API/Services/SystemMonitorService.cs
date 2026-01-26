@@ -5,7 +5,7 @@ namespace DeskDash.API.Services
     using DeskDash.API.Models;
     using LibreHardwareMonitor.Hardware;
 
-    public class SystemMonitorService : IDisposable
+    public class SystemMonitorService : ISystemMonitorService
     {
         private readonly Computer? _computer;
         private readonly PerformanceCounter? _cpuCounter;

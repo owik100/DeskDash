@@ -8,8 +8,8 @@ builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
-builder.Services.AddSingleton<SystemMonitorService>();
-builder.Services.AddSingleton<AudioService>();
+builder.Services.AddSingleton<ISystemMonitorService, SystemMonitorService>();
+builder.Services.AddSingleton<IAudioService, AudioService>();
 
 var app = builder.Build();
 

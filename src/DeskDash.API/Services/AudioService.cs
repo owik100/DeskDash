@@ -4,7 +4,7 @@ namespace DeskDash.API.Services
     using DeskDash.API.Models;
     using NAudio.CoreAudioApi;
 
-    public class AudioService : IDisposable
+    public class AudioService : IAudioService
     {
         private readonly ILogger<AudioService> _logger;
         private readonly MMDeviceEnumerator _deviceEnumerator;

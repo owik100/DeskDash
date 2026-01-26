@@ -7,10 +7,10 @@ namespace DeskDash.API.Controllers
     [Route("[controller]")]
     public class SystemController : ControllerBase
     {
-        private readonly SystemMonitorService _systemMonitor;
+        private readonly ISystemMonitorService _systemMonitor;
         private readonly ILogger<SystemController> _logger;
 
-        public SystemController(SystemMonitorService systemMonitor, ILogger<SystemController> logger)
+        public SystemController(ISystemMonitorService systemMonitor, ILogger<SystemController> logger)
         {
             _systemMonitor = systemMonitor;
             _logger = logger;
