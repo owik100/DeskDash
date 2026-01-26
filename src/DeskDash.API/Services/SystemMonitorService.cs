@@ -1,6 +1,7 @@
-﻿namespace DeskDash.API
+namespace DeskDash.API.Services
 {
     using System.Diagnostics;
+    using System.Runtime.InteropServices;
     using DeskDash.API.Models;
     using LibreHardwareMonitor.Hardware;
 
@@ -8,8 +9,30 @@
     {
         private readonly Computer? _computer;
         private readonly PerformanceCounter? _cpuCounter;
-        private readonly PerformanceCounter? _ramCounter;
         private readonly ILogger<SystemMonitorService> _logger;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private class MEMORYSTATUSEX
+        {
+            public uint dwLength;
+            public uint dwMemoryLoad;
+            public ulong ullTotalPhys;
+            public ulong ullAvailPhys;
+            public ulong ullTotalPageFile;
+            public ulong ullAvailPageFile;
+            public ulong ullTotalVirtual;
+            public ulong ullAvailVirtual;
+            public ulong ullAvailExtendedVirtual;
+
+            public MEMORYSTATUSEX()
+            {
+                dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+            }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GlobalMemoryStatusEx([In, Out] MEMORYSTATUSEX lpBuffer);
 
         public SystemMonitorService(ILogger<SystemMonitorService> logger)
         {
@@ -17,7 +40,7 @@
 
             try
             {
-                // Inicjalizacja LibreHardwareMonitor
+                // Initialize LibreHardwareMonitor
                 _computer = new Computer
                 {
                     IsCpuEnabled = true,
@@ -26,11 +49,11 @@
                     IsMotherboardEnabled = true
                 };
                 _computer.Open();
-                
-                // Logowanie dostępnego sprzętu dla diagnostyki
+
+                // Log available hardware for diagnostics
                 int hardwareCount = _computer.Hardware.Count;
                 _logger.LogInformation($"LibreHardwareMonitor initialized successfully. Found {hardwareCount} hardware devices.");
-                
+
                 foreach (var hw in _computer.Hardware)
                 {
                     _logger.LogDebug($"Hardware: {hw.Name} (Type: {hw.HardwareType})");
@@ -44,9 +67,12 @@
 
             try
             {
-                // Performance counters dla CPU i RAM
+                // Performance counter for CPU
                 _cpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total", true);
-                _ramCounter = new PerformanceCounter("Memory", "% Committed Bytes In Use", true);
+
+                // First call to NextValue() always returns 0 - "warming up" the counter
+                _cpuCounter.NextValue();
+                _logger.LogInformation("Performance counters initialized and warmed up");
             }
             catch (Exception ex)
             {
@@ -78,7 +104,7 @@
         }
 
         /// <summary>
-        /// Pobiera użycie CPU w procentach (0-100)
+        /// Gets CPU usage in percentage (0-100)
         /// </summary>
         private float GetCpuUsage()
         {
@@ -94,23 +120,29 @@
         }
 
         /// <summary>
-        /// Pobiera użycie RAM w procentach (0-100)
+        /// Gets RAM usage in percentage (0-100)
+        /// Uses Windows API GlobalMemoryStatusEx - exactly like Task Manager
         /// </summary>
         private float GetRamUsage()
         {
             try
             {
-                return _ramCounter?.NextValue() ?? 0f;
+                var memStatus = new MEMORYSTATUSEX();
+                if (GlobalMemoryStatusEx(memStatus))
+                {
+                    return memStatus.dwMemoryLoad;
+                }
             }
             catch (Exception ex)
             {
                 _logger.LogWarning($"Error getting RAM usage: {ex.Message}");
-                return 0f;
             }
+
+            return 0f;
         }
 
         /// <summary>
-        /// Pobiera temperaturę CPU w stopniach Celsjusza
+        /// Gets CPU temperature in degrees Celsius
         /// </summary>
         private float GetCpuTemperature()
         {
@@ -128,10 +160,10 @@
                     {
                         hardware.Update();
 
-                        // Najpierw szukaj Package temperature (najbardziej wiarygodna)
+                        // First look for Package temperature (most reliable)
                         foreach (var sensor in hardware.Sensors)
                         {
-                            if (sensor.SensorType == SensorType.Temperature && 
+                            if (sensor.SensorType == SensorType.Temperature &&
                                 sensor.Value.HasValue &&
                                 (sensor.Name.Contains("Package", StringComparison.OrdinalIgnoreCase) ||
                                  sensor.Name.Contains("CPU Package", StringComparison.OrdinalIgnoreCase)))
@@ -141,12 +173,12 @@
                             }
                         }
 
-                        // Następnie szukaj Core temperature (średnia z rdzeni)
+                        // Then look for Core temperature (average from cores)
                         float totalTemp = 0f;
                         int coreCount = 0;
                         foreach (var sensor in hardware.Sensors)
                         {
-                            if (sensor.SensorType == SensorType.Temperature && 
+                            if (sensor.SensorType == SensorType.Temperature &&
                                 sensor.Value.HasValue &&
                                 (sensor.Name.Contains("Core", StringComparison.OrdinalIgnoreCase) ||
                                  sensor.Name.Contains("CPU Core", StringComparison.OrdinalIgnoreCase)))
@@ -164,7 +196,7 @@
                             return avgTemp;
                         }
 
-                        // Jeśli nie ma Package/Core, zwróć pierwszą dostępną temperaturę CPU
+                        // If Package/Core not available, return the first available CPU temperature
                         foreach (var sensor in hardware.Sensors)
                         {
                             if (sensor.SensorType == SensorType.Temperature && sensor.Value.HasValue)
@@ -189,7 +221,8 @@
         }
 
         /// <summary>
-        /// Pobiera użycie GPU w procentach (0-100)
+        /// Gets GPU usage in percentage (0-100)
+        /// Sensor priority: D3D 3D > GPU Core > first Load with "3D" > first Load with "Core" > first Load
         /// </summary>
         private float GetGpuUsage()
         {
@@ -208,23 +241,33 @@
                     {
                         hardware.Update();
 
-                        foreach (var sensor in hardware.Sensors)
-                        {
-                            if (sensor.SensorType == SensorType.Load &&
-                                (sensor.Name.Contains("GPU") || sensor.Name.Contains("Core")))
-                            {
-                                return sensor.Value ?? 0f;
-                            }
-                        }
+                        var loadSensors = hardware.Sensors
+                            .Where(s => s.SensorType == SensorType.Load && s.Value.HasValue)
+                            .ToList();
 
-                        // Alternatywa - pierwsza dostępna Load
-                        foreach (var sensor in hardware.Sensors)
-                        {
-                            if (sensor.SensorType == SensorType.Load)
-                            {
-                                return sensor.Value ?? 0f;
-                            }
-                        }
+                        // Priority 1: D3D 3D (Windows WDDM - like Task Manager)
+                        var d3d3d = loadSensors.FirstOrDefault(s =>
+                            s.Name.Equals("D3D 3D", StringComparison.OrdinalIgnoreCase));
+                        if (d3d3d != null) return d3d3d.Value!.Value;
+
+                        // Priority 2: GPU Core (NVIDIA/AMD)
+                        var gpuCore = loadSensors.FirstOrDefault(s =>
+                            s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase));
+                        if (gpuCore != null) return gpuCore.Value!.Value;
+
+                        // Priority 3: Anything with "3D" in the name
+                        var any3d = loadSensors.FirstOrDefault(s =>
+                            s.Name.Contains("3D", StringComparison.OrdinalIgnoreCase));
+                        if (any3d != null) return any3d.Value!.Value;
+
+                        // Priority 4: Anything with "Core" in the name
+                        var anyCore = loadSensors.FirstOrDefault(s =>
+                            s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase));
+                        if (anyCore != null) return anyCore.Value!.Value;
+
+                        // Priority 5: First available Load sensor
+                        var firstLoad = loadSensors.FirstOrDefault();
+                        if (firstLoad != null) return firstLoad.Value!.Value;
                     }
                 }
             }
@@ -237,7 +280,7 @@
         }
 
         /// <summary>
-        /// Pobiera temperaturę GPU w stopniach Celsjusza
+        /// Gets GPU temperature in degrees Celsius
         /// </summary>
         private float GetGpuTemperature()
         {
@@ -274,65 +317,12 @@
             return 0f;
         }
 
-        /// <summary>
-        /// Zwraca szczegółowe informacje o wszystkim sprzęcie
-        /// </summary>
-        public HardwareDetailsDto GetHardwareDetails()
-        {
-            var details = new HardwareDetailsDto
-            {
-                Timestamp = DateTime.UtcNow,
-                Hardware = new List<HardwareInfoDto>()
-            };
-
-            try
-            {
-                if (_computer == null)
-                {
-                    _logger.LogWarning("Computer object is null, cannot get hardware details");
-                    return details;
-                }
-
-                foreach (var hardware in _computer.Hardware)
-                {
-                    hardware.Update();
-
-                    var hwInfo = new HardwareInfoDto
-                    {
-                        Name = hardware.Name,
-                        Type = hardware.HardwareType.ToString(),
-                        Sensors = new List<SensorInfoDto>()
-                    };
-
-                    foreach (var sensor in hardware.Sensors)
-                    {
-                        hwInfo.Sensors.Add(new SensorInfoDto
-                        {
-                            Name = sensor.Name,
-                            Type = sensor.SensorType.ToString(),
-                            Value = sensor.Value ?? 0f,
-                            Unit = sensor.SensorType == SensorType.Temperature ? "°C" : "%"
-                        });
-                    }
-
-                    details.Hardware.Add(hwInfo);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError($"Error getting hardware details: {ex.Message}");
-            }
-
-            return details;
-        }
-
         public void Dispose()
         {
             try
             {
                 _computer?.Close();
                 _cpuCounter?.Dispose();
-                _ramCounter?.Dispose();
                 _logger.LogInformation("SystemMonitorService disposed");
             }
             catch (Exception ex)

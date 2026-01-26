@@ -1,4 +1,4 @@
-﻿using DeskDash.API.Models;
+﻿using DeskDash.API.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DeskDash.API.Controllers
@@ -17,7 +17,7 @@ namespace DeskDash.API.Controllers
         }
 
         /// <summary>
-        /// Pobiera aktualny status systemu (CPU, RAM, GPU, temperatura)
+        /// Gets the current system status (CPU, RAM, GPU, temperature)
         /// </summary>
         [HttpGet("status", Name = "GetSystemStatus")]
         public IActionResult GetSystemStatus()
@@ -35,25 +35,7 @@ namespace DeskDash.API.Controllers
         }
 
         /// <summary>
-        /// Pobiera szczegółowe informacje o całym sprzęcie
-        /// </summary>
-        [HttpGet("hardware", Name = "GetHardwareDetails")]
-        public IActionResult GetHardwareDetails()
-        {
-            try
-            {
-                var details = _systemMonitor.GetHardwareDetails();
-                return Ok(details);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError($"Error in GetHardwareDetails: {ex.Message}");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Error retrieving hardware details");
-            }
-        }
-
-        /// <summary>
-        /// Pobiera tylko użycie CPU
+        /// Gets CPU usage only
         /// </summary>
         [HttpGet("cpu", Name = "GetCpuStatus")]
         public IActionResult GetCpuStatus()
@@ -77,7 +59,7 @@ namespace DeskDash.API.Controllers
         }
 
         /// <summary>
-        /// Pobiera tylko użycie RAM
+        /// Gets RAM usage only
         /// </summary>
         [HttpGet("ram", Name = "GetRamStatus")]
         public IActionResult GetRamStatus()
@@ -100,7 +82,7 @@ namespace DeskDash.API.Controllers
         }
 
         /// <summary>
-        /// Pobiera tylko status GPU
+        /// Gets GPU status only
         /// </summary>
         [HttpGet("gpu", Name = "GetGpuStatus")]
         public IActionResult GetGpuStatus()

@@ -1,4 +1,4 @@
-using DeskDash.API;
+using DeskDash.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +9,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddSingleton<SystemMonitorService>();
+builder.Services.AddSingleton<AudioService>();
 
 var app = builder.Build();
 
