@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\DeskDash.API\DeskDash.API.csproj" />
+    <ProjectReference Include="..\..\src\DeskDash.API\DeskDash.API.csproj" />
   </ItemGroup>
 
 </Project>

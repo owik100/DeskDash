@@ -6,7 +6,7 @@
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
       "dotnetRunMessages": true,
-      "applicationUrl": "http://localhost:5267"
+      "applicationUrl": "http://192.168.0.101:5267"
     },
     "Container (.NET SDK)": {
       "commandName": "SdkContainer",

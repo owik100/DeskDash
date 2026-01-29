@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/DeskDash.API/DeskDash.API.csproj" />
-    <Project Path="src/tests/DeskDash.API.Tests/DeskDash.API.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DeskDash.API.Tests/DeskDash.API.Tests.csproj" />
   </Folder>
 </Solution>
