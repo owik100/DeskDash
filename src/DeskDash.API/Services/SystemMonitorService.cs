@@ -3,6 +3,7 @@ namespace DeskDash.API.Services
     using System.Diagnostics;
     using System.Runtime.InteropServices;
     using DeskDash.API.Models;
+    using DeskDash.API.Workers;
     using LibreHardwareMonitor.Hardware;
 
     public class SystemMonitorService : ISystemMonitorService

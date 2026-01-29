@@ -1,6 +1,7 @@
 using System.Security.Principal;
 using DeskDash.API.Hubs;
 using DeskDash.API.Services;
+using DeskDash.API.Workers;
 
 if (!IsRunningAsAdministrator())
 {

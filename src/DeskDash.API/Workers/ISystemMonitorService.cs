@@ -1,6 +1,6 @@
 using DeskDash.API.Models;
 
-namespace DeskDash.API.Services
+namespace DeskDash.API.Workers
 {
     /// <summary>
     /// Interface for system monitoring operations

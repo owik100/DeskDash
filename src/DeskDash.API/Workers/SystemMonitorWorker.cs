@@ -1,7 +1,10 @@
+using DeskDash.API.Helpers;
 using DeskDash.API.Hubs;
+using DeskDash.API.Models.Dashboard;
+using DeskDash.API.Services;
 using Microsoft.AspNetCore.SignalR;
 
-namespace DeskDash.API.Services
+namespace DeskDash.API.Workers
 {
     public class SystemMonitorWorker : BackgroundService
     {
@@ -29,6 +32,16 @@ namespace DeskDash.API.Services
 
             while (!stoppingToken.IsCancellationRequested)
             {
+                var path = Path.Combine(
+                    AppContext.BaseDirectory,
+                    "Dashboards",
+                    "pc-monitoring.json"
+                );
+                var json = File.ReadAllText(path);
+                var dashboard = System.Text.Json.JsonSerializer.Deserialize<DashboardDefinition>(json, JsonOptions.Dashboard);
+
+                _logger.LogInformation("Loaded dashboard: {Name} with {Count} widgets",
+                    dashboard?.Name, dashboard?.Widgets.Count);
                 // Czekaj aż ktoś się podłączy
                 await _connectionTracker.WaitForConnectionAsync(stoppingToken);
 
