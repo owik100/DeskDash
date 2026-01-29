@@ -206,7 +206,7 @@ namespace DeskDash.API.Services
                             }
                         }
 
-                        _logger.LogWarning($"CPU hardware found but no temperature sensors available. Hardware: {hardware.Name}");
+                        //_logger.LogWarning($"CPU hardware found but no temperature sensors available. Hardware: {hardware.Name}");
                     }
                 }
 
