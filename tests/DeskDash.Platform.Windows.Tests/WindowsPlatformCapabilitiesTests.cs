@@ -3,7 +3,7 @@ using DeskDash.Platform.Windows;
 using FluentAssertions;
 using Xunit;
 
-namespace DeskDash.Server.Tests.Platform
+namespace DeskDash.Platform.Windows.Tests
 {
     public class WindowsPlatformCapabilitiesTests
     {

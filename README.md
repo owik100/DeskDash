@@ -9,7 +9,8 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `src/DeskDash.Core` | Rdzeń niezależny od systemu: modele i interfejsy |
 | `src/DeskDash.Platform.Windows` | Implementacje dla Windows (NAudio, LibreHardwareMonitor, liczniki wydajności) |
 | `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10), REST + SignalR (`/hubs/system`) |
-| `tests/DeskDash.Server.Tests` | Testy (xunit.v3, Microsoft.Testing.Platform) |
+| `tests/DeskDash.Platform.Windows.Tests` | Testy implementacji Windows, w tym testy na prawdziwym sprzęcie |
+| `tests/DeskDash.Server.Tests` | Testy serwera (kontrolery, mapowanie) |
 | `mobile/` | Aplikacja Expo (SDK 57, React Native) |
 
 ## Uruchomienie
@@ -22,10 +23,16 @@ dotnet run --project src/DeskDash.Server --launch-profile http
 
 Nasłuchuje na `http://0.0.0.0:5267`. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
 
-**Testy:**
+**Testy** (xunit.v3, Microsoft.Testing.Platform):
 
 ```
 dotnet test
+```
+
+Testy oznaczone `Category=Hardware` czytają prawdziwe czujniki i urządzenia audio (niczego nie zmieniają). Na CI, gdy ustawiona jest zmienna `CI`, są pomijane. Tylko one:
+
+```
+dotnet test --project tests/DeskDash.Platform.Windows.Tests --filter-trait "Category=Hardware"
 ```
 
 **Aplikacja mobilna** (Expo Go w wersji SDK 57 na telefonie, ta sama sieć co PC):

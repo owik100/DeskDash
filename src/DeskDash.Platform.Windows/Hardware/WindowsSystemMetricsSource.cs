@@ -120,39 +120,16 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         return (status.MemoryLoad, total - (long)status.AvailPhys, total);
     }
 
-    /// <summary>
-    /// CPU temperature: "Package" sensor, else the average of "Core" sensors, else any temperature sensor.
-    /// </summary>
     private double? ReadCpuTemperature(IHardware cpu)
     {
-        var temperatures = cpu.Sensors
-            .Where(s => s.SensorType == SensorType.Temperature && s.Value.HasValue)
-            .ToList();
-
-        var package = temperatures.FirstOrDefault(s => s.Name.Contains("Package", StringComparison.OrdinalIgnoreCase));
-        if (package is not null)
-        {
-            return package.Value;
-        }
-
-        var cores = temperatures.Where(s => s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (cores.Count > 0)
-        {
-            return cores.Average(s => s.Value!.Value);
-        }
-
-        if (temperatures.Count > 0)
-        {
-            return temperatures[0].Value;
-        }
-
-        if (!_cpuTemperatureMissingLogged)
+        var value = SensorSelection.CpuTemperature(Readings(cpu, SensorType.Temperature));
+        if (value is null && !_cpuTemperatureMissingLogged)
         {
             _cpuTemperatureMissingLogged = true;
             _logger.LogWarning("No CPU temperature sensor found on {Cpu} (administrator rights required)", cpu.Name);
         }
 
-        return null;
+        return value;
     }
 
     private List<GpuMetrics> ReadGpus()
@@ -164,7 +141,11 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             try
             {
                 gpu.Update();
-                gpus.Add(new GpuMetrics(index, gpu.Name, ReadGpuUsage(gpu), ReadGpuTemperature(gpu)));
+                gpus.Add(new GpuMetrics(
+                    index,
+                    gpu.Name,
+                    SensorSelection.GpuUsage(Readings(gpu, SensorType.Load)),
+                    SensorSelection.GpuTemperature(Readings(gpu, SensorType.Temperature))));
             }
             catch (Exception ex)
             {
@@ -178,33 +159,11 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         return gpus;
     }
 
-    /// <summary>
-    /// GPU load sensor priority: "D3D 3D" (what Task Manager shows) > "GPU Core" > any "3D" > any "Core" > first load sensor.
-    /// </summary>
-    private static double? ReadGpuUsage(IHardware gpu)
-    {
-        var loads = gpu.Sensors.Where(s => s.SensorType == SensorType.Load && s.Value.HasValue).ToList();
-
-        var sensor =
-            loads.FirstOrDefault(s => s.Name.Equals("D3D 3D", StringComparison.OrdinalIgnoreCase)) ??
-            loads.FirstOrDefault(s => s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase)) ??
-            loads.FirstOrDefault(s => s.Name.Contains("3D", StringComparison.OrdinalIgnoreCase)) ??
-            loads.FirstOrDefault(s => s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase)) ??
-            loads.FirstOrDefault();
-
-        return sensor?.Value;
-    }
-
-    /// <summary>GPU temperature: "GPU Core" sensor, else the first temperature sensor.</summary>
-    private static double? ReadGpuTemperature(IHardware gpu)
-    {
-        var temperatures = gpu.Sensors.Where(s => s.SensorType == SensorType.Temperature && s.Value.HasValue).ToList();
-        var sensor =
-            temperatures.FirstOrDefault(s => s.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase)) ??
-            temperatures.FirstOrDefault();
-
-        return sensor?.Value;
-    }
+    private static List<SensorReading> Readings(IHardware hardware, SensorType type) =>
+        hardware.Sensors
+            .Where(s => s.SensorType == type && s.Value.HasValue)
+            .Select(s => new SensorReading(s.Name, s.Value!.Value))
+            .ToList();
 
     private IEnumerable<IHardware> FindHardware(params HardwareType[] types) =>
         _computer?.Hardware.Where(h => types.Contains(h.HardwareType)) ?? [];
