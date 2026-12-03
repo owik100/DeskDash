@@ -28,7 +28,7 @@ public sealed class SystemMetricsProvider : IDataProvider
         for (var i = 0; i < gpuCount; i++)
         {
             keys.Add(new($"gpu.{i}.name", DataValueType.String, $"Name of graphics adapter {i}", Feature: PlatformFeature.GpuUsage));
-            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"3D usage of graphics adapter {i}", "%", 1, Feature: PlatformFeature.GpuUsage));
+            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"Usage of graphics adapter {i}: its busiest engine, as in Task Manager", "%", 1, Feature: PlatformFeature.GpuUsage));
             keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of graphics adapter {i}", "°C", 1, Feature: PlatformFeature.GpuTemperature));
         }
 

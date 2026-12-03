@@ -20,6 +20,6 @@ public sealed record SystemMetrics(
 
 /// <param name="Index">Zero-based adapter index, used in data keys (gpu.0.usage).</param>
 /// <param name="Name">Adapter name, e.g. "NVIDIA GeForce RTX 3070".</param>
-/// <param name="Usage">3D engine usage, 0-100 %.</param>
+/// <param name="Usage">Usage of the busiest engine (3D, video, copy, ...), 0-100 %, as Task Manager shows it.</param>
 /// <param name="Temperature">Core temperature in °C.</param>
 public sealed record GpuMetrics(int Index, string Name, double? Usage, double? Temperature);

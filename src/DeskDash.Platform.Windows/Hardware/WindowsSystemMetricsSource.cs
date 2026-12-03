@@ -9,7 +9,11 @@ namespace DeskDash.Platform.Windows.Hardware;
 /// <summary>
 /// System metrics on Windows:
 /// CPU usage from the "% Processor Time" performance counter, memory from GlobalMemoryStatusEx
-/// (same numbers as Task Manager), GPU load and temperatures from LibreHardwareMonitor.
+/// (same numbers as Task Manager).
+/// GPUs of any vendor: the list from Windows (<see cref="GpuAdapters"/>), usage from the GPU performance
+/// counters (<see cref="GpuEngineCounters"/>, as in Task Manager), temperature from LibreHardwareMonitor for
+/// the cards it knows (NVIDIA, AMD). If Windows can't list them or the counters are off, the GPUs and their
+/// usage come from LibreHardwareMonitor alone.
 /// The CPU temperature comes from LibreHardwareMonitor in this process when the server has administrator
 /// rights, otherwise from the web server of the LibreHardwareMonitor app (<see cref="LhmWebSensors"/>).
 /// </summary>
@@ -19,6 +23,8 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     private readonly LhmWebSensors? _webSensors;
     private readonly Computer? _computer;
     private readonly PerformanceCounter? _cpuCounter;
+    private readonly GpuEngineCounters? _gpuCounters;
+    private readonly List<GpuSlot> _gpus;
 
     // LibreHardwareMonitor and PerformanceCounter are not thread-safe.
     private readonly Lock _gate = new();
@@ -64,7 +70,27 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             _cpuCounter = null;
             _logger.LogError(ex, "CPU performance counter failed to initialize; CPU usage will be unavailable");
         }
+
+        _gpuCounters = GpuEngineCounters.TryOpen();
+        if (_gpuCounters is null)
+        {
+            _logger.LogWarning("GPU performance counters are not available; GPU usage comes from LibreHardwareMonitor where it can");
+        }
+
+        _gpus = FindGpus();
+        foreach (var (gpu, index) in _gpus.Select((g, i) => (g, i)))
+        {
+            _logger.LogInformation(
+                "GPU {Index}: {Name} (usage: {UsageSource}, temperature: {TemperatureSource})",
+                index,
+                gpu.Name,
+                gpu.Luid is not null && _gpuCounters is not null ? "Windows counters" : gpu.Lhm is not null ? "LibreHardwareMonitor" : "none",
+                gpu.Lhm is not null ? "LibreHardwareMonitor" : "none");
+        }
     }
+
+    /// <summary>A GPU as reported in gpu.N: its adapter in Windows and the same card in LibreHardwareMonitor, if found.</summary>
+    private sealed record GpuSlot(string Name, long? Luid, IHardware? Lhm);
 
     public SystemMetrics Read()
     {
@@ -90,6 +116,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         {
             _computer?.Close();
             _cpuCounter?.Dispose();
+            _gpuCounters?.Dispose();
         }
     }
 
@@ -143,32 +170,76 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         return _webSensors?.GetCpuTemperature();
     }
 
+    /// <summary>
+    /// The GPUs Windows reports, each paired with the same card in LibreHardwareMonitor (for its temperature).
+    /// Only LibreHardwareMonitor's GPUs when Windows can't list them.
+    /// </summary>
+    private List<GpuSlot> FindGpus()
+    {
+        var lhm = FindHardware(HardwareType.GpuNvidia, HardwareType.GpuAmd, HardwareType.GpuIntel).ToList();
+
+        List<GpuAdapter> adapters;
+        try
+        {
+            adapters = GpuAdapters.Order(GpuAdapters.Enumerate());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not list the graphics adapters from Windows; using LibreHardwareMonitor's");
+            adapters = [];
+        }
+
+        if (adapters.Count == 0)
+        {
+            return lhm.Select(h => new GpuSlot(h.Name, null, h)).ToList();
+        }
+
+        var match = GpuAdapters.Match(adapters, lhm.Select(h => new LhmGpu(h.Name, VendorOf(h.HardwareType))).ToList());
+        return adapters.Select((a, i) => new GpuSlot(a.Name, a.Luid, match[i] is { } g ? lhm[g] : null)).ToList();
+    }
+
     private List<GpuMetrics> ReadGpus()
     {
-        var gpus = new List<GpuMetrics>();
-        var index = 0;
-        foreach (var gpu in FindHardware(HardwareType.GpuNvidia, HardwareType.GpuAmd, HardwareType.GpuIntel))
+        var usageByLuid = _gpuCounters?.Read();
+        var gpus = new List<GpuMetrics>(_gpus.Count);
+        for (var index = 0; index < _gpus.Count; index++)
         {
-            try
+            var gpu = _gpus[index];
+            double? usage = gpu.Luid is { } luid && usageByLuid is not null
+                ? usageByLuid.GetValueOrDefault(luid) // not in the counters: no process uses it
+                : null;
+            double? temperature = null;
+
+            if (gpu.Lhm is { } lhm)
             {
-                gpu.Update();
-                gpus.Add(new GpuMetrics(
-                    index,
-                    gpu.Name,
-                    SensorSelection.GpuUsage(Readings(gpu, SensorType.Load)),
-                    SensorSelection.GpuTemperature(Readings(gpu, SensorType.Temperature))));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not read GPU {Name}", gpu.Name);
-                gpus.Add(new GpuMetrics(index, gpu.Name, null, null));
+                try
+                {
+                    lhm.Update();
+                    temperature = SensorSelection.GpuTemperature(Readings(lhm, SensorType.Temperature));
+                    if (usage is null)
+                    {
+                        usage = SensorSelection.GpuUsage(Readings(lhm, SensorType.Load));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Could not read GPU {Name} from LibreHardwareMonitor", gpu.Name);
+                }
             }
 
-            index++;
+            gpus.Add(new GpuMetrics(index, gpu.Name, usage, temperature));
         }
 
         return gpus;
     }
+
+    private static uint VendorOf(HardwareType type) => type switch
+    {
+        HardwareType.GpuNvidia => GpuAdapter.VendorNvidia,
+        HardwareType.GpuAmd => GpuAdapter.VendorAmd,
+        HardwareType.GpuIntel => GpuAdapter.VendorIntel,
+        _ => 0,
+    };
 
     private static List<SensorReading> Readings(IHardware hardware, SensorType type) =>
         hardware.Sensors
