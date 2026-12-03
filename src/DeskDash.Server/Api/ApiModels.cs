@@ -90,6 +90,9 @@ public sealed record ActionResultDto(
         new(outcome.Ok, outcome.Error, outcome.Code is { } c ? ApiNames.Of(c) : null);
 }
 
+/// <summary>A failed request that is not an action: { "error": "No dashboard with id 'x'." }.</summary>
+public sealed record ErrorDto(string Error);
+
 /// <summary>Enum values as they appear in the protocol: camelCase ("needsSetup", "number", "critical").</summary>
 public static class ApiNames
 {

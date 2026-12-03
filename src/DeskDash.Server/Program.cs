@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DeskDash.Core.Dashboards;
 using DeskDash.Core.Platform;
 using DeskDash.Server.Api;
 using DeskDash.Server.Hosting;
@@ -16,6 +17,7 @@ builder.Services.AddOpenApi();
 // --platform windows (default) | fake
 builder.Services.AddPlatform(builder.Configuration);
 builder.Services.AddDeskDashData(builder.Configuration);
+builder.Services.AddDashboards(builder.Configuration);
 builder.Services.AddDeskTransports();
 
 builder.Services.AddSingleton<IConnectionTracker, ConnectionTracker>();
@@ -45,6 +47,10 @@ app.Lifetime.ApplicationStarted.Register(() =>
             app.Logger.LogWarning("{Feature} is {State}: {Reason}", feature, status.State, status.Reason);
         }
     }
+
+    // Reading the folder now also logs files with problems at startup, not only on the first request.
+    var dashboards = app.Services.GetRequiredService<DashboardFolder>();
+    app.Logger.LogInformation("Dashboards: {Count} in {Path}", dashboards.All().Count, dashboards.Path);
 });
 
 if (app.Environment.IsDevelopment())
@@ -54,6 +60,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 app.MapActions();
+app.MapDashboards();
 app.MapHub<DeskHub>("/hubs/desk");
 app.MapHub<SystemHub>("/hubs/system"); // old app; removed in phase 2 once the phone uses /hubs/desk
 

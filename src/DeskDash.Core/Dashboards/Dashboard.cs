@@ -1,0 +1,81 @@
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
+namespace DeskDash.Core.Dashboards;
+
+/// <summary>
+/// A screen layout for a client: pages the user switches between, each with widgets that point at data keys and
+/// actions. The same shape is stored in Dashboards/*.json and sent by GET /api/dashboards/{id}.
+/// </summary>
+public sealed record Dashboard
+{
+    /// <summary>Lowercase id used in URLs, e.g. "pc-monitoring".</summary>
+    public required string Id { get; init; }
+
+    public required string Name { get; init; }
+
+    /// <summary>The screen the dashboard was made for, e.g. "phone-portrait"; the layout editor keeps to its limits.</summary>
+    public string Profile { get; init; } = DashboardRules.DefaultProfile;
+
+    /// <summary>Grid columns, shared by all pages.</summary>
+    public int Columns { get; init; } = 2;
+
+    public required IReadOnlyList<DashboardPage> Pages { get; init; }
+}
+
+/// <summary>A page (tab) of a dashboard. Clients render and subscribe to the active page only.</summary>
+public sealed record DashboardPage
+{
+    /// <summary>Unique within the dashboard.</summary>
+    public required string Id { get; init; }
+
+    public required string Name { get; init; }
+
+    public IReadOnlyList<DashboardWidget> Widgets { get; init; } = [];
+}
+
+/// <summary>
+/// A widget: <see cref="Kind"/> is how it looks, <see cref="Bind"/> which data and actions it uses.
+/// { "id": "vol", "kind": "slider", "title": "Volume", "bind": { "value": "audio.volume", "set": "audio.setVolume" } }
+/// </summary>
+public sealed record DashboardWidget
+{
+    /// <summary>Unique within the whole dashboard, not only its page.</summary>
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// The look: "value", "gauge", "slider", "toggle", "select", "button", "clock", "html", ... The server checks only
+    /// its form, so a new kind needs no server change; a client shows kinds it does not know as a placeholder.
+    /// </summary>
+    public required string Kind { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Title { get; init; }
+
+    /// <summary>
+    /// Slot name → data key or action id. Built-in kinds use "value" (a data key), "set" (an action called with
+    /// { "value": ... }) and "options" (a data key with a list of { id, name }); an "html" widget names its own slots.
+    /// Empty for widgets that need no data, e.g. a clock.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Bind { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Optional: widgets without a position fill the first free cells, in order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WidgetPosition? Position { get; init; }
+
+    /// <summary>Settings for the client (e.g. { "step": 5, "accent": "#2dd4bf" }); the server passes them on unread.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonObject? Config { get; init; }
+}
+
+/// <summary>Cell of a widget in the page grid; rows and columns count from 0.</summary>
+public sealed record WidgetPosition
+{
+    public required int Row { get; init; }
+
+    public required int Column { get; init; }
+
+    public int RowSpan { get; init; } = 1;
+
+    public int ColumnSpan { get; init; } = 1;
+}

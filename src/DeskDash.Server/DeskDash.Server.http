@@ -73,7 +73,7 @@ Content-Type: application/json
 { "toggle": true }
 
 ### Dashboards: list
-GET {{host}}/dashboards
+GET {{host}}/api/dashboards
 
-### Dashboards: by id
-GET {{host}}/dashboards/1
+### Dashboards: by id (pages, widgets, their keys and actions)
+GET {{host}}/api/dashboards/pc-monitoring

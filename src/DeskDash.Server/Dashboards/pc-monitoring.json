@@ -1,95 +1,79 @@
 {
-  "id": "1",
+  "id": "pc-monitoring",
   "name": "PC Monitoring",
-  "createdAt": "2026-01-29T12:00:00Z",
-  "modifiedAt": "2026-01-29T12:00:00Z",
+  "profile": "phone-portrait",
   "columns": 2,
-  "theme": "dark",
-  "widgets": [
+  "pages": [
     {
-      "id": "cpu-usage",
-      "type": "CpuUsage",
-      "displayName": "CPU",
-      "position": {
-        "row": 0,
-        "column": 0,
-        "rowSpan": 1,
-        "columnSpan": 1
-      },
-      "config": {
-        "showPercentage": true,
-        "showGraph": false,
-        "warningThreshold": 80,
-        "criticalThreshold": 95
-      }
+      "id": "pc",
+      "name": "PC",
+      "widgets": [
+        {
+          "id": "cpu-usage",
+          "kind": "gauge",
+          "title": "CPU",
+          "bind": { "value": "cpu.usage" },
+          "position": { "row": 0, "column": 0 },
+          "config": { "accent": "#2dd4bf" }
+        },
+        {
+          "id": "cpu-temp",
+          "kind": "value",
+          "title": "CPU Temp",
+          "bind": { "value": "cpu.temp" },
+          "position": { "row": 0, "column": 1 },
+          "config": { "accent": "#f97316" }
+        },
+        {
+          "id": "gpu-usage",
+          "kind": "gauge",
+          "title": "GPU",
+          "bind": { "value": "gpu.0.usage" },
+          "position": { "row": 1, "column": 0 },
+          "config": { "accent": "#84cc16" }
+        },
+        {
+          "id": "gpu-temp",
+          "kind": "value",
+          "title": "GPU Temp",
+          "bind": { "value": "gpu.0.temp" },
+          "position": { "row": 1, "column": 1 },
+          "config": { "accent": "#f97316" }
+        },
+        {
+          "id": "ram-usage",
+          "kind": "gauge",
+          "title": "RAM",
+          "bind": { "value": "ram.usage" },
+          "position": { "row": 2, "column": 0, "columnSpan": 2 },
+          "config": { "accent": "#a78bfa" }
+        }
+      ]
     },
     {
-      "id": "cpu-temp",
-      "type": "CpuTemperature",
-      "displayName": "CPU Temp",
-      "position": {
-        "row": 0,
-        "column": 1,
-        "rowSpan": 1,
-        "columnSpan": 1
-      },
-      "config": {
-        "unit": "C",
-        "showGraph": false,
-        "warningThreshold": 70,
-        "criticalThreshold": 85
-      }
-    },
-    {
-      "id": "gpu-usage",
-      "type": "GpuUsage",
-      "displayName": "GPU",
-      "position": {
-        "row": 1,
-        "column": 0,
-        "rowSpan": 1,
-        "columnSpan": 1
-      },
-      "config": {
-        "showPercentage": true,
-        "showGraph": false,
-        "warningThreshold": 90,
-        "criticalThreshold": 98
-      }
-    },
-    {
-      "id": "gpu-temp",
-      "type": "GpuTemperature",
-      "displayName": "GPU Temp",
-      "position": {
-        "row": 1,
-        "column": 1,
-        "rowSpan": 1,
-        "columnSpan": 1
-      },
-      "config": {
-        "unit": "C",
-        "showGraph": false,
-        "warningThreshold": 75,
-        "criticalThreshold": 90
-      }
-    },
-    {
-      "id": "ram-usage",
-      "type": "RamUsage",
-      "displayName": "RAM",
-      "position": {
-        "row": 2,
-        "column": 0,
-        "rowSpan": 1,
-        "columnSpan": 2
-      },
-      "config": {
-        "showPercentage": true,
-        "showGraph": false,
-        "warningThreshold": 85,
-        "criticalThreshold": 95
-      }
+      "id": "audio",
+      "name": "Audio",
+      "widgets": [
+        {
+          "id": "volume",
+          "kind": "slider",
+          "title": "Volume",
+          "bind": { "value": "audio.volume", "set": "audio.setVolume" },
+          "config": { "step": 5 }
+        },
+        {
+          "id": "mute",
+          "kind": "toggle",
+          "title": "Mute",
+          "bind": { "value": "audio.muted", "set": "audio.setMute" }
+        },
+        {
+          "id": "output",
+          "kind": "select",
+          "title": "Output",
+          "bind": { "options": "audio.devices", "value": "audio.device", "set": "audio.setDefaultDevice" }
+        }
+      ]
     }
   ]
 }

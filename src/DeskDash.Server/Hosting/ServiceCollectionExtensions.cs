@@ -1,5 +1,6 @@
 using DeskDash.Core.Actions;
 using DeskDash.Core.Catalog;
+using DeskDash.Core.Dashboards;
 using DeskDash.Core.Data;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
@@ -87,6 +88,21 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<CatalogService>();
         services.AddHostedService<DataCollectionWorker>();
+        return services;
+    }
+
+    /// <summary>
+    /// Dashboards from a folder of JSON files: "Dashboards": { "Path": "Dashboards" }, relative to the content root
+    /// (the server's folder). Default: the Dashboards folder shipped with the server.
+    /// </summary>
+    public static IServiceCollection AddDashboards(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(sp =>
+        {
+            var root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
+            var path = Path.Combine(root, configuration["Dashboards:Path"] is { Length: > 0 } p ? p : "Dashboards");
+            return new DashboardFolder(path, sp.GetRequiredService<ILogger<DashboardFolder>>());
+        });
         return services;
     }
 
