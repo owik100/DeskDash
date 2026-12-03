@@ -39,7 +39,7 @@ namespace DeskDash.Server.Tests.Integration
 
             var cpu = pages[0]!["widgets"]![0]!;
             cpu.ToJsonString().Should().Be(
-                """{"id":"cpu-usage","kind":"gauge","title":"CPU","bind":{"value":"cpu.usage"},"position":{"row":0,"column":0,"rowSpan":1,"columnSpan":1},"config":{"accent":"#2dd4bf"}}""");
+                """{"id":"cpu-usage","kind":"gauge","title":"CPU","bind":{"value":"cpu.usage"},"position":{"row":0,"column":0,"rowSpan":1,"columnSpan":1}}""");
 
             var volume = pages[1]!["widgets"]![0]!.AsObject();
             volume.ContainsKey("position").Should().BeFalse("widgets without a position are placed by the client");

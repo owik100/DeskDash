@@ -1,28 +1,51 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 
+import { Themes } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ServerUrlProvider } from '@/hooks/use-server-url';
+import { ThemePreferenceProvider } from '@/hooks/use-theme-preference';
 import { DeskProvider } from '@/lib/desk-provider';
 
 export const unstable_settings = {
   anchor: '(tabs)',
 };
 
+// Navigation (tab bar, screen background) in the colors of our themes.
+const navigationThemes: Record<'light' | 'dark', Theme> = {
+  light: {
+    ...DefaultTheme,
+    colors: { ...DefaultTheme.colors, background: Themes.light.bg, card: Themes.light.card, border: Themes.light.line },
+  },
+  dark: {
+    ...DarkTheme,
+    colors: { ...DarkTheme.colors, background: Themes.dark.bg, card: Themes.dark.bg, border: Themes.dark.line },
+  },
+};
+
 export default function RootLayout() {
+  return (
+    <ThemePreferenceProvider>
+      <ServerUrlProvider>
+        <DeskProvider>
+          <Shell />
+        </DeskProvider>
+      </ServerUrlProvider>
+    </ThemePreferenceProvider>
+  );
+}
+
+/** Inside the providers, so the theme chosen in Settings applies. */
+function Shell() {
   const colorScheme = useColorScheme();
 
   return (
-    <ServerUrlProvider>
-      <DeskProvider>
-        <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <Stack>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          </Stack>
-          <StatusBar style="auto" />
-        </ThemeProvider>
-      </DeskProvider>
-    </ServerUrlProvider>
+    <ThemeProvider value={navigationThemes[colorScheme]}>
+      <Stack>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      </Stack>
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+    </ThemeProvider>
   );
 }

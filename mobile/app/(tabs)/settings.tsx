@@ -7,6 +7,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
+import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
 
 const TEST_TIMEOUT_MS = 5000;
 
@@ -114,8 +115,42 @@ function SettingsForm() {
         {test.kind === 'error' && (
           <ThemedText style={styles.error}>○ Cannot reach server: {test.message}</ThemedText>
         )}
+
+        <ThemedText type="defaultSemiBold" style={styles.label}>Theme</ThemedText>
+        <ThemeChooser />
       </SafeAreaView>
     </ThemedView>
+  );
+}
+
+const THEME_CHOICES: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+function ThemeChooser() {
+  const { preference, setPreference } = useThemePreference();
+  const theme = useTheme();
+
+  return (
+    <View style={[styles.segments, { borderColor: theme.line, backgroundColor: theme.card }]}>
+      {THEME_CHOICES.map(choice => {
+        const selected = choice.value === preference;
+        return (
+          <Pressable
+            key={choice.value}
+            onPress={() => setPreference(choice.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            style={[styles.segment, selected && { backgroundColor: theme.track }]}>
+            <ThemedText type={selected ? 'defaultSemiBold' : 'default'} style={!selected && { color: theme.muted }}>
+              {choice.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -164,4 +199,6 @@ const styles = StyleSheet.create({
   status: { marginTop: 8, alignSelf: 'flex-start' },
   ok: { color: '#2a2', marginTop: 4 },
   error: { color: '#d33', marginTop: 4 },
+  segments: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, padding: 3, gap: 3 },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 8 },
 });

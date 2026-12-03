@@ -1,216 +1,105 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { ThemedView } from '@/components/themed-view';
-import { ThemedText } from '@/components/themed-text';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import dashboardData from '@/assets/pc-monitoring.json';
+import { useTheme } from '@/hooks/use-theme-preference';
+import { useConnection } from '@/lib/desk-provider';
+import { layoutGrid } from '@/lib/grid-layout';
+import type { DashboardPage } from '@/lib/protocol/types';
+import { useDashboard } from '@/lib/use-dashboard';
+import { widgetComponent } from '@/widgets/registry';
 
-interface WidgetPosition {
-  row: number;
-  column: number;
-  rowSpan: number;
-  columnSpan: number;
-}
+const PADDING = 16;
+const GAP = 12;
+/** Height of one grid row on the phone-portrait profile. */
+const ROW_HEIGHT = 176;
 
-interface Widget {
-  id: string;
-  type: string;
-  displayName: string;
-  position: WidgetPosition;
-  config: Record<string, unknown>;
-}
+export default function DashboardScreen() {
+  const theme = useTheme();
+  const { state, reload } = useDashboard();
+  const [refreshing, setRefreshing] = useState(false);
 
-interface Dashboard {
-  id: string;
-  name: string;
-  columns: number;
-  theme: string;
-  widgets: Widget[];
-}
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await reload();
+    setRefreshing(false);
+  }, [reload]);
 
-const CELL_HEIGHT = 100;
-const GAP = 8;
-const HORIZONTAL_PADDING = 16;
-
-interface PlacedWidget {
-  widget: Widget;
-  actualRow: number;
-}
-
-function calculateWidgetPositions(widgets: Widget[], columns: number): PlacedWidget[] {
-  // Sort widgets by their defined position (row first, then column)
-  const sortedWidgets = [...widgets].sort((a, b) => {
-    if (a.position.row !== b.position.row) {
-      return a.position.row - b.position.row;
-    }
-    return a.position.column - b.position.column;
-  });
-
-  // Grid occupancy map: grid[row][column] = true if occupied
-  const grid: boolean[][] = [];
-
-  const ensureGridRows = (maxRow: number) => {
-    while (grid.length <= maxRow) {
-      grid.push(new Array(columns).fill(false));
-    }
-  };
-
-  const isAreaFree = (startRow: number, startCol: number, rowSpan: number, colSpan: number): boolean => {
-    ensureGridRows(startRow + rowSpan - 1);
-    for (let r = startRow; r < startRow + rowSpan; r++) {
-      for (let c = startCol; c < startCol + colSpan; c++) {
-        if (c >= columns || grid[r][c]) {
-          return false;
-        }
-      }
-    }
-    return true;
-  };
-
-  const occupyArea = (startRow: number, startCol: number, rowSpan: number, colSpan: number) => {
-    ensureGridRows(startRow + rowSpan - 1);
-    for (let r = startRow; r < startRow + rowSpan; r++) {
-      for (let c = startCol; c < startCol + colSpan; c++) {
-        grid[r][c] = true;
-      }
-    }
-  };
-
-  const placedWidgets: PlacedWidget[] = [];
-
-  for (const widget of sortedWidgets) {
-    const { column, rowSpan, columnSpan } = widget.position;
-    let actualRow = widget.position.row;
-
-    // Find first available row starting from the widget's defined row
-    while (!isAreaFree(actualRow, column, rowSpan, columnSpan)) {
-      actualRow++;
-    }
-
-    occupyArea(actualRow, column, rowSpan, columnSpan);
-    placedWidgets.push({ widget, actualRow });
-  }
-
-  return placedWidgets;
-}
-
-export default function MonitoringScreen() {
-  const colorScheme = useColorScheme();
-  const { width: screenWidth } = useWindowDimensions();
-  const dashboard = dashboardData as Dashboard;
-
-  const placedWidgets = calculateWidgetPositions(dashboard.widgets, dashboard.columns);
-
-  const totalRows = Math.max(
-    ...placedWidgets.map(pw => pw.actualRow + pw.widget.position.rowSpan)
-  );
-  const gridHeight = totalRows * CELL_HEIGHT + (totalRows - 1) * GAP;
-
-  const availableWidth = screenWidth - HORIZONTAL_PADDING * 2;
-  const cellWidth = (availableWidth - (dashboard.columns - 1) * GAP) / dashboard.columns;
-
-  const isDark = dashboard.theme === 'dark' || colorScheme === 'dark';
+  // For now the first page; switching pages comes with the other widgets.
+  const page = state.status === 'ready' ? state.dashboard.pages[0] : undefined;
 
   return (
-    <ThemedView style={styles.container}>
-      <ThemedText type="title" style={styles.title}>{dashboard.name}</ThemedText>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-        <View style={[styles.grid, { height: gridHeight }]}>
-          {placedWidgets.map(({ widget, actualRow }) => {
-            const { column, rowSpan, columnSpan } = widget.position;
-
-            const left = column * (cellWidth + GAP);
-            const top = actualRow * (CELL_HEIGHT + GAP);
-            const width = columnSpan * cellWidth + (columnSpan - 1) * GAP;
-            const height = rowSpan * CELL_HEIGHT + (rowSpan - 1) * GAP;
-
-            return (
-              <View
-                key={widget.id}
-                style={[
-                  styles.widgetCell,
-                  isDark ? styles.widgetCellDark : styles.widgetCellLight,
-                  {
-                    position: 'absolute',
-                    left,
-                    top,
-                    width,
-                    height,
-                  },
-                ]}
-              >
-                <Text style={[styles.widgetName, isDark ? styles.textDark : styles.textLight]}>
-                  {widget.displayName}
-                </Text>
-                <Text style={[styles.widgetType, isDark ? styles.textMutedDark : styles.textMutedLight]}>
-                  {widget.type}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+    <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}>
+        <Header title={state.status === 'ready' ? state.dashboard.name : 'DeskDash'} subtitle={page?.name} />
+        {state.status === 'loading' && <ActivityIndicator style={styles.message} color={theme.muted} />}
+        {state.status === 'noServer' && <Message text="No server address yet. Set it in the Settings tab." />}
+        {state.status === 'none' && <Message text="The server has no dashboards. Add a file to its Dashboards folder." />}
+        {state.status === 'error' && <Message text={`Could not load the dashboard: ${state.error}. Pull down to try again.`} />}
+        {page && state.status === 'ready' && <PageGrid page={page} columns={state.dashboard.columns} />}
       </ScrollView>
-    </ThemedView>
+    </SafeAreaView>
   );
 }
 
+function Header({ title, subtitle }: { title: string; subtitle?: string }) {
+  const theme = useTheme();
+  const connection = useConnection();
+  const dot =
+    connection.status === 'connected' ? '#22c55e' : connection.status === 'connecting' ? '#f59e0b' : '#ef4444';
+
+  return (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
+        <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+          {title}
+        </Text>
+        <View style={[styles.dot, { backgroundColor: dot }]} />
+      </View>
+      {subtitle && <Text style={[styles.subtitle, { color: theme.muted }]}>{subtitle.toUpperCase()}</Text>}
+    </View>
+  );
+}
+
+function Message({ text }: { text: string }) {
+  const theme = useTheme();
+  return <Text style={[styles.message, { color: theme.muted }]}>{text}</Text>;
+}
+
+const PageGrid = memo(function PageGrid({ page, columns }: { page: DashboardPage; columns: number }) {
+  const { width: screenWidth } = useWindowDimensions();
+  const layout = useMemo(() => layoutGrid(page.widgets, columns), [page.widgets, columns]);
+
+  const cellWidth = (screenWidth - 2 * PADDING - (columns - 1) * GAP) / columns;
+  const height = layout.rows * ROW_HEIGHT + Math.max(0, layout.rows - 1) * GAP;
+
+  return (
+    <View style={{ height }}>
+      {layout.placed.map(({ widget, row, column, rowSpan, columnSpan }) => {
+        const Widget = widgetComponent(widget.kind);
+        const width = Math.floor(columnSpan * cellWidth + (columnSpan - 1) * GAP);
+        const cellHeight = rowSpan * ROW_HEIGHT + (rowSpan - 1) * GAP;
+        return (
+          <View
+            key={widget.id}
+            style={{ position: 'absolute', left: column * (cellWidth + GAP), top: row * (ROW_HEIGHT + GAP) }}>
+            <Widget widget={widget} width={width} height={cellHeight} />
+          </View>
+        );
+      })}
+    </View>
+  );
+});
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingTop: 60,
-    paddingHorizontal: HORIZONTAL_PADDING,
-  },
-  title: {
-    marginBottom: 20,
-    textAlign: 'center',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 20,
-  },
-  grid: {
-    position: 'relative',
-    width: '100%',
-  },
-  widgetCell: {
-    borderRadius: 12,
-    padding: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  widgetCellDark: {
-    backgroundColor: '#2a2a2a',
-    borderWidth: 1,
-    borderColor: '#3a3a3a',
-  },
-  widgetCellLight: {
-    backgroundColor: '#f0f0f0',
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-  },
-  widgetName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  widgetType: {
-    fontSize: 12,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  textDark: {
-    color: '#ffffff',
-  },
-  textLight: {
-    color: '#000000',
-  },
-  textMutedDark: {
-    color: '#888888',
-  },
-  textMutedLight: {
-    color: '#666666',
-  },
+  fill: { flex: 1 },
+  content: { padding: PADDING, paddingBottom: 32 },
+  header: { marginTop: 8, marginBottom: 20 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5, flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  subtitle: { fontSize: 12, fontWeight: '600', letterSpacing: 1.2, marginTop: 4 },
+  message: { marginTop: 24, fontSize: 15, lineHeight: 21 },
 });
