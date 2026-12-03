@@ -1,0 +1,29 @@
+using DeskDash.Server.Api;
+
+namespace DeskDash.Server.Transports.SignalR;
+
+/// <summary>First call of every client: { "protocol": 1, "device": "phone-owik", "token": null }.</summary>
+/// <param name="Token">Pairing token; not checked until phase 4.</param>
+public sealed record HelloMessage(int Protocol, string? Device, string? Token);
+
+/// <summary>Answer to <see cref="HelloMessage"/>: { "protocol": 1, "server": "1.0.0" }.</summary>
+public sealed record WelcomeMessage(int Protocol, string Server);
+
+/// <summary>
+/// Values sent to a client: the full state of new subscriptions, then only what changed.
+/// { "ts": 1764800000, "values": { "cpu.usage": { "v": 34.2, "s": "normal" } } }.
+/// </summary>
+public sealed record DataMessage(long Ts, IReadOnlyDictionary<string, DataValueDto> Values);
+
+/// <summary>Methods the server calls on SignalR clients.</summary>
+public interface IDeskClient
+{
+    /// <summary>New values of subscribed keys (client method "Data").</summary>
+    Task Data(DataMessage message);
+}
+
+/// <summary>Version of the client-server protocol. A client with another major version is refused in Hello.</summary>
+public static class DeskProtocol
+{
+    public const int Version = 1;
+}

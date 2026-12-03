@@ -1,0 +1,112 @@
+using System.Reflection;
+using System.Text.Json;
+using DeskDash.Core.Actions;
+using DeskDash.Core.Subscriptions;
+using DeskDash.Server.Api;
+using Microsoft.AspNetCore.SignalR;
+
+namespace DeskDash.Server.Transports.SignalR;
+
+/// <summary>
+/// SignalR hub at /hubs/desk for the phone and the admin panel. A client calls <see cref="Hello"/> first, then
+/// <see cref="Subscribe"/> to the keys of its visible widgets: it gets their current values at once and then
+/// only changes, through the client method "Data". <see cref="Action"/> runs an action and returns its result.
+/// </summary>
+public sealed class DeskHub : Hub<IDeskClient>
+{
+    private const string DeviceItem = "device";
+
+    private static readonly string ServerVersion =
+        (typeof(DeskHub).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0")
+        .Split('+')[0];
+
+    private readonly DemandTracker _demand;
+    private readonly SignalRBroadcaster _broadcaster;
+    private readonly ActionDispatcher _actions;
+    private readonly ILogger<DeskHub> _logger;
+
+    public DeskHub(DemandTracker demand, SignalRBroadcaster broadcaster, ActionDispatcher actions, ILogger<DeskHub> logger)
+    {
+        _demand = demand;
+        _broadcaster = broadcaster;
+        _actions = actions;
+        _logger = logger;
+    }
+
+    private string ClientId => SignalRBroadcaster.ClientId(Context.ConnectionId);
+
+    /// <summary>Checks the protocol version and introduces the device. Must come before anything else.</summary>
+    public WelcomeMessage Hello(HelloMessage hello)
+    {
+        if (hello is null)
+        {
+            throw new HubException("Hello needs { protocol, device }");
+        }
+
+        if (hello.Protocol != DeskProtocol.Version)
+        {
+            throw new HubException(
+                $"Protocol {hello.Protocol} is not supported; this server speaks protocol {DeskProtocol.Version}. Update the app or the server.");
+        }
+
+        var device = string.IsNullOrWhiteSpace(hello.Device) ? "unnamed" : hello.Device.Trim();
+        Context.Items[DeviceItem] = device;
+        _logger.LogInformation("{Device} connected ({ConnectionId})", device, Context.ConnectionId);
+        return new WelcomeMessage(DeskProtocol.Version, ServerVersion);
+    }
+
+    /// <summary>Starts watching keys or patterns ("cpu.usage", "audio.*"); their current values are sent right away.</summary>
+    public async Task Subscribe(string[]? keys)
+    {
+        RequireHello();
+        if (keys is not { Length: > 0 })
+        {
+            return;
+        }
+
+        try
+        {
+            _demand.Subscribe(ClientId, keys);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
+        await _broadcaster.SendStateAsync(Context.ConnectionId, keys, Context.ConnectionAborted);
+    }
+
+    /// <summary>Stops watching keys or patterns, exactly as they were subscribed.</summary>
+    public void Unsubscribe(string[]? keys)
+    {
+        RequireHello();
+        _demand.Unsubscribe(ClientId, keys ?? []);
+    }
+
+    /// <summary>Runs an action with { "value": ... } (or nothing) and returns { ok, error?, code? }.</summary>
+    public async Task<ActionResultDto> Action(string action, JsonElement? args)
+    {
+        RequireHello();
+        var outcome = await _actions.ExecuteAsync(action ?? "", args, Context.ConnectionAborted);
+        return ActionResultDto.From(outcome);
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        _demand.RemoveClient(ClientId);
+        if (Context.Items.TryGetValue(DeviceItem, out var device))
+        {
+            _logger.LogInformation("{Device} disconnected ({ConnectionId})", device, Context.ConnectionId);
+        }
+
+        return base.OnDisconnectedAsync(exception);
+    }
+
+    private void RequireHello()
+    {
+        if (!Context.Items.ContainsKey(DeviceItem))
+        {
+            throw new HubException("Call Hello first");
+        }
+    }
+}

@@ -9,11 +9,11 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `src/DeskDash.Core` | Rdzeń niezależny od systemu: klucze danych, magazyn wartości, dostawcy, katalog, interfejsy platformy |
 | `src/DeskDash.Platform.Fake` | Fałszywa platforma: wymyślone dane, bez sprzętu i bez administratora |
 | `src/DeskDash.Platform.Windows` | Implementacje dla Windows (NAudio, LibreHardwareMonitor, liczniki wydajności) |
-| `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10): `/api/catalog`, `/api/data`, `/api/actions/{id}`, SignalR (`/hubs/system`) |
+| `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10): `/api/catalog`, `/api/data`, `/api/actions/{id}`, SignalR `/hubs/desk` (stary `/hubs/system` do usunięcia w fazie 2) |
 | `tests/DeskDash.Core.Tests` | Testy rdzenia (działają też na Linuksie) |
 | `tests/DeskDash.Platform.Windows.Tests` | Testy implementacji Windows, w tym testy na prawdziwym sprzęcie |
 | `tests/DeskDash.Server.Tests` | Testy serwera, w tym integracyjne HTTP na fałszywej platformie |
-| `mobile/` | Aplikacja Expo (SDK 57, React Native) |
+| `mobile/` | Aplikacja Expo (SDK 58, React Native) |
 
 ## Uruchomienie
 
@@ -45,7 +45,7 @@ Testy oznaczone `Category=Hardware` czytają prawdziwe czujniki i urządzenia au
 dotnet test --project tests/DeskDash.Platform.Windows.Tests --filter-trait "Category=Hardware"
 ```
 
-**Aplikacja mobilna** (Expo Go w wersji SDK 57 na telefonie, ta sama sieć co PC):
+**Aplikacja mobilna** (Expo Go w wersji SDK 58 na telefonie, ta sama sieć co PC):
 
 ```
 cd mobile

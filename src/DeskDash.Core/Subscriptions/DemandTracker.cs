@@ -100,6 +100,15 @@ public sealed class DemandTracker
         }
     }
 
+    /// <summary>Every client with its patterns, as a copy (to send each client the changes it watches).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> AllSubscriptions()
+    {
+        lock (_gate)
+        {
+            return _subscriptions.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value.ToList(), StringComparer.Ordinal);
+        }
+    }
+
     /// <summary>Keeps the patterns in demand for <see cref="LeaseDuration"/> from now (HTTP requests).</summary>
     public void Lease(IEnumerable<string> patterns)
     {

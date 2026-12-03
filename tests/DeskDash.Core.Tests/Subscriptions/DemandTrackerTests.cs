@@ -81,6 +81,22 @@ namespace DeskDash.Core.Tests.Subscriptions
         }
 
         [Fact]
+        public void AllSubscriptions_IsACopyOfEveryClient()
+        {
+            _demand.Subscribe("phone", ["cpu.usage", "audio.*"]);
+            _demand.Subscribe("tablet", ["weather.*"]);
+            _demand.Lease(["gpu.*"]); // leases belong to no client
+
+            var all = _demand.AllSubscriptions();
+            _demand.RemoveClient("phone");
+
+            all.Should().HaveCount(2);
+            all["phone"].Should().BeEquivalentTo("cpu.usage", "audio.*");
+            all["tablet"].Should().Equal("weather.*");
+            _demand.AllSubscriptions().Keys.Should().Equal("tablet");
+        }
+
+        [Fact]
         public void UnknownClientOrPattern_IsIgnored()
         {
             _demand.Unsubscribe("nobody", ["cpu.usage"]);

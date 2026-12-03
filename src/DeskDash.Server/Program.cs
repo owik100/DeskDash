@@ -4,6 +4,7 @@ using DeskDash.Server.Api;
 using DeskDash.Server.Hosting;
 using DeskDash.Server.Hubs;
 using DeskDash.Server.Services;
+using DeskDash.Server.Transports.SignalR;
 using DeskDash.Server.Workers;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,7 @@ builder.Services.AddOpenApi();
 // --platform windows (default) | fake
 builder.Services.AddPlatform(builder.Configuration);
 builder.Services.AddDeskDashData(builder.Configuration);
+builder.Services.AddDeskTransports();
 
 builder.Services.AddSingleton<IConnectionTracker, ConnectionTracker>();
 builder.Services.AddSignalR()
@@ -52,7 +54,8 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 app.MapActions();
-app.MapHub<SystemHub>("/hubs/system");
+app.MapHub<DeskHub>("/hubs/desk");
+app.MapHub<SystemHub>("/hubs/system"); // old app; removed in phase 2 once the phone uses /hubs/desk
 
 app.Run();
 

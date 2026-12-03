@@ -6,6 +6,7 @@ using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
 using DeskDash.Platform.Windows;
 using DeskDash.Platform.Windows.Hardware;
+using DeskDash.Server.Transports.SignalR;
 using DeskDash.Server.Workers;
 
 namespace DeskDash.Server.Hosting;
@@ -86,6 +87,14 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<CatalogService>();
         services.AddHostedService<DataCollectionWorker>();
+        return services;
+    }
+
+    /// <summary>The SignalR hub /hubs/desk and the broadcaster that sends clients their subscribed keys.</summary>
+    public static IServiceCollection AddDeskTransports(this IServiceCollection services)
+    {
+        services.AddSingleton<SignalRBroadcaster>();
+        services.AddHostedService(sp => sp.GetRequiredService<SignalRBroadcaster>());
         return services;
     }
 }
