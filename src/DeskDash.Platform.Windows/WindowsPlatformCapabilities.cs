@@ -1,19 +1,23 @@
 using DeskDash.Core.Platform;
+using DeskDash.Platform.Windows.Hardware;
 
 namespace DeskDash.Platform.Windows;
 
 /// <summary>
-/// What works on Windows. The CPU temperature (LibreHardwareMonitor, kernel driver) needs administrator
-/// rights; GPU load and temperature come from vendor APIs (NVAPI, ADL) and work for a normal user,
-/// as do CPU usage, memory and audio.
+/// What works on Windows. GPU load and temperature come from vendor APIs (NVAPI, ADL) and work for a normal
+/// user, as do CPU usage, memory and audio. The CPU temperature needs the LibreHardwareMonitor kernel driver,
+/// so administrator rights: either the server's own, or those of the LibreHardwareMonitor app, read through
+/// its web server. That one can be started and closed while the server runs, so the state is checked each time.
 /// </summary>
 public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
 {
-    private const string NeedsAdmin = "Requires administrator rights (or the sensors extension, planned)";
+    private readonly LhmWebSensors? _webSensors;
 
-    public WindowsPlatformCapabilities(bool isElevated)
+    /// <param name="webSensors">The LibreHardwareMonitor web server, or null when it is turned off in the settings.</param>
+    public WindowsPlatformCapabilities(bool isElevated, LhmWebSensors? webSensors = null)
     {
         IsElevated = isElevated;
+        _webSensors = webSensors;
     }
 
     public string Platform => "windows";
@@ -29,8 +33,15 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
         PlatformFeature.AudioVolume or
         PlatformFeature.AudioOutputSwitch => CapabilityStatus.Available,
 
-        PlatformFeature.CpuTemperature => IsElevated ? CapabilityStatus.Available : CapabilityStatus.NeedsSetup(NeedsAdmin),
+        PlatformFeature.CpuTemperature => IsElevated || _webSensors?.HasCpuTemperature == true
+            ? CapabilityStatus.Available
+            : CapabilityStatus.NeedsSetup(CpuTemperatureSetup()),
 
         _ => CapabilityStatus.Unsupported($"Unknown feature: {feature}"),
     };
+
+    private string CpuTemperatureSetup() => _webSensors is null
+        ? "Requires administrator rights"
+        : "Start the LibreHardwareMonitor app with its web server (Options → Remote Web Server → Run, " +
+          $"port {_webSensors.DataUrl.Port}), or run DeskDash as administrator";
 }

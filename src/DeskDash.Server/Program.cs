@@ -31,14 +31,19 @@ if (capabilities.Platform == "fake")
         "FAKE PLATFORM: all data is made up and audio changes stay in memory. " +
         "For development, tests and demos only; start without --platform fake for real data.");
 }
-foreach (var feature in Enum.GetValues<PlatformFeature>())
+// Logged once the server has started: some states depend on other programs (the LibreHardwareMonitor
+// web server) and are known only after the first read.
+app.Lifetime.ApplicationStarted.Register(() =>
 {
-    var status = capabilities.GetStatus(feature);
-    if (status.State != CapabilityState.Available)
+    foreach (var feature in Enum.GetValues<PlatformFeature>())
     {
-        app.Logger.LogWarning("{Feature} is {State}: {Reason}", feature, status.State, status.Reason);
+        var status = capabilities.GetStatus(feature);
+        if (status.State != CapabilityState.Available)
+        {
+            app.Logger.LogWarning("{Feature} is {State}: {Reason}", feature, status.State, status.Reason);
+        }
     }
-}
+});
 
 if (app.Environment.IsDevelopment())
 {

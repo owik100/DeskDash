@@ -23,7 +23,7 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 dotnet run --project src/DeskDash.Server --launch-profile http
 ```
 
-Nasłuchuje na `http://0.0.0.0:5267`. Działa jako zwykły użytkownik; brakuje wtedy tylko temperatury CPU (`cpu.temp` ma stan `needsSetup`). Uruchomiony jako administrator odczytuje ją sam.
+Nasłuchuje na `http://0.0.0.0:5267`. Działa jako zwykły użytkownik. Temperaturę CPU bierze wtedy z programu [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor): uruchom go i włącz `Options → Remote Web Server → Run` (port 8085). Adres jest w `appsettings.json` (`LibreHardwareMonitor:DataUrl`; pusty wyłącza tę drogę). Bez tego programu `cpu.temp` ma stan `needsSetup`. Serwer uruchomiony jako administrator odczytuje temperaturę sam.
 
 Bez sprzętu (np. do pracy nad aplikacją mobilną):
 

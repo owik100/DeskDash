@@ -5,6 +5,7 @@ using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
 using DeskDash.Platform.Windows;
+using DeskDash.Platform.Windows.Hardware;
 using DeskDash.Server.Workers;
 
 namespace DeskDash.Server.Hosting;
@@ -19,10 +20,32 @@ public static class ServiceCollectionExtensions
         var platform = configuration["Platform"] ?? "windows";
         return platform.ToLowerInvariant() switch
         {
-            "windows" => services.AddWindowsPlatform(),
+            "windows" => services.AddWindowsPlatform(LibreHardwareMonitorDataUrl(configuration)),
             "fake" => services.AddFakePlatform(),
             _ => throw new InvalidOperationException($"Unknown platform '{platform}'. Use 'windows' or 'fake'."),
         };
+    }
+
+    /// <summary>
+    /// "LibreHardwareMonitor": { "DataUrl": "http://localhost:8085/data.json" }: where the CPU temperature comes
+    /// from without administrator rights. Missing: that default address; empty: turned off.
+    /// </summary>
+    private static Uri? LibreHardwareMonitorDataUrl(IConfiguration configuration)
+    {
+        var value = configuration["LibreHardwareMonitor:DataUrl"];
+        if (value is null)
+        {
+            return LhmWebSensors.DefaultDataUrl;
+        }
+
+        if (value.Length == 0)
+        {
+            return null;
+        }
+
+        return Uri.TryCreate(value, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
+            ? url
+            : throw new InvalidOperationException($"LibreHardwareMonitor:DataUrl must be an http(s) address, not '{value}'.");
     }
 
     /// <summary>

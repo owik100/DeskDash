@@ -1,0 +1,157 @@
+using System.Net;
+using DeskDash.Core.Platform;
+using DeskDash.Platform.Windows.Hardware;
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace DeskDash.Platform.Windows.Tests.Hardware
+{
+    /// <summary>A clock that only moves when the test says so.</summary>
+    public sealed class ManualTimeProvider : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+
+        public void Advance(TimeSpan by) => Now += by;
+    }
+
+    /// <summary>Stands in for the LibreHardwareMonitor web server: answers with <see cref="Respond"/> and counts requests.</summary>
+    public sealed class FakeLhmServer : HttpMessageHandler
+    {
+        private int _requests;
+
+        public Func<HttpResponseMessage> Respond { get; set; } = () => Json(LhmSamples.IntelPolish);
+
+        public int Requests => Volatile.Read(ref _requests);
+
+        public static HttpResponseMessage Json(string json) =>
+            new(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _requests);
+            return Task.FromResult(Respond());
+        }
+    }
+
+    public sealed class LhmWebSensorsTests : IDisposable
+    {
+        private readonly ManualTimeProvider _time = new();
+        private readonly FakeLhmServer _server = new();
+        private readonly LhmWebSensors _sensors;
+
+        public LhmWebSensorsTests()
+        {
+            _sensors = new LhmWebSensors(LhmWebSensors.DefaultDataUrl, _time, NullLogger<LhmWebSensors>.Instance, _server);
+        }
+
+        public void Dispose() => _sensors.Dispose();
+
+        [Fact]
+        public async Task AfterARead_GivesTheCpuTemperature()
+        {
+            await _sensors.RefreshAsync();
+
+            _sensors.HasCpuTemperature.Should().BeTrue();
+            _sensors.GetCpuTemperature().Should().Be(24.0);
+        }
+
+        [Fact]
+        public void BeforeTheFirstAnswer_HasNoValue()
+        {
+            _sensors.HasCpuTemperature.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task ValueExpires_WhenTheAppIsClosed()
+        {
+            await _sensors.RefreshAsync();
+            _server.Respond = () => throw new HttpRequestException("Connection refused");
+
+            // One failed read keeps the last value...
+            _time.Advance(TimeSpan.FromSeconds(3));
+            await _sensors.RefreshAsync();
+            _sensors.HasCpuTemperature.Should().BeTrue();
+
+            // ...until it is older than MaxAge.
+            _time.Advance(LhmWebSensors.MaxAge);
+            _sensors.HasCpuTemperature.Should().BeFalse();
+            _sensors.GetCpuTemperature().Should().BeNull();
+        }
+
+        [Fact]
+        public async Task ServerNotRunning_IsNoValue_NotAnError()
+        {
+            _server.Respond = () => throw new HttpRequestException("Connection refused");
+
+            await _sensors.RefreshAsync();
+
+            _sensors.GetCpuTemperature().Should().BeNull();
+        }
+
+        [Fact]
+        public async Task SomethingElseOnThePort_IsNoValue()
+        {
+            _server.Respond = () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>Hello</html>") };
+            await _sensors.RefreshAsync();
+            _sensors.HasCpuTemperature.Should().BeFalse();
+
+            _server.Respond = () => new HttpResponseMessage(HttpStatusCode.NotFound);
+            await _sensors.RefreshAsync();
+            _sensors.HasCpuTemperature.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task GetCpuTemperature_AsksAtMostOncePerRefreshInterval()
+        {
+            _sensors.GetCpuTemperature(); // starts the first request in the background
+            await WaitUntilAsync(() => _sensors.HasCpuTemperature);
+
+            for (var i = 0; i < 5; i++)
+            {
+                _sensors.GetCpuTemperature().Should().Be(24.0);
+            }
+
+            _server.Requests.Should().Be(1);
+
+            _time.Advance(LhmWebSensors.RefreshInterval);
+            _server.Respond = () => FakeLhmServer.Json(LhmSamples.AmdEnglish);
+            _sensors.GetCpuTemperature();
+            await WaitUntilAsync(() => _sensors.GetCpuTemperature() == 61.5);
+
+            _server.Requests.Should().Be(2);
+        }
+
+        [Fact]
+        public async Task Capabilities_CpuTemperatureIsAvailable_WhileTheWebServerGivesIt()
+        {
+            var capabilities = new WindowsPlatformCapabilities(isElevated: false, _sensors);
+
+            var before = capabilities.GetStatus(PlatformFeature.CpuTemperature);
+            before.State.Should().Be(CapabilityState.NeedsSetup);
+            before.Reason.Should().Contain("LibreHardwareMonitor").And.Contain("8085").And.Contain("administrator");
+
+            await _sensors.RefreshAsync();
+            capabilities.GetStatus(PlatformFeature.CpuTemperature).Should().Be(CapabilityStatus.Available);
+
+            _time.Advance(LhmWebSensors.MaxAge + TimeSpan.FromSeconds(1));
+            capabilities.GetStatus(PlatformFeature.CpuTemperature).State.Should().Be(CapabilityState.NeedsSetup);
+        }
+
+        private static async Task WaitUntilAsync(Func<bool> condition)
+        {
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+            while (!condition())
+            {
+                if (DateTime.UtcNow > deadline)
+                {
+                    throw new TimeoutException("Condition not met within 5 s");
+                }
+
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+        }
+    }
+}

@@ -2,6 +2,7 @@ using DeskDash.Core.Platform;
 using DeskDash.Platform.Windows.Audio;
 using DeskDash.Platform.Windows.Hardware;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace DeskDash.Platform.Windows;
 
@@ -10,10 +11,32 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Registers the Windows implementations of the Core platform interfaces.
     /// </summary>
-    public static IServiceCollection AddWindowsPlatform(this IServiceCollection services)
+    /// <param name="libreHardwareMonitorDataUrl">
+    /// The data.json of the LibreHardwareMonitor app's web server, the CPU temperature source without
+    /// administrator rights (usually <see cref="LhmWebSensors.DefaultDataUrl"/>); null turns it off.
+    /// </param>
+    public static IServiceCollection AddWindowsPlatform(this IServiceCollection services, Uri? libreHardwareMonitorDataUrl)
     {
-        services.AddSingleton<IPlatformCapabilities>(new WindowsPlatformCapabilities(WindowsElevation.IsElevated()));
-        services.AddSingleton<ISystemMetricsSource, WindowsSystemMetricsSource>();
+        if (libreHardwareMonitorDataUrl is not null)
+        {
+            services.AddSingleton(sp =>
+            {
+                var sensors = new LhmWebSensors(
+                    libreHardwareMonitorDataUrl,
+                    sp.GetService<TimeProvider>() ?? TimeProvider.System,
+                    sp.GetRequiredService<ILogger<LhmWebSensors>>());
+
+                // The first request starts now, so the state is known by the time the server has started.
+                sensors.GetCpuTemperature();
+                return sensors;
+            });
+        }
+
+        services.AddSingleton<IPlatformCapabilities>(sp =>
+            new WindowsPlatformCapabilities(WindowsElevation.IsElevated(), sp.GetService<LhmWebSensors>()));
+        services.AddSingleton<ISystemMetricsSource>(sp => new WindowsSystemMetricsSource(
+            sp.GetRequiredService<ILogger<WindowsSystemMetricsSource>>(),
+            sp.GetService<LhmWebSensors>()));
         services.AddSingleton<IAudioController, WindowsAudioController>();
         return services;
     }

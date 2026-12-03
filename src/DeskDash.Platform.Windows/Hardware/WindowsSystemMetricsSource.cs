@@ -9,12 +9,14 @@ namespace DeskDash.Platform.Windows.Hardware;
 /// <summary>
 /// System metrics on Windows:
 /// CPU usage from the "% Processor Time" performance counter, memory from GlobalMemoryStatusEx
-/// (same numbers as Task Manager), GPU load and temperatures from LibreHardwareMonitor
-/// (temperatures need administrator rights).
+/// (same numbers as Task Manager), GPU load and temperatures from LibreHardwareMonitor.
+/// The CPU temperature comes from LibreHardwareMonitor in this process when the server has administrator
+/// rights, otherwise from the web server of the LibreHardwareMonitor app (<see cref="LhmWebSensors"/>).
 /// </summary>
 public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, IDisposable
 {
     private readonly ILogger<WindowsSystemMetricsSource> _logger;
+    private readonly LhmWebSensors? _webSensors;
     private readonly Computer? _computer;
     private readonly PerformanceCounter? _cpuCounter;
 
@@ -23,9 +25,11 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
 
     private bool _cpuTemperatureMissingLogged;
 
-    public WindowsSystemMetricsSource(ILogger<WindowsSystemMetricsSource> logger)
+    /// <param name="webSensors">Where to get the CPU temperature without administrator rights; null: nowhere.</param>
+    public WindowsSystemMetricsSource(ILogger<WindowsSystemMetricsSource> logger, LhmWebSensors? webSensors = null)
     {
         _logger = logger;
+        _webSensors = webSensors;
 
         try
         {
@@ -72,7 +76,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
 
             return new SystemMetrics(
                 CpuUsage: ReadCpuUsage(),
-                CpuTemperature: cpu is null ? null : ReadCpuTemperature(cpu),
+                CpuTemperature: ReadCpuTemperature(cpu),
                 RamUsage: ramUsage,
                 RamUsedBytes: ramUsed,
                 RamTotalBytes: ramTotal,
@@ -120,16 +124,23 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         return (status.MemoryLoad, total - (long)status.AvailPhys, total);
     }
 
-    private double? ReadCpuTemperature(IHardware cpu)
+    private double? ReadCpuTemperature(IHardware? cpu)
     {
-        var value = SensorSelection.CpuTemperature(Readings(cpu, SensorType.Temperature));
-        if (value is null && !_cpuTemperatureMissingLogged)
+        var value = cpu is null ? null : SensorSelection.CpuTemperature(Readings(cpu, SensorType.Temperature));
+        if (value is not null)
         {
-            _cpuTemperatureMissingLogged = true;
-            _logger.LogWarning("No CPU temperature sensor found on {Cpu} (administrator rights required)", cpu.Name);
+            return value;
         }
 
-        return value;
+        if (!_cpuTemperatureMissingLogged)
+        {
+            _cpuTemperatureMissingLogged = true;
+            _logger.LogInformation(
+                "No CPU temperature from LibreHardwareMonitor in this process (it needs administrator rights){Fallback}",
+                _webSensors is null ? "" : $"; using the LibreHardwareMonitor web server at {_webSensors.DataUrl}");
+        }
+
+        return _webSensors?.GetCpuTemperature();
     }
 
     private List<GpuMetrics> ReadGpus()
