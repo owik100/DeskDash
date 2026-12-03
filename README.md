@@ -57,6 +57,15 @@ npx expo start
 
 Adres serwera (np. `192.168.0.102:5267`) wpisz w zakładce Settings.
 
+Testy klienta protokołu (`mobile/lib/protocol`, wbudowany `node --test`, potrzebny Node 24):
+
+```
+cd mobile
+npm test
+```
+
+Test na prawdziwym serwerze (np. z `--platform fake`) włącza zmienna `DESKDASH_URL=http://localhost:5267`; tylko czyta dane i sprawdza, że serwer odrzuca błędne akcje.
+
 ## Pakiety
 
 Wersje pakietów NuGet są w jednym miejscu: `Directory.Packages.props`. `nuget.config` ogranicza źródła do nuget.org.

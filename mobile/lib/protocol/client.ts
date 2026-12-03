@@ -1,0 +1,343 @@
+import * as signalR from '@microsoft/signalr';
+
+import type { ActionResult, DataMessage, DataValue, HelloMessage, JsonValue, WelcomeMessage } from './types';
+
+// No React and no React Native here: the client also runs under Node in the tests (client.test.ts).
+// That is also why every import of a type is "import type": Node erases those and loads nothing.
+
+/** Protocol version this app speaks; the server refuses another one in Hello. */
+export const PROTOCOL_VERSION = 1;
+
+/** Readings kept per number key for charts (about a minute at one value per second). */
+export const HISTORY_SIZE = 60;
+
+/** Waits before reconnect attempts, in ms; the last one repeats for as long as the app is open. */
+export const RETRY_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000];
+
+const KEY_PATTERN = /^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)*$/;
+
+/** True for a data key the server accepts, e.g. "cpu.usage" or "gpu.0.temp" (same rule as DataKeys.IsValidKey). */
+export function isDataKey(key: string): boolean {
+  return KEY_PATTERN.test(key);
+}
+
+export type ConnectionState =
+  /** Not started yet, or paused (app in the background). */
+  | { status: 'paused' }
+  | { status: 'connecting' }
+  | { status: 'connected'; server: string }
+  /** Lost or could not connect; tries again at retryAt (ms since epoch). */
+  | { status: 'waiting'; error: string; retryAt: number }
+  /** The server refused this app (e.g. another protocol version); no more attempts until start() is called again. */
+  | { status: 'refused'; error: string };
+
+/** One reading of a number key: server time in seconds and the value. */
+export interface HistoryPoint {
+  t: number;
+  v: number;
+}
+
+/** The part of a SignalR HubConnection the client uses; the tests pass a fake. */
+export interface HubLike {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
+  on(method: string, handler: (...args: any[]) => void): void;
+  onclose(callback: (error?: Error) => void): void;
+}
+
+export interface DeskClientOptions {
+  /** Server address, e.g. http://192.168.0.102:5267. */
+  url: string;
+  /** Name shown in the server log, e.g. "Pixel 7". */
+  device: string;
+  /** Builds the connection to {url}/hubs/desk; a SignalR HubConnection by default. */
+  createHub?: (hubUrl: string) => HubLike;
+  retryDelays?: readonly number[];
+  historySize?: number;
+}
+
+const NO_HISTORY: readonly HistoryPoint[] = Object.freeze([]);
+
+/**
+ * One connection to the server's /hubs/desk for the whole app.
+ *
+ * - Widgets call {@link watch} for the keys they show. The first watcher of a key subscribes it on the server,
+ *   the last one to leave unsubscribes it, so the server sends only what is on screen. Changes in one render
+ *   (switching pages) go out together as one Subscribe and one Unsubscribe.
+ * - Values are kept per key ({@link get}), with the last readings of numbers ({@link history}), and only the
+ *   watchers of a key hear about its change.
+ * - After a lost connection or a server restart it reconnects by itself, with growing waits, and subscribes again.
+ *   {@link pause} closes the connection (app in the background), {@link start} opens it again at once.
+ */
+export class DeskClient {
+  readonly url: string;
+
+  private readonly hub: HubLike;
+  private readonly device: string;
+  private readonly retryDelays: readonly number[];
+  private readonly historySize: number;
+
+  private state: ConnectionState = { status: 'paused' };
+  private readonly stateListeners = new Set<() => void>();
+  private readonly values = new Map<string, DataValue>();
+  private readonly histories = new Map<string, readonly HistoryPoint[]>();
+  /** Watchers per key; the number of watchers is the key's reference count. */
+  private readonly watchers = new Map<string, Set<() => void>>();
+  /** Keys subscribed on the server in the current connection. */
+  private subscribed = new Set<string>();
+
+  private running = false;
+  /** Grows with every connection attempt and every pause; async work of an older attempt sees it and stops. */
+  private attempt = 0;
+  private failures = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private stopping: Promise<void> = Promise.resolve();
+  private syncQueued = false;
+  private syncing: Promise<void> = Promise.resolve();
+
+  constructor(options: DeskClientOptions) {
+    this.url = options.url;
+    this.device = options.device;
+    this.retryDelays = options.retryDelays ?? RETRY_DELAYS;
+    this.historySize = options.historySize ?? HISTORY_SIZE;
+    this.hub = (options.createHub ?? createSignalRHub)(`${options.url}/hubs/desk`);
+    this.hub.on('Data', (message: DataMessage) => this.receive(message));
+    this.hub.onclose(error => this.closed(error));
+  }
+
+  // Connection
+
+  getState = (): ConnectionState => this.state;
+
+  onStateChange = (listener: () => void): (() => void) => {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
+  };
+
+  /** Connects, or tries again at once when waiting. Does nothing while connecting or connected. */
+  start(): void {
+    this.running = true;
+    if (this.state.status !== 'connected' && this.state.status !== 'connecting') {
+      void this.connect();
+    }
+  }
+
+  /** Closes the connection and stops reconnecting. Values stay; {@link start} picks up from here. */
+  pause(): void {
+    this.running = false;
+    this.attempt++;
+    this.clearRetry();
+    this.setState({ status: 'paused' }); // before stop(), so closed() knows the stop was ours
+    this.stopHub();
+  }
+
+  private async connect(): Promise<void> {
+    const attempt = ++this.attempt;
+    this.clearRetry();
+    this.setState({ status: 'connecting' });
+    await this.stopping;
+    if (attempt !== this.attempt) return;
+
+    try {
+      await this.hub.start();
+    } catch (error) {
+      if (attempt === this.attempt) this.retryLater(errorText(error));
+      return;
+    }
+
+    let welcome: WelcomeMessage;
+    try {
+      const hello: HelloMessage = { protocol: PROTOCOL_VERSION, device: this.device, token: null };
+      welcome = await this.hub.invoke<WelcomeMessage>('Hello', hello);
+    } catch (error) {
+      if (attempt !== this.attempt) return;
+      this.stopHub();
+      const refusal = serverError(error);
+      if (refusal) {
+        // The server answered and said no (another protocol version): trying again would get the same answer.
+        this.running = false;
+        this.setState({ status: 'refused', error: refusal });
+      } else {
+        this.retryLater(errorText(error));
+      }
+      return;
+    }
+
+    if (attempt !== this.attempt) return;
+    this.failures = 0;
+    this.subscribed = new Set();
+    this.setState({ status: 'connected', server: welcome.server });
+    this.queueSync();
+  }
+
+  private closed(error?: Error): void {
+    // Also called after our own stop(); only a connection that was up and dropped by itself matters here.
+    if (this.state.status !== 'connected') return;
+    this.attempt++;
+    this.retryLater(error?.message ?? 'Connection closed');
+  }
+
+  private retryLater(error: string): void {
+    if (!this.running) return;
+    const delay = this.retryDelays[Math.min(this.failures, this.retryDelays.length - 1)];
+    this.failures++;
+    this.setState({ status: 'waiting', error, retryAt: Date.now() + delay });
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      void this.connect();
+    }, delay);
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer !== undefined) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
+  }
+
+  private stopHub(): void {
+    this.stopping = this.hub.stop().catch(() => undefined);
+  }
+
+  private setState(state: ConnectionState): void {
+    this.state = state;
+    this.stateListeners.forEach(listener => listener());
+  }
+
+  // Data
+
+  /**
+   * Starts watching a data key: the listener hears every new value of it. Returns the function that stops
+   * watching. A key that is not a valid data key is never sent to the server and never gets a value.
+   */
+  watch = (key: string, listener: () => void): (() => void) => {
+    let set = this.watchers.get(key);
+    if (!set) {
+      set = new Set();
+      this.watchers.set(key, set);
+      this.queueSync();
+    }
+
+    // A wrapper of our own, so one function watching twice counts twice.
+    const entry = () => listener();
+    set.add(entry);
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      set.delete(entry);
+      if (set.size === 0 && this.watchers.get(key) === set) {
+        this.watchers.delete(key);
+        this.queueSync();
+      }
+    };
+  };
+
+  /** The last value of a key, or undefined before the first one arrives. */
+  get = (key: string): DataValue | undefined => this.values.get(key);
+
+  /** The last readings of a number key, oldest first. The same array until a new reading comes. */
+  history = (key: string): readonly HistoryPoint[] => this.histories.get(key) ?? NO_HISTORY;
+
+  private receive(message: DataMessage): void {
+    for (const [key, value] of Object.entries(message.values)) {
+      const set = this.watchers.get(key);
+      if (!set) continue; // sent before our Unsubscribe reached the server
+
+      this.values.set(key, value);
+      if (typeof value.v === 'number') this.record(key, { t: message.ts, v: value.v });
+      set.forEach(listener => listener());
+    }
+  }
+
+  private record(key: string, point: HistoryPoint): void {
+    const points = this.histories.get(key) ?? NO_HISTORY;
+    const last = points[points.length - 1];
+    if (last && last.t === point.t && last.v === point.v) return; // the same reading sent again after Subscribe
+
+    const kept = points.length >= this.historySize ? points.slice(points.length - this.historySize + 1) : points;
+    this.histories.set(key, [...kept, point]);
+  }
+
+  // Subscriptions
+
+  /** Brings the server's subscriptions in line with the watched keys, once per batch of changes. */
+  private queueSync(): void {
+    if (this.syncQueued || this.state.status !== 'connected') return;
+    this.syncQueued = true;
+    setTimeout(() => {
+      this.syncQueued = false;
+      this.syncing = this.syncing.then(() => this.sync());
+    }, 0);
+  }
+
+  private async sync(): Promise<void> {
+    if (this.state.status !== 'connected') return;
+    const attempt = this.attempt;
+    const add = [...this.watchers.keys()].filter(key => !this.subscribed.has(key) && isDataKey(key));
+    const remove = [...this.subscribed].filter(key => !this.watchers.has(key));
+
+    for (const key of remove) {
+      this.subscribed.delete(key);
+      // Nobody shows it now; an old value or a chart with a gap would be wrong when it comes back.
+      this.values.delete(key);
+      this.histories.delete(key);
+    }
+    add.forEach(key => this.subscribed.add(key));
+
+    try {
+      if (remove.length > 0) await this.hub.invoke('Unsubscribe', remove);
+      if (add.length > 0) await this.hub.invoke('Subscribe', add);
+    } catch (error) {
+      if (attempt !== this.attempt) return; // the connection went away; the next one subscribes everything again
+      add.forEach(key => this.subscribed.delete(key));
+      console.warn(`DeskDash: subscribing ${add.join(', ')} failed: ${errorText(error)}`);
+    }
+  }
+
+  // Actions
+
+  /** Runs an action on the server. Never throws: a problem comes back as { ok: false, error, code }. */
+  async action(id: string, value?: JsonValue): Promise<ActionResult> {
+    if (this.state.status !== 'connected') {
+      return { ok: false, error: 'Not connected to the server', code: 'notConnected' };
+    }
+
+    try {
+      return await this.hub.invoke<ActionResult>('Action', id, value === undefined ? null : { value });
+    } catch (error) {
+      const refusal = serverError(error);
+      return refusal
+        ? { ok: false, error: refusal, code: 'failed' }
+        : { ok: false, error: errorText(error), code: 'notConnected' };
+    }
+  }
+}
+
+function createSignalRHub(hubUrl: string): HubLike {
+  return new signalR.HubConnectionBuilder()
+    .withUrl(hubUrl)
+    .configureLogging({
+      // console.error/warn would put a red box over the app at every failed attempt; the state says enough.
+      log: (level, message) => {
+        if (level >= signalR.LogLevel.Warning) console.log(`SignalR: ${message}`);
+      },
+    })
+    .build();
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The message of a HubException thrown by the server (SignalR sends only those to clients), or null when the
+ * call failed on the way, e.g. "Invocation canceled due to the underlying connection being closed."
+ */
+function serverError(error: unknown): string | null {
+  const text = errorText(error);
+  const marker = 'HubException: ';
+  const at = text.indexOf(marker);
+  return at < 0 ? null : text.slice(at + marker.length);
+}

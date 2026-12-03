@@ -57,7 +57,7 @@ function SettingsForm() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TEST_TIMEOUT_MS);
     try {
-      const res = await fetch(`${normalized}/system/status`, { signal: controller.signal });
+      const res = await fetch(`${normalized}/api/catalog`, { signal: controller.signal });
       setTest(res.ok ? { kind: 'ok' } : { kind: 'error', message: `Server responded with HTTP ${res.status}` });
     } catch (err) {
       const message = controller.signal.aborted

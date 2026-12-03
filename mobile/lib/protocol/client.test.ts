@@ -1,0 +1,400 @@
+/// <reference types="node" />
+// Node types only here: the app itself runs in React Native, where they do not exist.
+import assert from 'node:assert/strict';
+import { beforeEach, describe, test } from 'node:test';
+
+import { DeskClient, isDataKey, type HubLike } from './client.ts';
+import type { ActionResult, DataMessage, WelcomeMessage } from './types';
+
+// Run with: npm test (Node strips the types itself; no React Native here).
+
+class FakeHub implements HubLike {
+  readonly calls: { method: string; args: unknown[] }[] = [];
+  /** Errors for the next start() calls, in order; undefined lets a start succeed. */
+  readonly startErrors: (Error | undefined)[] = [];
+  hello: WelcomeMessage | Error = { protocol: 1, server: '1.2.3' };
+  actionResult: ActionResult = { ok: true };
+  subscribeError: Error | undefined;
+  connected = false;
+  stops = 0;
+  private readonly handlers = new Map<string, (...args: any[]) => void>();
+  private readonly closeCallbacks: ((error?: Error) => void)[] = [];
+
+  async start(): Promise<void> {
+    this.calls.push({ method: 'start', args: [] });
+    const error = this.startErrors.shift();
+    if (error) throw error;
+    this.connected = true;
+  }
+
+  async stop(): Promise<void> {
+    this.stops++;
+    if (this.connected) {
+      this.connected = false;
+      await Promise.resolve();
+      this.closeCallbacks.forEach(callback => callback());
+    }
+  }
+
+  async invoke<T>(method: string, ...args: unknown[]): Promise<T> {
+    this.calls.push({ method, args });
+    if (method === 'Hello') {
+      if (this.hello instanceof Error) throw this.hello;
+      return this.hello as T;
+    }
+    if (method === 'Subscribe' && this.subscribeError) throw this.subscribeError;
+    if (method === 'Action') return this.actionResult as T;
+    return undefined as T;
+  }
+
+  on(method: string, handler: (...args: any[]) => void): void {
+    this.handlers.set(method.toLowerCase(), handler);
+  }
+
+  onclose(callback: (error?: Error) => void): void {
+    this.closeCallbacks.push(callback);
+  }
+
+  /** The server sends a "Data" message. */
+  send(message: DataMessage): void {
+    this.handlers.get('data')!(message);
+  }
+
+  /** The connection drops by itself (server restart, Wi-Fi off). */
+  drop(): void {
+    this.connected = false;
+    this.closeCallbacks.forEach(callback => callback(new Error('WebSocket closed with status code: 1006')));
+  }
+
+  argsOf(method: string): unknown[][] {
+    return this.calls.filter(c => c.method === method).map(c => c.args);
+  }
+
+  count(method: string): number {
+    return this.argsOf(method).length;
+  }
+}
+
+/** Lets promises and zero-delay timers (the batched Subscribe) run. */
+const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
+
+let hub: FakeHub;
+let client: DeskClient;
+
+function createClient(): DeskClient {
+  return new DeskClient({ url: 'http://pc:5267', device: 'test phone', createHub: () => hub, retryDelays: [20, 40] });
+}
+
+async function connected(): Promise<DeskClient> {
+  client.start();
+  await settle();
+  assert.equal(client.getState().status, 'connected');
+  return client;
+}
+
+beforeEach(() => {
+  hub = new FakeHub();
+  client = createClient();
+});
+
+describe('connection', () => {
+  test('connects to /hubs/desk and says Hello with the protocol version and device name', async () => {
+    let hubUrl = '';
+    client = new DeskClient({ url: 'http://pc:5267', device: 'test phone', createHub: url => ((hubUrl = url), hub) });
+
+    await connected();
+
+    assert.equal(hubUrl, 'http://pc:5267/hubs/desk');
+    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: 1, device: 'test phone', token: null }]]);
+    assert.deepEqual(client.getState(), { status: 'connected', server: '1.2.3' });
+  });
+
+  test('state listeners hear every change', async () => {
+    const seen: string[] = [];
+    client.onStateChange(() => seen.push(client.getState().status));
+
+    await connected();
+
+    assert.deepEqual(seen, ['connecting', 'connected']);
+  });
+
+  test('a server that cannot be reached is tried again with growing waits', async () => {
+    hub.startErrors.push(new Error('Failed to fetch'), new Error('Failed to fetch'));
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, retryDelays: [20, 200] });
+
+    client.start();
+    await settle();
+    const waiting = client.getState();
+    assert.equal(waiting.status, 'waiting');
+    assert.equal(waiting.status === 'waiting' && waiting.error, 'Failed to fetch');
+
+    await settle(50); // after the first wait (20 ms): tried again, failed again
+    assert.equal(hub.count('start'), 2);
+    await settle(50); // the second wait is 200 ms: not yet
+    assert.equal(hub.count('start'), 2);
+    await settle(200);
+    assert.equal(hub.count('start'), 3);
+    assert.equal(client.getState().status, 'connected');
+  });
+
+  test('a dropped connection comes back and subscribes every watched key again', async () => {
+    client.watch('cpu.usage', () => {});
+    client.watch('audio.volume', () => {});
+    await connected();
+    await settle();
+
+    hub.drop();
+    assert.equal(client.getState().status, 'waiting');
+    await settle(40);
+
+    assert.equal(client.getState().status, 'connected');
+    assert.equal(hub.count('Hello'), 2);
+    assert.deepEqual(hub.argsOf('Subscribe'), [[['cpu.usage', 'audio.volume']], [['cpu.usage', 'audio.volume']]]);
+  });
+
+  test('a server that refuses the protocol is not asked again', async () => {
+    hub.hello = new Error(
+      "An unexpected error occurred invoking 'Hello' on the server. HubException: Protocol 1 is not supported; this server speaks protocol 2.",
+    );
+
+    client.start();
+    await settle(60);
+
+    assert.deepEqual(client.getState(), {
+      status: 'refused',
+      error: 'Protocol 1 is not supported; this server speaks protocol 2.',
+    });
+    assert.equal(hub.count('Hello'), 1);
+    assert.equal(hub.connected, false);
+  });
+
+  test('Hello cut off on the way is tried again', async () => {
+    hub.hello = new Error('Invocation canceled due to the underlying connection being closed.');
+
+    client.start();
+    await settle();
+
+    assert.equal(client.getState().status, 'waiting');
+    hub.hello = { protocol: 1, server: '1.2.3' };
+    await settle(30);
+    assert.equal(client.getState().status, 'connected');
+  });
+
+  test('pause closes the connection and stops retrying; start connects again at once', async () => {
+    await connected();
+
+    client.pause();
+    await settle(60);
+    assert.equal(client.getState().status, 'paused');
+    assert.equal(hub.connected, false);
+    assert.equal(hub.count('start'), 1);
+
+    client.start();
+    await settle();
+    assert.equal(client.getState().status, 'connected');
+    assert.equal(hub.count('start'), 2);
+  });
+
+  test('start while waiting tries at once instead of after the wait', async () => {
+    hub.startErrors.push(new Error('Failed to fetch'));
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, retryDelays: [60_000] });
+    client.start();
+    await settle();
+    assert.equal(client.getState().status, 'waiting');
+
+    client.start();
+    await settle();
+
+    assert.equal(client.getState().status, 'connected');
+    client.pause(); // no timer left behind
+  });
+});
+
+describe('subscriptions', () => {
+  test('keys watched in one render go to the server in one Subscribe, each key once', async () => {
+    await connected();
+
+    client.watch('cpu.usage', () => {});
+    client.watch('cpu.usage', () => {});
+    client.watch('ram.usage', () => {});
+    await settle();
+
+    assert.deepEqual(hub.argsOf('Subscribe'), [[['cpu.usage', 'ram.usage']]]);
+  });
+
+  test('a key is unsubscribed when its last watcher leaves', async () => {
+    await connected();
+    const first = client.watch('cpu.usage', () => {});
+    const second = client.watch('cpu.usage', () => {});
+    await settle();
+
+    first();
+    first(); // a second call changes nothing
+    await settle();
+    assert.equal(hub.count('Unsubscribe'), 0);
+
+    second();
+    await settle();
+    assert.deepEqual(hub.argsOf('Unsubscribe'), [[['cpu.usage']]]);
+  });
+
+  test('switching pages sends one Unsubscribe and one Subscribe; a key on both pages stays', async () => {
+    await connected();
+    const page1 = ['cpu.usage', 'audio.volume'].map(key => client.watch(key, () => {}));
+    await settle();
+
+    page1.forEach(stop => stop());
+    ['audio.volume', 'audio.muted'].map(key => client.watch(key, () => {}));
+    await settle();
+
+    assert.deepEqual(hub.argsOf('Unsubscribe'), [[['cpu.usage']]]);
+    assert.deepEqual(hub.argsOf('Subscribe'), [[['cpu.usage', 'audio.volume']], [['audio.muted']]]);
+  });
+
+  test('keys watched before connecting are subscribed after Hello', async () => {
+    client.watch('cpu.usage', () => {});
+
+    await connected();
+    await settle();
+
+    const methods = hub.calls.map(c => c.method);
+    assert.deepEqual(methods, ['start', 'Hello', 'Subscribe']);
+  });
+
+  test('an invalid key is never sent to the server', async () => {
+    await connected();
+
+    client.watch('CPU Usage', () => {});
+    client.watch('audio.*', () => {});
+    client.watch('cpu.usage', () => {});
+    await settle();
+
+    assert.deepEqual(hub.argsOf('Subscribe'), [[['cpu.usage']]]);
+    assert.equal(isDataKey('gpu.0.temp'), true);
+    assert.equal(isDataKey('audio.*'), false);
+  });
+
+  test('a refused Subscribe is tried again with the next change', async () => {
+    await connected();
+    hub.subscribeError = new Error("An unexpected error occurred invoking 'Subscribe' on the server. HubException: bad");
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      client.watch('cpu.usage', () => {});
+      await settle();
+    } finally {
+      console.warn = warn;
+    }
+
+    hub.subscribeError = undefined;
+    client.watch('ram.usage', () => {});
+    await settle();
+
+    assert.deepEqual(hub.argsOf('Subscribe').at(-1), [['cpu.usage', 'ram.usage']]);
+  });
+});
+
+describe('data', () => {
+  test('a value reaches only the watchers of its key', async () => {
+    await connected();
+    let cpuCalls = 0;
+    let ramCalls = 0;
+    client.watch('cpu.usage', () => cpuCalls++);
+    client.watch('ram.usage', () => ramCalls++);
+
+    hub.send({ ts: 100, values: { 'cpu.usage': { v: 34.2, s: 'normal' } } });
+
+    assert.equal(cpuCalls, 1);
+    assert.equal(ramCalls, 0);
+    assert.deepEqual(client.get('cpu.usage'), { v: 34.2, s: 'normal' });
+    assert.equal(client.get('ram.usage'), undefined);
+  });
+
+  test('a value of a key nobody watches is dropped', async () => {
+    await connected();
+
+    hub.send({ ts: 100, values: { 'cpu.usage': { v: 1 } } });
+
+    assert.equal(client.get('cpu.usage'), undefined);
+  });
+
+  test('history keeps the last readings of numbers, oldest first', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, historySize: 3 });
+    await connected();
+    client.watch('cpu.usage', () => {});
+    client.watch('audio.device', () => {});
+
+    for (let i = 1; i <= 5; i++) hub.send({ ts: i, values: { 'cpu.usage': { v: i * 10 } } });
+    hub.send({ ts: 9, values: { 'audio.device': { v: { id: 'a', name: 'Speakers' } } } });
+
+    assert.deepEqual(client.history('cpu.usage'), [
+      { t: 3, v: 30 },
+      { t: 4, v: 40 },
+      { t: 5, v: 50 },
+    ]);
+    assert.deepEqual(client.history('audio.device'), []);
+  });
+
+  test('history is the same array until a new reading comes, and a repeated reading is not a new one', async () => {
+    await connected();
+    client.watch('cpu.usage', () => {});
+    hub.send({ ts: 1, values: { 'cpu.usage': { v: 5 } } });
+    const before = client.history('cpu.usage');
+
+    hub.send({ ts: 1, values: { 'cpu.usage': { v: 5 } } }); // sent again with the state after a Subscribe
+
+    assert.equal(client.history('cpu.usage'), before);
+    assert.equal(before.length, 1);
+  });
+
+  test('an unsubscribed key forgets its value and history', async () => {
+    await connected();
+    const stop = client.watch('cpu.usage', () => {});
+    await settle();
+    hub.send({ ts: 1, values: { 'cpu.usage': { v: 5 } } });
+
+    stop();
+    await settle();
+
+    assert.equal(client.get('cpu.usage'), undefined);
+    assert.deepEqual(client.history('cpu.usage'), []);
+  });
+
+  test('values stay while paused, so the screen does not go blank in the background', async () => {
+    await connected();
+    client.watch('cpu.usage', () => {});
+    hub.send({ ts: 1, values: { 'cpu.usage': { v: 5 } } });
+
+    client.pause();
+
+    assert.deepEqual(client.get('cpu.usage'), { v: 5 });
+  });
+});
+
+describe('actions', () => {
+  test('an action with a value sends { value }, one without sends null', async () => {
+    await connected();
+
+    assert.deepEqual(await client.action('audio.setVolume', 30), { ok: true });
+    await client.action('audio.toggleMute');
+
+    assert.deepEqual(hub.argsOf('Action'), [
+      ['audio.setVolume', { value: 30 }],
+      ['audio.toggleMute', null],
+    ]);
+  });
+
+  test("the server's answer comes back as it is", async () => {
+    await connected();
+    hub.actionResult = { ok: false, error: 'Value must be 0-100', code: 'invalidArguments' };
+
+    assert.deepEqual(await client.action('audio.setVolume', 500), hub.actionResult);
+  });
+
+  test('without a connection an action fails at once, without throwing', async () => {
+    const result = await client.action('audio.setVolume', 30);
+
+    assert.deepEqual(result, { ok: false, error: 'Not connected to the server', code: 'notConnected' });
+    assert.equal(hub.count('Action'), 0);
+  });
+});
