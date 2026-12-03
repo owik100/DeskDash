@@ -1,0 +1,53 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+
+const STORAGE_KEY = 'deskdash.serverUrl';
+
+interface ServerUrlContextValue {
+  /** Saved server address, e.g. http://192.168.0.102:5267, or '' when not set yet. */
+  serverUrl: string;
+  /** False until the saved value has been read from storage. */
+  loaded: boolean;
+  setServerUrl: (url: string) => Promise<void>;
+}
+
+const ServerUrlContext = createContext<ServerUrlContextValue | null>(null);
+
+/**
+ * Normalizes user input: trims, adds http:// when no scheme is given, drops trailing slashes.
+ * Returns null when the result is not a valid http(s) address.
+ */
+export function normalizeServerUrl(input: string): string | null {
+  let url = input.trim();
+  if (url === '') return null;
+  if (!/^https?:\/\//i.test(url)) url = `http://${url}`;
+  url = url.replace(/\/+$/, '');
+  return /^https?:\/\/[^\s/:]+(:\d{1,5})?$/i.test(url) ? url : null;
+}
+
+export function ServerUrlProvider({ children }: { children: ReactNode }) {
+  const [serverUrl, setServerUrlState] = useState('');
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then(value => setServerUrlState(value ?? ''))
+      .catch(err => console.warn('Could not read server URL:', err))
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const setServerUrl = useCallback(async (url: string) => {
+    await AsyncStorage.setItem(STORAGE_KEY, url);
+    setServerUrlState(url);
+  }, []);
+
+  const value = useMemo(() => ({ serverUrl, loaded, setServerUrl }), [serverUrl, loaded, setServerUrl]);
+
+  return <ServerUrlContext.Provider value={value}>{children}</ServerUrlContext.Provider>;
+}
+
+export function useServerUrl(): ServerUrlContextValue {
+  const ctx = useContext(ServerUrlContext);
+  if (!ctx) throw new Error('useServerUrl must be used inside ServerUrlProvider');
+  return ctx;
+}

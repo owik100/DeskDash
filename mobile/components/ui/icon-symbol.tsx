@@ -16,6 +16,7 @@ type IconSymbolName = keyof typeof MAPPING;
 const MAPPING = {
   'globe.fill': 'public',
   'chart.bar.fill': 'bar-chart',
+  'gearshape.fill': 'settings',
 } as const satisfies IconMapping;
 
 /**

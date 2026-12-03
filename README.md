@@ -34,7 +34,7 @@ npm install
 npx expo start
 ```
 
-Adres serwera jest na razie wpisany w `mobile/app/(tabs)/api.tsx`.
+Adres serwera (np. `192.168.0.102:5267`) wpisz w zakładce Settings.
 
 ## Pakiety
 
