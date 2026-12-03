@@ -6,8 +6,10 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 
 | Katalog | Zawartość |
 |---|---|
-| `src/DeskDash.API` | Serwer ASP.NET Core (.NET 10), REST + SignalR (`/hubs/system`) |
-| `tests/DeskDash.API.Tests` | Testy (xunit.v3, Microsoft.Testing.Platform) |
+| `src/DeskDash.Core` | Rdzeń niezależny od systemu: modele i interfejsy |
+| `src/DeskDash.Platform.Windows` | Implementacje dla Windows (NAudio, LibreHardwareMonitor, liczniki wydajności) |
+| `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10), REST + SignalR (`/hubs/system`) |
+| `tests/DeskDash.Server.Tests` | Testy (xunit.v3, Microsoft.Testing.Platform) |
 | `mobile/` | Aplikacja Expo (SDK 57, React Native) |
 
 ## Uruchomienie
@@ -15,10 +17,10 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 **Serwer** (Windows; temperatury wymagają uprawnień administratora):
 
 ```
-dotnet run --project src/DeskDash.API --launch-profile http
+dotnet run --project src/DeskDash.Server --launch-profile http
 ```
 
-Nasłuchuje na `http://0.0.0.0:5267`. Przykładowe zapytania: `src/DeskDash.API/DeskDash.API.http`.
+Nasłuchuje na `http://0.0.0.0:5267`. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
 
 **Testy:**
 

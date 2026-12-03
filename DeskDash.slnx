@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/DeskDash.API/DeskDash.API.csproj" />
+    <Project Path="src/DeskDash.Core/DeskDash.Core.csproj" />
+    <Project Path="src/DeskDash.Platform.Windows/DeskDash.Platform.Windows.csproj" />
+    <Project Path="src/DeskDash.Server/DeskDash.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/DeskDash.API.Tests/DeskDash.API.Tests.csproj" />
+    <Project Path="tests/DeskDash.Server.Tests/DeskDash.Server.Tests.csproj" />
   </Folder>
 </Solution>
