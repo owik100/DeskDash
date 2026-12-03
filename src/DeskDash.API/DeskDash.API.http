@@ -1,39 +1,47 @@
-@DeskDash.API_HostAddress = http://localhost:5267
+@host = http://localhost:5267
 
-GET {{DeskDash.API_HostAddress}}/weatherforecast/
+### System: full status (CPU, RAM, GPU, temperatures)
+GET {{host}}/system/status
 Accept: application/json
 
-###
+### System: CPU
+GET {{host}}/system/cpu
 
-### DeskDash API - Requests
+### System: RAM
+GET {{host}}/system/ram
 
-# Zmienne
-@contentType = application/json
+### System: GPU
+GET {{host}}/system/gpu
 
-################################
-### SYSTEM CONTROLLER
-################################
+### Audio: output devices
+GET {{host}}/audio/devices
 
-### System - Pobierz aktualny status (CPU, RAM, GPU, temperatura)
-GET {{DeskDash.API_HostAddress}}/system/status
-Accept: {{contentType}}
+### Audio: default device
+GET {{host}}/audio/default
 
-###
-### System - Pobierz tylko u¿ycie CPU
-GET {{DeskDash.API_HostAddress}}/system/cpu
-Accept: {{contentType}}
+### Audio: set default device
+POST {{host}}/audio/default
+Content-Type: application/json
 
-###
-### System - Pobierz tylko u¿ycie RAM
-GET {{DeskDash.API_HostAddress}}/system/ram
-Accept: {{contentType}}
+{ "deviceId": "<device id from /audio/devices>" }
 
-###
-### System - Pobierz tylko status GPU
-GET {{DeskDash.API_HostAddress}}/system/gpu
-Accept: {{contentType}}
+### Audio: volume
+GET {{host}}/audio/volume
 
-###
-### System - Pobierz szczegó³owe informacje o sprzêcie
-GET {{DeskDash.API_HostAddress}}/system/hardware
-Accept: {{contentType}}
+### Audio: set volume
+POST {{host}}/audio/volume
+Content-Type: application/json
+
+{ "volume": 30 }
+
+### Audio: toggle mute
+POST {{host}}/audio/mute
+Content-Type: application/json
+
+{ "toggle": true }
+
+### Dashboards: list
+GET {{host}}/dashboards
+
+### Dashboards: by id
+GET {{host}}/dashboards/1

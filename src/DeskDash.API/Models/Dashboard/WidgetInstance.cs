@@ -34,18 +34,4 @@ public class WidgetInstance
     /// The schema depends on the WidgetType.
     /// </summary>
     public JsonElement? Config { get; set; }
-
-    /// <summary>
-    /// Deserializes the Config to a specific configuration type.
-    /// </summary>
-    /// <typeparam name="T">The configuration type (e.g., UsageWidgetConfig, TemperatureWidgetConfig)</typeparam>
-    /// <param name="options">Optional JSON serializer options</param>
-    /// <returns>Deserialized config or null if Config is not set</returns>
-    public T? GetConfig<T>(JsonSerializerOptions? options = null) where T : class
-    {
-        if (!Config.HasValue)
-            return null;
-
-        return Config.Value.Deserialize<T>(options);
-    }
 }

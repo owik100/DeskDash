@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(dotnet build:*)",
-      "Bash(dir \"C:\\\\Projects\\\\AllInOne\\\\DeskDash\" /b)"
-    ]
-  }
-}

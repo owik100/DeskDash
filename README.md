@@ -1,0 +1,41 @@
+# DeskDash
+
+Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akcje (głośność, źródło dźwięku). Aplikacja na telefonie pokazuje je jako konfigurowalne widgety.
+
+## Struktura
+
+| Katalog | Zawartość |
+|---|---|
+| `src/DeskDash.API` | Serwer ASP.NET Core (.NET 10), REST + SignalR (`/hubs/system`) |
+| `tests/DeskDash.API.Tests` | Testy (xunit.v3, Microsoft.Testing.Platform) |
+| `mobile/` | Aplikacja Expo (SDK 57, React Native) |
+
+## Uruchomienie
+
+**Serwer** (Windows; temperatury wymagają uprawnień administratora):
+
+```
+dotnet run --project src/DeskDash.API --launch-profile http
+```
+
+Nasłuchuje na `http://0.0.0.0:5267`. Przykładowe zapytania: `src/DeskDash.API/DeskDash.API.http`.
+
+**Testy:**
+
+```
+dotnet test
+```
+
+**Aplikacja mobilna** (Expo Go w wersji SDK 57 na telefonie, ta sama sieć co PC):
+
+```
+cd mobile
+npm install
+npx expo start
+```
+
+Adres serwera jest na razie wpisany w `mobile/app/(tabs)/api.tsx`.
+
+## Pakiety
+
+Wersje pakietów NuGet są w jednym miejscu: `Directory.Packages.props`. `nuget.config` ogranicza źródła do nuget.org.
