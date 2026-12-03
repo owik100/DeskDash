@@ -25,10 +25,13 @@ public sealed class DataController : ControllerBase
         _time = time;
     }
 
-    /// <summary>Keys this machine offers, with their state (available / needsSetup / unsupported).</summary>
+    /// <summary>Keys and actions this machine offers, with their state (available / needsSetup / unsupported).</summary>
     [HttpGet("catalog")]
     public CatalogResponse GetCatalog() =>
-        new(_capabilities.Platform, _catalog.GetKeys().Select(CatalogKeyDto.From).ToList(), []);
+        new(
+            _capabilities.Platform,
+            _catalog.GetKeys().Select(CatalogKeyDto.From).ToList(),
+            _catalog.GetActions().Select(CatalogActionDto.From).ToList());
 
     /// <summary>
     /// Current values of the keys. <paramref name="keys"/> is a comma-separated list of keys and patterns

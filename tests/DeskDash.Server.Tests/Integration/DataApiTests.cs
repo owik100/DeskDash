@@ -42,7 +42,25 @@ namespace DeskDash.Server.Tests.Integration
             cpu.ContainsKey("reason").Should().BeFalse();
 
             keys["audio.devices"]["type"]!.GetValue<string>().Should().Be("list");
-            catalog["actions"]!.AsArray().Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task Catalog_ListsActionsWithTheirValue()
+        {
+            var catalog = await GetJsonAsync("/api/catalog");
+
+            var actions = catalog["actions"]!.AsArray().ToDictionary(a => a!["id"]!.GetValue<string>(), a => a!.AsObject());
+            actions.Keys.Should().Equal("audio.setDefaultDevice", "audio.setMute", "audio.setVolume", "audio.toggleMute");
+
+            var setVolume = actions["audio.setVolume"];
+            setVolume["value"]!.ToJsonString().Should().Be("""{"type":"number","min":0,"max":100}""");
+            setVolume["state"]!.GetValue<string>().Should().Be("available");
+            setVolume["description"]!.GetValue<string>().Should().NotBeEmpty();
+            setVolume.ContainsKey("confirm").Should().BeFalse();
+            setVolume.ContainsKey("reason").Should().BeFalse();
+
+            actions["audio.setDefaultDevice"]["value"]!["type"]!.GetValue<string>().Should().Be("string");
+            actions["audio.toggleMute"].ContainsKey("value").Should().BeFalse();
         }
 
         // ---------- data ----------

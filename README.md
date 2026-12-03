@@ -9,7 +9,7 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `src/DeskDash.Core` | Rdzeń niezależny od systemu: klucze danych, magazyn wartości, dostawcy, katalog, interfejsy platformy |
 | `src/DeskDash.Platform.Fake` | Fałszywa platforma: wymyślone dane, bez sprzętu i bez administratora |
 | `src/DeskDash.Platform.Windows` | Implementacje dla Windows (NAudio, LibreHardwareMonitor, liczniki wydajności) |
-| `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10): `/api/catalog`, `/api/data`, SignalR (`/hubs/system`) |
+| `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10): `/api/catalog`, `/api/data`, `/api/actions/{id}`, SignalR (`/hubs/system`) |
 | `tests/DeskDash.Core.Tests` | Testy rdzenia (działają też na Linuksie) |
 | `tests/DeskDash.Platform.Windows.Tests` | Testy implementacji Windows, w tym testy na prawdziwym sprzęcie |
 | `tests/DeskDash.Server.Tests` | Testy serwera, w tym integracyjne HTTP na fałszywej platformie |
@@ -31,7 +31,7 @@ Bez sprzętu (np. do pracy nad aplikacją mobilną):
 dotnet run --project src/DeskDash.Server --launch-profile http -- --platform fake
 ```
 
-Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=cpu.usage,audio.*`. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
+Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=cpu.usage,audio.*`. Akcje: `POST /api/actions/audio.setVolume` z treścią `{ "value": 30 }`. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
 
 **Testy** (xunit.v3, Microsoft.Testing.Platform):
 

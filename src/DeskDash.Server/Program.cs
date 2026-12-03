@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using DeskDash.Core.Platform;
+using DeskDash.Server.Api;
 using DeskDash.Server.Hosting;
 using DeskDash.Server.Hubs;
 using DeskDash.Server.Services;
@@ -45,6 +46,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapControllers();
+app.MapActions();
 app.MapHub<SystemHub>("/hubs/system");
 
 app.Run();

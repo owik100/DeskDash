@@ -16,6 +16,8 @@ namespace DeskDash.Server.Tests.Integration
 
         public FakeAudioController Audio => Services.GetRequiredService<FakeAudioController>();
 
+        public FakePlatformCapabilities Capabilities => Services.GetRequiredService<FakePlatformCapabilities>();
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");

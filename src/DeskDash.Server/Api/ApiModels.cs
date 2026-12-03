@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using DeskDash.Core.Actions;
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Data;
 
@@ -46,8 +47,48 @@ public sealed record CatalogKeyDto(
         key.Status.Reason);
 }
 
-/// <summary>Response of GET /api/catalog. Actions join in phase 1a step 4.</summary>
-public sealed record CatalogResponse(string Platform, IReadOnlyList<CatalogKeyDto> Keys, IReadOnlyList<object> Actions);
+/// <summary>
+/// An action in the catalog:
+/// { "id": "audio.setVolume", "description": "...", "value": { "type": "number", "min": 0, "max": 100 }, "state": "available" }.
+/// "value" is left out when the action takes none, "confirm" when no confirmation is needed.
+/// </summary>
+public sealed record CatalogActionDto(
+    string Id,
+    string Description,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ActionValueDto? Value,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Confirm,
+    string State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason)
+{
+    public static CatalogActionDto From(CatalogAction action) => new(
+        action.Info.Id,
+        action.Info.Description,
+        action.Info.Value is { } v ? new ActionValueDto(ApiNames.Of(v.Type), v.Min, v.Max) : null,
+        action.Info.Confirm == ActionConfirm.None ? null : ApiNames.Of(action.Info.Confirm),
+        ApiNames.Of(action.Status.State),
+        action.Status.Reason);
+}
+
+public sealed record ActionValueDto(
+    string Type,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Min,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Max);
+
+/// <summary>Response of GET /api/catalog.</summary>
+public sealed record CatalogResponse(string Platform, IReadOnlyList<CatalogKeyDto> Keys, IReadOnlyList<CatalogActionDto> Actions);
+
+/// <summary>
+/// Response of POST /api/actions/{id}: { "ok": true } or { "ok": false, "error": "...", "code": "unknownAction" }.
+/// Same fields as the "result" message of the other transports.
+/// </summary>
+public sealed record ActionResultDto(
+    bool Ok,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Code)
+{
+    public static ActionResultDto From(ActionOutcome outcome) =>
+        new(outcome.Ok, outcome.Error, outcome.Code is { } c ? ApiNames.Of(c) : null);
+}
 
 /// <summary>Enum values as they appear in the protocol: camelCase ("needsSetup", "number", "critical").</summary>
 public static class ApiNames

@@ -1,3 +1,4 @@
+using DeskDash.Core.Actions;
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Data;
 using DeskDash.Core.Providers;
@@ -45,6 +46,12 @@ public static class ServiceCollectionExtensions
 
             return store;
         });
+
+        services.AddSingleton<IActionHandler, SetVolumeAction>();
+        services.AddSingleton<IActionHandler, SetMuteAction>();
+        services.AddSingleton<IActionHandler, ToggleMuteAction>();
+        services.AddSingleton<IActionHandler, SetDefaultDeviceAction>();
+        services.AddSingleton<ActionDispatcher>();
 
         services.AddSingleton<CatalogService>();
         services.AddHostedService<DataCollectionWorker>();

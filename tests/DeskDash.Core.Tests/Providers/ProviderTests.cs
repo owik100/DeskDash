@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using DeskDash.Core.Actions;
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Data;
 using DeskDash.Core.Platform;
@@ -148,11 +149,28 @@ namespace DeskDash.Core.Tests.Providers
                 new("clock.time", DataValueType.String, "No platform feature"),
             ]);
 
-            var keys = new CatalogService(store, capabilities).GetKeys().ToDictionary(k => k.Info.Key, k => k.Status);
+            var keys = new CatalogService(store, capabilities, new ActionDispatcher([], capabilities)).GetKeys()
+                .ToDictionary(k => k.Info.Key, k => k.Status);
 
             keys["cpu.usage"].State.Should().Be(CapabilityState.Available);
             keys["cpu.temp"].Should().Be(CapabilityStatus.NeedsSetup("Requires administrator rights"));
             keys["clock.time"].State.Should().Be(CapabilityState.Available);
+        }
+
+        [Fact]
+        public void Actions_TakeTheirStateFromPlatformCapabilities()
+        {
+            var capabilities = new FakePlatformCapabilities();
+            capabilities.Set(PlatformFeature.AudioOutputSwitch, CapabilityStatus.Unsupported("No audio on this machine"));
+            var audio = new FakeAudioController();
+            var dispatcher = new ActionDispatcher([new SetVolumeAction(audio), new SetDefaultDeviceAction(audio)], capabilities);
+
+            var actions = new CatalogService(new DataStore(TimeProvider.System), capabilities, dispatcher).GetActions()
+                .ToDictionary(a => a.Info.Id, a => a.Status);
+
+            actions.Keys.Should().Equal("audio.setDefaultDevice", "audio.setVolume");
+            actions["audio.setVolume"].State.Should().Be(CapabilityState.Available);
+            actions["audio.setDefaultDevice"].Should().Be(CapabilityStatus.Unsupported("No audio on this machine"));
         }
     }
 }

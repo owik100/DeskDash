@@ -1,6 +1,6 @@
 @host = http://localhost:5267
 
-### Catalog: data keys with type, unit and state on this machine
+### Catalog: data keys and actions with their state on this machine
 GET {{host}}/api/catalog
 
 ### Data: current values (keys and patterns, comma-separated)
@@ -8,6 +8,27 @@ GET {{host}}/api/data?keys=cpu.usage,cpu.temp,ram.usage,gpu.*,audio.*
 
 ### Data: everything
 GET {{host}}/api/data?keys=*
+
+### Action: set volume (0-100)
+POST {{host}}/api/actions/audio.setVolume
+Content-Type: application/json
+
+{ "value": 30 }
+
+### Action: mute (true) / unmute (false)
+POST {{host}}/api/actions/audio.setMute
+Content-Type: application/json
+
+{ "value": true }
+
+### Action: toggle mute (no body)
+POST {{host}}/api/actions/audio.toggleMute
+
+### Action: default output device (id from audio.devices)
+POST {{host}}/api/actions/audio.setDefaultDevice
+Content-Type: application/json
+
+{ "value": "<device id>" }
 
 # ---------- Old endpoints (removed in phase 2) ----------
 
