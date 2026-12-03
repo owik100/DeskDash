@@ -2,6 +2,7 @@ using DeskDash.Core.Actions;
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Data;
 using DeskDash.Core.Providers;
+using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
 using DeskDash.Platform.Windows;
 using DeskDash.Server.Workers;
@@ -52,6 +53,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, ToggleMuteAction>();
         services.AddSingleton<IActionHandler, SetDefaultDeviceAction>();
         services.AddSingleton<ActionDispatcher>();
+
+        // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.
+        services.AddSingleton(sp =>
+        {
+            var seconds = configuration.GetValue<double?>("Demand:HttpLeaseSeconds");
+            return new DemandTracker(sp.GetRequiredService<TimeProvider>(), seconds is { } s ? TimeSpan.FromSeconds(s) : null);
+        });
 
         services.AddSingleton<CatalogService>();
         services.AddHostedService<DataCollectionWorker>();

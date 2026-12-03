@@ -1,6 +1,7 @@
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Data;
 using DeskDash.Core.Platform;
+using DeskDash.Core.Subscriptions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DeskDash.Server.Api;
@@ -16,9 +17,11 @@ public sealed class DataController : ControllerBase
     private readonly CatalogService _catalog;
     private readonly IPlatformCapabilities _capabilities;
     private readonly TimeProvider _time;
+    private readonly DemandTracker _demand;
 
-    public DataController(IDataStore store, CatalogService catalog, IPlatformCapabilities capabilities, TimeProvider time)
+    public DataController(IDataStore store, CatalogService catalog, IPlatformCapabilities capabilities, TimeProvider time, DemandTracker demand)
     {
+        _demand = demand;
         _store = store;
         _catalog = catalog;
         _capabilities = capabilities;
@@ -57,6 +60,10 @@ public sealed class DataController : ControllerBase
         {
             return BadRequest($"Invalid keys: {string.Join(", ", invalid)}");
         }
+
+        // Asking keeps on-demand sources running for the lease time (30 s); a client that polls keeps them alive.
+        // A source that was asleep starts now: its first answer can be null or stale until it has read once.
+        _demand.Lease(patterns);
 
         var values = _store.Snapshot(patterns);
         var unknown = patterns.Where(p => !values.Keys.Any(k => DataKeys.Matches(p, k))).ToList();

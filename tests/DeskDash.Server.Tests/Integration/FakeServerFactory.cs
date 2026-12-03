@@ -10,7 +10,7 @@ namespace DeskDash.Server.Tests.Integration
     /// <summary>
     /// The real server, in memory, on the fake platform: no hardware, no admin rights, runs on CI.
     /// </summary>
-    public sealed class FakeServerFactory : WebApplicationFactory<Program>
+    public class FakeServerFactory : WebApplicationFactory<Program>
     {
         public FakeSystemMetricsSource Metrics => Services.GetRequiredService<FakeSystemMetricsSource>();
 
