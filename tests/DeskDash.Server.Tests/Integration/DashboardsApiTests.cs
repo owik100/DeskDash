@@ -41,9 +41,9 @@ namespace DeskDash.Server.Tests.Integration
             cpu.ToJsonString().Should().Be(
                 """{"id":"cpu-usage","kind":"gauge","title":"CPU","bind":{"value":"cpu.usage"},"position":{"row":0,"column":0,"rowSpan":1,"columnSpan":1}}""");
 
-            var volume = pages[1]!["widgets"]![0]!.AsObject();
-            volume.ContainsKey("position").Should().BeFalse("widgets without a position are placed by the client");
-            volume["bind"]!["set"]!.GetValue<string>().Should().Be("audio.setVolume");
+            var mute = pages[1]!["widgets"]![1]!.AsObject();
+            mute.ContainsKey("position").Should().BeFalse("widgets without a position are placed by the client");
+            mute["bind"]!["set"]!.GetValue<string>().Should().Be("audio.setMute");
         }
 
         [Fact]

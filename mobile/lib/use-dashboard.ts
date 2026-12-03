@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useServerUrl } from '@/hooks/use-server-url';
 import type { Dashboard, DashboardSummary, ErrorBody } from '@/lib/protocol/types';
 
@@ -13,11 +14,13 @@ export type DashboardState =
   | { status: 'error'; error: string };
 
 /**
- * The dashboard to show, from GET /api/dashboards/{id}: for now the first one the server has.
- * reload() fetches it again (the server picks up edited files without a restart).
+ * The dashboard to show, from GET /api/dashboards/{id}: the one chosen in Settings, or the server's first one
+ * when none is chosen or the chosen one is gone. reload() fetches it again (the server picks up edited files
+ * without a restart).
  */
 export function useDashboard(): { state: DashboardState; reload: () => Promise<void> } {
   const { serverUrl, loaded } = useServerUrl();
+  const { dashboardId } = useDashboardChoice();
   const [state, setState] = useState<DashboardState>({ status: 'loading' });
 
   const load = useCallback(
@@ -28,18 +31,19 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
       }
       try {
         const list = await getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, signal);
-        if (list.length === 0) {
+        const chosen = list.find(d => d.id === dashboardId) ?? list[0];
+        if (!chosen) {
           setState({ status: 'none' });
           return;
         }
-        const dashboard = await getJson<Dashboard>(`${serverUrl}/api/dashboards/${encodeURIComponent(list[0].id)}`, signal);
+        const dashboard = await getJson<Dashboard>(`${serverUrl}/api/dashboards/${encodeURIComponent(chosen.id)}`, signal);
         setState({ status: 'ready', dashboard });
       } catch (error) {
         if (signal?.aborted) return;
         setState({ status: 'error', error: error instanceof Error ? error.message : String(error) });
       }
     },
-    [serverUrl, loaded],
+    [serverUrl, loaded, dashboardId],
   );
 
   useEffect(() => {
@@ -51,6 +55,23 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
 
   const reload = useCallback(() => load(), [load]);
   return { state, reload };
+}
+
+/** The server's dashboards (GET /api/dashboards), for the choice in Settings; null while loading or unreachable. */
+export function useDashboardList(): DashboardSummary[] | null {
+  const { serverUrl } = useServerUrl();
+  const [list, setList] = useState<{ url: string; items: DashboardSummary[] } | null>(null);
+
+  useEffect(() => {
+    if (!serverUrl) return;
+    const controller = new AbortController();
+    getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, controller.signal)
+      .then(items => setList({ url: serverUrl, items }))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [serverUrl]);
+
+  return list && list.url === serverUrl ? list.items : null;
 }
 
 async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {

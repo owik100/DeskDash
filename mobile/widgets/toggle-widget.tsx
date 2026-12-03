@@ -1,0 +1,105 @@
+import { memo, useEffect } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+
+import { useTheme } from '@/hooks/use-theme-preference';
+import { useData } from '@/lib/use-data';
+import { PlaceholderWidget } from '@/widgets/placeholder-widget';
+import { WidgetCard } from '@/widgets/widget-card';
+import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
+import { configString, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+
+/** After a tap the switch shows the new state this long, unless the PC confirms sooner. */
+const HOLD_MS = 2000;
+const SWITCH_WIDTH = 52;
+const SWITCH_HEIGHT = 30;
+const KNOB = 24;
+
+/**
+ * kind "toggle": an on/off value the user flips by tapping the card, e.g. mute.
+ * bind: value (bool key), set (action taking { value: true/false }; without it the card only shows the state).
+ * config: accent, onLabel ("On"), offLabel ("Off").
+ */
+export const ToggleWidget = memo(function ToggleWidget(props: WidgetProps) {
+  const key = props.widget.bind.value;
+  if (!key) return <PlaceholderWidget {...props} note="bind.value is missing" />;
+  return <Toggle {...props} valueKey={key} setId={props.widget.bind.set} />;
+});
+
+function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valueKey: string; setId?: string }) {
+  const theme = useTheme();
+  const value = useData(valueKey);
+  const { run, error } = useWidgetAction(setId);
+  const accent = widgetAccent(widget, theme);
+
+  const server = typeof value?.v === 'boolean' ? value.v : null;
+  const { shown, pending, hold, release } = useOptimistic(server, HOLD_MS);
+  const label =
+    shown === null ? '—' : shown ? configString(widget, 'onLabel', 'On') : configString(widget, 'offLabel', 'Off');
+  const canPress = setId !== undefined && shown !== null;
+
+  const flip = async () => {
+    if (shown === null) return;
+    const next = !shown;
+    hold(next);
+    if (!(await run(next))) release();
+  };
+
+  return (
+    <Pressable
+      onPress={canPress ? flip : undefined}
+      disabled={!canPress}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: shown ?? undefined, disabled: !canPress }}
+      accessibilityLabel={widget.title ?? valueKey}
+      style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
+      <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
+        <View style={styles.body}>
+          <View>
+            <Text style={[styles.label, { color: theme.text }]} numberOfLines={2}>
+              {label}
+            </Text>
+            {error && (
+              <Text style={[styles.error, { color: theme.critical }]} numberOfLines={2}>
+                {error}
+              </Text>
+            )}
+          </View>
+          <View style={[styles.footer, pending && styles.pending]}>
+            <Switch on={shown === true} color={accent} track={theme.track} />
+          </View>
+        </View>
+      </WidgetCard>
+    </Pressable>
+  );
+}
+
+function Switch({ on, color, track }: { on: boolean; color: string; track: string }) {
+  const position = useSharedValue(on ? 1 : 0);
+  useEffect(() => {
+    position.value = withTiming(on ? 1 : 0, { duration: 180 });
+  }, [on, position]);
+
+  const trackStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(position.value, [0, 1], [track, color]),
+  }));
+  const knobStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: position.value * (SWITCH_WIDTH - KNOB - 6) }],
+  }));
+
+  return (
+    <Animated.View style={[styles.switch, trackStyle]}>
+      <Animated.View style={[styles.knob, knobStyle]} />
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { flex: 1, justifyContent: 'space-between' },
+  label: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
+  error: { fontSize: 11, lineHeight: 15, marginTop: 4 },
+  footer: { alignItems: 'flex-end' },
+  pending: { opacity: 0.6 },
+  switch: { width: SWITCH_WIDTH, height: SWITCH_HEIGHT, borderRadius: SWITCH_HEIGHT / 2, padding: 3 },
+  knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: '#ffffff' },
+});

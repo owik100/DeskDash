@@ -2,11 +2,19 @@ import type { ComponentType } from 'react';
 
 import { GaugeWidget } from '@/widgets/gauge-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
+import { SelectWidget } from '@/widgets/select-widget';
+import { SliderWidget } from '@/widgets/slider-widget';
+import { ToggleWidget } from '@/widgets/toggle-widget';
+import { ValueWidget } from '@/widgets/value-widget';
 import type { WidgetProps } from '@/widgets/widget-props';
 
 /** Widget kind → component. A kind missing here (newer server, typo) shows as a placeholder, never a crash. */
 const widgets: Record<string, ComponentType<WidgetProps>> = {
   gauge: GaugeWidget,
+  value: ValueWidget,
+  slider: SliderWidget,
+  toggle: ToggleWidget,
+  select: SelectWidget,
 };
 
 export function widgetComponent(kind: string): ComponentType<WidgetProps> {

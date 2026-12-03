@@ -6,6 +6,8 @@ import { Themes } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ServerUrlProvider } from '@/hooks/use-server-url';
 import { ThemePreferenceProvider } from '@/hooks/use-theme-preference';
+import { DashboardChoiceProvider } from '@/hooks/use-dashboard-choice';
+import { CatalogProvider } from '@/lib/catalog';
 import { DeskProvider } from '@/lib/desk-provider';
 
 export const unstable_settings = {
@@ -28,9 +30,13 @@ export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
       <ServerUrlProvider>
-        <DeskProvider>
-          <Shell />
-        </DeskProvider>
+        <DashboardChoiceProvider>
+          <DeskProvider>
+            <CatalogProvider>
+              <Shell />
+            </CatalogProvider>
+          </DeskProvider>
+        </DashboardChoiceProvider>
       </ServerUrlProvider>
     </ThemePreferenceProvider>
   );

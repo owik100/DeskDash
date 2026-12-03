@@ -1,0 +1,108 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import { autoRange, formatNumber, sliderValue, throttle, toOption, toOptions } from './widget-logic.ts';
+
+describe('formatNumber', () => {
+  test('whole numbers without decimals, others to the precision', () => {
+    assert.equal(formatNumber(54), '54');
+    assert.equal(formatNumber(54.27, 1), '54.3');
+    assert.equal(formatNumber(54.27, 0), '54');
+    assert.equal(formatNumber(54.04, 1), '54');
+    assert.equal(formatNumber(3.14159), '3.1');
+  });
+});
+
+describe('options', () => {
+  test('{ id, name } from the server, { value, label }, and plain values', () => {
+    assert.deepEqual(toOption({ id: 'dev-1', name: 'Speakers' }), { id: 'dev-1', label: 'Speakers' });
+    assert.deepEqual(toOption({ value: 2, label: 'Two' }), { id: '2', label: 'Two' });
+    assert.deepEqual(toOption({ id: 'only-id' }), { id: 'only-id', label: 'only-id' });
+    assert.deepEqual(toOption('HDMI'), { id: 'HDMI', label: 'HDMI' });
+  });
+
+  test('anything else is not an option and is left out of a list', () => {
+    assert.equal(toOption(null), null);
+    assert.equal(toOption({ name: 'no id' }), null);
+    assert.equal(toOption([1]), null);
+    assert.deepEqual(toOptions([{ id: 'a', name: 'A' }, null, true, 'b']), [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'b' },
+    ]);
+    assert.deepEqual(toOptions({ id: 'a' }), []);
+    assert.deepEqual(toOptions(undefined), []);
+  });
+});
+
+describe('sliderValue', () => {
+  test('maps the position to the range, on steps', () => {
+    assert.equal(sliderValue(0.5, 0, 100, 1), 50);
+    assert.equal(sliderValue(0.33, 0, 100, 5), 35);
+    assert.equal(sliderValue(0.31, 0, 100, 5), 30);
+    assert.equal(sliderValue(0.5, 10, 20, 0.1), 15);
+  });
+
+  test('stays inside the range, also past the ends of the track', () => {
+    assert.equal(sliderValue(-0.2, 0, 100, 1), 0);
+    assert.equal(sliderValue(1.4, 0, 100, 1), 100);
+    assert.equal(sliderValue(0.99, 0, 100, 30), 90); // the nearest step
+    assert.equal(sliderValue(1, 0, 100, 30), 100); // the end is the maximum, though not a step
+  });
+});
+
+describe('autoRange', () => {
+  test('room above and below the readings', () => {
+    assert.deepEqual(autoRange([40, 60]), { min: 37, max: 63 });
+  });
+
+  test('a flat line gets a minimal span, so small changes do not look huge', () => {
+    assert.deepEqual(autoRange([50, 50]), { min: 47.4, max: 52.6 });
+  });
+
+  test('no readings: 0-100', () => {
+    assert.deepEqual(autoRange([]), { min: 0, max: 100 });
+  });
+});
+
+describe('throttle', () => {
+  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  test('the first value goes at once, then only the newest one per interval', async () => {
+    const sent: number[] = [];
+    const send = throttle<number>(v => sent.push(v), 40);
+
+    send(1);
+    send(2);
+    send(3);
+    assert.deepEqual(sent, [1]);
+
+    await wait(60);
+    assert.deepEqual(sent, [1, 3]);
+  });
+
+  test('flush sends what is waiting at once (the last position when the finger lifts)', () => {
+    const sent: number[] = [];
+    const send = throttle<number>(v => sent.push(v), 1000);
+
+    send(1);
+    send(2);
+    send.flush();
+
+    assert.deepEqual(sent, [1, 2]);
+    send.flush(); // nothing left
+    assert.deepEqual(sent, [1, 2]);
+  });
+
+  test('cancel drops what is waiting', async () => {
+    const sent: number[] = [];
+    const send = throttle<number>(v => sent.push(v), 20);
+
+    send(1);
+    send(2);
+    send.cancel();
+    await wait(40);
+
+    assert.deepEqual(sent, [1]);
+  });
+});

@@ -35,6 +35,18 @@ Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=
 
 **Dashboardy** to pliki JSON w `src/DeskDash.Server/Dashboards` (inny katalog: ustawienie `Dashboards:Path`). Dashboard ma do 15 kart po 10 widgetów; widget wskazuje dane i akcję, np. `"kind": "slider", "bind": { "value": "audio.volume", "set": "audio.setVolume" }`. Zmieniony plik serwer widzi bez restartu; plik z błędami pomija i opisuje w logu, co jest nie tak.
 
+Rodzaje widgetów w aplikacji:
+
+| `kind` | `bind` | `config` |
+|---|---|---|
+| `gauge` | `value` (liczba) | `accent`, `min` (0), `max` (100), `unit` (`%`) |
+| `value` | `value` | `accent`, `unit` (z katalogu), `min`/`max` wykresu |
+| `slider` | `value`, `set` | `accent`, `step` (1), `min`/`max` (z katalogu akcji), `unit` |
+| `toggle` | `value` (bool), `set` | `accent`, `onLabel` (`On`), `offLabel` (`Off`) |
+| `select` | `options` (lista `{ id, name }`), `value`, `set` | `accent` |
+
+`accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Nieznany `kind` aplikacja pokazuje jako zaślepkę.
+
 **Testy** (xunit.v3, Microsoft.Testing.Platform):
 
 ```

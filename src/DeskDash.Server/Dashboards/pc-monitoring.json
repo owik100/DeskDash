@@ -54,13 +54,15 @@
           "kind": "slider",
           "title": "Volume",
           "bind": { "value": "audio.volume", "set": "audio.setVolume" },
-          "config": { "step": 5 }
+          "position": { "row": 0, "column": 0, "columnSpan": 2 },
+          "config": { "step": 2 }
         },
         {
           "id": "mute",
           "kind": "toggle",
-          "title": "Mute",
-          "bind": { "value": "audio.muted", "set": "audio.setMute" }
+          "title": "Sound",
+          "bind": { "value": "audio.muted", "set": "audio.setMute" },
+          "config": { "onLabel": "Muted", "offLabel": "On" }
         },
         {
           "id": "output",

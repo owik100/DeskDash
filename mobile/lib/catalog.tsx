@@ -1,0 +1,56 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+
+import { useConnection, useDeskClient } from '@/lib/desk-provider';
+import type { Catalog, CatalogAction, CatalogKey } from '@/lib/protocol/types';
+
+interface CatalogIndex {
+  /** Server the catalog came from; an index of another server is ignored. */
+  url: string;
+  keys: Map<string, CatalogKey>;
+  actions: Map<string, CatalogAction>;
+}
+
+const CatalogContext = createContext<CatalogIndex | null>(null);
+
+/**
+ * The server's catalog (GET /api/catalog): units and precision of keys, ranges of actions, and what needs setup.
+ * Loaded at every connection, so a key that became available (e.g. LibreHardwareMonitor started) shows up.
+ */
+export function CatalogProvider({ children }: { children: ReactNode }) {
+  const client = useDeskClient();
+  const connected = useConnection().status === 'connected';
+  const [index, setIndex] = useState<CatalogIndex | null>(null);
+
+  useEffect(() => {
+    if (!client || !connected) return;
+    const controller = new AbortController();
+    fetch(`${client.url}/api/catalog`, { signal: controller.signal })
+      .then(response => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
+      .then((catalog: Catalog) =>
+        setIndex({
+          url: client.url,
+          keys: new Map(catalog.keys.map(key => [key.key, key])),
+          actions: new Map(catalog.actions.map(action => [action.id, action])),
+        }),
+      )
+      .catch(error => {
+        if (!controller.signal.aborted) console.log(`DeskDash: catalog not loaded: ${error.message}`);
+      });
+    return () => controller.abort();
+  }, [client, connected]);
+
+  const current = index && client && index.url === client.url ? index : null;
+  return <CatalogContext.Provider value={current}>{children}</CatalogContext.Provider>;
+}
+
+/** What the catalog says about a data key; undefined until the catalog is loaded or when it does not know the key. */
+export function useCatalogKey(key: string | undefined): CatalogKey | undefined {
+  const index = useContext(CatalogContext);
+  return key ? index?.keys.get(key) : undefined;
+}
+
+/** What the catalog says about an action (e.g. its value range). */
+export function useCatalogAction(id: string | undefined): CatalogAction | undefined {
+  const index = useContext(CatalogContext);
+  return id ? index?.actions.get(id) : undefined;
+}

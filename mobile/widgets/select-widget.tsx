@@ -1,0 +1,178 @@
+import { memo, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useTheme } from '@/hooks/use-theme-preference';
+import { useData } from '@/lib/use-data';
+import { toOption, toOptions, type Option } from '@/lib/widget-logic';
+import { PlaceholderWidget } from '@/widgets/placeholder-widget';
+import { WidgetCard } from '@/widgets/widget-card';
+import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
+import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+
+/** After a choice the card shows it this long, unless the PC confirms sooner (switching audio can take a moment). */
+const HOLD_MS = 3000;
+
+/**
+ * kind "select": one choice from a list, e.g. the audio output. Tapping the card opens the list.
+ * bind: options (list key: [{ id, name }] or plain strings), value (the current one: { id, name } or an id),
+ * set (action taking { value: id }).
+ */
+export const SelectWidget = memo(function SelectWidget(props: WidgetProps) {
+  const { options, value, set } = props.widget.bind;
+  if (!options || !value || !set) return <PlaceholderWidget {...props} note="needs bind.options, bind.value and bind.set" />;
+  return <Select {...props} optionsKey={options} valueKey={value} setId={set} />;
+});
+
+function Select({
+  widget,
+  width,
+  height,
+  optionsKey,
+  valueKey,
+  setId,
+}: WidgetProps & { optionsKey: string; valueKey: string; setId: string }) {
+  const theme = useTheme();
+  const options = toOptions(useData(optionsKey)?.v);
+  const value = useData(valueKey);
+  const { run, error } = useWidgetAction(setId);
+  const [open, setOpen] = useState(false);
+  const accent = widgetAccent(widget, theme);
+
+  const currentOption = value?.v === undefined ? null : toOption(value.v);
+  const { shown, pending, hold, release } = useOptimistic(currentOption?.id ?? null, HOLD_MS);
+  const label = options.find(o => o.id === shown)?.label ?? currentOption?.label ?? '—';
+  const canOpen = options.length > 0;
+
+  const choose = async (option: Option) => {
+    setOpen(false);
+    if (option.id === shown) return;
+    hold(option.id);
+    if (!(await run(option.id))) release();
+  };
+
+  return (
+    <>
+      <Pressable
+        onPress={canOpen ? () => setOpen(true) : undefined}
+        disabled={!canOpen}
+        accessibilityRole="button"
+        accessibilityLabel={`${widget.title ?? valueKey}: ${label}`}
+        style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
+        <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
+          <View style={styles.body}>
+            <Text style={[styles.current, { color: theme.text }, pending && styles.pending]} numberOfLines={3}>
+              {label}
+            </Text>
+            {error ? (
+              <Text style={[styles.hint, { color: theme.critical }]} numberOfLines={2}>
+                {error}
+              </Text>
+            ) : (
+              <Text style={[styles.hint, { color: theme.muted }]}>
+                {canOpen ? `${options.length} to choose from  ›` : 'Nothing to choose'}
+              </Text>
+            )}
+          </View>
+        </WidgetCard>
+      </Pressable>
+      {open && (
+        <OptionSheet
+          title={widget.title ?? valueKey}
+          options={options}
+          selected={shown}
+          accent={accent}
+          onChoose={choose}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The list of choices, as a sheet from the bottom of the screen. */
+function OptionSheet({
+  title,
+  options,
+  selected,
+  accent,
+  onChoose,
+  onClose,
+}: {
+  title: string;
+  options: Option[];
+  selected: string | null;
+  accent: string;
+  onChoose: (option: Option) => void;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <View
+        style={[
+          styles.sheet,
+          { backgroundColor: theme.card, borderColor: theme.line, paddingBottom: insets.bottom + 12 },
+        ]}>
+        <Text style={[styles.sheetTitle, { color: theme.muted }]}>{title.toUpperCase()}</Text>
+        <ScrollView style={styles.list}>
+          {options.map(option => {
+            const isSelected = option.id === selected;
+            return (
+              <Pressable
+                key={option.id}
+                onPress={() => onChoose(option)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                style={({ pressed }) => [
+                  styles.row,
+                  { borderColor: theme.line },
+                  (pressed || isSelected) && { backgroundColor: theme.track },
+                ]}>
+                <Text style={[styles.rowText, { color: theme.text }]} numberOfLines={2}>
+                  {option.label}
+                </Text>
+                {isSelected && <Text style={[styles.check, { color: accent }]}>✓</Text>}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { flex: 1, justifyContent: 'space-between' },
+  current: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
+  pending: { opacity: 0.6 },
+  hint: { fontSize: 12 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
+  sheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    maxHeight: '70%',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    paddingTop: 18,
+    paddingHorizontal: 12,
+  },
+  sheetTitle: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, marginBottom: 10, marginLeft: 8 },
+  list: { flexGrow: 0 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+  rowText: { flex: 1, fontSize: 16 },
+  check: { fontSize: 18, fontWeight: '700' },
+});

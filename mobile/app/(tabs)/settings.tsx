@@ -7,7 +7,9 @@ import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
+import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
+import { useDashboardList } from '@/lib/use-dashboard';
 
 const TEST_TIMEOUT_MS = 5000;
 
@@ -116,6 +118,8 @@ function SettingsForm() {
           <ThemedText style={styles.error}>○ Cannot reach server: {test.message}</ThemedText>
         )}
 
+        <DashboardChooser />
+
         <ThemedText type="defaultSemiBold" style={styles.label}>Theme</ThemedText>
         <ThemeChooser />
       </SafeAreaView>
@@ -131,20 +135,58 @@ const THEME_CHOICES: { value: ThemePreference; label: string }[] = [
 
 function ThemeChooser() {
   const { preference, setPreference } = useThemePreference();
+  return <Segments choices={THEME_CHOICES} selected={preference} onSelect={setPreference} />;
+}
+
+/** Which of the server's dashboards the phone shows; hidden while the server has only one (or none). */
+function DashboardChooser() {
+  const list = useDashboardList();
+  const { dashboardId, setDashboardId } = useDashboardChoice();
+  if (!list || list.length < 2) return null;
+
+  const selected = list.some(d => d.id === dashboardId) ? dashboardId : list[0].id;
+  return (
+    <>
+      <ThemedText type="defaultSemiBold" style={styles.label}>Dashboard</ThemedText>
+      <Segments
+        choices={list.map(d => ({ value: d.id, label: d.name }))}
+        selected={selected}
+        onSelect={setDashboardId}
+        wrap
+      />
+    </>
+  );
+}
+
+function Segments<T extends string>({
+  choices,
+  selected,
+  onSelect,
+  wrap,
+}: {
+  choices: { value: T; label: string }[];
+  selected: T;
+  onSelect: (value: T) => void;
+  /** Many choices: wrap to more lines instead of sharing one. */
+  wrap?: boolean;
+}) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.segments, { borderColor: theme.line, backgroundColor: theme.card }]}>
-      {THEME_CHOICES.map(choice => {
-        const selected = choice.value === preference;
+    <View style={[styles.segments, wrap && styles.wrap, { borderColor: theme.line, backgroundColor: theme.card }]}>
+      {choices.map(choice => {
+        const isSelected = choice.value === selected;
         return (
           <Pressable
             key={choice.value}
-            onPress={() => setPreference(choice.value)}
+            onPress={() => onSelect(choice.value)}
             accessibilityRole="button"
-            accessibilityState={{ selected }}
-            style={[styles.segment, selected && { backgroundColor: theme.track }]}>
-            <ThemedText type={selected ? 'defaultSemiBold' : 'default'} style={!selected && { color: theme.muted }}>
+            accessibilityState={{ selected: isSelected }}
+            style={[styles.segment, wrap && styles.segmentWrapped, isSelected && { backgroundColor: theme.track }]}>
+            <ThemedText
+              type={isSelected ? 'defaultSemiBold' : 'default'}
+              style={!isSelected && { color: theme.muted }}
+              numberOfLines={1}>
               {choice.label}
             </ThemedText>
           </Pressable>
@@ -201,4 +243,6 @@ const styles = StyleSheet.create({
   error: { color: '#d33', marginTop: 4 },
   segments: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, padding: 3, gap: 3 },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 8 },
+  wrap: { flexWrap: 'wrap' },
+  segmentWrapped: { flexGrow: 1, flexBasis: '45%', paddingHorizontal: 10 },
 });
