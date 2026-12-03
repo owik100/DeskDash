@@ -1,0 +1,25 @@
+namespace DeskDash.Core.Platform;
+
+/// <summary>
+/// One sample of system metrics. A null value means it is not available on this machine right now
+/// (no sensor, missing permissions); it is never reported as 0.
+/// </summary>
+/// <param name="CpuUsage">Total CPU usage, 0-100 %.</param>
+/// <param name="CpuTemperature">CPU temperature in °C.</param>
+/// <param name="RamUsage">Physical memory in use, 0-100 %.</param>
+/// <param name="RamUsedBytes">Physical memory in use, in bytes.</param>
+/// <param name="RamTotalBytes">Total physical memory, in bytes.</param>
+/// <param name="Gpus">Graphics adapters, in a stable order; the first one is index 0.</param>
+public sealed record SystemMetrics(
+    double? CpuUsage,
+    double? CpuTemperature,
+    double? RamUsage,
+    long? RamUsedBytes,
+    long? RamTotalBytes,
+    IReadOnlyList<GpuMetrics> Gpus);
+
+/// <param name="Index">Zero-based adapter index, used in data keys (gpu.0.usage).</param>
+/// <param name="Name">Adapter name, e.g. "NVIDIA GeForce RTX 3070".</param>
+/// <param name="Usage">3D engine usage, 0-100 %.</param>
+/// <param name="Temperature">Core temperature in °C.</param>
+public sealed record GpuMetrics(int Index, string Name, double? Usage, double? Temperature);

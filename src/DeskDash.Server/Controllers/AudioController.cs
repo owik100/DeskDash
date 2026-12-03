@@ -1,20 +1,22 @@
-using DeskDash.Core.Models;
+using DeskDash.Core.Platform;
 using DeskDash.Server.Models;
-using DeskDash.Core.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DeskDash.Server.Controllers
 {
+    /// <summary>
+    /// Old audio endpoints. Replaced by /api/data and /api/actions in phase 2.
+    /// </summary>
     [ApiController]
     [Route("[controller]")]
     public class AudioController : ControllerBase
     {
-        private readonly IAudioService _audioService;
+        private readonly IAudioController _audio;
         private readonly ILogger<AudioController> _logger;
 
-        public AudioController(IAudioService audioService, ILogger<AudioController> logger)
+        public AudioController(IAudioController audio, ILogger<AudioController> logger)
         {
-            _audioService = audioService;
+            _audio = audio;
             _logger = logger;
         }
 
@@ -22,164 +24,106 @@ namespace DeskDash.Server.Controllers
         /// Gets a list of all audio output devices (speakers, headphones, etc.)
         /// </summary>
         [HttpGet("devices", Name = "GetAudioDevices")]
-        public IActionResult GetAudioDevices()
-        {
-            try
-            {
-                var devices = _audioService.GetOutputDevices();
-                return Ok(devices);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError($"Error in GetAudioDevices: {ex.Message}");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Error retrieving audio devices");
-            }
-        }
+        public IActionResult GetAudioDevices() => Run(nameof(GetAudioDevices), () =>
+            Ok(AudioDevicesListDto.From(_audio.GetOutputDevices(), DateTime.UtcNow)));
 
         /// <summary>
         /// Gets information about the current default audio device
         /// </summary>
         [HttpGet("default", Name = "GetDefaultAudioDevice")]
-        public IActionResult GetDefaultAudioDevice()
+        public IActionResult GetDefaultAudioDevice() => Run(nameof(GetDefaultAudioDevice), () =>
         {
-            try
-            {
-                var device = _audioService.GetDefaultDevice();
-                if (device == null)
-                {
-                    return NotFound("No default audio device found");
-                }
-                return Ok(device);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError($"Error in GetDefaultAudioDevice: {ex.Message}");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Error retrieving default audio device");
-            }
-        }
+            var device = _audio.GetDefaultOutputDevice();
+            return device is null ? NotFound("No default audio device found") : Ok(AudioDeviceDto.From(device));
+        });
 
         /// <summary>
         /// Sets the default audio device
         /// </summary>
-        /// <param name="request">Request with device ID</param>
         [HttpPost("default", Name = "SetDefaultAudioDevice")]
-        public IActionResult SetDefaultAudioDevice([FromBody] SetDefaultDeviceRequest request)
+        public IActionResult SetDefaultAudioDevice([FromBody] SetDefaultDeviceRequest request) => Run(nameof(SetDefaultAudioDevice), () =>
         {
-            try
+            if (string.IsNullOrWhiteSpace(request.DeviceId))
             {
-                if (string.IsNullOrWhiteSpace(request.DeviceId))
-                {
-                    return BadRequest("DeviceId is required");
-                }
+                return BadRequest("DeviceId is required");
+            }
 
-                var success = _audioService.SetDefaultDevice(request.DeviceId);
-                if (success)
-                {
-                    var device = _audioService.GetDefaultDevice();
-                    return Ok(new
-                    {
-                        success = true,
-                        message = $"Default audio device changed to: {device?.Name}",
-                        device
-                    });
-                }
-                else
-                {
-                    return BadRequest("Failed to set default audio device");
-                }
-            }
-            catch (Exception ex)
+            _audio.SetDefaultOutputDevice(request.DeviceId);
+            var device = _audio.GetDefaultOutputDevice();
+            return Ok(new
             {
-                _logger.LogError($"Error in SetDefaultAudioDevice: {ex.Message}");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Error setting default audio device");
-            }
-        }
+                success = true,
+                message = $"Default audio device changed to: {device?.Name}",
+                device = device is null ? null : AudioDeviceDto.From(device),
+            });
+        });
 
         /// <summary>
         /// Gets the current volume level
         /// </summary>
         [HttpGet("volume", Name = "GetVolume")]
-        public IActionResult GetVolume()
+        public IActionResult GetVolume() => Run(nameof(GetVolume), () =>
         {
-            try
-            {
-                var volumeInfo = _audioService.GetVolume();
-                if (volumeInfo == null)
-                {
-                    return NotFound("No default audio device found");
-                }
-                return Ok(volumeInfo);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError($"Error in GetVolume: {ex.Message}");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Error retrieving volume");
-            }
-        }
+            var volume = _audio.GetVolume();
+            return volume is null ? NotFound("No default audio device found") : Ok(VolumeInfoDto.From(volume, DateTime.UtcNow));
+        });
 
         /// <summary>
         /// Sets the volume level (0-100)
         /// </summary>
         [HttpPost("volume", Name = "SetVolume")]
-        public IActionResult SetVolume([FromBody] SetVolumeRequest request)
+        public IActionResult SetVolume([FromBody] SetVolumeRequest request) => Run(nameof(SetVolume), () =>
         {
-            try
+            if (request.Volume is < 0 or > 100)
             {
-                if (request.Volume < 0 || request.Volume > 100)
-                {
-                    return BadRequest("Volume must be between 0 and 100");
-                }
+                return BadRequest("Volume must be between 0 and 100");
+            }
 
-                var success = _audioService.SetVolume(request.Volume);
-                if (success)
-                {
-                    var volumeInfo = _audioService.GetVolume();
-                    return Ok(volumeInfo);
-                }
-                else
-                {
-                    return BadRequest("Failed to set volume");
-                }
-            }
-            catch (Exception ex)
+            _audio.SetVolume(request.Volume);
+            return CurrentVolume();
+        });
+
+        /// <summary>
+        /// Sets or toggles the mute state
+        /// </summary>
+        [HttpPost("mute", Name = "SetMute")]
+        public IActionResult SetMute([FromBody] SetMuteRequest request) => Run(nameof(SetMute), () =>
+        {
+            var muted = request.Mute;
+            if (request.Toggle)
             {
-                _logger.LogError($"Error in SetVolume: {ex.Message}");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Error setting volume");
+                var current = _audio.GetVolume() ?? throw new PlatformException("No default audio output device");
+                muted = !current.IsMuted;
             }
+
+            _audio.SetMute(muted);
+            return CurrentVolume();
+        });
+
+        private IActionResult CurrentVolume()
+        {
+            var volume = _audio.GetVolume();
+            return volume is null ? NotFound("No default audio device found") : Ok(VolumeInfoDto.From(volume, DateTime.UtcNow));
         }
 
         /// <summary>
-        /// Sets the mute state
+        /// Expected platform failures become 400 with their message; anything else is logged and becomes 500.
         /// </summary>
-        [HttpPost("mute", Name = "SetMute")]
-        public IActionResult SetMute([FromBody] SetMuteRequest request)
+        private IActionResult Run(string operation, Func<IActionResult> action)
         {
             try
             {
-                bool success;
-                if (request.Toggle)
-                {
-                    success = _audioService.ToggleMute();
-                }
-                else
-                {
-                    success = _audioService.SetMute(request.Mute);
-                }
-
-                if (success)
-                {
-                    var volumeInfo = _audioService.GetVolume();
-                    return Ok(volumeInfo);
-                }
-                else
-                {
-                    return BadRequest("Failed to set mute");
-                }
+                return action();
+            }
+            catch (PlatformException ex)
+            {
+                _logger.LogWarning("{Operation} failed: {Message}", operation, ex.Message);
+                return BadRequest(ex.Message);
             }
             catch (Exception ex)
             {
-                _logger.LogError($"Error in SetMute: {ex.Message}");
-                return StatusCode(StatusCodes.Status500InternalServerError, "Error setting mute");
+                _logger.LogError(ex, "{Operation} failed", operation);
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Error in {operation}");
             }
         }
     }

@@ -3,6 +3,8 @@
   <!-- Windows implementations of the Core platform interfaces. -->
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <!-- Required by the LibraryImport source generator (P/Invoke). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

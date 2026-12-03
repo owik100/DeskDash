@@ -1,7 +1,9 @@
-namespace DeskDash.Core.Models
+using DeskDash.Core.Platform;
+
+namespace DeskDash.Server.Models
 {
     /// <summary>
-    /// Audio device information
+    /// Audio device information (old /audio endpoints).
     /// </summary>
     public class AudioDeviceDto
     {
@@ -21,9 +23,17 @@ namespace DeskDash.Core.Models
         public bool IsDefault { get; set; }
 
         /// <summary>
-        /// Device state (Active, Disabled, NotPresent, Unplugged)
+        /// Device state; only active devices are listed, so always "Active"
         /// </summary>
         public string State { get; set; } = string.Empty;
+
+        public static AudioDeviceDto From(AudioDevice device) => new()
+        {
+            Id = device.Id,
+            Name = device.Name,
+            IsDefault = device.IsDefault,
+            State = "Active",
+        };
     }
 
     /// <summary>
@@ -45,6 +55,13 @@ namespace DeskDash.Core.Models
         /// Data retrieval timestamp
         /// </summary>
         public DateTime Timestamp { get; set; }
+
+        public static AudioDevicesListDto From(IReadOnlyList<AudioDevice> devices, DateTime timestamp) => new()
+        {
+            Devices = devices.Select(AudioDeviceDto.From).ToList(),
+            DefaultDeviceId = devices.FirstOrDefault(d => d.IsDefault)?.Id,
+            Timestamp = timestamp,
+        };
     }
 
     /// <summary>
@@ -71,5 +88,13 @@ namespace DeskDash.Core.Models
         /// Timestamp
         /// </summary>
         public DateTime Timestamp { get; set; }
+
+        public static VolumeInfoDto From(AudioVolume volume, DateTime timestamp) => new()
+        {
+            Volume = volume.Level,
+            IsMuted = volume.IsMuted,
+            DeviceName = volume.DeviceName,
+            Timestamp = timestamp,
+        };
     }
 }

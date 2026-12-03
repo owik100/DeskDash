@@ -1,10 +1,10 @@
+using DeskDash.Core.Platform;
 using DeskDash.Server.Controllers;
-using DeskDash.Core.Models;
-using DeskDash.Core.Services;
+using DeskDash.Server.Models;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -12,226 +12,105 @@ namespace DeskDash.Server.Tests.Controllers
 {
     public class SystemControllerTests
     {
-        private readonly Mock<ISystemMonitorService> _mockSystemMonitor;
-        private readonly Mock<ILogger<SystemController>> _mockLogger;
+        private static readonly SystemMetrics Sample = new(
+            CpuUsage: 45.5,
+            CpuTemperature: 55.0,
+            RamUsage: 60.0,
+            RamUsedBytes: 6_000,
+            RamTotalBytes: 10_000,
+            Gpus: [new GpuMetrics(0, "GPU", Usage: 30.0, Temperature: 50.0)]);
+
+        private readonly Mock<ISystemMetricsSource> _metrics = new();
         private readonly SystemController _controller;
 
         public SystemControllerTests()
         {
-            _mockSystemMonitor = new Mock<ISystemMonitorService>();
-            _mockLogger = new Mock<ILogger<SystemController>>();
-            _controller = new SystemController(_mockSystemMonitor.Object, _mockLogger.Object);
+            _controller = new SystemController(_metrics.Object, NullLogger<SystemController>.Instance);
         }
 
-        #region GetSystemStatus Tests
-
         [Fact]
-        public void GetSystemStatus_ReturnsOkResult_WithSystemStatus()
+        public void GetSystemStatus_ReturnsAllValues()
         {
-            // Arrange
-            var expectedStatus = new SystemStatusDto
-            {
-                CpuUsage = 45.5f,
-                RamUsage = 60.0f,
-                CpuTemperature = 55.0f,
-                GpuUsage = 30.0f,
-                GpuTemperature = 50.0f,
-                Timestamp = DateTime.UtcNow
-            };
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Returns(expectedStatus);
+            _metrics.Setup(x => x.Read()).Returns(Sample);
 
-            // Act
             var result = _controller.GetSystemStatus();
 
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            var actualStatus = okResult.Value.Should().BeOfType<SystemStatusDto>().Subject;
-            actualStatus.CpuUsage.Should().Be(45.5f);
-            actualStatus.RamUsage.Should().Be(60.0f);
-            actualStatus.CpuTemperature.Should().Be(55.0f);
-            actualStatus.GpuUsage.Should().Be(30.0f);
-            actualStatus.GpuTemperature.Should().Be(50.0f);
+            var status = result.Should().BeOfType<OkObjectResult>().Subject
+                .Value.Should().BeOfType<SystemStatusDto>().Subject;
+            status.CpuUsage.Should().Be(45.5f);
+            status.CpuTemperature.Should().Be(55.0f);
+            status.RamUsage.Should().Be(60.0f);
+            status.GpuUsage.Should().Be(30.0f);
+            status.GpuTemperature.Should().Be(50.0f);
         }
 
         [Fact]
-        public void GetSystemStatus_WhenServiceThrows_Returns500()
+        public void GetCpuStatus_ReturnsUsageAndTemperature()
         {
-            // Arrange
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Throws(new Exception("Hardware error"));
+            _metrics.Setup(x => x.Read()).Returns(Sample);
 
-            // Act
-            var result = _controller.GetSystemStatus();
+            var value = Ok(_controller.GetCpuStatus());
 
-            // Assert
-            var statusResult = result.Should().BeOfType<ObjectResult>().Subject;
-            statusResult.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
-        }
-
-        #endregion
-
-        #region GetCpuStatus Tests
-
-        [Fact]
-        public void GetCpuStatus_ReturnsOkResult_WithCpuData()
-        {
-            // Arrange
-            var status = new SystemStatusDto
-            {
-                CpuUsage = 75.5f,
-                CpuTemperature = 65.0f,
-                Timestamp = DateTime.UtcNow
-            };
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Returns(status);
-
-            // Act
-            var result = _controller.GetCpuStatus();
-
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            okResult.Value.Should().NotBeNull();
+            Prop(value, "usage").Should().Be(45.5f);
+            Prop(value, "temperature").Should().Be(55.0f);
+            Prop(value, "unit").Should().Be("°C");
         }
 
         [Fact]
-        public void GetCpuStatus_WhenServiceThrows_Returns500()
+        public void GetRamStatus_ReturnsUsage()
         {
-            // Arrange
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Throws(new Exception("CPU error"));
+            _metrics.Setup(x => x.Read()).Returns(Sample);
 
-            // Act
-            var result = _controller.GetCpuStatus();
+            var value = Ok(_controller.GetRamStatus());
 
-            // Assert
-            var statusResult = result.Should().BeOfType<ObjectResult>().Subject;
-            statusResult.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
-        }
-
-        #endregion
-
-        #region GetRamStatus Tests
-
-        [Fact]
-        public void GetRamStatus_ReturnsOkResult_WithRamData()
-        {
-            // Arrange
-            var status = new SystemStatusDto
-            {
-                RamUsage = 80.0f,
-                Timestamp = DateTime.UtcNow
-            };
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Returns(status);
-
-            // Act
-            var result = _controller.GetRamStatus();
-
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            okResult.Value.Should().NotBeNull();
+            Prop(value, "usage").Should().Be(60.0f);
+            Prop(value, "unit").Should().Be("%");
         }
 
         [Fact]
-        public void GetRamStatus_WhenServiceThrows_Returns500()
+        public void GetGpuStatus_ReturnsUsageAndTemperature()
         {
-            // Arrange
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Throws(new Exception("RAM error"));
+            _metrics.Setup(x => x.Read()).Returns(Sample);
 
-            // Act
-            var result = _controller.GetRamStatus();
+            var value = Ok(_controller.GetGpuStatus());
 
-            // Assert
-            var statusResult = result.Should().BeOfType<ObjectResult>().Subject;
-            statusResult.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
-        }
-
-        #endregion
-
-        #region GetGpuStatus Tests
-
-        [Fact]
-        public void GetGpuStatus_ReturnsOkResult_WithGpuData()
-        {
-            // Arrange
-            var status = new SystemStatusDto
-            {
-                GpuUsage = 90.0f,
-                GpuTemperature = 70.0f,
-                Timestamp = DateTime.UtcNow
-            };
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Returns(status);
-
-            // Act
-            var result = _controller.GetGpuStatus();
-
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            okResult.Value.Should().NotBeNull();
+            Prop(value, "usage").Should().Be(30.0f);
+            Prop(value, "temperature").Should().Be(50.0f);
         }
 
         [Fact]
-        public void GetGpuStatus_WhenServiceThrows_Returns500()
+        public void UnavailableValues_AreSentAsZero()
         {
-            // Arrange
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Throws(new Exception("GPU error"));
+            _metrics.Setup(x => x.Read()).Returns(new SystemMetrics(null, null, null, null, null, []));
 
-            // Act
-            var result = _controller.GetGpuStatus();
+            var status = Ok(_controller.GetSystemStatus()).Should().BeOfType<SystemStatusDto>().Subject;
 
-            // Assert
-            var statusResult = result.Should().BeOfType<ObjectResult>().Subject;
-            statusResult.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+            status.CpuUsage.Should().Be(0);
+            status.CpuTemperature.Should().Be(0);
+            status.RamUsage.Should().Be(0);
+            status.GpuUsage.Should().Be(0);
+            status.GpuTemperature.Should().Be(0);
         }
 
-        #endregion
-
-        #region Edge Cases
-
-        [Fact]
-        public void GetSystemStatus_WithZeroValues_ReturnsValidResponse()
+        [Theory]
+        [InlineData(nameof(SystemController.GetSystemStatus))]
+        [InlineData(nameof(SystemController.GetCpuStatus))]
+        [InlineData(nameof(SystemController.GetRamStatus))]
+        [InlineData(nameof(SystemController.GetGpuStatus))]
+        public void WhenReadThrows_Returns500(string endpoint)
         {
-            // Arrange
-            var status = new SystemStatusDto
-            {
-                CpuUsage = 0f,
-                RamUsage = 0f,
-                CpuTemperature = 0f,
-                GpuUsage = 0f,
-                GpuTemperature = 0f,
-                Timestamp = DateTime.UtcNow
-            };
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Returns(status);
+            _metrics.Setup(x => x.Read()).Throws(new InvalidOperationException("Hardware error"));
 
-            // Act
-            var result = _controller.GetSystemStatus();
+            var result = (IActionResult)typeof(SystemController).GetMethod(endpoint)!.Invoke(_controller, null)!;
 
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            var actualStatus = okResult.Value.Should().BeOfType<SystemStatusDto>().Subject;
-            actualStatus.CpuUsage.Should().Be(0f);
+            result.Should().BeOfType<ObjectResult>()
+                .Which.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
         }
 
-        [Fact]
-        public void GetSystemStatus_WithMaxValues_ReturnsValidResponse()
-        {
-            // Arrange
-            var status = new SystemStatusDto
-            {
-                CpuUsage = 100f,
-                RamUsage = 100f,
-                CpuTemperature = 100f,
-                GpuUsage = 100f,
-                GpuTemperature = 100f,
-                Timestamp = DateTime.UtcNow
-            };
-            _mockSystemMonitor.Setup(x => x.GetSystemStatus()).Returns(status);
+        private static object Ok(IActionResult result) =>
+            result.Should().BeOfType<OkObjectResult>().Subject.Value!;
 
-            // Act
-            var result = _controller.GetSystemStatus();
-
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            var actualStatus = okResult.Value.Should().BeOfType<SystemStatusDto>().Subject;
-            actualStatus.CpuUsage.Should().Be(100f);
-        }
-
-        #endregion
+        private static object? Prop(object value, string name) =>
+            value.GetType().GetProperty(name)!.GetValue(value);
     }
 }

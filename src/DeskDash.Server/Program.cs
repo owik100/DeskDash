@@ -1,4 +1,3 @@
-using System.Security.Principal;
 using System.Text.Json.Serialization;
 using DeskDash.Platform.Windows;
 using DeskDash.Server.Hubs;
@@ -6,8 +5,8 @@ using DeskDash.Server.Services;
 using DeskDash.Server.Workers;
 
 // Temporary: LibreHardwareMonitor needs admin rights for CPU temperatures.
-// Removed in phase 1b (see docs/PLAN.md).
-if (!IsRunningAsAdministrator())
+// Removed in phase 1b, when the server stops requiring elevation.
+if (!WindowsElevation.IsElevated())
 {
     Console.ForegroundColor = ConsoleColor.Red;
     Console.WriteLine("ERROR: This application requires administrator privileges.");
@@ -40,10 +39,3 @@ app.MapControllers();
 app.MapHub<SystemHub>("/hubs/system");
 
 app.Run();
-
-static bool IsRunningAsAdministrator()
-{
-    using var identity = WindowsIdentity.GetCurrent();
-    var principal = new WindowsPrincipal(identity);
-    return principal.IsInRole(WindowsBuiltInRole.Administrator);
-}

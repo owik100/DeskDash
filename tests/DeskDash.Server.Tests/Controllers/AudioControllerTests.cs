@@ -1,11 +1,10 @@
+using DeskDash.Core.Platform;
 using DeskDash.Server.Controllers;
-using DeskDash.Core.Models;
 using DeskDash.Server.Models;
-using DeskDash.Core.Services;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -13,291 +12,174 @@ namespace DeskDash.Server.Tests.Controllers
 {
     public class AudioControllerTests
     {
-        private readonly Mock<IAudioService> _mockAudioService;
-        private readonly Mock<ILogger<AudioController>> _mockLogger;
+        private static readonly AudioDevice Speakers = new("device1", "Speakers", IsDefault: true);
+        private static readonly AudioDevice Headphones = new("device2", "Headphones", IsDefault: false);
+        private static readonly AudioVolume Volume50 = new(50, IsMuted: false, "device1", "Speakers");
+
+        private readonly Mock<IAudioController> _audio = new();
         private readonly AudioController _controller;
 
         public AudioControllerTests()
         {
-            _mockAudioService = new Mock<IAudioService>();
-            _mockLogger = new Mock<ILogger<AudioController>>();
-            _controller = new AudioController(_mockAudioService.Object, _mockLogger.Object);
-        }
-
-        #region GetAudioDevices Tests
-
-        [Fact]
-        public void GetAudioDevices_ReturnsOkResult_WithDevicesList()
-        {
-            // Arrange
-            var devicesList = new AudioDevicesListDto
-            {
-                Devices = new List<AudioDeviceDto>
-                {
-                    new() { Id = "device1", Name = "Speakers", IsDefault = true, State = "Active" },
-                    new() { Id = "device2", Name = "Headphones", IsDefault = false, State = "Active" }
-                },
-                DefaultDeviceId = "device1",
-                Timestamp = DateTime.UtcNow
-            };
-            _mockAudioService.Setup(x => x.GetOutputDevices()).Returns(devicesList);
-
-            // Act
-            var result = _controller.GetAudioDevices();
-
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            var actualDevices = okResult.Value.Should().BeOfType<AudioDevicesListDto>().Subject;
-            actualDevices.Devices.Should().HaveCount(2);
-            actualDevices.DefaultDeviceId.Should().Be("device1");
+            _controller = new AudioController(_audio.Object, NullLogger<AudioController>.Instance);
         }
 
         [Fact]
-        public void GetAudioDevices_WhenServiceThrows_Returns500()
+        public void GetAudioDevices_ReturnsDevicesAndDefaultId()
         {
-            // Arrange
-            _mockAudioService.Setup(x => x.GetOutputDevices()).Throws(new Exception("Audio error"));
+            _audio.Setup(x => x.GetOutputDevices()).Returns([Speakers, Headphones]);
 
-            // Act
-            var result = _controller.GetAudioDevices();
+            var list = Ok<AudioDevicesListDto>(_controller.GetAudioDevices());
 
-            // Assert
-            var statusResult = result.Should().BeOfType<ObjectResult>().Subject;
-            statusResult.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+            list.Devices.Should().HaveCount(2);
+            list.Devices[0].Should().BeEquivalentTo(new AudioDeviceDto { Id = "device1", Name = "Speakers", IsDefault = true, State = "Active" });
+            list.DefaultDeviceId.Should().Be("device1");
         }
 
-        #endregion
+        [Fact]
+        public void GetAudioDevices_WhenControllerThrows_Returns500()
+        {
+            _audio.Setup(x => x.GetOutputDevices()).Throws(new InvalidOperationException("Audio error"));
 
-        #region GetDefaultAudioDevice Tests
+            Status(_controller.GetAudioDevices()).Should().Be(StatusCodes.Status500InternalServerError);
+        }
 
         [Fact]
-        public void GetDefaultAudioDevice_ReturnsOkResult_WithDevice()
+        public void GetDefaultAudioDevice_ReturnsDevice()
         {
-            // Arrange
-            var device = new AudioDeviceDto
-            {
-                Id = "device1",
-                Name = "Speakers",
-                IsDefault = true,
-                State = "Active"
-            };
-            _mockAudioService.Setup(x => x.GetDefaultDevice()).Returns(device);
+            _audio.Setup(x => x.GetDefaultOutputDevice()).Returns(Speakers);
 
-            // Act
-            var result = _controller.GetDefaultAudioDevice();
-
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            var actualDevice = okResult.Value.Should().BeOfType<AudioDeviceDto>().Subject;
-            actualDevice.Name.Should().Be("Speakers");
+            Ok<AudioDeviceDto>(_controller.GetDefaultAudioDevice()).Name.Should().Be("Speakers");
         }
 
         [Fact]
         public void GetDefaultAudioDevice_WhenNoDevice_ReturnsNotFound()
         {
-            // Arrange
-            _mockAudioService.Setup(x => x.GetDefaultDevice()).Returns((AudioDeviceDto?)null);
+            _audio.Setup(x => x.GetDefaultOutputDevice()).Returns((AudioDevice?)null);
 
-            // Act
-            var result = _controller.GetDefaultAudioDevice();
-
-            // Assert
-            result.Should().BeOfType<NotFoundObjectResult>();
+            _controller.GetDefaultAudioDevice().Should().BeOfType<NotFoundObjectResult>();
         }
 
-        #endregion
-
-        #region SetDefaultAudioDevice Tests
-
         [Fact]
-        public void SetDefaultAudioDevice_WithValidRequest_ReturnsOk()
+        public void SetDefaultAudioDevice_SwitchesDevice()
         {
-            // Arrange
-            var request = new SetDefaultDeviceRequest { DeviceId = "device1" };
-            var device = new AudioDeviceDto { Id = "device1", Name = "Speakers", IsDefault = true };
-            _mockAudioService.Setup(x => x.SetDefaultDevice("device1")).Returns(true);
-            _mockAudioService.Setup(x => x.GetDefaultDevice()).Returns(device);
+            _audio.Setup(x => x.GetDefaultOutputDevice()).Returns(Speakers);
 
-            // Act
-            var result = _controller.SetDefaultAudioDevice(request);
+            var result = _controller.SetDefaultAudioDevice(new SetDefaultDeviceRequest { DeviceId = "device1" });
 
-            // Assert
             result.Should().BeOfType<OkObjectResult>();
+            _audio.Verify(x => x.SetDefaultOutputDevice("device1"), Times.Once);
         }
 
-        [Fact]
-        public void SetDefaultAudioDevice_WithEmptyDeviceId_ReturnsBadRequest()
+        [Theory]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void SetDefaultAudioDevice_WithoutDeviceId_ReturnsBadRequest(string deviceId)
         {
-            // Arrange
-            var request = new SetDefaultDeviceRequest { DeviceId = "" };
+            var result = _controller.SetDefaultAudioDevice(new SetDefaultDeviceRequest { DeviceId = deviceId });
 
-            // Act
-            var result = _controller.SetDefaultAudioDevice(request);
-
-            // Assert
             result.Should().BeOfType<BadRequestObjectResult>();
+            _audio.Verify(x => x.SetDefaultOutputDevice(It.IsAny<string>()), Times.Never);
         }
 
         [Fact]
-        public void SetDefaultAudioDevice_WhenServiceFails_ReturnsBadRequest()
+        public void SetDefaultAudioDevice_WhenDeviceUnknown_ReturnsBadRequestWithMessage()
         {
-            // Arrange
-            var request = new SetDefaultDeviceRequest { DeviceId = "invalid-device" };
-            _mockAudioService.Setup(x => x.SetDefaultDevice("invalid-device")).Returns(false);
+            _audio.Setup(x => x.SetDefaultOutputDevice("nope")).Throws(new PlatformException("Audio device not found: nope"));
 
-            // Act
-            var result = _controller.SetDefaultAudioDevice(request);
+            var result = _controller.SetDefaultAudioDevice(new SetDefaultDeviceRequest { DeviceId = "nope" });
 
-            // Assert
-            result.Should().BeOfType<BadRequestObjectResult>();
+            result.Should().BeOfType<BadRequestObjectResult>()
+                .Which.Value.Should().Be("Audio device not found: nope");
         }
 
-        #endregion
-
-        #region GetVolume Tests
-
         [Fact]
-        public void GetVolume_ReturnsOkResult_WithVolumeInfo()
+        public void GetVolume_ReturnsVolume()
         {
-            // Arrange
-            var volumeInfo = new VolumeInfoDto
-            {
-                Volume = 75,
-                IsMuted = false,
-                DeviceName = "Speakers",
-                Timestamp = DateTime.UtcNow
-            };
-            _mockAudioService.Setup(x => x.GetVolume()).Returns(volumeInfo);
+            _audio.Setup(x => x.GetVolume()).Returns(Volume50);
 
-            // Act
-            var result = _controller.GetVolume();
+            var volume = Ok<VolumeInfoDto>(_controller.GetVolume());
 
-            // Assert
-            var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            var actualVolume = okResult.Value.Should().BeOfType<VolumeInfoDto>().Subject;
-            actualVolume.Volume.Should().Be(75);
-            actualVolume.IsMuted.Should().BeFalse();
+            volume.Volume.Should().Be(50);
+            volume.IsMuted.Should().BeFalse();
+            volume.DeviceName.Should().Be("Speakers");
         }
 
         [Fact]
         public void GetVolume_WhenNoDevice_ReturnsNotFound()
         {
-            // Arrange
-            _mockAudioService.Setup(x => x.GetVolume()).Returns((VolumeInfoDto?)null);
+            _audio.Setup(x => x.GetVolume()).Returns((AudioVolume?)null);
 
-            // Act
-            var result = _controller.GetVolume();
-
-            // Assert
-            result.Should().BeOfType<NotFoundObjectResult>();
+            _controller.GetVolume().Should().BeOfType<NotFoundObjectResult>();
         }
-
-        #endregion
-
-        #region SetVolume Tests
 
         [Theory]
         [InlineData(0)]
         [InlineData(50)]
         [InlineData(100)]
-        public void SetVolume_WithValidVolume_ReturnsOk(int volume)
+        public void SetVolume_WithValidLevel_SetsAndReturnsVolume(int level)
         {
-            // Arrange
-            var request = new SetVolumeRequest { Volume = volume };
-            var volumeInfo = new VolumeInfoDto { Volume = volume, IsMuted = false };
-            _mockAudioService.Setup(x => x.SetVolume(volume)).Returns(true);
-            _mockAudioService.Setup(x => x.GetVolume()).Returns(volumeInfo);
+            _audio.Setup(x => x.GetVolume()).Returns(Volume50 with { Level = level });
 
-            // Act
-            var result = _controller.SetVolume(request);
+            var volume = Ok<VolumeInfoDto>(_controller.SetVolume(new SetVolumeRequest { Volume = level }));
 
-            // Assert
-            result.Should().BeOfType<OkObjectResult>();
+            volume.Volume.Should().Be(level);
+            _audio.Verify(x => x.SetVolume(level), Times.Once);
         }
 
         [Theory]
         [InlineData(-1)]
         [InlineData(101)]
-        [InlineData(-100)]
-        [InlineData(200)]
-        public void SetVolume_WithInvalidVolume_ReturnsBadRequest(int volume)
+        public void SetVolume_WithInvalidLevel_ReturnsBadRequest(int level)
         {
-            // Arrange
-            var request = new SetVolumeRequest { Volume = volume };
-
-            // Act
-            var result = _controller.SetVolume(request);
-
-            // Assert
-            result.Should().BeOfType<BadRequestObjectResult>();
+            _controller.SetVolume(new SetVolumeRequest { Volume = level }).Should().BeOfType<BadRequestObjectResult>();
+            _audio.Verify(x => x.SetVolume(It.IsAny<int>()), Times.Never);
         }
 
         [Fact]
-        public void SetVolume_WhenServiceFails_ReturnsBadRequest()
+        public void SetVolume_WhenNoDevice_ReturnsBadRequest()
         {
-            // Arrange
-            var request = new SetVolumeRequest { Volume = 50 };
-            _mockAudioService.Setup(x => x.SetVolume(50)).Returns(false);
+            _audio.Setup(x => x.SetVolume(30)).Throws(new PlatformException("No default audio output device"));
 
-            // Act
-            var result = _controller.SetVolume(request);
-
-            // Assert
-            result.Should().BeOfType<BadRequestObjectResult>();
-        }
-
-        #endregion
-
-        #region SetMute Tests
-
-        [Fact]
-        public void SetMute_WithMuteTrue_ReturnsOk()
-        {
-            // Arrange
-            var request = new SetMuteRequest { Mute = true, Toggle = false };
-            var volumeInfo = new VolumeInfoDto { Volume = 75, IsMuted = true };
-            _mockAudioService.Setup(x => x.SetMute(true)).Returns(true);
-            _mockAudioService.Setup(x => x.GetVolume()).Returns(volumeInfo);
-
-            // Act
-            var result = _controller.SetMute(request);
-
-            // Assert
-            result.Should().BeOfType<OkObjectResult>();
+            _controller.SetVolume(new SetVolumeRequest { Volume = 30 }).Should().BeOfType<BadRequestObjectResult>();
         }
 
         [Fact]
-        public void SetMute_WithToggle_CallsToggleMute()
+        public void SetMute_SetsRequestedState()
         {
-            // Arrange
-            var request = new SetMuteRequest { Mute = false, Toggle = true };
-            var volumeInfo = new VolumeInfoDto { Volume = 75, IsMuted = true };
-            _mockAudioService.Setup(x => x.ToggleMute()).Returns(true);
-            _mockAudioService.Setup(x => x.GetVolume()).Returns(volumeInfo);
+            _audio.Setup(x => x.GetVolume()).Returns(Volume50 with { IsMuted = true });
 
-            // Act
-            var result = _controller.SetMute(request);
+            var volume = Ok<VolumeInfoDto>(_controller.SetMute(new SetMuteRequest { Mute = true }));
 
-            // Assert
-            result.Should().BeOfType<OkObjectResult>();
-            _mockAudioService.Verify(x => x.ToggleMute(), Times.Once);
-            _mockAudioService.Verify(x => x.SetMute(It.IsAny<bool>()), Times.Never);
+            volume.IsMuted.Should().BeTrue();
+            _audio.Verify(x => x.SetMute(true), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        public void SetMute_WithToggle_InvertsCurrentState(bool current, bool expected)
+        {
+            _audio.Setup(x => x.GetVolume()).Returns(Volume50 with { IsMuted = current });
+
+            _controller.SetMute(new SetMuteRequest { Toggle = true });
+
+            _audio.Verify(x => x.SetMute(expected), Times.Once);
         }
 
         [Fact]
-        public void SetMute_WhenServiceFails_ReturnsBadRequest()
+        public void SetMute_WithToggle_WhenNoDevice_ReturnsBadRequest()
         {
-            // Arrange
-            var request = new SetMuteRequest { Mute = true, Toggle = false };
-            _mockAudioService.Setup(x => x.SetMute(true)).Returns(false);
+            _audio.Setup(x => x.GetVolume()).Returns((AudioVolume?)null);
 
-            // Act
-            var result = _controller.SetMute(request);
-
-            // Assert
-            result.Should().BeOfType<BadRequestObjectResult>();
+            _controller.SetMute(new SetMuteRequest { Toggle = true }).Should().BeOfType<BadRequestObjectResult>();
+            _audio.Verify(x => x.SetMute(It.IsAny<bool>()), Times.Never);
         }
 
-        #endregion
+        private static T Ok<T>(IActionResult result) =>
+            result.Should().BeOfType<OkObjectResult>().Subject.Value.Should().BeOfType<T>().Subject;
+
+        private static int? Status(IActionResult result) =>
+            result.Should().BeOfType<ObjectResult>().Subject.StatusCode;
     }
 }
