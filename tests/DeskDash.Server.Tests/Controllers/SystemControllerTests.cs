@@ -1,42 +1,47 @@
+using DeskDash.Core.Data;
 using DeskDash.Core.Platform;
+using DeskDash.Core.Providers;
+using DeskDash.Platform.Fake;
 using DeskDash.Server.Controllers;
 using DeskDash.Server.Models;
 using FluentAssertions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 using Xunit;
 
 namespace DeskDash.Server.Tests.Controllers
 {
     public class SystemControllerTests
     {
-        private static readonly SystemMetrics Sample = new(
-            CpuUsage: 45.5,
-            CpuTemperature: 55.0,
-            RamUsage: 60.0,
-            RamUsedBytes: 6_000,
-            RamTotalBytes: 10_000,
-            Gpus: [new GpuMetrics(0, "GPU", Usage: 30.0, Temperature: 50.0)]);
+        private readonly FakeSystemMetricsSource _source = new(TimeProvider.System)
+        {
+            Fixed = new SystemMetrics(
+                CpuUsage: 45.5,
+                CpuTemperature: 55.0,
+                RamUsage: 60.0,
+                RamUsedBytes: 6_000,
+                RamTotalBytes: 10_000,
+                Gpus: [new GpuMetrics(0, "GPU", Usage: 30.0, Temperature: 50.0)]),
+        };
 
-        private readonly Mock<ISystemMetricsSource> _metrics = new();
+        private readonly DataStore _store = new(TimeProvider.System);
+        private readonly SystemMetricsProvider _provider;
         private readonly SystemController _controller;
 
         public SystemControllerTests()
         {
-            _controller = new SystemController(_metrics.Object, NullLogger<SystemController>.Instance);
+            _provider = new SystemMetricsProvider(_source);
+            _store.Register(_provider.Keys);
+            _controller = new SystemController(_store, NullLogger<SystemController>.Instance);
         }
 
         [Fact]
-        public void GetSystemStatus_ReturnsAllValues()
+        public void GetSystemStatus_ReturnsValuesFromTheStore()
         {
-            _metrics.Setup(x => x.Read()).Returns(Sample);
+            _provider.Collect(_store);
 
-            var result = _controller.GetSystemStatus();
+            var status = Ok(_controller.GetSystemStatus()).Should().BeOfType<SystemStatusDto>().Subject;
 
-            var status = result.Should().BeOfType<OkObjectResult>().Subject
-                .Value.Should().BeOfType<SystemStatusDto>().Subject;
             status.CpuUsage.Should().Be(45.5f);
             status.CpuTemperature.Should().Be(55.0f);
             status.RamUsage.Should().Be(60.0f);
@@ -45,9 +50,18 @@ namespace DeskDash.Server.Tests.Controllers
         }
 
         [Fact]
+        public void GetSystemStatus_BeforeFirstCollection_ReturnsZeros()
+        {
+            var status = Ok(_controller.GetSystemStatus()).Should().BeOfType<SystemStatusDto>().Subject;
+
+            status.CpuUsage.Should().Be(0);
+            status.GpuUsage.Should().Be(0);
+        }
+
+        [Fact]
         public void GetCpuStatus_ReturnsUsageAndTemperature()
         {
-            _metrics.Setup(x => x.Read()).Returns(Sample);
+            _provider.Collect(_store);
 
             var value = Ok(_controller.GetCpuStatus());
 
@@ -59,7 +73,7 @@ namespace DeskDash.Server.Tests.Controllers
         [Fact]
         public void GetRamStatus_ReturnsUsage()
         {
-            _metrics.Setup(x => x.Read()).Returns(Sample);
+            _provider.Collect(_store);
 
             var value = Ok(_controller.GetRamStatus());
 
@@ -70,41 +84,12 @@ namespace DeskDash.Server.Tests.Controllers
         [Fact]
         public void GetGpuStatus_ReturnsUsageAndTemperature()
         {
-            _metrics.Setup(x => x.Read()).Returns(Sample);
+            _provider.Collect(_store);
 
             var value = Ok(_controller.GetGpuStatus());
 
             Prop(value, "usage").Should().Be(30.0f);
             Prop(value, "temperature").Should().Be(50.0f);
-        }
-
-        [Fact]
-        public void UnavailableValues_AreSentAsZero()
-        {
-            _metrics.Setup(x => x.Read()).Returns(new SystemMetrics(null, null, null, null, null, []));
-
-            var status = Ok(_controller.GetSystemStatus()).Should().BeOfType<SystemStatusDto>().Subject;
-
-            status.CpuUsage.Should().Be(0);
-            status.CpuTemperature.Should().Be(0);
-            status.RamUsage.Should().Be(0);
-            status.GpuUsage.Should().Be(0);
-            status.GpuTemperature.Should().Be(0);
-        }
-
-        [Theory]
-        [InlineData(nameof(SystemController.GetSystemStatus))]
-        [InlineData(nameof(SystemController.GetCpuStatus))]
-        [InlineData(nameof(SystemController.GetRamStatus))]
-        [InlineData(nameof(SystemController.GetGpuStatus))]
-        public void WhenReadThrows_Returns500(string endpoint)
-        {
-            _metrics.Setup(x => x.Read()).Throws(new InvalidOperationException("Hardware error"));
-
-            var result = (IActionResult)typeof(SystemController).GetMethod(endpoint)!.Invoke(_controller, null)!;
-
-            result.Should().BeOfType<ObjectResult>()
-                .Which.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
         }
 
         private static object Ok(IActionResult result) =>

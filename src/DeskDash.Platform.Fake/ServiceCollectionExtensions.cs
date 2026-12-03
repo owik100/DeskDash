@@ -1,0 +1,19 @@
+using DeskDash.Core.Platform;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DeskDash.Platform.Fake;
+
+public static class ServiceCollectionExtensions
+{
+    /// <summary>Registers the fake platform: made-up metrics and in-memory audio, no hardware or admin rights needed.</summary>
+    public static IServiceCollection AddFakePlatform(this IServiceCollection services)
+    {
+        services.AddSingleton<FakeSystemMetricsSource>(sp => new FakeSystemMetricsSource(TimeProvider.System));
+        services.AddSingleton<ISystemMetricsSource>(sp => sp.GetRequiredService<FakeSystemMetricsSource>());
+        services.AddSingleton<FakeAudioController>();
+        services.AddSingleton<IAudioController>(sp => sp.GetRequiredService<FakeAudioController>());
+        services.AddSingleton<FakePlatformCapabilities>();
+        services.AddSingleton<IPlatformCapabilities>(sp => sp.GetRequiredService<FakePlatformCapabilities>());
+        return services;
+    }
+}

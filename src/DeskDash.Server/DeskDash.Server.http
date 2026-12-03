@@ -1,5 +1,16 @@
 @host = http://localhost:5267
 
+### Catalog: data keys with type, unit and state on this machine
+GET {{host}}/api/catalog
+
+### Data: current values (keys and patterns, comma-separated)
+GET {{host}}/api/data?keys=cpu.usage,cpu.temp,ram.usage,gpu.*,audio.*
+
+### Data: everything
+GET {{host}}/api/data?keys=*
+
+# ---------- Old endpoints (removed in phase 2) ----------
+
 ### System: full status (CPU, RAM, GPU, temperatures)
 GET {{host}}/system/status
 Accept: application/json

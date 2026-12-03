@@ -1,19 +1,9 @@
 using System.Text.Json.Serialization;
-using DeskDash.Platform.Windows;
+using DeskDash.Core.Platform;
+using DeskDash.Server.Hosting;
 using DeskDash.Server.Hubs;
 using DeskDash.Server.Services;
 using DeskDash.Server.Workers;
-
-// Temporary: LibreHardwareMonitor needs admin rights for CPU temperatures.
-// Removed in phase 1b, when the server stops requiring elevation.
-if (!WindowsElevation.IsElevated())
-{
-    Console.ForegroundColor = ConsoleColor.Red;
-    Console.WriteLine("ERROR: This application requires administrator privileges.");
-    Console.WriteLine("Please run as administrator for hardware monitoring to work.");
-    Console.ResetColor();
-    Environment.Exit(1);
-}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,14 +11,33 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
-builder.Services.AddWindowsPlatform();
-builder.Services.AddSingleton<IConnectionTracker, ConnectionTracker>();
+// --platform windows (default) | fake
+builder.Services.AddPlatform(builder.Configuration);
+builder.Services.AddDeskDashData(builder.Configuration);
 
+builder.Services.AddSingleton<IConnectionTracker, ConnectionTracker>();
 builder.Services.AddSignalR()
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHostedService<SystemMonitorWorker>();
 
 var app = builder.Build();
+
+var capabilities = app.Services.GetRequiredService<IPlatformCapabilities>();
+app.Logger.LogInformation("Platform: {Platform}, elevated: {Elevated}", capabilities.Platform, capabilities.IsElevated);
+if (capabilities.Platform == "fake")
+{
+    app.Logger.LogWarning(
+        "FAKE PLATFORM: all data is made up and audio changes stay in memory. " +
+        "For development, tests and demos only; start without --platform fake for real data.");
+}
+foreach (var feature in Enum.GetValues<PlatformFeature>())
+{
+    var status = capabilities.GetStatus(feature);
+    if (status.State != CapabilityState.Available)
+    {
+        app.Logger.LogWarning("{Feature} is {State}: {Reason}", feature, status.State, status.Reason);
+    }
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -39,3 +48,6 @@ app.MapControllers();
 app.MapHub<SystemHub>("/hubs/system");
 
 app.Run();
+
+/// <summary>Entry point; public so integration tests can start the server with WebApplicationFactory.</summary>
+public partial class Program;

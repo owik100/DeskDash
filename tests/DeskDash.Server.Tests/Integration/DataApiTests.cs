@@ -1,0 +1,161 @@
+using System.Net;
+using System.Text.Json.Nodes;
+using DeskDash.Core.Platform;
+using FluentAssertions;
+using Xunit;
+
+namespace DeskDash.Server.Tests.Integration
+{
+    public class DataApiTests : IClassFixture<FakeServerFactory>
+    {
+        private readonly FakeServerFactory _server;
+        private readonly HttpClient _client;
+
+        public DataApiTests(FakeServerFactory server)
+        {
+            _server = server;
+            _client = server.CreateClient();
+            _server.Metrics.Fixed = null;
+            _server.Metrics.Failure = null;
+            _server.Audio.SetDefaultOutputDevice("fake-speakers");
+            _server.Audio.SetVolume(40);
+            _server.Audio.SetMute(false);
+        }
+
+        // ---------- catalog ----------
+
+        [Fact]
+        public async Task Catalog_ListsKeysWithTypeUnitAndState()
+        {
+            var catalog = await GetJsonAsync("/api/catalog");
+
+            catalog["platform"]!.GetValue<string>().Should().Be("fake");
+            var keys = catalog["keys"]!.AsArray().ToDictionary(k => k!["key"]!.GetValue<string>(), k => k!.AsObject());
+            keys.Keys.Should().Contain(["cpu.usage", "cpu.temp", "ram.usage", "gpu.0.usage", "gpu.1.temp", "audio.volume", "audio.devices"]);
+
+            var cpu = keys["cpu.usage"];
+            cpu["type"]!.GetValue<string>().Should().Be("number");
+            cpu["unit"]!.GetValue<string>().Should().Be("%");
+            cpu["precision"]!.GetValue<int>().Should().Be(1);
+            cpu["cost"]!.GetValue<string>().Should().Be("cheap");
+            cpu["state"]!.GetValue<string>().Should().Be("available");
+            cpu.ContainsKey("reason").Should().BeFalse();
+
+            keys["audio.devices"]["type"]!.GetValue<string>().Should().Be("list");
+            catalog["actions"]!.AsArray().Should().BeEmpty();
+        }
+
+        // ---------- data ----------
+
+        [Fact]
+        public async Task Data_HasValuesShortlyAfterStart()
+        {
+            var values = await _server.WaitForDataAsync("cpu.usage,audio.*", v => v["cpu.usage"]?["v"] is not null && v["audio.device"]?["v"]?["id"]?.GetValue<string>() == "fake-speakers");
+
+            values.Select(kv => kv.Key).Should().BeEquivalentTo(
+                ["cpu.usage", "audio.volume", "audio.muted", "audio.device", "audio.devices"]);
+            values["audio.device"]!["v"]!["id"]!.GetValue<string>().Should().Be("fake-speakers");
+            values["audio.devices"]!["v"]!.AsArray().Should().HaveCount(3);
+        }
+
+        [Fact]
+        public async Task Data_ValueShape_LeavesOutEmptyStatusAndStale()
+        {
+            var values = await _server.WaitForDataAsync("audio.muted", v => v["audio.muted"]?["v"] is not null);
+
+            var muted = values["audio.muted"]!.AsObject();
+            muted.Select(kv => kv.Key).Should().Equal("v");
+        }
+
+        [Fact]
+        public async Task Data_ReflectsChangesMadeOnThePc()
+        {
+            _server.Audio.SetVolume(70);
+            _server.Audio.SetDefaultOutputDevice("fake-headphones");
+
+            var values = await _server.WaitForDataAsync("audio.*",
+                v => v["audio.volume"]?["v"]?.GetValue<double>() == 70 &&
+                     v["audio.device"]?["v"]?["id"]?.GetValue<string>() == "fake-headphones");
+
+            values["audio.volume"]!["v"]!.GetValue<double>().Should().Be(70);
+        }
+
+        [Fact]
+        public async Task Data_StatusFollowsThresholdsFromConfiguration()
+        {
+            _server.Metrics.Fixed = new SystemMetrics(97, 50, 50, 1, 2, [new GpuMetrics(0, "GPU", 10, 40)]);
+
+            var values = await _server.WaitForDataAsync("cpu.usage,gpu.0.temp",
+                v => v["cpu.usage"]?["s"]?.GetValue<string>() == "critical");
+
+            values["gpu.0.temp"]!["s"]!.GetValue<string>().Should().Be("normal");
+        }
+
+        [Fact]
+        public async Task Data_BrokenSource_MarksKeysStale_AndRecovers()
+        {
+            _server.Metrics.Fixed = new SystemMetrics(33, 50, 50, 1, 2, [new GpuMetrics(0, "GPU", 10, 40)]);
+            await _server.WaitForDataAsync("cpu.usage", v => v["cpu.usage"]?["v"]?.GetValue<double>() == 33);
+
+            _server.Metrics.Failure = new InvalidOperationException("sensor gone");
+            var stale = await _server.WaitForDataAsync("cpu.usage", v => v["cpu.usage"]?["stale"] is not null);
+            stale["cpu.usage"]!["v"]!.GetValue<double>().Should().Be(33, "the last value is kept");
+
+            _server.Metrics.Failure = null;
+            await _server.WaitForDataAsync("cpu.usage", v => v["cpu.usage"]?["stale"] is null);
+        }
+
+        [Fact]
+        public async Task Data_ListsPatternsThatMatchNothing()
+        {
+            var json = await GetJsonAsync("/api/data?keys=cpu.usage,weather.*,nope.key");
+
+            json["unknown"]!.AsArray().Select(n => n!.GetValue<string>()).Should().Equal("weather.*", "nope.key");
+            json["ts"]!.GetValue<long>().Should().BeGreaterThan(1_700_000_000);
+        }
+
+        [Fact]
+        public async Task Data_AcceptsRepeatedKeysParameter()
+        {
+            var json = await GetJsonAsync("/api/data?keys=cpu.usage&keys=ram.usage");
+
+            json["values"]!.AsObject().Select(kv => kv.Key).Should().BeEquivalentTo(["cpu.usage", "ram.usage"]);
+        }
+
+        [Theory]
+        [InlineData("/api/data")]
+        [InlineData("/api/data?keys=")]
+        [InlineData("/api/data?keys=CPU.Usage")]
+        [InlineData("/api/data?keys=audio*")]
+        public async Task Data_MissingOrInvalidKeys_Returns400(string url)
+        {
+            var response = await _client.GetAsync(url, TestContext.Current.CancellationToken);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+
+        // ---------- old endpoints keep working ----------
+
+        [Fact]
+        public async Task OldSystemStatus_ComesFromTheDataStore()
+        {
+            _server.Metrics.Fixed = new SystemMetrics(12, 34, 56, 1, 2, [new GpuMetrics(0, "GPU", 78, 61)]);
+            await _server.WaitForDataAsync("cpu.usage", v => v["cpu.usage"]?["v"]?.GetValue<double>() == 12);
+
+            var status = await GetJsonAsync("/system/status");
+
+            status["cpuUsage"]!.GetValue<double>().Should().Be(12);
+            status["cpuTemperature"]!.GetValue<double>().Should().Be(34);
+            status["ramUsage"]!.GetValue<double>().Should().Be(56);
+            status["gpuUsage"]!.GetValue<double>().Should().Be(78);
+            status["gpuTemperature"]!.GetValue<double>().Should().Be(61);
+        }
+
+        private async Task<JsonObject> GetJsonAsync(string url)
+        {
+            var response = await _client.GetAsync(url);
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            return JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
+        }
+    }
+}

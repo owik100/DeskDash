@@ -1,4 +1,4 @@
-using DeskDash.Core.Platform;
+using DeskDash.Core.Data;
 
 namespace DeskDash.Server.Models
 {
@@ -39,16 +39,33 @@ namespace DeskDash.Server.Models
         public DateTime Timestamp { get; set; }
 
         /// <summary>
-        /// Maps a metrics sample to the old format: GPU values come from the first adapter that reports them.
+        /// Builds the old format from the current values in the data store.
+        /// GPU values come from the first adapter that reports them.
         /// </summary>
-        public static SystemStatusDto From(SystemMetrics metrics, DateTime timestamp) => new()
+        public static SystemStatusDto From(IDataStore store, DateTime timestamp) => new()
         {
-            CpuUsage = (float)(metrics.CpuUsage ?? 0),
-            CpuTemperature = (float)(metrics.CpuTemperature ?? 0),
-            RamUsage = (float)(metrics.RamUsage ?? 0),
-            GpuUsage = (float)(metrics.Gpus.FirstOrDefault(g => g.Usage.HasValue)?.Usage ?? 0),
-            GpuTemperature = (float)(metrics.Gpus.FirstOrDefault(g => g.Temperature.HasValue)?.Temperature ?? 0),
+            CpuUsage = Number(store, "cpu.usage"),
+            CpuTemperature = Number(store, "cpu.temp"),
+            RamUsage = Number(store, "ram.usage"),
+            GpuUsage = FirstGpu(store, "usage"),
+            GpuTemperature = FirstGpu(store, "temp"),
             Timestamp = timestamp,
         };
+
+        private static float FirstGpu(IDataStore store, string metric)
+        {
+            for (var i = 0; store.GetInfo($"gpu.{i}.{metric}") is not null; i++)
+            {
+                if (store.Get($"gpu.{i}.{metric}")?.Value is not null)
+                {
+                    return Number(store, $"gpu.{i}.{metric}");
+                }
+            }
+
+            return 0;
+        }
+
+        private static float Number(IDataStore store, string key) =>
+            store.Get(key)?.Value is { } value ? (float)value.GetValue<double>() : 0;
     }
 }

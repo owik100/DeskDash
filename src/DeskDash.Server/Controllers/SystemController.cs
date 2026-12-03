@@ -1,22 +1,22 @@
-﻿using DeskDash.Core.Platform;
+﻿using DeskDash.Core.Data;
 using DeskDash.Server.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DeskDash.Server.Controllers
 {
     /// <summary>
-    /// Old system endpoints. Replaced by /api/data in phase 2.
+    /// Old system endpoints, served from the data store. Replaced by /api/data in phase 2.
     /// </summary>
     [ApiController]
     [Route("[controller]")]
     public class SystemController : ControllerBase
     {
-        private readonly ISystemMetricsSource _metrics;
+        private readonly IDataStore _store;
         private readonly ILogger<SystemController> _logger;
 
-        public SystemController(ISystemMetricsSource metrics, ILogger<SystemController> logger)
+        public SystemController(IDataStore store, ILogger<SystemController> logger)
         {
-            _metrics = metrics;
+            _store = store;
             _logger = logger;
         }
 
@@ -65,7 +65,7 @@ namespace DeskDash.Server.Controllers
         {
             try
             {
-                var status = SystemStatusDto.From(_metrics.Read(), DateTime.UtcNow);
+                var status = SystemStatusDto.From(_store, DateTime.UtcNow);
                 return Ok(select(status));
             }
             catch (Exception ex)

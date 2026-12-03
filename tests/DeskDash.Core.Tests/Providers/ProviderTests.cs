@@ -1,0 +1,158 @@
+using System.Text.Json.Nodes;
+using DeskDash.Core.Catalog;
+using DeskDash.Core.Data;
+using DeskDash.Core.Platform;
+using DeskDash.Core.Providers;
+using DeskDash.Platform.Fake;
+using FluentAssertions;
+using Xunit;
+
+namespace DeskDash.Core.Tests.Providers
+{
+    public class SystemMetricsProviderTests
+    {
+        private readonly FakeSystemMetricsSource _source = new(TimeProvider.System);
+
+        private (SystemMetricsProvider Provider, DataStore Store) Create()
+        {
+            var provider = new SystemMetricsProvider(_source);
+            var store = new DataStore(TimeProvider.System);
+            store.Register(provider.Keys);
+            return (provider, store);
+        }
+
+        [Fact]
+        public void Keys_IncludeOneSetPerGpu()
+        {
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5, [new GpuMetrics(0, "A", 1, 1), new GpuMetrics(1, "B", 1, 1)]);
+
+            var keys = new SystemMetricsProvider(_source).Keys.Select(k => k.Key);
+
+            keys.Should().Contain(["cpu.usage", "cpu.temp", "ram.usage", "ram.used", "ram.total"]);
+            keys.Should().Contain(["gpu.0.name", "gpu.0.usage", "gpu.0.temp", "gpu.1.name", "gpu.1.usage", "gpu.1.temp"]);
+            keys.Should().NotContain(k => k.StartsWith("gpu.2", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void Collect_PublishesAllValues()
+        {
+            _source.Fixed = new SystemMetrics(12.34, 55.55, 43, 1_000, 2_000, [new GpuMetrics(0, "RTX", 7.25, 41)]);
+            var (provider, store) = Create();
+
+            provider.Collect(store);
+
+            Number(store, "cpu.usage").Should().Be(12.3);
+            Number(store, "cpu.temp").Should().Be(55.6);
+            Number(store, "ram.usage").Should().Be(43);
+            Number(store, "ram.used").Should().Be(1_000);
+            Number(store, "ram.total").Should().Be(2_000);
+            store.Get("gpu.0.name")!.Value!.GetValue<string>().Should().Be("RTX");
+            Number(store, "gpu.0.usage").Should().Be(7.3);
+            Number(store, "gpu.0.temp").Should().Be(41);
+        }
+
+        [Fact]
+        public void Collect_UnavailableValuesArePublishedAsNull()
+        {
+            _source.Fixed = new SystemMetrics(10, null, 40, 1, 2, [new GpuMetrics(0, "iGPU", 3, null)]);
+            var (provider, store) = Create();
+
+            provider.Collect(store);
+
+            store.Get("cpu.temp")!.Should().Match<DataValue>(v => v.Value == null && v.Timestamp != null);
+            store.Get("gpu.0.temp")!.Value.Should().BeNull();
+        }
+
+        [Fact]
+        public void Collect_GpuAddedAfterStartup_IsIgnored()
+        {
+            _source.Fixed = new SystemMetrics(1, 1, 1, 1, 1, [new GpuMetrics(0, "A", 1, 1)]);
+            var (provider, store) = Create();
+            _source.Fixed = _source.Fixed with { Gpus = [new GpuMetrics(0, "A", 1, 1), new GpuMetrics(1, "eGPU", 1, 1)] };
+
+            var act = () => provider.Collect(store);
+
+            act.Should().NotThrow();
+            store.GetInfo("gpu.1.usage").Should().BeNull();
+        }
+
+        private static double Number(IDataStore store, string key) => store.Get(key)!.Value!.GetValue<double>();
+    }
+
+    public class AudioProviderTests
+    {
+        private readonly FakeAudioController _audio = new();
+        private readonly AudioProvider _provider;
+        private readonly DataStore _store = new(TimeProvider.System);
+
+        public AudioProviderTests()
+        {
+            _provider = new AudioProvider(_audio);
+            _store.Register(_provider.Keys);
+        }
+
+        [Fact]
+        public void Collect_PublishesVolumeMuteAndDevices()
+        {
+            _audio.SetVolume(35);
+            _audio.SetMute(true);
+
+            _provider.Collect(_store);
+
+            _store.Get("audio.volume")!.Value!.GetValue<double>().Should().Be(35);
+            _store.Get("audio.muted")!.Value!.GetValue<bool>().Should().BeTrue();
+            JsonNode.DeepEquals(_store.Get("audio.device")!.Value,
+                    new JsonObject { ["id"] = "fake-speakers", ["name"] = "Speakers (Fake Audio)" })
+                .Should().BeTrue();
+            _store.Get("audio.devices")!.Value!.AsArray().Select(d => d!["id"]!.GetValue<string>())
+                .Should().Equal("fake-speakers", "fake-headphones", "fake-hdmi");
+        }
+
+        [Fact]
+        public void Collect_AfterSwitchingDevice_PublishesNewDefault()
+        {
+            _provider.Collect(_store);
+            _audio.SetDefaultOutputDevice("fake-headphones");
+
+            _provider.Collect(_store);
+
+            _store.Get("audio.device")!.Value!["id"]!.GetValue<string>().Should().Be("fake-headphones");
+        }
+
+        [Fact]
+        public void Collect_WithoutDefaultDevice_PublishesNulls()
+        {
+            _audio.RemoveDefaultDevice();
+
+            _provider.Collect(_store);
+
+            _store.Get("audio.volume")!.Value.Should().BeNull();
+            _store.Get("audio.muted")!.Value.Should().BeNull();
+            _store.Get("audio.device")!.Value.Should().BeNull();
+            _store.Get("audio.devices")!.Value!.AsArray().Should().HaveCount(3);
+        }
+    }
+
+    public class CatalogServiceTests
+    {
+        [Fact]
+        public void Keys_TakeTheirStateFromPlatformCapabilities()
+        {
+            var capabilities = new FakePlatformCapabilities();
+            capabilities.Set(PlatformFeature.CpuTemperature, CapabilityStatus.NeedsSetup("Requires administrator rights"));
+            var store = new DataStore(TimeProvider.System);
+            store.Register(
+            [
+                new("cpu.usage", DataValueType.Number, "CPU", Feature: PlatformFeature.CpuUsage),
+                new("cpu.temp", DataValueType.Number, "CPU temp", Feature: PlatformFeature.CpuTemperature),
+                new("clock.time", DataValueType.String, "No platform feature"),
+            ]);
+
+            var keys = new CatalogService(store, capabilities).GetKeys().ToDictionary(k => k.Info.Key, k => k.Status);
+
+            keys["cpu.usage"].State.Should().Be(CapabilityState.Available);
+            keys["cpu.temp"].Should().Be(CapabilityStatus.NeedsSetup("Requires administrator rights"));
+            keys["clock.time"].State.Should().Be(CapabilityState.Available);
+        }
+    }
+}

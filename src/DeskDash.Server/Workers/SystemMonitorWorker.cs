@@ -1,4 +1,4 @@
-using DeskDash.Core.Platform;
+using DeskDash.Core.Data;
 using DeskDash.Server.Hubs;
 using DeskDash.Server.Models;
 using DeskDash.Server.Services;
@@ -8,19 +8,19 @@ namespace DeskDash.Server.Workers
 {
     public class SystemMonitorWorker : BackgroundService
     {
-        private readonly ISystemMetricsSource _metrics;
+        private readonly IDataStore _store;
         private readonly IHubContext<SystemHub> _hubContext;
         private readonly IConnectionTracker _connectionTracker;
         private readonly ILogger<SystemMonitorWorker> _logger;
         private readonly TimeSpan _interval = TimeSpan.FromSeconds(1);
 
         public SystemMonitorWorker(
-            ISystemMetricsSource metrics,
+            IDataStore store,
             IHubContext<SystemHub> hubContext,
             IConnectionTracker connectionTracker,
             ILogger<SystemMonitorWorker> logger)
         {
-            _metrics = metrics;
+            _store = store;
             _hubContext = hubContext;
             _connectionTracker = connectionTracker;
             _logger = logger;
@@ -47,7 +47,7 @@ namespace DeskDash.Server.Workers
                     {
                         try
                         {
-                            var status = SystemStatusDto.From(_metrics.Read(), DateTime.UtcNow);
+                            var status = SystemStatusDto.From(_store, DateTime.UtcNow);
                             await _hubContext.Clients.All.SendAsync("ReceiveSystemStatus", status, stoppingToken);
                         }
                         catch (Exception ex) when (ex is not OperationCanceledException)

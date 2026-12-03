@@ -1,4 +1,7 @@
+using DeskDash.Core.Data;
 using DeskDash.Core.Platform;
+using DeskDash.Core.Providers;
+using DeskDash.Platform.Fake;
 using DeskDash.Server.Models;
 using FluentAssertions;
 using Xunit;
@@ -9,14 +12,22 @@ namespace DeskDash.Server.Tests.Models
     {
         private static readonly DateTime Now = new(2026, 12, 3, 12, 0, 0, DateTimeKind.Utc);
 
+        private static DataStore StoreWith(SystemMetrics metrics)
+        {
+            var source = new FakeSystemMetricsSource(TimeProvider.System) { Fixed = metrics };
+            var provider = new SystemMetricsProvider(source);
+            var store = new DataStore(TimeProvider.System);
+            store.Register(provider.Keys);
+            provider.Collect(store);
+            return store;
+        }
+
         [Fact]
         public void SystemStatus_MapsAllValues()
         {
-            var metrics = new SystemMetrics(45.5, 55, 60, 6_000, 10_000, [new GpuMetrics(0, "GPU", 30, 50)]);
+            var store = StoreWith(new SystemMetrics(45.5, 55, 60, 6_000, 10_000, [new GpuMetrics(0, "GPU", 30, 50)]));
 
-            var dto = SystemStatusDto.From(metrics, Now);
-
-            dto.Should().BeEquivalentTo(new SystemStatusDto
+            SystemStatusDto.From(store, Now).Should().BeEquivalentTo(new SystemStatusDto
             {
                 CpuUsage = 45.5f,
                 CpuTemperature = 55,
@@ -30,7 +41,7 @@ namespace DeskDash.Server.Tests.Models
         [Fact]
         public void SystemStatus_UnavailableValuesBecomeZero()
         {
-            var dto = SystemStatusDto.From(new SystemMetrics(null, null, null, null, null, []), Now);
+            var dto = SystemStatusDto.From(StoreWith(new SystemMetrics(null, null, null, null, null, [])), Now);
 
             dto.CpuUsage.Should().Be(0);
             dto.CpuTemperature.Should().Be(0);
@@ -42,13 +53,13 @@ namespace DeskDash.Server.Tests.Models
         [Fact]
         public void SystemStatus_TakesGpuValuesFromFirstAdapterThatReportsThem()
         {
-            var metrics = new SystemMetrics(null, null, null, null, null,
+            var store = StoreWith(new SystemMetrics(null, null, null, null, null,
             [
                 new GpuMetrics(0, "Integrated", Usage: null, Temperature: null),
                 new GpuMetrics(1, "Discrete", Usage: 70, Temperature: 65),
-            ]);
+            ]));
 
-            var dto = SystemStatusDto.From(metrics, Now);
+            var dto = SystemStatusDto.From(store, Now);
 
             dto.GpuUsage.Should().Be(70);
             dto.GpuTemperature.Should().Be(65);

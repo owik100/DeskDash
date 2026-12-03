@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DeskDash.Core\DeskDash.Core.csproj" />
+    <ProjectReference Include="..\DeskDash.Platform.Fake\DeskDash.Platform.Fake.csproj" />
     <ProjectReference Include="..\DeskDash.Platform.Windows\DeskDash.Platform.Windows.csproj" />
   </ItemGroup>
 
