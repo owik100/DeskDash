@@ -17,13 +17,13 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 
 ## Uruchomienie
 
-**Serwer** (Windows; temperatury wymagają uprawnień administratora):
+**Serwer** (Windows, bez uprawnień administratora):
 
 ```
 dotnet run --project src/DeskDash.Server --launch-profile http
 ```
 
-Nasłuchuje na `http://0.0.0.0:5267`. Bez uprawnień administratora też działa, tylko bez temperatury CPU.
+Nasłuchuje na `http://0.0.0.0:5267`. Działa jako zwykły użytkownik; brakuje wtedy tylko temperatury CPU (`cpu.temp` ma stan `needsSetup`). Uruchomiony jako administrator odczytuje ją sam.
 
 Bez sprzętu (np. do pracy nad aplikacją mobilną):
 

@@ -3,7 +3,12 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+        <!--
+          asInvoker: the server runs as the user who starts it, without a UAC prompt.
+          Everything works without administrator rights except the CPU temperature (cpu.temp is "needsSetup").
+          Started as administrator on purpose ("Run as administrator"), it reads the CPU temperature itself.
+        -->
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>
