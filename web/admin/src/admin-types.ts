@@ -80,8 +80,11 @@ export interface SettingsValues {
   demand: { httpLeaseSeconds: number };
 }
 
-/** Body of PUT /api/admin/settings from the panel: every section is optional on the server; the panel leaves demand out. */
-export type SettingsChange = Omit<SettingsValues, 'demand'>;
+/**
+ * Body of PUT /api/admin/settings from the Settings tab: every section is optional on the server. Thresholds (edited
+ * with the widgets) and demand (hidden for now) are left out, so their saved values stay.
+ */
+export type SettingsChange = Omit<SettingsValues, 'demand' | 'thresholds'>;
 
 /** At or above warning a value shows as a warning on the phone, at or above critical as critical. */
 export interface Threshold {

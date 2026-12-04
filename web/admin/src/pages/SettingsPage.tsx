@@ -1,28 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { Catalog } from '@protocol/types';
-
 import type { AdminSettings, AdminStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote } from '../components';
 import { useAdmin } from '../use-admin';
-import {
-  DEFAULT_LHM_URL,
-  changesTheAddress,
-  formFrom,
-  isChanged,
-  thresholdField,
-  toSettings,
-  validate,
-  type SettingsForm,
-  type ThresholdRow,
-} from '../settings-form';
+import { DEFAULT_LHM_URL, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
 
 const STATE_LABELS = { available: 'Available', needsSetup: 'Needs setup', unsupported: 'Unsupported' } as const;
 
 export function SettingsPage() {
   const settings = useAdmin<AdminSettings>('/api/admin/settings');
-  const catalog = useAdmin<Catalog>('/api/catalog');
   const status = useAdmin<AdminStatus>('/api/admin/status', 5_000);
 
   // The last saved state (what the server answered) and the form being edited.
@@ -33,12 +20,9 @@ export function SettingsPage() {
   const [savedAt, setSavedAt] = useState<number>();
 
   const current = saved ?? settings.data;
-  const baseline = useMemo(
-    () => (current && catalog.data ? formFrom(current.settings, catalog.data.keys) : undefined),
-    [current, catalog.data],
-  );
+  const baseline = useMemo(() => (current ? formFrom(current.settings) : undefined), [current]);
 
-  // Fill the form once both answers are in, and again after a save or revert (form set to undefined).
+  // Fill the form once the answer is in, and again after a save or revert (form set to undefined).
   useEffect(() => {
     if (baseline && !form) setForm(baseline);
   }, [baseline, form]);
@@ -82,18 +66,18 @@ export function SettingsPage() {
     setSavedAt(undefined);
     setForm(f => (f ? { ...f, ...change } : f));
   };
-  const updateThreshold = (key: string, change: Partial<ThresholdRow>) => {
-    setSavedAt(undefined);
-    setForm(f => (f ? { ...f, thresholds: f.thresholds.map(r => (r.key === key ? { ...r, ...change } : r)) } : f));
-  };
 
-  const loadError = settings.error ?? catalog.error;
+  const loadError = settings.error;
   const cpuTemperature = status.data?.features.find(f => f.feature === 'cpuTemperature');
 
   return (
     <>
       <header className="page-head">
         <h1>Settings</h1>
+        <p className="muted">
+          The server's own settings. Widget options, such as warning and critical thresholds, belong to the widgets:
+          they are set in the editor.
+        </p>
         <p className="muted">
           Saved to <span className="mono">{current?.file ?? 'settings.json'}</span>. Changes apply at once, except the
           port.
@@ -199,55 +183,6 @@ export function SettingsPage() {
             )}
           </section>
 
-          <section className="card">
-            <h2>Thresholds</h2>
-            <p className="muted">
-              At or above warning a value shows amber on the phone, at or above critical red. Clear both to turn one off.
-              Applies at once.
-            </p>
-            <table className="table thresholds">
-              <thead>
-                <tr>
-                  <th>Key</th>
-                  <th className="num">Warning</th>
-                  <th className="num">Critical</th>
-                </tr>
-              </thead>
-              <tbody>
-                {form.thresholds.map(r => {
-                  const error = errors[thresholdField(r.key)];
-                  return (
-                    <tr key={r.key}>
-                      <td>
-                        <span className="mono strong">{r.key}</span>
-                        <span className="muted block">{r.description ?? 'Not on this computer'}</span>
-                        {error && <span className="field-error block">{error}</span>}
-                      </td>
-                      <td className="num">
-                        <NumberInput
-                          label={`${r.key} warning`}
-                          value={r.warning}
-                          unit={r.unit}
-                          invalid={!!error}
-                          onChange={warning => updateThreshold(r.key, { warning })}
-                        />
-                      </td>
-                      <td className="num">
-                        <NumberInput
-                          label={`${r.key} critical`}
-                          value={r.critical}
-                          unit={r.unit}
-                          invalid={!!error}
-                          onChange={critical => updateThreshold(r.key, { critical })}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </section>
-
           <div className="save-bar">
             {saveError && <ErrorNote error={saveError} />}
             <div className="save-actions">
@@ -283,21 +218,5 @@ function Field(props: { id: string; label: string; error?: string; hint?: string
       {props.children}
       {props.error ? <span className="field-error">{props.error}</span> : props.hint && <span className="muted">{props.hint}</span>}
     </div>
-  );
-}
-
-function NumberInput(props: { label: string; value: string; unit?: string; invalid: boolean; onChange: (value: string) => void }) {
-  return (
-    <span className="number-input">
-      <input
-        className="input"
-        inputMode="decimal"
-        aria-label={props.label}
-        aria-invalid={props.invalid ? true : undefined}
-        value={props.value}
-        onChange={e => props.onChange(e.target.value)}
-      />
-      {props.unit && <span className="muted unit">{props.unit}</span>}
-    </span>
   );
 }

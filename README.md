@@ -55,7 +55,7 @@ Rodzaje widgetów w aplikacji:
 
 `accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Nieznany `kind` aplikacja pokazuje jako zaślepkę.
 
-**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów i ustawienia (port, źródło temperatury CPU, progi). Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
+**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów i ustawienia serwera (port, źródło temperatury CPU). Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
 
 ```
 cd web/admin

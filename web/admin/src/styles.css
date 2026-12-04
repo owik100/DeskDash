@@ -464,31 +464,6 @@ button:disabled {
   gap: 4px;
 }
 
-.thresholds td {
-  vertical-align: top;
-}
-
-.thresholds th.num,
-.thresholds td.num {
-  width: 150px;
-}
-
-.number-input {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.number-input .input {
-  width: 80px;
-  text-align: right;
-}
-
-.number-input .unit {
-  width: 22px;
-  text-align: left;
-}
-
 .save-bar {
   position: sticky;
   bottom: 0;
