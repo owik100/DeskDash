@@ -3,15 +3,12 @@ using DeskDash.Core.Dashboards;
 using DeskDash.Core.Platform;
 using DeskDash.Server.Api;
 using DeskDash.Server.Hosting;
-using DeskDash.Server.Hubs;
-using DeskDash.Server.Services;
 using DeskDash.Server.Transports.SignalR;
-using DeskDash.Server.Workers;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+// Enums as text ("needsSetup"), the same in HTTP responses and SignalR messages.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 // --platform windows (default) | fake
@@ -20,10 +17,8 @@ builder.Services.AddDeskDashData(builder.Configuration);
 builder.Services.AddDashboards(builder.Configuration);
 builder.Services.AddDeskTransports();
 
-builder.Services.AddSingleton<IConnectionTracker, ConnectionTracker>();
 builder.Services.AddSignalR()
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddHostedService<SystemMonitorWorker>();
 
 var app = builder.Build();
 
@@ -58,11 +53,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.MapControllers();
+app.MapDataApi();
 app.MapActions();
 app.MapDashboards();
 app.MapHub<DeskHub>("/hubs/desk");
-app.MapHub<SystemHub>("/hubs/system"); // old app; removed in phase 2 once the phone uses /hubs/desk
 
 app.Run();
 

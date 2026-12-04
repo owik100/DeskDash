@@ -9,7 +9,7 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `src/DeskDash.Core` | Rdzeń niezależny od systemu: klucze danych, magazyn wartości, dostawcy, katalog, interfejsy platformy |
 | `src/DeskDash.Platform.Fake` | Fałszywa platforma: wymyślone dane, bez sprzętu i bez administratora |
 | `src/DeskDash.Platform.Windows` | Implementacje dla Windows (NAudio, LibreHardwareMonitor, liczniki wydajności) |
-| `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10): `/api/catalog`, `/api/data`, `/api/actions/{id}`, `/api/dashboards`, SignalR `/hubs/desk` (stary `/hubs/system` do usunięcia w fazie 2) |
+| `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10): `/api/catalog`, `/api/data`, `/api/actions/{id}`, `/api/dashboards`, SignalR `/hubs/desk` |
 | `tests/DeskDash.Core.Tests` | Testy rdzenia (działają też na Linuksie) |
 | `tests/DeskDash.Platform.Windows.Tests` | Testy implementacji Windows, w tym testy na prawdziwym sprzęcie |
 | `tests/DeskDash.Server.Tests` | Testy serwera, w tym integracyjne HTTP na fałszywej platformie |

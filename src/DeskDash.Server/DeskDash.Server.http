@@ -30,48 +30,6 @@ Content-Type: application/json
 
 { "value": "<device id>" }
 
-# ---------- Old endpoints (removed in phase 2) ----------
-
-### System: full status (CPU, RAM, GPU, temperatures)
-GET {{host}}/system/status
-Accept: application/json
-
-### System: CPU
-GET {{host}}/system/cpu
-
-### System: RAM
-GET {{host}}/system/ram
-
-### System: GPU
-GET {{host}}/system/gpu
-
-### Audio: output devices
-GET {{host}}/audio/devices
-
-### Audio: default device
-GET {{host}}/audio/default
-
-### Audio: set default device
-POST {{host}}/audio/default
-Content-Type: application/json
-
-{ "deviceId": "<device id from /audio/devices>" }
-
-### Audio: volume
-GET {{host}}/audio/volume
-
-### Audio: set volume
-POST {{host}}/audio/volume
-Content-Type: application/json
-
-{ "volume": 30 }
-
-### Audio: toggle mute
-POST {{host}}/audio/mute
-Content-Type: application/json
-
-{ "toggle": true }
-
 ### Dashboards: list
 GET {{host}}/api/dashboards
 

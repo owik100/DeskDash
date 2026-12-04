@@ -15,6 +15,7 @@ public static class ActionsEndpoints
     public static IEndpointRouteBuilder MapActions(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/actions/{actionId}", ExecuteAsync)
+            .WithTags("Actions")
             .WithName("ExecuteAction")
             .WithSummary("Run an action by id")
             .WithDescription(

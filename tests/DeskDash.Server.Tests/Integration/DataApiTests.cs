@@ -152,21 +152,27 @@ namespace DeskDash.Server.Tests.Integration
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         }
 
-        // ---------- old endpoints keep working ----------
-
         [Fact]
-        public async Task OldSystemStatus_ComesFromTheDataStore()
+        public async Task Data_BadRequest_SaysWhatIsWrong()
         {
-            _server.Metrics.Fixed = new SystemMetrics(12, 34, 56, 1, 2, [new GpuMetrics(0, "GPU", 78, 61)]);
-            await _server.WaitForDataAsync("cpu.usage", v => v["cpu.usage"]?["v"]?.GetValue<double>() == 12);
+            var response = await _client.GetAsync("/api/data?keys=cpu.usage,CPU.Usage", TestContext.Current.CancellationToken);
 
-            var status = await GetJsonAsync("/system/status");
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
+                .Should().Be("""{"error":"Invalid keys: CPU.Usage"}""");
+        }
 
-            status["cpuUsage"]!.GetValue<double>().Should().Be(12);
-            status["cpuTemperature"]!.GetValue<double>().Should().Be(34);
-            status["ramUsage"]!.GetValue<double>().Should().Be(56);
-            status["gpuUsage"]!.GetValue<double>().Should().Be(78);
-            status["gpuTemperature"]!.GetValue<double>().Should().Be(61);
+        [Theory]
+        [InlineData("/system/status")]
+        [InlineData("/audio/volume")]
+        [InlineData("/hubs/system/negotiate?negotiateVersion=1")]
+        public async Task OldEndpoints_AreGone(string url)
+        {
+            var response = url.Contains("negotiate")
+                ? await _client.PostAsync(url, null, TestContext.Current.CancellationToken)
+                : await _client.GetAsync(url, TestContext.Current.CancellationToken);
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
 
         private async Task<JsonObject> GetJsonAsync(string url)
