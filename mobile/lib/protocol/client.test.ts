@@ -406,6 +406,16 @@ describe('data', () => {
   });
 });
 
+describe('kind', () => {
+  test('the admin panel says so in Hello, a device sends no kind', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'Admin panel', kind: 'admin', createHub: () => hub });
+
+    await connected();
+
+    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: 1, device: 'Admin panel', token: null, kind: 'admin' }]]);
+  });
+});
+
 describe('dashboards', () => {
   test('DashboardsChanged from the server reaches the listeners until they stop listening', async () => {
     await connected();

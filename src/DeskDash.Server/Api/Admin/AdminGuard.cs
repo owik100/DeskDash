@@ -39,6 +39,25 @@ public sealed class AdminGuard : IEndpointFilter
     /// <summary>Why the request is refused, or null when it may go on.</summary>
     public static string? Refusal(HttpContext context)
     {
+        if (PageRefusal(context) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (string.IsNullOrEmpty(context.Request.Headers[HeaderName]))
+        {
+            return $"The admin API needs the header {HeaderName}.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// For the panel's own files under /admin: this computer and host name only, without the header, which a
+    /// browser opening the address does not send. The files hold nothing secret; the API behind them needs the header.
+    /// </summary>
+    public static string? PageRefusal(HttpContext context)
+    {
         var address = context.Connection.RemoteIpAddress;
         if (address is null || !IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address))
         {
@@ -49,11 +68,6 @@ public sealed class AdminGuard : IEndpointFilter
         if (!string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) && host is not ("127.0.0.1" or "[::1]"))
         {
             return "The admin API answers only to the host name localhost, 127.0.0.1 or [::1].";
-        }
-
-        if (string.IsNullOrEmpty(context.Request.Headers[HeaderName]))
-        {
-            return $"The admin API needs the header {HeaderName}.";
         }
 
         return null;

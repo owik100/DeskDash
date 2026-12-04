@@ -118,6 +118,17 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task Status_DoesNotListTheAdminPanel()
+        {
+            await using var panel = await ConnectHubAsync("Admin panel", kind: "admin");
+            await using var phone = await ConnectHubAsync("test-phone");
+
+            var devices = (await Json(await _admin.GetAsync("/api/admin/status", Ct)))["devices"]!.AsArray();
+
+            devices.Select(d => (string)d!["device"]!).Should().Equal("test-phone");
+        }
+
+        [Fact]
         public async Task Status_ForgetsADeviceThatDisconnected()
         {
             var hub = await ConnectHubAsync("test-phone");
@@ -286,7 +297,7 @@ namespace DeskDash.Server.Tests.Integration
 
         // Helpers
 
-        private async Task<HubConnection> ConnectHubAsync(string device, Channel<bool>? changed = null)
+        private async Task<HubConnection> ConnectHubAsync(string device, Channel<bool>? changed = null, string? kind = null)
         {
             var hub = new HubConnectionBuilder()
                 .WithUrl(new Uri(_server.Server.BaseAddress, "hubs/desk"), options =>
@@ -301,7 +312,7 @@ namespace DeskDash.Server.Tests.Integration
             }
 
             await hub.StartAsync(Ct);
-            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = 1, device }, Ct);
+            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = 1, device, kind }, Ct);
             return hub;
         }
 

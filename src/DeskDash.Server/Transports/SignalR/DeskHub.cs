@@ -60,9 +60,14 @@ public sealed class DeskHub : Hub<IDeskClient>
 
         var device = string.IsNullOrWhiteSpace(hello.Device) ? "unnamed" : hello.Device.Trim();
         Context.Items[DeviceItem] = device;
-        var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
-        _clients.Add(Context.ConnectionId, new ConnectedClient(
-            device, address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString(), _time.GetUtcNow()));
+        // Only devices that show dashboards are listed in the admin status, not the admin panel itself.
+        if (!hello.IsAdmin)
+        {
+            var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
+            _clients.Add(Context.ConnectionId, new ConnectedClient(
+                device, address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString(), _time.GetUtcNow()));
+        }
+
         _logger.LogInformation("{Device} connected ({ConnectionId})", device, Context.ConnectionId);
         return new WelcomeMessage(DeskProtocol.Version, ServerInfo.Version);
     }

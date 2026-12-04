@@ -67,6 +67,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// The admin panel's files at /admin (this computer only); its API is /api/admin.
+app.UseAdminPanel();
+
 app.MapDataApi();
 app.MapActions();
 app.MapDashboards();

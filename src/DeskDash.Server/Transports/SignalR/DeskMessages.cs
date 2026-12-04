@@ -4,7 +4,16 @@ namespace DeskDash.Server.Transports.SignalR;
 
 /// <summary>First call of every client: { "protocol": 1, "device": "phone-owik", "token": null }.</summary>
 /// <param name="Token">Pairing token; not checked until phase 4.</param>
-public sealed record HelloMessage(int Protocol, string? Device, string? Token);
+/// <param name="Kind">
+/// Who connects: left out (or "device") for devices that show dashboards (phone, ESP32 screen), "admin" for the
+/// admin panel, which is not listed among connected devices.
+/// </param>
+public sealed record HelloMessage(int Protocol, string? Device, string? Token, string? Kind = null)
+{
+    public const string AdminKind = "admin";
+
+    public bool IsAdmin => string.Equals(Kind, AdminKind, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>Answer to <see cref="HelloMessage"/>: { "protocol": 1, "server": "1.0.0" }.</summary>
 public sealed record WelcomeMessage(int Protocol, string Server);

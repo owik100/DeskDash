@@ -14,6 +14,7 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `tests/DeskDash.Platform.Windows.Tests` | Testy implementacji Windows, w tym testy na prawdziwym sprzęcie |
 | `tests/DeskDash.Server.Tests` | Testy serwera, w tym integracyjne HTTP na fałszywej platformie |
 | `mobile/` | Aplikacja Expo (SDK 58, React Native) |
+| `web/admin` | Panel admina (React + Vite + TypeScript), serwowany pod `/admin` |
 
 ## Uruchomienie
 
@@ -53,6 +54,16 @@ Rodzaje widgetów w aplikacji:
 | `select` | `options` (lista `{ id, name }`), `value`, `set` | `accent` |
 
 `accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Nieznany `kind` aplikacja pokazuje jako zaślepkę.
+
+**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem). Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
+
+```
+cd web/admin
+npm install
+npm run build
+```
+
+Przy pracy nad panelem: `npm run dev` (`http://localhost:5173/admin/`, przeładowanie na żywo; `/api` i `/hubs` idą do serwera na 5267, inny adres: zmienna `DESKDASH_URL`). Typy protokołu, `DeskClient` i paleta kolorów pochodzą z aplikacji mobilnej przez aliasy `@protocol` i `@theme` (`vite.config.ts`, `tsconfig.json`), więc jest jedno źródło. Gdy dojdzie kolejny klient (np. ekran ESP32), ten wspólny kod trzeba będzie wydzielić: do pakietu npm dla klientów w TypeScript albo do opisu protokołu (np. JSON Schema) dla klientów w C/C++.
 
 **Testy** (xunit.v3, Microsoft.Testing.Platform):
 

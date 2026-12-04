@@ -31,7 +31,11 @@ export interface HelloMessage {
   device: string;
   /** Pairing token; not checked until pairing exists. */
   token: string | null;
+  /** Left out for devices showing dashboards (phone, ESP32); "admin" for the admin panel, not listed as a device. */
+  kind?: ClientKind;
 }
+
+export type ClientKind = 'device' | 'admin';
 
 /** Result of "Hello". */
 export interface WelcomeMessage {

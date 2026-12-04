@@ -44,6 +44,11 @@ public static class ListenAddresses
 
         var lines = new List<string> { "DeskDash server is running." };
         lines.AddRange(local.Distinct().Select(a => $"  This computer:          {a}"));
+        if (local.Count > 0)
+        {
+            lines.Add($"  Admin panel:            {local[0]}{AdminPanel.Route}");
+        }
+
         if (network.Count > 0)
         {
             lines.AddRange(network.Distinct().Select(a => $"  Phone (same network):   {a}"));

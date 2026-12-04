@@ -371,3 +371,6 @@ FodyWeavers.xsd
 
 # Local planning docs, never committed
 docs/
+
+# Admin panel build output (web/admin: npm run build)
+src/DeskDash.Server/wwwroot/admin/

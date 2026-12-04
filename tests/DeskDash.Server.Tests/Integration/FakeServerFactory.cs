@@ -28,6 +28,7 @@ namespace DeskDash.Server.Tests.Integration
             builder.UseEnvironment("Testing");
             builder.UseSetting("Platform", "fake");
             builder.UseSetting("DataDir", DataDirectory);
+            builder.UseSetting("Admin:PanelPath", Path.Combine(DataDirectory, "admin-panel"));
 
             // In case the setting is read before UseSetting applies: the last registration wins.
             builder.ConfigureTestServices(services =>

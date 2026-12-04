@@ -1,6 +1,6 @@
 import * as signalR from '@microsoft/signalr';
 
-import type { ActionResult, DataMessage, DataValue, HelloMessage, JsonValue, WelcomeMessage } from './types';
+import type { ActionResult, ClientKind, DataMessage, DataValue, HelloMessage, JsonValue, WelcomeMessage } from './types';
 
 // No React and no React Native here: the client also runs under Node in the tests (client.test.ts).
 // That is also why every import of a type is "import type": Node erases those and loads nothing.
@@ -57,6 +57,8 @@ export interface DeskClientOptions {
   url: string;
   /** Name shown in the server log, e.g. "Pixel 7". */
   device: string;
+  /** "admin" for the admin panel, so the server doesn't list it as a device; left out for devices. */
+  kind?: ClientKind;
   /** Builds the connection to {url}/hubs/desk; a SignalR HubConnection by default. */
   createHub?: (hubUrl: string) => HubLike;
   retryDelays?: readonly number[];
@@ -82,6 +84,7 @@ export class DeskClient {
 
   private readonly hub: HubLike;
   private readonly device: string;
+  private readonly kind: ClientKind | undefined;
   private readonly retryDelays: readonly number[];
   private readonly historySize: number;
   private readonly sampleMs: number;
@@ -111,6 +114,7 @@ export class DeskClient {
   constructor(options: DeskClientOptions) {
     this.url = options.url;
     this.device = options.device;
+    this.kind = options.kind;
     this.retryDelays = options.retryDelays ?? RETRY_DELAYS;
     this.historySize = options.historySize ?? HISTORY_SIZE;
     this.sampleMs = options.sampleMs ?? SAMPLE_MS;
@@ -171,7 +175,7 @@ export class DeskClient {
 
     let welcome: WelcomeMessage;
     try {
-      const hello: HelloMessage = { protocol: PROTOCOL_VERSION, device: this.device, token: null };
+      const hello: HelloMessage = { protocol: PROTOCOL_VERSION, device: this.device, token: null, ...(this.kind ? { kind: this.kind } : {}) };
       welcome = await this.hub.invoke<WelcomeMessage>('Hello', hello);
     } catch (error) {
       if (attempt !== this.attempt) return;

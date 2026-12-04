@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.local
+# The build goes to src/DeskDash.Server/wwwroot/admin (ignored in the root .gitignore).
