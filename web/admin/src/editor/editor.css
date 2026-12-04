@@ -1,0 +1,387 @@
+/* The layout editor: a bar, the phone in the middle, options at the side, the save bar under them. */
+
+.content:has(> .editor) {
+  max-width: 1320px;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.editor-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.editor-bar .field {
+  margin-bottom: 0;
+}
+
+.editor-bar .file-name {
+  margin-bottom: 8px;
+  margin-right: auto;
+}
+
+.editor-main {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.editor-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.editor-side {
+  flex: 1;
+  min-width: 300px;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.side-card .field {
+  margin-bottom: 12px;
+}
+
+.side-card > p {
+  margin-bottom: 10px;
+}
+
+.side-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.back {
+  align-self: flex-start;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+.check input {
+  margin-top: 3px;
+}
+
+.problem-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--warning);
+}
+
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+}
+
+/* Page tools under the phone */
+
+.page-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.page-tools .input {
+  width: 160px;
+}
+
+/* The phone */
+
+.phone {
+  border: 2px solid var(--line);
+  border-radius: 34px;
+  padding: 10px;
+  background: var(--card);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.phone-screen {
+  background: var(--bg);
+  border-radius: 24px;
+}
+
+.phone-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  min-height: 30px;
+}
+
+.phone:not(.landscape) .phone-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.phone-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.phone-pages {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.phone-pages button {
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.phone-pages button.on {
+  background: var(--card);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.phone-grid {
+  position: relative;
+  user-select: none;
+}
+
+.phone-cells span {
+  position: absolute;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+}
+
+/* react-grid-layout in our colors */
+
+.phone-grid .react-grid-layout {
+  position: absolute;
+  inset: 0;
+}
+
+.phone-grid .react-grid-item.react-grid-placeholder {
+  background: var(--accent);
+  opacity: 0.18;
+  border-radius: 14px;
+}
+
+.phone-grid .react-grid-item > .react-resizable-handle::after {
+  border-color: var(--muted);
+}
+
+.tile-slot {
+  cursor: grab;
+}
+
+.tile-slot.react-draggable-dragging {
+  cursor: grabbing;
+}
+
+.tile {
+  height: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.tile-slot.selected .tile {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tile.stale {
+  opacity: 0.5;
+}
+
+.tile-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tile-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.tile-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile-problem {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--warning);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 16px;
+}
+
+.tile-value {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 0;
+}
+
+.tile-kind {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Status: the frame pulses as on the phone, warning slowly, critical twice a second. */
+
+.tile.blink-warning,
+.tile.blink-critical {
+  border-width: 2px;
+  animation: tile-pulse 1.5s ease-in-out infinite;
+}
+
+.tile.blink-critical {
+  animation-duration: 0.5s;
+}
+
+@keyframes tile-pulse {
+  50% {
+    border-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile.blink-warning,
+  .tile.blink-critical {
+    animation: none;
+  }
+}
+
+/* Add a widget */
+
+.preset-group h3 {
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.presets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.preset {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.preset:hover {
+  border-color: var(--accent);
+}
+
+.preset-label {
+  flex: 1;
+}
+
+/* Colors */
+
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+}
+
+.swatch.on {
+  border-color: var(--text);
+}
+
+.swatch.default {
+  width: auto;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bg);
+}
+
+.input.hex {
+  width: 96px;
+}

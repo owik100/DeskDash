@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import type { Dashboard, DashboardWidget } from '@protocol/types';
+
+import {
+  addPage,
+  addWidget,
+  changeProfile,
+  editorProblems,
+  movePage,
+  moveWidgets,
+  newDashboard,
+  placeAll,
+  removePage,
+  setOption,
+  setTitle,
+  slug,
+  thresholdProblems,
+  uniqueId,
+} from './model.ts';
+
+const at = (row: number, column: number, rowSpan = 1, columnSpan = 1) => ({ row, column, rowSpan, columnSpan });
+
+function dashboard(widgets: DashboardWidget[], profile = 'phone-portrait'): Dashboard {
+  const landscape = profile === 'phone-landscape';
+  return {
+    id: 'd',
+    name: 'D',
+    profile,
+    columns: landscape ? 8 : 4,
+    rows: landscape ? 4 : 8,
+    pages: [{ id: 'p', name: 'P', widgets }],
+  };
+}
+
+const gauge = (id: string, position?: DashboardWidget['position']): DashboardWidget => ({
+  id,
+  kind: 'gauge',
+  bind: { value: 'cpu.usage' },
+  ...(position ? { position } : {}),
+});
+
+describe('ids', () => {
+  it('makes ids the server accepts from names', () => {
+    assert.equal(slug('Mój PC — łazienka!'), 'moj-pc-lazienka');
+    assert.equal(slug('***', 'page'), 'page');
+    assert.equal(slug('x'.repeat(80)).length, 64);
+  });
+
+  it('adds a number when the id is taken', () => {
+    assert.equal(uniqueId('cpu', new Set(['cpu', 'cpu-2'])), 'cpu-3');
+    assert.equal(uniqueId('cpu', new Set()), 'cpu');
+  });
+
+  it('a new dashboard has the grid of its profile and one page', () => {
+    const d = newDashboard('My desk', 'phone-landscape', new Set(['my-desk']));
+    assert.equal(d.id, 'my-desk-2');
+    assert.deepEqual([d.columns, d.rows, d.pages.length], [8, 4, 1]);
+  });
+});
+
+describe('placing widgets', () => {
+  it('gives every widget a position, where the phone shows it', () => {
+    const d = placeAll(dashboard([gauge('a', at(0, 2, 2, 2)), { id: 'b', kind: 'value', bind: { value: 'ram.used' } }]));
+    assert.deepEqual(
+      d.pages[0].widgets.map(w => w.position),
+      [at(0, 2, 2, 2), at(0, 0)],
+    );
+  });
+
+  it('keeps the same dashboard when every widget already has its place', () => {
+    const d = dashboard([gauge('a', at(0, 0, 2, 2))]);
+    assert.equal(placeAll(d), d);
+  });
+
+  it('moves what does not fit to a new page after its own', () => {
+    const widgets = Array.from({ length: 5 }, (_, i) => gauge(`g${i}`, at(-1, -1, 4, 4)));
+    const d = placeAll(dashboard(widgets));
+    assert.deepEqual(
+      d.pages.map(p => [p.id, p.name, p.widgets.length]),
+      [
+        ['p', 'P', 2],
+        ['p-2', 'P 2', 2],
+        ['p-3', 'P 3', 1],
+      ],
+    );
+  });
+
+  it('turning the phone places the widgets again in reading order', () => {
+    const d = dashboard([gauge('b', at(0, 2, 2, 2)), gauge('a', at(0, 0, 2, 2)), gauge('c', at(2, 0, 2, 4))]);
+    const sideways = changeProfile(d, 'phone-landscape');
+    assert.deepEqual([sideways.columns, sideways.rows], [8, 4]);
+    assert.deepEqual(
+      sideways.pages[0].widgets.map(w => [w.id, w.position]),
+      [
+        ['a', at(0, 0, 2, 2)],
+        ['b', at(0, 2, 2, 2)],
+        ['c', at(0, 4, 2, 4)],
+      ],
+    );
+  });
+});
+
+describe('adding widgets', () => {
+  it('takes the first free place in the default size, with an id from the title', () => {
+    const result = addWidget(dashboard([gauge('cpu', at(0, 0, 2, 2))]), 0, {
+      kind: 'gauge',
+      title: 'CPU',
+      bind: { value: 'cpu.usage' },
+    });
+    assert.ok(result.ok);
+    assert.equal(result.id, 'cpu-2');
+    assert.deepEqual(result.dashboard.pages[0].widgets[1].position, at(0, 2, 2, 2));
+  });
+
+  it('falls back to the minimum size, then says there is no room', () => {
+    const almostFull = dashboard([gauge('big', at(0, 0, 8, 3)), gauge('side', at(0, 3, 6, 1))]);
+    const small = addWidget(almostFull, 0, { kind: 'gauge', bind: { value: 'cpu.usage' } });
+    assert.ok(small.ok);
+    assert.deepEqual(small.dashboard.pages[0].widgets[2].position, at(6, 3, 2, 1));
+
+    const full = addWidget(small.dashboard, 0, { kind: 'slider', bind: {} });
+    assert.equal(full.ok, false);
+    assert.match(!full.ok ? full.error : '', /No free space on this page for Slider \(at least 2 × 2 cells\)/);
+  });
+
+  it('refuses an eleventh widget on a page', () => {
+    const ten = dashboard(Array.from({ length: 10 }, (_, i) => gauge(`g${i}`, at(i % 8, Math.floor(i / 8), 1, 1))));
+    const result = addWidget(ten, 0, { kind: 'value', bind: {} });
+    assert.equal(result.ok, false);
+  });
+});
+
+describe('editing', () => {
+  it('moves widgets by the grid, and keeps the dashboard when nothing moved', () => {
+    const d = dashboard([gauge('a', at(0, 0, 2, 2))]);
+    assert.equal(moveWidgets(d, 0, [{ i: 'a', x: 0, y: 0, w: 2, h: 2 }]), d);
+    assert.deepEqual(moveWidgets(d, 0, [{ i: 'a', x: 2, y: 4, w: 2, h: 3 }]).pages[0].widgets[0].position, at(4, 2, 3, 2));
+  });
+
+  it('options equal to the default are left out of the file', () => {
+    const w = gauge('a');
+    assert.deepEqual(setOption(w, 'unit', '°C').config, { unit: '°C' });
+    assert.equal(setOption(setOption(w, 'unit', '°C'), 'unit', '%').config, undefined);
+    assert.equal(setOption(w, 'chart', true).config, undefined);
+    assert.deepEqual(setOption(w, 'chart', false).config, { chart: false });
+    assert.equal('title' in setTitle({ ...w, title: 'CPU' }, '  '), false);
+  });
+
+  it('pages: added with a free name, moved, removed but never the last one', () => {
+    let d = dashboard([]);
+    const added = addPage(d);
+    assert.ok(added.ok);
+    d = added.dashboard;
+    assert.deepEqual(d.pages.map(p => p.name), ['P', 'Page 2']);
+    assert.deepEqual(movePage(d, 1, -1).pages.map(p => p.name), ['Page 2', 'P']);
+    assert.equal(removePage(removePage(d, 0), 0).pages.length, 1);
+  });
+});
+
+describe('problems', () => {
+  it('lists widget problems with the page and the widget', () => {
+    const d = dashboard([{ id: 'vol', kind: 'slider', title: 'Volume', bind: { value: 'audio.volume' }, position: at(0, 0, 2, 2) }]);
+    assert.deepEqual(editorProblems(d), [{ pageIndex: 0, widgetId: 'vol', text: 'P › Volume: Sets it: choose the action.' }]);
+  });
+
+  it('checks thresholds as the server does', () => {
+    assert.deepEqual(thresholdProblems({ warning: 80, critical: 95, blink: true }), []);
+    assert.deepEqual(thresholdProblems({ warning: 95, critical: 80, warningColor: 'Dark Orange', blink: true }), [
+      'Warning must not be above critical.',
+      'Warning color: a palette color or a #hex color.',
+    ]);
+  });
+});

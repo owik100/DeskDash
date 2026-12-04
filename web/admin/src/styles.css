@@ -313,13 +313,6 @@ button:disabled {
   padding-left: 20px;
 }
 
-.placeholder {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 560px;
-}
-
 /* Connection and theme */
 
 .connection {

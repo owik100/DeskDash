@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useConnection } from './desk';
+import { mayLeave } from './leave-guard';
 import { DashboardsPage } from './pages/DashboardsPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { EditorPage } from './pages/EditorPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StatusPage } from './pages/StatusPage';
 import { setThemePreference, useThemePreference, type ThemePreference } from './theme';
@@ -16,11 +17,7 @@ interface Section {
 const SECTIONS: Section[] = [
   { id: 'status', label: 'Status', page: () => <StatusPage /> },
   { id: 'dashboards', label: 'Dashboards', page: () => <DashboardsPage /> },
-  {
-    id: 'editor',
-    label: 'Editor',
-    page: () => <PlaceholderPage title="Editor" text="Build dashboards here: pages, widgets from the catalog, a live preview." />,
-  },
+  { id: 'editor', label: 'Editor', page: () => <EditorPage /> },
   { id: 'settings', label: 'Settings', page: () => <SettingsPage /> },
 ];
 
@@ -49,7 +46,12 @@ export function App() {
         <ul className="nav">
           {SECTIONS.map(s => (
             <li key={s.id}>
-              <a href={`#/${s.id}`} className={s === section ? 'active' : undefined} aria-current={s === section ? 'page' : undefined}>
+              <a
+                href={`#/${s.id}`}
+                onClick={event => {
+                  if (s !== section && !mayLeave()) event.preventDefault();
+                }}
+                className={s === section ? 'active' : undefined} aria-current={s === section ? 'page' : undefined}>
                 {s.label}
               </a>
             </li>

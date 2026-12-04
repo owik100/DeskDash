@@ -1,0 +1,334 @@
+/**
+ * What the layout editor does to a dashboard, without React: pages, widgets, positions, options and profiles.
+ * Every function returns a new dashboard and leaves its argument as it was. Tested with node --test.
+ *
+ * Runtime imports from the phone app use relative paths, not the @protocol alias: node --test does not know the
+ * aliases of Vite and TypeScript. The files are the same ones.
+ */
+import type { Dashboard, DashboardPage, DashboardWidget, JsonValue, Threshold } from '@protocol/types';
+
+import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
+import { findWidgetKind, optionProblem, widgetProblems, type CellSize } from '../../../../mobile/lib/protocol/widget-kinds.ts';
+
+/** As the server's DashboardRules. */
+export const MAX_PAGES = 15;
+export const MAX_WIDGETS_PER_PAGE = 10;
+
+export const PROFILES = [
+  { value: 'phone-portrait', label: 'Phone, upright (4 × 8)' },
+  { value: 'phone-landscape', label: 'Phone, sideways (8 × 4)' },
+] as const;
+
+/** A widget about to be added: everything but its id and position. */
+export type NewWidget = Omit<DashboardWidget, 'id' | 'position'>;
+
+export type EditResult = { ok: true; dashboard: Dashboard; id: string } | { ok: false; error: string };
+
+/** An id the server accepts (a-z, 0-9, - and _, up to 64) made from a name, e.g. "Mój PC" → "moj-pc". */
+export function slug(text: string, fallback = 'item'): string {
+  const ascii = text
+    .toLowerCase()
+    .replace(/ł/g, 'l')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+  const id = ascii
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/, '');
+  return id || fallback;
+}
+
+/** The id, or the id with -2, -3... when it is taken. */
+export function uniqueId(id: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(id)) return id;
+  for (let n = 2; ; n++) {
+    const suffix = `-${n}`;
+    const candidate = id.slice(0, 64 - suffix.length) + suffix;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/** Widget ids are unique in the whole dashboard. */
+export function widgetIds(dashboard: Dashboard): Set<string> {
+  return new Set(dashboard.pages.flatMap(p => p.widgets.map(w => w.id)));
+}
+
+export function gridOf(dashboard: Dashboard): DashboardGrid {
+  return dashboardGrid(dashboard);
+}
+
+/** The default grid of a profile. */
+export function profileGrid(profile: string): DashboardGrid {
+  return dashboardGrid({ profile, columns: 0, rows: 0 });
+}
+
+export function newDashboard(name: string, profile: string, takenIds: ReadonlySet<string>): Dashboard {
+  const grid = profileGrid(profile);
+  return {
+    id: uniqueId(slug(name, 'dashboard'), takenIds),
+    name: name.trim(),
+    profile,
+    columns: grid.columns,
+    rows: grid.rows,
+    pages: [{ id: 'page-1', name: 'Page 1', widgets: [] }],
+  };
+}
+
+const position = (row: number, column: number, rowSpan: number, columnSpan: number) => ({
+  row,
+  column,
+  rowSpan,
+  columnSpan,
+});
+
+/**
+ * Every widget with a position, where the phone shows it. Widgets that find no room go to a new page after their
+ * own ("Audio 2"). Used when a dashboard is opened, so the editor can show and move every widget.
+ */
+export function placeAll(dashboard: Dashboard): Dashboard {
+  const grid = gridOf(dashboard);
+  const pageIds = new Set(dashboard.pages.map(p => p.id));
+  const pages: DashboardPage[] = [];
+
+  for (const page of dashboard.pages) {
+    let remaining = page.widgets;
+    let part = 1;
+    do {
+      const { placed, hidden } = layoutGrid(remaining, grid.columns, grid.rows);
+      const widgets = placed.map(p => ({ ...p.widget, position: position(p.row, p.column, p.rowSpan, p.columnSpan) }));
+      if (part === 1) {
+        pages.push({ ...page, widgets });
+      } else {
+        const id = uniqueId(`${page.id}-${part}`, pageIds);
+        pageIds.add(id);
+        pages.push({ id, name: `${page.name} ${part}`, widgets });
+      }
+      remaining = placed.length > 0 ? hidden : [];
+      part++;
+    } while (remaining.length > 0);
+  }
+
+  const changed = pages.length !== dashboard.pages.length || pages.some((p, i) => !samePositions(p, dashboard.pages[i]));
+  return changed ? { ...dashboard, pages } : dashboard;
+}
+
+function samePositions(a: DashboardPage, b: DashboardPage): boolean {
+  return (
+    a.widgets.length === b.widgets.length &&
+    a.widgets.every((w, i) => JSON.stringify(w.position) === JSON.stringify(b.widgets[i].position))
+  );
+}
+
+/**
+ * The dashboard for another screen: the profile's grid, and the widgets of every page placed again in reading order
+ * (row by row), keeping their size where it fits. What finds no room goes to a new page.
+ */
+export function changeProfile(dashboard: Dashboard, profile: string): Dashboard {
+  const grid = profileGrid(profile);
+  const pages = dashboard.pages.map(page => ({
+    ...page,
+    widgets: [...page.widgets]
+      .sort((a, b) => (a.position?.row ?? 0) - (b.position?.row ?? 0) || (a.position?.column ?? 0) - (b.position?.column ?? 0))
+      // A position outside the grid keeps the size but lets the layout choose the place.
+      .map(w => ({ ...w, position: position(-1, -1, w.position?.rowSpan ?? 1, w.position?.columnSpan ?? 1) })),
+  }));
+  return placeAll({ ...dashboard, profile, columns: grid.columns, rows: grid.rows, pages });
+}
+
+/** The first free place (row by row) for a widget of this size, or undefined. */
+export function freeSpot(page: DashboardPage, grid: DashboardGrid, size: CellSize): { row: number; column: number } | undefined {
+  const taken = new Set<string>();
+  for (const w of page.widgets) {
+    const p = w.position;
+    if (!p) continue;
+    for (let r = p.row; r < p.row + p.rowSpan; r++) {
+      for (let c = p.column; c < p.column + p.columnSpan; c++) taken.add(`${r}:${c}`);
+    }
+  }
+  for (let row = 0; row + size.rows <= grid.rows; row++) {
+    for (let column = 0; column + size.columns <= grid.columns; column++) {
+      let free = true;
+      for (let r = row; r < row + size.rows && free; r++) {
+        for (let c = column; c < column + size.columns && free; c++) free = !taken.has(`${r}:${c}`);
+      }
+      if (free) return { row, column };
+    }
+  }
+  return undefined;
+}
+
+function replacePage(dashboard: Dashboard, index: number, page: DashboardPage): Dashboard {
+  return { ...dashboard, pages: dashboard.pages.map((p, i) => (i === index ? page : p)) };
+}
+
+/** Adds a widget to a page at the first free place: in its default size, or its minimum when that is all there is. */
+export function addWidget(dashboard: Dashboard, pageIndex: number, widget: NewWidget): EditResult {
+  const page = dashboard.pages[pageIndex];
+  if (!page) return { ok: false, error: 'No such page.' };
+  if (page.widgets.length >= MAX_WIDGETS_PER_PAGE) {
+    return { ok: false, error: `A page holds at most ${MAX_WIDGETS_PER_PAGE} widgets; add it to another page.` };
+  }
+
+  const grid = gridOf(dashboard);
+  const kind = findWidgetKind(widget.kind);
+  const fit = (s: CellSize) => ({ columns: Math.min(s.columns, grid.columns), rows: Math.min(s.rows, grid.rows) });
+  const sizes = kind ? [fit(kind.defaultSize), fit(kind.minSize)] : [{ columns: 1, rows: 1 }];
+  for (const size of sizes) {
+    const spot = freeSpot(page, grid, size);
+    if (!spot) continue;
+    const base = widget.title ?? widget.bind.value ?? widget.kind;
+    const id = uniqueId(slug(base, widget.kind), widgetIds(dashboard));
+    const added: DashboardWidget = { id, ...widget, position: position(spot.row, spot.column, size.rows, size.columns) };
+    return { ok: true, id, dashboard: replacePage(dashboard, pageIndex, { ...page, widgets: [...page.widgets, added] }) };
+  }
+
+  const min = sizes[sizes.length - 1];
+  return {
+    ok: false,
+    error: `No free space on this page for ${kind?.name ?? widget.kind} (at least ${min.columns} × ${min.rows} cells): make room, or add it to another page.`,
+  };
+}
+
+export function updateWidget(
+  dashboard: Dashboard,
+  pageIndex: number,
+  id: string,
+  change: (widget: DashboardWidget) => DashboardWidget,
+): Dashboard {
+  const page = dashboard.pages[pageIndex];
+  return replacePage(dashboard, pageIndex, { ...page, widgets: page.widgets.map(w => (w.id === id ? change(w) : w)) });
+}
+
+export function removeWidget(dashboard: Dashboard, pageIndex: number, id: string): Dashboard {
+  const page = dashboard.pages[pageIndex];
+  return replacePage(dashboard, pageIndex, { ...page, widgets: page.widgets.filter(w => w.id !== id) });
+}
+
+/** Positions from the grid component ({ i: id, x: column, y: row, w, h }); the same dashboard when nothing moved. */
+export function moveWidgets(
+  dashboard: Dashboard,
+  pageIndex: number,
+  items: readonly { i: string; x: number; y: number; w: number; h: number }[],
+): Dashboard {
+  const page = dashboard.pages[pageIndex];
+  const byId = new Map(items.map(item => [item.i, item]));
+  let moved = false;
+  const widgets = page.widgets.map(w => {
+    const item = byId.get(w.id);
+    if (!item) return w;
+    const p = w.position;
+    if (p && p.row === item.y && p.column === item.x && p.rowSpan === item.h && p.columnSpan === item.w) return w;
+    moved = true;
+    return { ...w, position: position(item.y, item.x, item.h, item.w) };
+  });
+  return moved ? replacePage(dashboard, pageIndex, { ...page, widgets }) : dashboard;
+}
+
+/** Sets one option of the widget's config; undefined or the option's default removes it (the file stays short). */
+export function setOption(widget: DashboardWidget, name: string, value: JsonValue | undefined): DashboardWidget {
+  const option = findWidgetKind(widget.kind)?.options.find(o => o.name === name);
+  const config = { ...widget.config };
+  if (value === undefined || value === '' || (option && option.default === value)) {
+    delete config[name];
+  } else {
+    config[name] = value;
+  }
+  const { config: _old, ...rest } = widget;
+  return Object.keys(config).length > 0 ? { ...rest, config } : rest;
+}
+
+/** Sets or clears one slot of the widget's bind. */
+export function setBind(widget: DashboardWidget, slot: string, target: string | undefined): DashboardWidget {
+  const bind = { ...widget.bind };
+  if (target) bind[slot] = target;
+  else delete bind[slot];
+  return { ...widget, bind };
+}
+
+/** The title shown on the card; empty removes it (the phone shows the data key instead). */
+export function setTitle(widget: DashboardWidget, title: string): DashboardWidget {
+  const { title: _old, ...rest } = widget;
+  return title.trim() ? { ...rest, title: title.trim() } : rest;
+}
+
+// Pages
+
+export function addPage(dashboard: Dashboard): EditResult {
+  if (dashboard.pages.length >= MAX_PAGES) return { ok: false, error: `A dashboard has at most ${MAX_PAGES} pages.` };
+  const ids = new Set(dashboard.pages.map(p => p.id));
+  const names = new Set(dashboard.pages.map(p => p.name));
+  let n = dashboard.pages.length + 1;
+  while (names.has(`Page ${n}`)) n++;
+  const name = `Page ${n}`;
+  const id = uniqueId(slug(name, 'page'), ids);
+  return { ok: true, id, dashboard: { ...dashboard, pages: [...dashboard.pages, { id, name, widgets: [] }] } };
+}
+
+export function renamePage(dashboard: Dashboard, index: number, name: string): Dashboard {
+  return replacePage(dashboard, index, { ...dashboard.pages[index], name });
+}
+
+/** Removes a page; the last one stays (a dashboard needs a page). */
+export function removePage(dashboard: Dashboard, index: number): Dashboard {
+  if (dashboard.pages.length <= 1) return dashboard;
+  return { ...dashboard, pages: dashboard.pages.filter((_, i) => i !== index) };
+}
+
+/** Moves a page one place to the left (-1) or right (1). */
+export function movePage(dashboard: Dashboard, index: number, delta: -1 | 1): Dashboard {
+  const to = index + delta;
+  if (to < 0 || to >= dashboard.pages.length) return dashboard;
+  const pages = [...dashboard.pages];
+  [pages[index], pages[to]] = [pages[to], pages[index]];
+  return { ...dashboard, pages };
+}
+
+// Problems
+
+export interface EditorProblem {
+  pageIndex?: number;
+  widgetId?: string;
+  text: string;
+}
+
+/** What the phone would not show well, before the server checks the rest on save. */
+export function editorProblems(dashboard: Dashboard): EditorProblem[] {
+  const problems: EditorProblem[] = [];
+  if (!dashboard.name.trim()) problems.push({ text: 'The dashboard needs a name.' });
+  if (dashboard.pages.length > MAX_PAGES) problems.push({ text: `At most ${MAX_PAGES} pages; this one has ${dashboard.pages.length}.` });
+  dashboard.pages.forEach((page, pageIndex) => {
+    if (!page.name.trim()) problems.push({ pageIndex, text: `Page ${pageIndex + 1} needs a name.` });
+    if (page.widgets.length > MAX_WIDGETS_PER_PAGE) {
+      problems.push({ pageIndex, text: `${page.name}: at most ${MAX_WIDGETS_PER_PAGE} widgets on a page.` });
+    }
+    for (const widget of page.widgets) {
+      for (const text of widgetProblems(widget)) {
+        problems.push({ pageIndex, widgetId: widget.id, text: `${page.name} › ${widget.title ?? widget.id}: ${text}` });
+      }
+    }
+  });
+  return problems;
+}
+
+/** What is wrong with a threshold being edited; empty when the server will take it. */
+export function thresholdProblems(threshold: Threshold): string[] {
+  const problems: string[] = [];
+  if (!Number.isFinite(threshold.warning)) problems.push('Warning must be a number.');
+  if (!Number.isFinite(threshold.critical)) problems.push('Critical must be a number.');
+  if (threshold.warning > threshold.critical) problems.push('Warning must not be above critical.');
+  for (const [label, color] of [
+    ['Warning color', threshold.warningColor],
+    ['Critical color', threshold.criticalColor],
+  ] as const) {
+    if (color !== undefined && optionProblem({ type: 'color', name: 'c', label }, color)) {
+      problems.push(`${label}: a palette color or a #hex color.`);
+    }
+  }
+  return problems;
+}
+
+/** Whether two values are the same JSON (the saved dashboard and the one being edited). */
+export function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}

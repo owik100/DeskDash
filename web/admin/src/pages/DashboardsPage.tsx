@@ -4,6 +4,7 @@ import type { AdminDashboard, AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote } from '../components';
 import { useDashboardsChanged } from '../desk';
+import { OPEN_IN_EDITOR } from './EditorPage';
 import { useAdmin } from '../use-admin';
 
 export function DashboardsPage() {
@@ -62,6 +63,15 @@ export function DashboardsPage() {
                       <td className="num">{d.pages}</td>
                       <td className="mono muted">{d.file}</td>
                       <td className="actions">
+                        <button
+                          type="button"
+                          className="ghost"
+                          onClick={() => {
+                            sessionStorage.setItem(OPEN_IN_EDITOR, d.id);
+                            window.location.hash = '#/editor';
+                          }}>
+                          Edit
+                        </button>{' '}
                         <button type="button" className="danger" disabled={busy === d.id} onClick={() => void remove(d)}>
                           Delete
                         </button>

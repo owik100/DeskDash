@@ -55,7 +55,7 @@ Rodzaje widgetów w aplikacji (opis każdego rodzaju, z danymi, rozmiarem minima
 
 `accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Wartość, która nie pasuje do opcji (np. `"step": 0`), aplikacja pomija i bierze domyślną. Wykres widget pokazuje tylko wtedy, gdy jest na niego miejsce. Nieznany `kind` aplikacja pokazuje jako zaślepkę.
 
-**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów i ustawienia serwera (port, źródło temperatury CPU). Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
+**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów, edytor i ustawienia serwera (port, źródło temperatury CPU). W edytorze dashboard ma ramkę telefonu w swojej orientacji (pion albo poziom), a każda karta to jeden ekran. Widgety dodaje się z listy gotowych pozycji („CPU usage”, „GPU 0 temperature, RTX 4060”, „Volume”), przesuwa i powiększa na siatce, a opcje ustawia z boku. Opcje są w dwóch częściach: własne widgetu, zapisywane w dashboardzie, i wspólne dla wszystkich widgetów tych danych (progi, ich kolory, miganie), zapisywane w `settings.json`. Kafelki pokazują wartości na żywo, a prawdziwy wygląd widać na telefonie po zapisie. Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
 
 ```
 cd web/admin
@@ -63,7 +63,7 @@ npm install
 npm run build
 ```
 
-Testy logiki panelu: `npm test`. Przy pracy nad panelem: `npm run dev` (`http://localhost:5173/admin/`, przeładowanie na żywo; `/api` i `/hubs` idą do serwera na 5267, inny adres: zmienna `DESKDASH_URL`). Typy protokołu, `DeskClient` i paleta kolorów pochodzą z aplikacji mobilnej przez aliasy `@protocol` i `@theme` (`vite.config.ts`, `tsconfig.json`), więc jest jedno źródło. Gdy dojdzie kolejny klient (np. ekran ESP32), ten wspólny kod trzeba będzie wydzielić: do pakietu npm dla klientów w TypeScript albo do opisu protokołu (np. JSON Schema) dla klientów w C/C++.
+Testy logiki panelu (formularz ustawień, operacje edytora, gotowe widgety): `npm test`. Siatkę edytora rysuje `react-grid-layout`. Przy pracy nad panelem: `npm run dev` (`http://localhost:5173/admin/`, przeładowanie na żywo; `/api` i `/hubs` idą do serwera na 5267, inny adres: zmienna `DESKDASH_URL`). Typy protokołu, `DeskClient` i paleta kolorów pochodzą z aplikacji mobilnej przez aliasy `@protocol` i `@theme` (`vite.config.ts`, `tsconfig.json`), więc jest jedno źródło. Gdy dojdzie kolejny klient (np. ekran ESP32), ten wspólny kod trzeba będzie wydzielić: do pakietu npm dla klientów w TypeScript albo do opisu protokołu (np. JSON Schema) dla klientów w C/C++.
 
 **Testy** (xunit.v3, Microsoft.Testing.Platform):
 
