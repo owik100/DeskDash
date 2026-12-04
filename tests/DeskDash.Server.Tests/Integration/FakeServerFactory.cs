@@ -1,5 +1,7 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using DeskDash.Platform.Fake;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -28,7 +30,31 @@ namespace DeskDash.Server.Tests.Integration
             builder.UseSetting("DataDir", DataDirectory);
 
             // In case the setting is read before UseSetting applies: the last registration wins.
-            builder.ConfigureTestServices(services => services.AddFakePlatform());
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddFakePlatform();
+                services.AddSingleton<IStartupFilter, RemoteAddressFilter>();
+            });
+        }
+
+        /// <summary>
+        /// Header with the client address a request seems to come from; without it, 127.0.0.1. The in-memory test
+        /// server has no sockets, so it leaves the address empty; the admin API refuses requests without one.
+        /// </summary>
+        public const string RemoteAddressHeader = "X-Test-Remote-Address";
+
+        private sealed class RemoteAddressFilter : IStartupFilter
+        {
+            public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+            {
+                app.Use((context, nextMiddleware) =>
+                {
+                    var header = context.Request.Headers[RemoteAddressHeader].ToString();
+                    context.Connection.RemoteIpAddress = header.Length > 0 ? IPAddress.Parse(header) : IPAddress.Loopback;
+                    return nextMiddleware(context);
+                });
+                next(app);
+            };
         }
 
         public override async ValueTask DisposeAsync()

@@ -1,0 +1,51 @@
+using System.Net;
+using DeskDash.Server.Hosting;
+using FluentAssertions;
+using Xunit;
+
+namespace DeskDash.Server.Tests.Platform
+{
+    public class ListenAddressesTests
+    {
+        private static readonly IPAddress[] Lan = [IPAddress.Parse("192.168.0.102")];
+
+        [Fact]
+        public void EveryCard_ShowsLocalhostAndTheLanAddressForThePhone()
+        {
+            var text = ListenAddresses.Describe(["http://0.0.0.0:5267"], Lan);
+
+            text.Should().Contain("This computer:          http://localhost:5267")
+                .And.Contain("Phone (same network):   http://192.168.0.102:5267");
+        }
+
+        [Theory]
+        [InlineData("http://[::]:5267")]
+        [InlineData("http://+:5267")]
+        [InlineData("http://*:5267")]
+        public void OtherWaysToSayEveryCard_AreTheSame(string address)
+        {
+            ListenAddresses.Describe([address], Lan).Should().Contain("http://192.168.0.102:5267");
+        }
+
+        [Fact]
+        public void LocalhostOnly_SaysPhonesCannotConnect()
+        {
+            var text = ListenAddresses.Describe(["http://localhost:5267", "http://127.0.0.1:5267"], Lan);
+
+            text.Should().Contain("http://localhost:5267").And.Contain("Server:AllowLan is false").And.NotContain("192.168");
+            text.Split(Environment.NewLine).Count(l => l.Contains("This computer")).Should().Be(1);
+        }
+
+        [Fact]
+        public void AFixedLanAddress_IsShownAsItIs()
+        {
+            ListenAddresses.Describe(["http://192.168.0.102:5267"], Lan).Should().Contain("Phone (same network):   http://192.168.0.102:5267");
+        }
+
+        [Fact]
+        public void Lan_HasNoLoopbackOrSelfAssignedAddresses()
+        {
+            ListenAddresses.Lan().Should().NotContain(a => IPAddress.IsLoopback(a) || a.ToString().StartsWith("169.254.", StringComparison.Ordinal));
+        }
+    }
+}

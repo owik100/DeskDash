@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useServerUrl } from '@/hooks/use-server-url';
+import { useDeskClient } from '@/lib/desk-provider';
 import type { Dashboard, DashboardSummary, ErrorBody } from '@/lib/protocol/types';
 
 const TIMEOUT_MS = 8000;
@@ -15,8 +16,8 @@ export type DashboardState =
 
 /**
  * The dashboard to show, from GET /api/dashboards/{id}: the one chosen in Settings, or the server's first one
- * when none is chosen or the chosen one is gone. reload() fetches it again (the server picks up edited files
- * without a restart).
+ * when none is chosen or the chosen one is gone. Fetched again when the server says DashboardsChanged (saved in the
+ * admin panel or edited by hand) and after a reconnect; reload() fetches it on demand (pull to refresh).
  */
 export function useDashboard(): { state: DashboardState; reload: () => Promise<void> } {
   const { serverUrl, loaded } = useServerUrl();
@@ -53,14 +54,23 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
     return () => controller.abort();
   }, [load]);
 
+  const client = useDeskClient();
+  useEffect(() => client?.onDashboardsChanged(() => void load()), [client, load]);
+
   const reload = useCallback(() => load(), [load]);
   return { state, reload };
 }
 
-/** The server's dashboards (GET /api/dashboards), for the choice in Settings; null while loading or unreachable. */
+/**
+ * The server's dashboards (GET /api/dashboards), for the choice in Settings; null while loading or unreachable.
+ * Fetched again when the server says DashboardsChanged.
+ */
 export function useDashboardList(): DashboardSummary[] | null {
   const { serverUrl } = useServerUrl();
   const [list, setList] = useState<{ url: string; items: DashboardSummary[] } | null>(null);
+  const [version, setVersion] = useState(0);
+  const client = useDeskClient();
+  useEffect(() => client?.onDashboardsChanged(() => setVersion(v => v + 1)), [client]);
 
   useEffect(() => {
     if (!serverUrl) return;
@@ -69,7 +79,7 @@ export function useDashboardList(): DashboardSummary[] | null {
       .then(items => setList({ url: serverUrl, items }))
       .catch(() => {});
     return () => controller.abort();
-  }, [serverUrl]);
+  }, [serverUrl, version]);
 
   return list && list.url === serverUrl ? list.items : null;
 }

@@ -88,6 +88,9 @@ export class DeskClient {
 
   private state: ConnectionState = { status: 'paused' };
   private readonly stateListeners = new Set<() => void>();
+  private readonly dashboardListeners = new Set<() => void>();
+  /** Whether a connection was up before: after a reconnect the dashboards may have changed meanwhile. */
+  private connectedBefore = false;
   private readonly values = new Map<string, DataValue>();
   private readonly histories = new Map<string, readonly HistoryPoint[]>();
   /** Watchers per key; the number of watchers is the key's reference count. */
@@ -113,6 +116,7 @@ export class DeskClient {
     this.sampleMs = options.sampleMs ?? SAMPLE_MS;
     this.hub = (options.createHub ?? createSignalRHub)(`${options.url}/hubs/desk`);
     this.hub.on('Data', (message: DataMessage) => this.receive(message));
+    this.hub.on('DashboardsChanged', () => this.dashboardsChanged());
     this.hub.onclose(error => this.closed(error));
   }
 
@@ -123,6 +127,15 @@ export class DeskClient {
   onStateChange = (listener: () => void): (() => void) => {
     this.stateListeners.add(listener);
     return () => this.stateListeners.delete(listener);
+  };
+
+  /**
+   * Called when the server says a dashboard was added, changed or removed (in the admin panel or by editing a file),
+   * and after every reconnect, since it may have changed while the app had no connection. Fetch the dashboard again.
+   */
+  onDashboardsChanged = (listener: () => void): (() => void) => {
+    this.dashboardListeners.add(listener);
+    return () => this.dashboardListeners.delete(listener);
   };
 
   /** Connects, or tries again at once when waiting. Does nothing while connecting or connected. */
@@ -179,6 +192,8 @@ export class DeskClient {
     this.subscribed = new Set();
     this.setState({ status: 'connected', server: welcome.server });
     this.queueSync();
+    if (this.connectedBefore) this.dashboardsChanged();
+    this.connectedBefore = true;
   }
 
   private closed(error?: Error): void {
@@ -208,6 +223,10 @@ export class DeskClient {
 
   private stopHub(): void {
     this.stopping = this.hub.stop().catch(() => undefined);
+  }
+
+  private dashboardsChanged(): void {
+    this.dashboardListeners.forEach(listener => listener());
   }
 
   private setState(state: ConnectionState): void {

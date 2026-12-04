@@ -87,6 +87,156 @@ namespace DeskDash.Core.Tests.Dashboards
             _log.Warnings.Should().ContainSingle().Which.Should().Contain("does not exist");
         }
 
+        [Fact]
+        public void Problems_ListSkippedFilesWithTheirErrors()
+        {
+            Write("1-main.json", Dashboard("d", "Main"));
+            Write("2-copy.json", Dashboard("d", "Copy"));
+            Write("bad.json", """{ "id": "bad", "name": "Bad", "pages": [] }""");
+
+            var problems = _folder.Problems();
+
+            problems.Select(p => p.File).Should().Equal("2-copy.json", "bad.json");
+            problems[0].Errors.Should().ContainSingle().Which.Should().Contain("already used by 1-main.json");
+            problems[1].Errors.Should().ContainSingle().Which.Should().Contain("at least one page");
+        }
+
+        [Fact]
+        public void Save_NewDashboard_GoesToIdJson()
+        {
+            var result = _folder.Save(NewDashboard("new", "New"));
+
+            result.Should().Be(new DashboardSaveResult([], "new.json", Created: true));
+            _folder.Find("new")!.Name.Should().Be("New");
+            File.Exists(Path.Combine(_path, "new.json")).Should().BeTrue();
+            Directory.GetFiles(_path, "*.tmp").Should().BeEmpty();
+        }
+
+        [Fact]
+        public void Save_ExistingDashboard_OverwritesItsOwnFile()
+        {
+            Write("my-layout.json", Dashboard("d", "Before"));
+
+            var result = _folder.Save(NewDashboard("d", "After"));
+
+            result.Should().Be(new DashboardSaveResult([], "my-layout.json", Created: false));
+            Directory.GetFiles(_path).Select(Path.GetFileName).Should().Equal("my-layout.json");
+            _folder.Find("d")!.Name.Should().Be("After");
+        }
+
+        [Fact]
+        public void Save_WhenIdJsonHoldsSomethingElse_PicksAFreeName()
+        {
+            Write("d.json", """{ "broken": true }""");
+
+            var result = _folder.Save(NewDashboard("d", "D"));
+
+            result.File.Should().Be("d-2.json");
+            File.ReadAllText(Path.Combine(_path, "d.json")).Should().Be("""{ "broken": true }""", "a file of the user is never overwritten");
+        }
+
+        [Fact]
+        public void Save_InvalidDashboard_WritesNothing()
+        {
+            var result = _folder.Save(NewDashboard("d", "D") with { Pages = [] });
+
+            result.Saved.Should().BeFalse();
+            result.Errors.Should().ContainSingle().Which.Should().Contain("at least one page");
+            Directory.GetFiles(_path).Should().BeEmpty();
+        }
+
+        [Fact]
+        public void Save_WritesJsonThatReadsBackTheSame()
+        {
+            var dashboard = NewDashboard("d", "D");
+
+            _folder.Save(dashboard);
+
+            var read = DashboardJson.Read(File.ReadAllBytes(Path.Combine(_path, "d.json")));
+            read.Errors.Should().BeEmpty();
+            read.Dashboard.Should().BeEquivalentTo(dashboard);
+        }
+
+        [Fact]
+        public void Delete_RemovesTheFile()
+        {
+            Write("d.json", Dashboard("d", "D"));
+
+            _folder.Delete("d").Should().BeTrue();
+            _folder.Delete("d").Should().BeFalse();
+
+            File.Exists(Path.Combine(_path, "d.json")).Should().BeFalse();
+            _folder.All().Should().BeEmpty();
+        }
+
+        [Fact]
+        public void Changed_IsRaisedForSavesDeletesAndEditsByHand_ButNotForTheFirstRead()
+        {
+            Write("a.json", Dashboard("a", "A"));
+            var raised = 0;
+            _folder.Changed += () => raised++;
+
+            _folder.All();
+            raised.Should().Be(0);
+
+            _folder.Save(NewDashboard("b", "B"));
+            raised.Should().Be(1);
+
+            Write("a.json", Dashboard("a", "A, edited by hand"));
+            _folder.All();
+            raised.Should().Be(2);
+
+            _folder.Delete("b");
+            raised.Should().Be(3);
+
+            _folder.All();
+            raised.Should().Be(3, "nothing changed since the last look");
+        }
+
+        [Fact]
+        public void FileLockedWhileSaving_KeepsThePreviousVersion_AndIsReadOnceUnlocked()
+        {
+            Write("d.json", Dashboard("d", "Before"));
+            _folder.Find("d")!.Name.Should().Be("Before");
+            var raised = 0;
+            _folder.Changed += () => raised++;
+
+            // An editor has written the new text and still holds the file: its time stamp won't change again.
+            Write("d.json", Dashboard("d", "After, longer"));
+            using (new FileStream(Path.Combine(_path, "d.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                _folder.Find("d")!.Name.Should().Be("Before");
+                _folder.All();
+                _folder.Problems().Should().BeEmpty();
+                raised.Should().Be(0);
+            }
+
+            _folder.Find("d")!.Name.Should().Be("After, longer");
+            raised.Should().Be(1);
+            _log.Warnings.Should().ContainSingle().Which.Should().Contain("could not be read");
+        }
+
+        [Fact]
+        public void NewFileLocked_IsAProblem_UntilItCanBeRead()
+        {
+            Write("d.json", Dashboard("d", "D"));
+            using (new FileStream(Path.Combine(_path, "d.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                _folder.All().Should().BeEmpty();
+                _folder.Problems().Should().ContainSingle().Which.Errors[0].Should().StartWith("Could not be read");
+            }
+
+            _folder.Find("d")!.Name.Should().Be("D");
+            _folder.Problems().Should().BeEmpty();
+        }
+
+        private static Dashboard NewDashboard(string id, string name) => new()
+        {
+            Id = id,
+            Name = name,
+            Pages = [new DashboardPage { Id = "p", Name = "P", Widgets = [new DashboardWidget { Id = "w", Kind = "value", Bind = new Dictionary<string, string> { ["value"] = "cpu.usage" } }] }],
+        };
+
         private void Write(string name, string content) => File.WriteAllText(Path.Combine(_path, name), content);
 
         private static string Dashboard(string id, string name) =>

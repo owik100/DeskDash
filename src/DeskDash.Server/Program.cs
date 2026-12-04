@@ -2,8 +2,11 @@ using System.Text.Json.Serialization;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Platform;
 using DeskDash.Server.Api;
+using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Hosting;
 using DeskDash.Server.Transports.SignalR;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -50,6 +53,13 @@ app.Lifetime.ApplicationStarted.Register(() =>
     // Reading the folder now also logs files with problems at startup, not only on the first request.
     var dashboards = app.Services.GetRequiredService<DashboardFolder>();
     app.Logger.LogInformation("Dashboards: {Count} in {Path}", dashboards.All().Count, dashboards.Path);
+
+    // Last, so it is what the console shows: where to connect, with this computer's LAN address for the phone.
+    var listening = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
+    if (listening.Count > 0)
+    {
+        app.Logger.LogInformation("{Addresses}", ListenAddresses.Describe(listening, ListenAddresses.Lan()));
+    }
 });
 
 if (app.Environment.IsDevelopment())
@@ -60,6 +70,7 @@ if (app.Environment.IsDevelopment())
 app.MapDataApi();
 app.MapActions();
 app.MapDashboards();
+app.MapAdmin();
 app.MapHub<DeskHub>("/hubs/desk");
 
 app.Run();

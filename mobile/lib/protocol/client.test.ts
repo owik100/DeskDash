@@ -60,6 +60,11 @@ class FakeHub implements HubLike {
     this.handlers.get('data')!(message);
   }
 
+  /** The server sends "DashboardsChanged". */
+  dashboardsChanged(): void {
+    this.handlers.get('dashboardschanged')!();
+  }
+
   /** The connection drops by itself (server restart, Wi-Fi off). */
   drop(): void {
     this.connected = false;
@@ -398,6 +403,33 @@ describe('data', () => {
     client.pause();
 
     assert.deepEqual(client.get('cpu.usage'), { v: 5 });
+  });
+});
+
+describe('dashboards', () => {
+  test('DashboardsChanged from the server reaches the listeners until they stop listening', async () => {
+    await connected();
+    let calls = 0;
+    const stop = client.onDashboardsChanged(() => calls++);
+
+    hub.dashboardsChanged();
+    stop();
+    hub.dashboardsChanged();
+
+    assert.equal(calls, 1);
+  });
+
+  test('a reconnect says the dashboards may have changed, the first connection does not', async () => {
+    let calls = 0;
+    client.onDashboardsChanged(() => calls++);
+    await connected();
+    assert.equal(calls, 0);
+
+    hub.drop();
+    await settle(40);
+
+    assert.equal(client.getState().status, 'connected');
+    assert.equal(calls, 1);
   });
 });
 

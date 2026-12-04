@@ -35,3 +35,33 @@ GET {{host}}/api/dashboards
 
 ### Dashboards: by id (pages, widgets, their keys and actions)
 GET {{host}}/api/dashboards/pc-monitoring
+
+### Admin: status (only from this computer, with the X-DeskDash-Admin header)
+GET {{host}}/api/admin/status
+X-DeskDash-Admin: 1
+
+### Admin: settings.json as it is
+GET {{host}}/api/admin/settings
+X-DeskDash-Admin: 1
+
+### Admin: replace settings.json (known settings are checked; restart to apply)
+PUT {{host}}/api/admin/settings
+X-DeskDash-Admin: 1
+Content-Type: application/json
+
+{ "Server": { "Port": 5267, "AllowLan": true } }
+
+### Admin: dashboards with their files, and skipped files with their problems
+GET {{host}}/api/admin/dashboards
+X-DeskDash-Admin: 1
+
+### Admin: create or replace a dashboard (phones get DashboardsChanged)
+PUT {{host}}/api/admin/dashboards/test
+X-DeskDash-Admin: 1
+Content-Type: application/json
+
+{ "id": "test", "name": "Test", "pages": [ { "id": "p", "name": "Page", "widgets": [ { "id": "cpu", "kind": "gauge", "title": "CPU", "bind": { "value": "cpu.usage" } } ] } ] }
+
+### Admin: delete a dashboard
+DELETE {{host}}/api/admin/dashboards/test
+X-DeskDash-Admin: 1

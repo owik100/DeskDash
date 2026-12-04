@@ -115,12 +115,16 @@ public static class ServiceCollectionExtensions
 
             return new DashboardFolder(paths.DashboardsDirectory, logger);
         });
+
+        // Tells the clients when a dashboard file changes, so the phone shows the new layout without a reload.
+        services.AddHostedService<DashboardWatcher>();
         return services;
     }
 
     /// <summary>The SignalR hub /hubs/desk and the broadcaster that sends clients their subscribed keys.</summary>
     public static IServiceCollection AddDeskTransports(this IServiceCollection services)
     {
+        services.AddSingleton<ConnectedClients>();
         services.AddSingleton<SignalRBroadcaster>();
         services.AddHostedService(sp => sp.GetRequiredService<SignalRBroadcaster>());
         return services;

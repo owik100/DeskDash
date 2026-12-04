@@ -1,8 +1,8 @@
-using System.Reflection;
 using System.Text.Json;
 using DeskDash.Core.Actions;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Server.Api;
+using DeskDash.Server.Hosting;
 using Microsoft.AspNetCore.SignalR;
 
 namespace DeskDash.Server.Transports.SignalR;
@@ -16,20 +16,26 @@ public sealed class DeskHub : Hub<IDeskClient>
 {
     private const string DeviceItem = "device";
 
-    private static readonly string ServerVersion =
-        (typeof(DeskHub).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0")
-        .Split('+')[0];
-
     private readonly DemandTracker _demand;
     private readonly SignalRBroadcaster _broadcaster;
     private readonly ActionDispatcher _actions;
+    private readonly ConnectedClients _clients;
+    private readonly TimeProvider _time;
     private readonly ILogger<DeskHub> _logger;
 
-    public DeskHub(DemandTracker demand, SignalRBroadcaster broadcaster, ActionDispatcher actions, ILogger<DeskHub> logger)
+    public DeskHub(
+        DemandTracker demand,
+        SignalRBroadcaster broadcaster,
+        ActionDispatcher actions,
+        ConnectedClients clients,
+        TimeProvider time,
+        ILogger<DeskHub> logger)
     {
         _demand = demand;
         _broadcaster = broadcaster;
         _actions = actions;
+        _clients = clients;
+        _time = time;
         _logger = logger;
     }
 
@@ -54,8 +60,11 @@ public sealed class DeskHub : Hub<IDeskClient>
 
         var device = string.IsNullOrWhiteSpace(hello.Device) ? "unnamed" : hello.Device.Trim();
         Context.Items[DeviceItem] = device;
+        var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
+        _clients.Add(Context.ConnectionId, new ConnectedClient(
+            device, address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString(), _time.GetUtcNow()));
         _logger.LogInformation("{Device} connected ({ConnectionId})", device, Context.ConnectionId);
-        return new WelcomeMessage(DeskProtocol.Version, ServerVersion);
+        return new WelcomeMessage(DeskProtocol.Version, ServerInfo.Version);
     }
 
     /// <summary>Starts watching keys or patterns ("cpu.usage", "audio.*"); their current values are sent right away.</summary>
@@ -105,6 +114,7 @@ public sealed class DeskHub : Hub<IDeskClient>
     public override Task OnDisconnectedAsync(Exception? exception)
     {
         _demand.RemoveClient(ClientId);
+        _clients.Remove(Context.ConnectionId);
         if (Context.Items.TryGetValue(DeviceItem, out var device))
         {
             _logger.LogInformation("{Device} disconnected ({ConnectionId})", device, Context.ConnectionId);

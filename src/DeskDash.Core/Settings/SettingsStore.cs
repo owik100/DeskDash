@@ -53,6 +53,19 @@ public sealed class SettingsStore
         }
     }
 
+    /// <summary>
+    /// Replaces the whole file with <paramref name="settings"/>, without reading it first: also fixes a file that is
+    /// not valid JSON. Used when the admin panel saves every setting at once.
+    /// </summary>
+    public void Write(JsonObject settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        lock (_gate)
+        {
+            WriteFile(settings);
+        }
+    }
+
     private JsonObject ReadFile()
     {
         if (!File.Exists(Path))

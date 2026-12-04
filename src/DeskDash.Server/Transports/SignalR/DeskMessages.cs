@@ -20,6 +20,12 @@ public interface IDeskClient
 {
     /// <summary>New values of subscribed keys (client method "Data").</summary>
     Task Data(DataMessage message);
+
+    /// <summary>
+    /// A dashboard was added, changed or removed (in the admin panel or by editing a file); sent to every client
+    /// without arguments, so it fetches the dashboard it shows again (client method "DashboardsChanged").
+    /// </summary>
+    Task DashboardsChanged();
 }
 
 /// <summary>Version of the client-server protocol. A client with another major version is refused in Hello.</summary>
