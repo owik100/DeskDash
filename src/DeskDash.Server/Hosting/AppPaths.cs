@@ -1,0 +1,30 @@
+namespace DeskDash.Server.Hosting;
+
+/// <summary>Where the server keeps the user's files: settings.json and the dashboards folder.</summary>
+public sealed record AppPaths(string DataDirectory)
+{
+    public string SettingsFile => Path.Combine(DataDirectory, "settings.json");
+
+    public string DashboardsDirectory => Path.Combine(DataDirectory, "dashboards");
+
+    /// <summary>
+    /// Windows: %APPDATA%\DeskDash; macOS: ~/Library/Application Support/DeskDash;
+    /// Linux: $XDG_CONFIG_HOME/deskdash, or ~/.config/deskdash.
+    /// </summary>
+    public static string DefaultDataDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskDash");
+        }
+
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (OperatingSystem.IsMacOS())
+        {
+            return Path.Combine(home, "Library", "Application Support", "DeskDash");
+        }
+
+        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        return Path.Combine(string.IsNullOrEmpty(config) ? Path.Combine(home, ".config") : config, "deskdash");
+    }
+}

@@ -92,16 +92,28 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Dashboards from a folder of JSON files: "Dashboards": { "Path": "Dashboards" }, relative to the content root
-    /// (the server's folder). Default: the Dashboards folder shipped with the server.
+    /// Dashboards from a folder of JSON files: "dashboards" in the data folder. On the first run, when that folder
+    /// doesn't exist yet, it gets a copy of the dashboards shipped with the server (its Dashboards folder).
+    /// "Dashboards": { "Path": "..." } picks another folder (relative to the data folder) and copies nothing.
     /// </summary>
     public static IServiceCollection AddDashboards(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(sp =>
         {
-            var root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
-            var path = Path.Combine(root, configuration["Dashboards:Path"] is { Length: > 0 } p ? p : "Dashboards");
-            return new DashboardFolder(path, sp.GetRequiredService<ILogger<DashboardFolder>>());
+            var paths = sp.GetRequiredService<AppPaths>();
+            var logger = sp.GetRequiredService<ILogger<DashboardFolder>>();
+            if (configuration["Dashboards:Path"] is { Length: > 0 } configured)
+            {
+                return new DashboardFolder(Path.Combine(paths.DataDirectory, configured), logger);
+            }
+
+            var shipped = Path.Combine(sp.GetRequiredService<IHostEnvironment>().ContentRootPath, "Dashboards");
+            if (DefaultDashboards.CopyIfMissing(shipped, paths.DashboardsDirectory))
+            {
+                logger.LogInformation("First run: copied the default dashboards to {Path}", paths.DashboardsDirectory);
+            }
+
+            return new DashboardFolder(paths.DashboardsDirectory, logger);
         });
         return services;
     }

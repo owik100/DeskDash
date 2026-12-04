@@ -23,7 +23,7 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 dotnet run --project src/DeskDash.Server --launch-profile http
 ```
 
-Nasłuchuje na `http://0.0.0.0:5267`. Działa jako zwykły użytkownik. Temperaturę CPU bierze wtedy z programu [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor): uruchom go i włącz `Options → Remote Web Server → Run` (port 8085). Adres jest w `appsettings.json` (`LibreHardwareMonitor:DataUrl`; pusty wyłącza tę drogę). Bez tego programu `cpu.temp` ma stan `needsSetup`. Serwer uruchomiony jako administrator odczytuje temperaturę sam.
+Nasłuchuje na `http://0.0.0.0:5267` (port i dostęp z sieci: niżej, `settings.json`). Działa jako zwykły użytkownik. Temperaturę CPU bierze wtedy z programu [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor): uruchom go i włącz `Options → Remote Web Server → Run` (port 8085). Adres jest w ustawieniach (`LibreHardwareMonitor:DataUrl`; pusty wyłącza tę drogę). Bez tego programu `cpu.temp` ma stan `needsSetup`. Serwer uruchomiony jako administrator odczytuje temperaturę sam.
 
 Bez sprzętu (np. do pracy nad aplikacją mobilną):
 
@@ -33,7 +33,12 @@ dotnet run --project src/DeskDash.Server --launch-profile http -- --platform fak
 
 Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=cpu.usage,audio.*`. Akcje: `POST /api/actions/audio.setVolume` z treścią `{ "value": 30 }`. Dashboardy: `GET /api/dashboards` i `GET /api/dashboards/pc-monitoring`. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
 
-**Dashboardy** to pliki JSON w `src/DeskDash.Server/Dashboards` (inny katalog: ustawienie `Dashboards:Path`). Dashboard ma do 15 kart po 10 widgetów; widget wskazuje dane i akcję, np. `"kind": "slider", "bind": { "value": "audio.volume", "set": "audio.setVolume" }`. Zmieniony plik serwer widzi bez restartu; plik z błędami pomija i opisuje w logu, co jest nie tak.
+**Folder danych** użytkownika: `%APPDATA%\DeskDash` (Linux: `~/.config/deskdash`, macOS: `~/Library/Application Support/DeskDash`; inny: `--datadir C:\folder`). W nim:
+
+- `settings.json`: ustawienia użytkownika. Nadpisują pole po polu domyślne z `appsettings.json`; zmienne środowiskowe i argumenty wygrywają z obydwoma. Np. port i dostęp z sieci: `{ "Server": { "Port": 5267, "AllowLan": true } }`; `"AllowLan": false` = tylko ten komputer (`localhost`). Zmiana portu działa po restarcie; `--urls` i `ASPNETCORE_URLS` mają pierwszeństwo. Uwaga: `dotnet run` i Visual Studio ustawiają `ASPNETCORE_URLS` z `applicationUrl` w `Properties/launchSettings.json` (`http://0.0.0.0:5267`), więc przy pracy nad kodem adres jest stamtąd, a `settings.json` decyduje przy uruchomieniu samego programu.
+- `dashboards/`: dashboardy. Przy pierwszym uruchomieniu, gdy folderu nie ma, serwer kopiuje do niego domyślne z `src/DeskDash.Server/Dashboards`. Potem już niczego nie nadpisuje, więc zmiany w repo nie trafiają do działającego serwera (usuń folder, żeby skopiował je od nowa).
+
+**Dashboardy** to pliki JSON w `dashboards/` folderu danych (inny katalog: ustawienie `Dashboards:Path`, względem folderu danych). Dashboard ma do 15 kart po 10 widgetów; widget wskazuje dane i akcję, np. `"kind": "slider", "bind": { "value": "audio.volume", "set": "audio.setVolume" }`. Zmieniony plik serwer widzi bez restartu; plik z błędami pomija i opisuje w logu, co jest nie tak.
 
 Rodzaje widgetów w aplikacji:
 

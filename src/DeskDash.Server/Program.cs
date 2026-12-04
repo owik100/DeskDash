@@ -7,6 +7,9 @@ using DeskDash.Server.Transports.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The data folder (%APPDATA%\DeskDash; --datadir), its settings.json and the address to listen on.
+var paths = builder.AddUserData(args);
+
 // Enums as text ("needsSetup"), the same in HTTP responses and SignalR messages.
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
@@ -24,6 +27,7 @@ var app = builder.Build();
 
 var capabilities = app.Services.GetRequiredService<IPlatformCapabilities>();
 app.Logger.LogInformation("Platform: {Platform}, elevated: {Elevated}", capabilities.Platform, capabilities.IsElevated);
+app.Logger.LogInformation("Data folder: {Path}", paths.DataDirectory);
 if (capabilities.Platform == "fake")
 {
     app.Logger.LogWarning(

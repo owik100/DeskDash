@@ -18,13 +18,44 @@ namespace DeskDash.Server.Tests.Integration
 
         public FakePlatformCapabilities Capabilities => Services.GetRequiredService<FakePlatformCapabilities>();
 
+        /// <summary>The server's data folder: its own temporary one, never the user's %APPDATA%\DeskDash. Deleted on dispose.</summary>
+        public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "deskdash-tests", Guid.NewGuid().ToString("N"));
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("Platform", "fake");
+            builder.UseSetting("DataDir", DataDirectory);
 
             // In case the setting is read before UseSetting applies: the last registration wins.
             builder.ConfigureTestServices(services => services.AddFakePlatform());
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await base.DisposeAsync();
+            DeleteDataDirectory();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            DeleteDataDirectory();
+        }
+
+        private void DeleteDataDirectory()
+        {
+            try
+            {
+                if (Directory.Exists(DataDirectory))
+                {
+                    Directory.Delete(DataDirectory, recursive: true);
+                }
+            }
+            catch (IOException)
+            {
+                // A file still open by a watcher; the temp folder is cleaned up by the system later.
+            }
         }
 
         /// <summary>Polls GET /api/data until <paramref name="until"/> holds for the "values" object, or fails after 5 s.</summary>
