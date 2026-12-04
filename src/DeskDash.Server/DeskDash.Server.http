@@ -40,16 +40,20 @@ GET {{host}}/api/dashboards/pc-monitoring
 GET {{host}}/api/admin/status
 X-DeskDash-Admin: 1
 
-### Admin: settings.json as it is
+### Admin: settings in use, how the server runs, restartRequired, file problems
 GET {{host}}/api/admin/settings
 X-DeskDash-Admin: 1
 
-### Admin: replace settings.json (known settings are checked; restart to apply)
+### Admin: change settings (each section optional; thresholds list every key that has one; the port after a restart)
 PUT {{host}}/api/admin/settings
 X-DeskDash-Admin: 1
 Content-Type: application/json
 
-{ "Server": { "Port": 5267, "AllowLan": true } }
+{
+  "libreHardwareMonitor": { "dataUrl": "http://localhost:8085/data.json" },
+  "thresholds": { "cpu.usage": { "warning": 80, "critical": 95 }, "cpu.temp": { "warning": 80, "critical": 95 } },
+  "demand": { "httpLeaseSeconds": 30 }
+}
 
 ### Admin: dashboards with their files, and skipped files with their problems
 GET {{host}}/api/admin/dashboards

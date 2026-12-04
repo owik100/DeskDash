@@ -26,13 +26,26 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
 
         public int Requests => Volatile.Read(ref _requests);
 
+        /// <summary>Address of the last request.</summary>
+        public Uri? LastUrl { get; private set; }
+
+        /// <summary>Awaited before answering, to hold an answer back.</summary>
+        public Func<Task>? Delay { get; set; }
+
         public static HttpResponseMessage Json(string json) =>
             new(HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref _requests);
-            return Task.FromResult(Respond());
+            LastUrl = request.RequestUri;
+            var respond = Respond;
+            if (Delay is { } delay)
+            {
+                await delay();
+            }
+
+            return respond();
         }
     }
 
@@ -138,6 +151,58 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
 
             _time.Advance(LhmWebSensors.MaxAge + TimeSpan.FromSeconds(1));
             capabilities.GetStatus(PlatformFeature.CpuTemperature).State.Should().Be(CapabilityState.NeedsSetup);
+        }
+
+        [Fact]
+        public async Task TurnedOff_ForgetsTheValue_AndMakesNoRequests()
+        {
+            await _sensors.RefreshAsync();
+
+            _sensors.SetDataUrl(null);
+            _time.Advance(LhmWebSensors.RefreshInterval);
+
+            _sensors.GetCpuTemperature().Should().BeNull();
+            await _sensors.RefreshAsync();
+            _server.Requests.Should().Be(1);
+            _sensors.DataUrl.Should().BeNull();
+            new WindowsPlatformCapabilities(isElevated: false, _sensors).GetStatus(PlatformFeature.CpuTemperature)
+                .Reason.Should().Contain("administrator").And.Contain("settings");
+        }
+
+        [Fact]
+        public async Task StartedTurnedOff_AsksOnceAnAddressIsSet()
+        {
+            using var sensors = new LhmWebSensors(null, _time, NullLogger<LhmWebSensors>.Instance, _server);
+            sensors.GetCpuTemperature().Should().BeNull();
+            _server.Requests.Should().Be(0);
+
+            var address = new Uri("http://localhost:9000/data.json");
+            sensors.SetDataUrl(address);
+            await sensors.RefreshAsync();
+
+            _server.LastUrl.Should().Be(address);
+            sensors.GetCpuTemperature().Should().Be(24.0);
+        }
+
+        [Fact]
+        public async Task NewAddress_IsAskedAtOnce_AndAnAnswerFromTheOldOneIsIgnored()
+        {
+            var held = new TaskCompletionSource();
+            _server.Delay = () => held.Task;
+            var oldRequest = _sensors.RefreshAsync(); // to the default address, held back
+
+            var address = new Uri("http://localhost:9000/data.json");
+            _sensors.SetDataUrl(address);
+            _server.Delay = null;
+            _server.Respond = () => FakeLhmServer.Json(LhmSamples.AmdEnglish);
+            await _sensors.RefreshAsync();
+            _sensors.GetCpuTemperature().Should().Be(61.5);
+            _server.LastUrl.Should().Be(address);
+
+            held.SetResult(); // the old address answers late with the Intel sample (24 °C)
+            await oldRequest;
+
+            _sensors.GetCpuTemperature().Should().Be(61.5);
         }
 
         private static async Task WaitUntilAsync(Func<bool> condition)

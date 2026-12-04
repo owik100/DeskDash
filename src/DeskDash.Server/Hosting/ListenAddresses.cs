@@ -55,7 +55,7 @@ public static class ListenAddresses
         }
         else
         {
-            lines.Add("  Phones can't connect: the server listens on this computer only (Server:AllowLan is false).");
+            lines.Add("  Phones can't connect: the server listens on this computer only (--urls or ASPNETCORE_URLS).");
         }
 
         return string.Join(Environment.NewLine, lines);

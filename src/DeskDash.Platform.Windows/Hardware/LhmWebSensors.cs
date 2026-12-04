@@ -11,6 +11,10 @@ namespace DeskDash.Platform.Windows.Hardware;
 /// at most every <see cref="RefreshInterval"/>, starts one request in the background. A value counts for
 /// <see cref="MaxAge"/>, so one slow answer doesn't make it disappear, but a closed app does.
 /// </para>
+/// <para>
+/// The address can change while running (<see cref="SetDataUrl"/>, from the settings); null turns the web server
+/// off and no requests are made.
+/// </para>
 /// </summary>
 public sealed class LhmWebSensors : IDisposable
 {
@@ -32,6 +36,9 @@ public sealed class LhmWebSensors : IDisposable
     private readonly CancellationTokenSource _disposed = new();
     private readonly Lock _gate = new();
 
+    private Uri? _dataUrl;
+    // Grows with every address change, so an answer from the previous address is thrown away.
+    private int _generation;
     private DateTimeOffset? _lastAttempt;
     private bool _refreshing;
     private double? _cpuTemperature;
@@ -40,10 +47,11 @@ public sealed class LhmWebSensors : IDisposable
     // What was logged last, so the log shows changes and not every request.
     private Reachability _reported = Reachability.Unknown;
 
+    /// <param name="dataUrl">Address of data.json; null: turned off until <see cref="SetDataUrl"/>.</param>
     /// <param name="handler">For tests; null uses a normal HTTP connection.</param>
-    public LhmWebSensors(Uri dataUrl, TimeProvider time, ILogger<LhmWebSensors> logger, HttpMessageHandler? handler = null)
+    public LhmWebSensors(Uri? dataUrl, TimeProvider time, ILogger<LhmWebSensors> logger, HttpMessageHandler? handler = null)
     {
-        DataUrl = dataUrl;
+        _dataUrl = dataUrl;
         _time = time;
         _logger = logger;
         _http = handler is null ? new HttpClient() : new HttpClient(handler);
@@ -53,7 +61,44 @@ public sealed class LhmWebSensors : IDisposable
 
     private enum Reachability { Unknown, Unreachable, NoCpuTemperature, CpuTemperature }
 
-    public Uri DataUrl { get; }
+    private readonly record struct Request(Uri Url, int Generation);
+
+    /// <summary>Address of data.json; null when turned off.</summary>
+    public Uri? DataUrl
+    {
+        get { lock (_gate) { return _dataUrl; } }
+    }
+
+    /// <summary>
+    /// Changes the address (null turns it off). The last temperature is forgotten, so the CPU temperature comes only
+    /// from the new address; the next <see cref="GetCpuTemperature"/> asks it at once.
+    /// </summary>
+    public void SetDataUrl(Uri? dataUrl)
+    {
+        lock (_gate)
+        {
+            if (dataUrl == _dataUrl)
+            {
+                return;
+            }
+
+            _dataUrl = dataUrl;
+            _generation++;
+            _cpuTemperature = null;
+            _lastAttempt = null;
+            _refreshing = false;
+            _reported = Reachability.Unknown;
+        }
+
+        if (dataUrl is null)
+        {
+            _logger.LogInformation("LibreHardwareMonitor web server turned off");
+        }
+        else
+        {
+            _logger.LogInformation("LibreHardwareMonitor web server address changed to {Url}", dataUrl);
+        }
+    }
 
     /// <summary>Whether a CPU temperature was read within <see cref="MaxAge"/>. Doesn't start a request.</summary>
     public bool HasCpuTemperature => CurrentCpuTemperature() is not null;
@@ -61,16 +106,16 @@ public sealed class LhmWebSensors : IDisposable
     /// <summary>The last CPU temperature, or null when none was read within <see cref="MaxAge"/>. Starts a request when one is due.</summary>
     public double? GetCpuTemperature()
     {
-        if (TryStartRefresh())
+        if (TryStartRefresh(out var request))
         {
-            _ = Task.Run(RefreshCoreAsync);
+            _ = Task.Run(() => RefreshCoreAsync(request));
         }
 
         return CurrentCpuTemperature();
     }
 
     /// <summary>Reads data.json now and waits for it (tests; normally started by <see cref="GetCpuTemperature"/>).</summary>
-    internal Task RefreshAsync() => TryStartRefresh(force: true) ? RefreshCoreAsync() : Task.CompletedTask;
+    internal Task RefreshAsync() => TryStartRefresh(out var request, force: true) ? RefreshCoreAsync(request) : Task.CompletedTask;
 
     public void Dispose()
     {
@@ -79,18 +124,20 @@ public sealed class LhmWebSensors : IDisposable
         _disposed.Dispose();
     }
 
-    private bool TryStartRefresh(bool force = false)
+    private bool TryStartRefresh(out Request request, bool force = false)
     {
         lock (_gate)
         {
+            request = default;
             var now = _time.GetUtcNow();
-            if (_refreshing || (!force && _lastAttempt is { } last && now - last < RefreshInterval))
+            if (_dataUrl is null || _refreshing || (!force && _lastAttempt is { } last && now - last < RefreshInterval))
             {
                 return false;
             }
 
             _refreshing = true;
             _lastAttempt = now;
+            request = new Request(_dataUrl, _generation);
             return true;
         }
     }
@@ -103,22 +150,27 @@ public sealed class LhmWebSensors : IDisposable
         }
     }
 
-    private async Task RefreshCoreAsync()
+    private async Task RefreshCoreAsync(Request request)
     {
         try
         {
-            var json = await _http.GetByteArrayAsync(DataUrl, _disposed.Token).ConfigureAwait(false);
+            var json = await _http.GetByteArrayAsync(request.Url, _disposed.Token).ConfigureAwait(false);
             var temperature = LhmDataJson.CpuTemperature(json);
             if (temperature is not null)
             {
                 lock (_gate)
                 {
+                    if (request.Generation != _generation)
+                    {
+                        return;
+                    }
+
                     _cpuTemperature = temperature;
                     _cpuTemperatureAt = _time.GetUtcNow();
                 }
             }
 
-            Report(temperature is null ? Reachability.NoCpuTemperature : Reachability.CpuTemperature, null);
+            Report(request, temperature is null ? Reachability.NoCpuTemperature : Reachability.CpuTemperature, null);
         }
         catch (Exception) when (_disposed.IsCancellationRequested)
         {
@@ -127,22 +179,31 @@ public sealed class LhmWebSensors : IDisposable
         catch (Exception ex)
         {
             // Not running, a timeout, or not the data.json we expect. The last value stays until MaxAge.
-            Report(Reachability.Unreachable, ex);
+            Report(request, Reachability.Unreachable, ex);
         }
         finally
         {
             lock (_gate)
             {
-                _refreshing = false;
+                // After an address change the flag belongs to requests to the new address.
+                if (request.Generation == _generation)
+                {
+                    _refreshing = false;
+                }
             }
         }
     }
 
-    private void Report(Reachability state, Exception? error)
+    private void Report(Request request, Reachability state, Exception? error)
     {
         Reachability previous;
         lock (_gate)
         {
+            if (request.Generation != _generation)
+            {
+                return;
+            }
+
             previous = _reported;
             _reported = state;
         }
@@ -155,17 +216,17 @@ public sealed class LhmWebSensors : IDisposable
         switch (state)
         {
             case Reachability.CpuTemperature:
-                _logger.LogInformation("CPU temperature from the LibreHardwareMonitor web server at {Url}", DataUrl);
+                _logger.LogInformation("CPU temperature from the LibreHardwareMonitor web server at {Url}", request.Url);
                 break;
             case Reachability.NoCpuTemperature:
-                _logger.LogWarning("The LibreHardwareMonitor web server at {Url} answers, but reports no CPU temperature", DataUrl);
+                _logger.LogWarning("The LibreHardwareMonitor web server at {Url} answers, but reports no CPU temperature", request.Url);
                 break;
             case Reachability.Unreachable when previous == Reachability.Unknown:
                 // The usual case when the app isn't installed: not worth a warning.
-                _logger.LogInformation("No LibreHardwareMonitor web server at {Url} ({Error})", DataUrl, error?.Message);
+                _logger.LogInformation("No LibreHardwareMonitor web server at {Url} ({Error})", request.Url, error?.Message);
                 break;
             case Reachability.Unreachable:
-                _logger.LogWarning("The LibreHardwareMonitor web server at {Url} stopped answering ({Error})", DataUrl, error?.Message);
+                _logger.LogWarning("The LibreHardwareMonitor web server at {Url} stopped answering ({Error})", request.Url, error?.Message);
                 break;
         }
     }

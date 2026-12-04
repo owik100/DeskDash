@@ -6,7 +6,8 @@ namespace DeskDash.Core.Providers;
 
 /// <summary>
 /// cpu.*, ram.* and gpu.N.* from <see cref="ISystemMetricsSource"/>, every second.
-/// The GPU keys are created for the adapters found at startup.
+/// The GPU keys are created for the adapters found at startup; their descriptions name the card
+/// ("Usage of GPU 0, NVIDIA GeForce RTX 4060: ..."), so a computer with two GPUs shows which is which.
 /// </summary>
 public sealed class SystemMetricsProvider : IDataProvider
 {
@@ -16,7 +17,7 @@ public sealed class SystemMetricsProvider : IDataProvider
     {
         _source = source;
 
-        var gpuCount = source.Read().Gpus.Count;
+        var gpus = source.Read().Gpus;
         List<DataKeyInfo> keys =
         [
             new("cpu.usage", DataValueType.Number, "Total CPU usage", "%", 1, Feature: PlatformFeature.CpuUsage),
@@ -25,11 +26,13 @@ public sealed class SystemMetricsProvider : IDataProvider
             new("ram.used", DataValueType.Number, "Physical memory in use", "B", 0, Feature: PlatformFeature.RamUsage),
             new("ram.total", DataValueType.Number, "Total physical memory", "B", 0, Feature: PlatformFeature.RamUsage),
         ];
-        for (var i = 0; i < gpuCount; i++)
+        foreach (var gpu in gpus)
         {
-            keys.Add(new($"gpu.{i}.name", DataValueType.String, $"Name of graphics adapter {i}", Feature: PlatformFeature.GpuUsage));
-            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"Usage of graphics adapter {i}: its busiest engine, as in Task Manager", "%", 1, Feature: PlatformFeature.GpuUsage));
-            keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of graphics adapter {i}", "°C", 1, Feature: PlatformFeature.GpuTemperature));
+            var i = gpu.Index;
+            var card = string.IsNullOrWhiteSpace(gpu.Name) ? $"GPU {i}" : $"GPU {i}, {gpu.Name.Trim()}";
+            keys.Add(new($"gpu.{i}.name", DataValueType.String, $"Name of {card}", Feature: PlatformFeature.GpuUsage));
+            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"Usage of {card}: its busiest engine, as in Task Manager", "%", 1, Feature: PlatformFeature.GpuUsage));
+            keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of {card}", "°C", 1, Feature: PlatformFeature.GpuTemperature));
         }
 
         Keys = keys;

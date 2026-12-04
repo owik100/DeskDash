@@ -32,7 +32,7 @@ namespace DeskDash.Server.Tests.Platform
         {
             var text = ListenAddresses.Describe(["http://localhost:5267", "http://127.0.0.1:5267"], Lan);
 
-            text.Should().Contain("http://localhost:5267").And.Contain("Server:AllowLan is false").And.NotContain("192.168");
+            text.Should().Contain("http://localhost:5267").And.Contain("this computer only").And.NotContain("192.168");
             text.Split(Environment.NewLine).Count(l => l.Contains("This computer")).Should().Be(1);
         }
 

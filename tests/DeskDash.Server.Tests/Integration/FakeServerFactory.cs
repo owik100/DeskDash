@@ -20,6 +20,8 @@ namespace DeskDash.Server.Tests.Integration
 
         public FakePlatformCapabilities Capabilities => Services.GetRequiredService<FakePlatformCapabilities>();
 
+        public DeskDash.Core.Data.IDataStore Store => Services.GetRequiredService<DeskDash.Core.Data.IDataStore>();
+
         /// <summary>The server's data folder: its own temporary one, never the user's %APPDATA%\DeskDash. Deleted on dispose.</summary>
         public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "deskdash-tests", Guid.NewGuid().ToString("N"));
 

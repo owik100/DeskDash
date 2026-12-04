@@ -1,5 +1,5 @@
-using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using DeskDash.Core.Data;
 
 namespace DeskDash.Server.Api.Admin;
 
@@ -41,9 +41,46 @@ public sealed record AdminDashboardDto(string Id, string Name, string Profile, i
 /// <summary>Response of PUT /api/admin/dashboards/{id}.</summary>
 public sealed record DashboardSavedDto(string Id, string File, bool Created);
 
-/// <summary>Response of PUT /api/admin/settings.</summary>
-/// <param name="RestartRequired">For now every setting is read when the server starts.</param>
-public sealed record SettingsSavedDto(JsonObject Settings, bool RestartRequired);
+/// <summary>
+/// Response of GET and PUT /api/admin/settings: the settings in use, how the server is running and whether it needs a
+/// restart. <see cref="Settings"/> has the shape PUT takes.
+/// </summary>
+/// <param name="RestartRequired">The port differs from the one the server listens on; it applies after a restart.</param>
+/// <param name="File">Full path of settings.json.</param>
+/// <param name="FileError">What is wrong with settings.json; while it is set, the server keeps the settings it had.</param>
+/// <param name="Problems">Values in the settings that can't be used, with what is used instead.</param>
+public sealed record AdminSettingsDto(
+    SettingsValuesDto Settings,
+    RunningServerDto Running,
+    bool RestartRequired,
+    string File,
+    string? FileError,
+    IReadOnlyList<string> Problems);
+
+/// <summary>
+/// The settings the panel edits. Thresholds are every key with one; a key that is left out has none.
+/// </summary>
+public sealed record SettingsValuesDto(
+    ServerSettingsDto Server,
+    LhmSettingsDto LibreHardwareMonitor,
+    IReadOnlyDictionary<string, Threshold> Thresholds,
+    DemandSettingsDto Demand);
+
+/// <summary>The port; it applies after a restart. The server listens on every network card.</summary>
+public sealed record ServerSettingsDto(int Port);
+
+/// <summary>The LibreHardwareMonitor web server's data.json for the CPU temperature; "" turns it off.</summary>
+public sealed record LhmSettingsDto(string DataUrl);
+
+/// <summary>How long one GET /api/data keeps on-demand sources running.</summary>
+public sealed record DemandSettingsDto(double HttpLeaseSeconds);
+
+/// <summary>What the server listens on since it started.</summary>
+/// <param name="AddressOverride">
+/// The address from --urls or ASPNETCORE_URLS (Visual Studio sets it from launchSettings.json); while set, Server.Port
+/// is not used. Null otherwise.
+/// </param>
+public sealed record RunningServerDto(int Port, string? AddressOverride);
 
 /// <summary>A refused change with every problem found: { "error": "...", "problems": [ "..." ] }.</summary>
 public sealed record ProblemsDto(string Error, IReadOnlyList<string> Problems);

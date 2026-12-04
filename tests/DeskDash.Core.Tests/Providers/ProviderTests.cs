@@ -35,6 +35,18 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Fact]
+        public void GpuDescriptions_NameTheCard()
+        {
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5, [new GpuMetrics(0, "NVIDIA GeForce RTX 4060", 1, 1), new GpuMetrics(1, " ", 1, 1)]);
+
+            var keys = new SystemMetricsProvider(_source).Keys.ToDictionary(k => k.Key, k => k.Description);
+
+            keys["gpu.0.usage"].Should().StartWith("Usage of GPU 0, NVIDIA GeForce RTX 4060:");
+            keys["gpu.0.temp"].Should().Be("Temperature of GPU 0, NVIDIA GeForce RTX 4060");
+            keys["gpu.1.temp"].Should().Be("Temperature of GPU 1");
+        }
+
+        [Fact]
         public void Collect_PublishesAllValues()
         {
             _source.Fixed = new SystemMetrics(12.34, 55.55, 43, 1_000, 2_000, [new GpuMetrics(0, "RTX", 7.25, 41)]);

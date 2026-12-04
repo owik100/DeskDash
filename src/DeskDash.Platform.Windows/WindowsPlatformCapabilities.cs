@@ -13,7 +13,7 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
 {
     private readonly LhmWebSensors? _webSensors;
 
-    /// <param name="webSensors">The LibreHardwareMonitor web server, or null when it is turned off in the settings.</param>
+    /// <param name="webSensors">The LibreHardwareMonitor web server (its address may be null: turned off in the settings).</param>
     public WindowsPlatformCapabilities(bool isElevated, LhmWebSensors? webSensors = null)
     {
         IsElevated = isElevated;
@@ -40,8 +40,8 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
         _ => CapabilityStatus.Unsupported($"Unknown feature: {feature}"),
     };
 
-    private string CpuTemperatureSetup() => _webSensors is null
-        ? "Requires administrator rights"
+    private string CpuTemperatureSetup() => _webSensors?.DataUrl is not { } url
+        ? "Requires administrator rights, or the LibreHardwareMonitor web server address in the settings"
         : "Start the LibreHardwareMonitor app with its web server (Options → Remote Web Server → Run, " +
-          $"port {_webSensors.DataUrl.Port}), or run DeskDash as administrator";
+          $"port {url.Port}), or run DeskDash as administrator";
 }

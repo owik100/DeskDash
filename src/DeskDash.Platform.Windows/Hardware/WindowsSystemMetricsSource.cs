@@ -164,7 +164,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             _cpuTemperatureMissingLogged = true;
             _logger.LogInformation(
                 "No CPU temperature from LibreHardwareMonitor in this process (it needs administrator rights){Fallback}",
-                _webSensors is null ? "" : $"; using the LibreHardwareMonitor web server at {_webSensors.DataUrl}");
+                _webSensors?.DataUrl is { } url ? $"; using the LibreHardwareMonitor web server at {url}" : "");
         }
 
         return _webSensors?.GetCpuTemperature();

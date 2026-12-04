@@ -78,13 +78,12 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Theory]
-        [InlineData(null, null, "http://0.0.0.0:5267")]
-        [InlineData("6000", "true", "http://0.0.0.0:6000")]
-        [InlineData("6000", "false", "http://localhost:6000")]
-        public void ListenAddress_FromPortAndLanAccess(string? port, string? allowLan, string expected)
+        [InlineData(null, "http://0.0.0.0:5267")]
+        [InlineData("6000", "http://0.0.0.0:6000")]
+        public void ListenAddress_EveryNetworkCard_OnThePort(string? port, string expected)
         {
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?> { ["Server:Port"] = port, ["Server:AllowLan"] = allowLan })
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["Server:Port"] = port })
                 .Build();
 
             UserData.ListenAddress(configuration).Should().Be(expected);
@@ -93,15 +92,14 @@ namespace DeskDash.Server.Tests.Integration
         [Theory]
         [InlineData("0")]
         [InlineData("70000")]
-        public void ListenAddress_PortOutOfRange_SaysWhatIsWrong(string port)
+        public void ListenAddress_PortOutOfRange_UsesTheDefault(string port)
         {
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Server:Port"] = port })
                 .Build();
 
-            var act = () => UserData.ListenAddress(configuration);
-
-            act.Should().Throw<InvalidOperationException>().WithMessage("*Server:Port*1 and 65535*");
+            // The problem is logged at startup (LiveSettings); a typo must not stop the server.
+            UserData.ListenAddress(configuration).Should().Be("http://0.0.0.0:5267");
         }
 
         [Fact]

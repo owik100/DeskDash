@@ -22,32 +22,10 @@ public static class ServiceCollectionExtensions
         var platform = configuration["Platform"] ?? "windows";
         return platform.ToLowerInvariant() switch
         {
-            "windows" => services.AddWindowsPlatform(LibreHardwareMonitorDataUrl(configuration)),
+            "windows" => services.AddWindowsPlatform(DeskSettings.Read(configuration, DeskSettings.Defaults, out _).LibreHardwareMonitorDataUrl),
             "fake" => services.AddFakePlatform(),
             _ => throw new InvalidOperationException($"Unknown platform '{platform}'. Use 'windows' or 'fake'."),
         };
-    }
-
-    /// <summary>
-    /// "LibreHardwareMonitor": { "DataUrl": "http://localhost:8085/data.json" }: where the CPU temperature comes
-    /// from without administrator rights. Missing: that default address; empty: turned off.
-    /// </summary>
-    private static Uri? LibreHardwareMonitorDataUrl(IConfiguration configuration)
-    {
-        var value = configuration["LibreHardwareMonitor:DataUrl"];
-        if (value is null)
-        {
-            return LhmWebSensors.DefaultDataUrl;
-        }
-
-        if (value.Length == 0)
-        {
-            return null;
-        }
-
-        return Uri.TryCreate(value, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
-            ? url
-            : throw new InvalidOperationException($"LibreHardwareMonitor:DataUrl must be an http(s) address, not '{value}'.");
     }
 
     /// <summary>
@@ -63,7 +41,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IDataStore>(sp =>
         {
-            var thresholds = configuration.GetSection("Thresholds").Get<Dictionary<string, Threshold>>() ?? [];
+            var thresholds = DeskSettings.Read(configuration, DeskSettings.Defaults, out _).Thresholds;
             var store = new DataStore(sp.GetRequiredService<TimeProvider>(), thresholds);
             foreach (var provider in sp.GetServices<IDataProvider>())
             {
@@ -80,11 +58,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ActionDispatcher>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.
-        services.AddSingleton(sp =>
-        {
-            var seconds = configuration.GetValue<double?>("Demand:HttpLeaseSeconds");
-            return new DemandTracker(sp.GetRequiredService<TimeProvider>(), seconds is { } s ? TimeSpan.FromSeconds(s) : null);
-        });
+        services.AddSingleton(sp => new DemandTracker(
+            sp.GetRequiredService<TimeProvider>(),
+            TimeSpan.FromSeconds(DeskSettings.Read(configuration, DeskSettings.Defaults, out _).HttpLeaseSeconds)));
+
+        // Thresholds, the LibreHardwareMonitor address and the lease change while running when settings.json does.
+        services.AddSingleton<LiveSettings>();
+        services.AddHostedService(sp => sp.GetRequiredService<LiveSettings>());
 
         services.AddSingleton<CatalogService>();
         services.AddHostedService<DataCollectionWorker>();

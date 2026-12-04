@@ -148,36 +148,54 @@ namespace DeskDash.Server.Tests.Integration
         // Settings
 
         [Fact]
-        public async Task Settings_WithoutAFile_AreEmpty()
+        public async Task Settings_Get_ShowsTheSettingsInUse()
         {
-            var response = await _admin.GetAsync("/api/admin/settings", Ct);
+            var settings = await Json(await _admin.GetAsync("/api/admin/settings", Ct));
 
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-            (await response.Content.ReadAsStringAsync(Ct)).Should().Be("{}");
+            settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
+            settings["settings"]!["thresholds"]!["cpu.usage"]!.ToJsonString().Should().Be("""{"warning":80,"critical":95}""");
+            settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
+            settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
+            settings["restartRequired"]!.GetValue<bool>().Should().BeFalse();
+            settings["file"]!.GetValue<string>().Should().Be(SettingsFile);
+            settings["fileError"].Should().BeNull();
+            settings["problems"]!.AsArray().Should().BeEmpty();
         }
 
         [Fact]
-        public async Task Settings_PutValid_WritesTheFile()
+        public async Task Settings_Put_KeepsOtherFields_AndAppliesThresholdsAtOnce()
         {
-            var response = await _admin.PutAsync("/api/admin/settings",
-                JsonBody("""{ "Server": { "Port": 6000, "AllowLan": false }, "Thresholds": { "cpu.usage": { "Warning": 70, "Critical": 90 } } }"""), Ct);
+            File.WriteAllText(SettingsFile, """{ "MyNote": "keep me", "Server": { "Port": 5267 } }""");
+
+            var response = await _admin.PutAsync("/api/admin/settings", JsonBody("""
+                { "server": { "port": 6000 }, "thresholds": { "cpu.usage": { "warning": 10, "critical": 20 } } }
+                """), Ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
-            (await Json(response))["restartRequired"]!.GetValue<bool>().Should().BeTrue();
-            JsonNode.Parse(File.ReadAllText(SettingsFile))!["Server"]!["Port"]!.GetValue<int>().Should().Be(6000);
-            (await Json(await _admin.GetAsync("/api/admin/settings", Ct)))["Thresholds"]!["cpu.usage"]!["Warning"]!.GetValue<int>().Should().Be(70);
+            var settings = await Json(response);
+            settings["restartRequired"]!.GetValue<bool>().Should().Be(settings["running"]!["addressOverride"] is null);
+            settings["settings"]!["thresholds"]!.ToJsonString().Should().Be("""{"cpu.usage":{"warning":10,"critical":20}}""");
+
+            var file = JsonNode.Parse(File.ReadAllText(SettingsFile))!;
+            file["MyNote"]!.GetValue<string>().Should().Be("keep me");
+            file["Server"]!.ToJsonString().Should().Be("""{"Port":6000}""");
+            // The defaults of appsettings.json that were left out are written as "off", so they stay removed.
+            file["Thresholds"]!.AsObject().Where(t => t.Value is JsonValue).Select(t => t.Key)
+                .Should().BeEquivalentTo(["cpu.temp", "ram.usage", "gpu.0.usage", "gpu.0.temp"]);
+
+            _server.Store.Thresholds.Should().ContainSingle().Which.Value.Should().Be(new DeskDash.Core.Data.Threshold(10, 20));
         }
 
         [Fact]
         public async Task Settings_PutInvalid_ListsEveryProblem_AndWritesNothing()
         {
             var response = await _admin.PutAsync("/api/admin/settings",
-                JsonBody("""{ "Server": { "Port": 70000, "AllowLan": "yes" }, "Thresholds": { "cpu.usage": { "Warning": 95, "Critical": 80 } } }"""), Ct);
+                JsonBody("""{ "Server": { "Port": 70000, "Prot": 1 }, "Thresholds": { "cpu.usage": { "Warning": 95, "Critical": 80 } } }"""), Ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var problems = (await Json(response))["problems"]!.AsArray().Select(p => (string)p!).ToList();
             problems.Should().HaveCount(3);
-            problems.Should().Contain(p => p.Contains("Server.Port")).And.Contain(p => p.Contains("Server.AllowLan")).And.Contain(p => p.Contains("Warning (95)"));
+            problems.Should().Contain(p => p.Contains("Server.Port")).And.Contain(p => p.Contains("Server.Prot")).And.Contain(p => p.Contains("Warning (95)"));
             File.Exists(SettingsFile).Should().BeFalse();
         }
 
@@ -193,18 +211,26 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task Settings_BrokenFile_IsReported_AndCanBeReplaced()
+        public async Task Settings_HandEdits_AreAppliedWhileRunning_AndABrokenFileKeepsTheCurrentOnes()
         {
-            Directory.CreateDirectory(_server.DataDirectory);
-            File.WriteAllText(SettingsFile, """{ "Server": { "Port": 60""");
+            File.WriteAllText(SettingsFile, """{ "Thresholds": { "cpu.usage": { "Warning": 1, "Critical": 2 } } }""");
+            await WaitUntil(() => _server.Store.Thresholds.TryGetValue("cpu.usage", out var t) && t.Warning == 1);
 
-            var get = await _admin.GetAsync("/api/admin/settings", Ct);
-            var put = await _admin.PutAsync("/api/admin/settings", JsonBody("""{ "Server": { "Port": 6000 } }"""), Ct);
+            File.WriteAllText(SettingsFile, """{ "Thresholds": { "cpu.usage": { "Warning": 50""");
+            JsonNode settings;
+            var deadline = DateTime.UtcNow + Wait;
+            do
+            {
+                settings = await Json(await _admin.GetAsync("/api/admin/settings", Ct));
+            }
+            while (settings["fileError"] is null && DateTime.UtcNow < deadline && await Delay());
 
-            get.StatusCode.Should().Be(HttpStatusCode.Conflict);
-            (await Json(get))["error"]!.GetValue<string>().Should().Contain("not valid JSON");
-            put.StatusCode.Should().Be(HttpStatusCode.OK);
-            JsonNode.Parse(File.ReadAllText(SettingsFile))!["Server"]!["Port"]!.GetValue<int>().Should().Be(6000);
+            settings["fileError"]!.GetValue<string>().Should().Contain("not valid JSON");
+            _server.Store.Thresholds["cpu.usage"].Warning.Should().Be(1, "a half-written file changes nothing");
+
+            var put = await _admin.PutAsync("/api/admin/settings", JsonBody("""{ "server": { "port": 6000 } }"""), Ct);
+            put.StatusCode.Should().Be(HttpStatusCode.Conflict, "a file being edited by hand is never overwritten");
+            (await Json(put))["error"]!.GetValue<string>().Should().Contain("Fix or delete");
         }
 
         // Dashboards
@@ -328,6 +354,16 @@ namespace DeskDash.Server.Tests.Integration
             _server.Services.GetType(); // starts the server, which copies the default dashboards
             Directory.CreateDirectory(DashboardsFolder);
             return DashboardsFolder;
+        }
+
+        private static async Task WaitUntil(Func<bool> condition)
+        {
+            var deadline = DateTime.UtcNow + Wait;
+            while (!condition() && DateTime.UtcNow < deadline && await Delay())
+            {
+            }
+
+            condition().Should().BeTrue("the condition should hold within {0}", Wait);
         }
 
         private static async Task<bool> Delay()

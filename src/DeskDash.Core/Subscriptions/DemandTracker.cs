@@ -20,16 +20,27 @@ public sealed class DemandTracker
     private readonly Lock _gate = new();
     private readonly Dictionary<string, HashSet<string>> _subscriptions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTimeOffset> _leases = new(StringComparer.Ordinal);
+    private TimeSpan _leaseDuration;
 
     public DemandTracker(TimeProvider time, TimeSpan? leaseDuration = null)
     {
         _time = time;
         LeaseDuration = leaseDuration ?? DefaultLeaseDuration;
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(LeaseDuration, TimeSpan.Zero, nameof(leaseDuration));
     }
 
-    /// <summary>How long one HTTP request keeps its keys in demand.</summary>
-    public TimeSpan LeaseDuration { get; }
+    /// <summary>
+    /// How long one HTTP request keeps its keys in demand. Can change while running (settings); leases already
+    /// given keep their end time, the new length counts from the next request.
+    /// </summary>
+    public TimeSpan LeaseDuration
+    {
+        get { lock (_gate) { return _leaseDuration; } }
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(value, TimeSpan.Zero, nameof(LeaseDuration));
+            lock (_gate) { _leaseDuration = value; }
+        }
+    }
 
     /// <summary>
     /// Raised (outside the lock) when a pattern that was not in demand becomes demanded, so a sleeping source can
@@ -116,7 +127,7 @@ public sealed class DemandTracker
         bool added = false;
         lock (_gate)
         {
-            var until = _time.GetUtcNow() + LeaseDuration;
+            var until = _time.GetUtcNow() + _leaseDuration;
             foreach (var pattern in list)
             {
                 added |= !IsPatternActiveLocked(pattern);

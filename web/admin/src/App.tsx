@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useConnection } from './desk';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { StatusPage } from './pages/StatusPage';
 import { setThemePreference, useThemePreference, type ThemePreference } from './theme';
 
@@ -20,11 +21,7 @@ const SECTIONS: Section[] = [
     label: 'Editor',
     page: () => <PlaceholderPage title="Editor" text="Build dashboards here: pages, widgets from the catalog, a live preview." />,
   },
-  {
-    id: 'settings',
-    label: 'Settings',
-    page: () => <PlaceholderPage title="Settings" text="Port, access from the network, thresholds and data sources." />,
-  },
+  { id: 'settings', label: 'Settings', page: () => <SettingsPage /> },
 ];
 
 /** The section in the address (#/dashboards), so a reload stays on the same page. */

@@ -32,6 +32,15 @@ public interface IDataStore
     /// <summary>Marks values as stale (the source stopped responding). Raises <see cref="Changed"/> for newly stale keys.</summary>
     void MarkStale(IEnumerable<string> keys);
 
+    /// <summary>Warning and critical limits per key, which give number values their status.</summary>
+    IReadOnlyDictionary<string, Threshold> Thresholds { get; }
+
+    /// <summary>
+    /// Replaces the thresholds (settings changed while running). Current values get their new status at once;
+    /// raises <see cref="Changed"/> for keys whose status changed, so clients see the new colors.
+    /// </summary>
+    void SetThresholds(IReadOnlyDictionary<string, Threshold> thresholds);
+
     /// <summary>Keys that changed in one <see cref="Publish"/> or <see cref="MarkStale"/> call. Raised outside any lock.</summary>
     event Action<IReadOnlyCollection<string>>? Changed;
 }

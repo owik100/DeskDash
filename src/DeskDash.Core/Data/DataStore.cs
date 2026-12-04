@@ -11,13 +11,50 @@ public sealed class DataStore : IDataStore
     private readonly List<DataKeyInfo> _keys = [];
     private readonly Dictionary<string, DataKeyInfo> _infos = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DataValue> _values = new(StringComparer.Ordinal);
-    private readonly IReadOnlyDictionary<string, Threshold> _thresholds;
+    private IReadOnlyDictionary<string, Threshold> _thresholds;
     private readonly TimeProvider _time;
 
     public DataStore(TimeProvider time, IReadOnlyDictionary<string, Threshold>? thresholds = null)
     {
         _time = time;
         _thresholds = thresholds ?? new Dictionary<string, Threshold>();
+    }
+
+    public IReadOnlyDictionary<string, Threshold> Thresholds
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _thresholds;
+            }
+        }
+    }
+
+    public void SetThresholds(IReadOnlyDictionary<string, Threshold> thresholds)
+    {
+        ArgumentNullException.ThrowIfNull(thresholds);
+        var changed = new List<string>();
+        lock (_gate)
+        {
+            _thresholds = new Dictionary<string, Threshold>(thresholds, StringComparer.Ordinal);
+            foreach (var (key, current) in _values.ToList())
+            {
+                if (current.Timestamp is null)
+                {
+                    continue;
+                }
+
+                var status = StatusOf(key, current.Value);
+                if (status != current.Status)
+                {
+                    _values[key] = current with { Status = status };
+                    changed.Add(key);
+                }
+            }
+        }
+
+        Raise(changed);
     }
 
     public event Action<IReadOnlyCollection<string>>? Changed;

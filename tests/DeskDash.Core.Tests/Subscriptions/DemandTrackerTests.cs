@@ -160,6 +160,21 @@ namespace DeskDash.Core.Tests.Subscriptions
         }
 
         [Fact]
+        public void LeaseDuration_CanChangeWhileRunning_AndCountsFromTheNextRequest()
+        {
+            _demand.Lease(["weather.*"]);
+            _demand.LeaseDuration = TimeSpan.FromSeconds(5);
+            _demand.Lease(["obs.*"]);
+
+            _time.Advance(TimeSpan.FromSeconds(5));
+
+            _demand.IsDemanded(["obs.scene"]).Should().BeFalse();
+            _demand.IsDemanded(["weather.temp"]).Should().BeTrue("the earlier lease keeps its 30 s");
+            var zero = () => _demand.LeaseDuration = TimeSpan.Zero;
+            zero.Should().Throw<ArgumentOutOfRangeException>();
+        }
+
+        [Fact]
         public void LeaseAndSubscription_AreIndependent()
         {
             _demand.Lease(["weather.*"]);

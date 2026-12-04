@@ -295,5 +295,50 @@ namespace DeskDash.Core.Tests.Data
 
             _store.Get("cpu.usage")!.Value.Should().NotBeNull();
         }
+
+        // ---------- thresholds changed while running ----------
+
+        [Fact]
+        public void SetThresholds_GivesCurrentValuesTheirNewStatus_AndReportsThem()
+        {
+            Publish("cpu.usage", 85.0);
+            Publish("audio.volume", 40);
+            _store.Get("cpu.usage")!.Status.Should().Be(DataStatus.Warning);
+            _events.Clear();
+
+            _store.SetThresholds(new Dictionary<string, Threshold>
+            {
+                ["cpu.usage"] = new(Warning: 90, Critical: 99),
+                ["audio.volume"] = new(Warning: 30, Critical: 50),
+            });
+
+            _store.Get("cpu.usage")!.Status.Should().Be(DataStatus.Normal);
+            _store.Get("audio.volume")!.Status.Should().Be(DataStatus.Warning);
+            _events.Should().ContainSingle().Which.Should().BeEquivalentTo(["cpu.usage", "audio.volume"]);
+            _store.Thresholds.Keys.Should().BeEquivalentTo(["cpu.usage", "audio.volume"]);
+        }
+
+        [Fact]
+        public void SetThresholds_WithoutStatusChanges_ReportsNothing()
+        {
+            Publish("cpu.usage", 50.0);
+            _events.Clear();
+
+            _store.SetThresholds(new Dictionary<string, Threshold> { ["cpu.usage"] = new(Warning: 70, Critical: 90) });
+
+            _events.Should().BeEmpty();
+            _store.Get("cpu.usage")!.Status.Should().Be(DataStatus.Normal);
+        }
+
+        [Fact]
+        public void SetThresholds_AppliesToNextValuesToo_AndRemovedThresholdsMeanNoStatus()
+        {
+            Publish("cpu.usage", 50.0);
+
+            _store.SetThresholds(new Dictionary<string, Threshold>());
+            Publish("cpu.usage", 99.0);
+
+            _store.Get("cpu.usage")!.Status.Should().BeNull();
+        }
     }
 }

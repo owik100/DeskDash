@@ -42,11 +42,11 @@ namespace DeskDash.Core.Tests.Settings
         public void Update_KeepsFieldsItDidNotTouch()
         {
             Directory.CreateDirectory(_folder);
-            File.WriteAllText(_store.Path, """{ "Server": { "Port": 6000, "AllowLan": false }, "Unknown": [1, 2] }""");
+            File.WriteAllText(_store.Path, """{ "Server": { "Port": 6000, "Note": "mine" }, "Unknown": [1, 2] }""");
 
             _store.Update(s => s["Server"]!["Port"] = 7000);
 
-            _store.Read().ToJsonString().Should().Be("""{"Server":{"Port":7000,"AllowLan":false},"Unknown":[1,2]}""");
+            _store.Read().ToJsonString().Should().Be("""{"Server":{"Port":7000,"Note":"mine"},"Unknown":[1,2]}""");
         }
 
         [Fact]

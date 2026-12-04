@@ -13,30 +13,28 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="libreHardwareMonitorDataUrl">
     /// The data.json of the LibreHardwareMonitor app's web server, the CPU temperature source without
-    /// administrator rights (usually <see cref="LhmWebSensors.DefaultDataUrl"/>); null turns it off.
+    /// administrator rights (usually <see cref="LhmWebSensors.DefaultDataUrl"/>); null turns it off. It can be
+    /// changed later with <see cref="LhmWebSensors.SetDataUrl"/>.
     /// </param>
     public static IServiceCollection AddWindowsPlatform(this IServiceCollection services, Uri? libreHardwareMonitorDataUrl)
     {
-        if (libreHardwareMonitorDataUrl is not null)
+        services.AddSingleton(sp =>
         {
-            services.AddSingleton(sp =>
-            {
-                var sensors = new LhmWebSensors(
-                    libreHardwareMonitorDataUrl,
-                    sp.GetService<TimeProvider>() ?? TimeProvider.System,
-                    sp.GetRequiredService<ILogger<LhmWebSensors>>());
+            var sensors = new LhmWebSensors(
+                libreHardwareMonitorDataUrl,
+                sp.GetService<TimeProvider>() ?? TimeProvider.System,
+                sp.GetRequiredService<ILogger<LhmWebSensors>>());
 
-                // The first request starts now, so the state is known by the time the server has started.
-                sensors.GetCpuTemperature();
-                return sensors;
-            });
-        }
+            // The first request starts now, so the state is known by the time the server has started.
+            sensors.GetCpuTemperature();
+            return sensors;
+        });
 
         services.AddSingleton<IPlatformCapabilities>(sp =>
-            new WindowsPlatformCapabilities(WindowsElevation.IsElevated(), sp.GetService<LhmWebSensors>()));
+            new WindowsPlatformCapabilities(WindowsElevation.IsElevated(), sp.GetRequiredService<LhmWebSensors>()));
         services.AddSingleton<ISystemMetricsSource>(sp => new WindowsSystemMetricsSource(
             sp.GetRequiredService<ILogger<WindowsSystemMetricsSource>>(),
-            sp.GetService<LhmWebSensors>()));
+            sp.GetRequiredService<LhmWebSensors>()));
         services.AddSingleton<IAudioController, WindowsAudioController>();
         return services;
     }

@@ -24,7 +24,7 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 dotnet run --project src/DeskDash.Server --launch-profile http
 ```
 
-Nasłuchuje na `http://0.0.0.0:5267` (port i dostęp z sieci: niżej, `settings.json`). Działa jako zwykły użytkownik. Temperaturę CPU bierze wtedy z programu [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor): uruchom go i włącz `Options → Remote Web Server → Run` (port 8085). Adres jest w ustawieniach (`LibreHardwareMonitor:DataUrl`; pusty wyłącza tę drogę). Bez tego programu `cpu.temp` ma stan `needsSetup`. Serwer uruchomiony jako administrator odczytuje temperaturę sam.
+Nasłuchuje na `http://0.0.0.0:5267`, czyli na wszystkich kartach sieciowych, więc telefon w tej samej sieci łączy się od razu (port: niżej, `settings.json`). Działa jako zwykły użytkownik. Temperaturę CPU bierze wtedy z programu [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor): uruchom go i włącz `Options → Remote Web Server → Run` (port 8085). Adres jest w ustawieniach (`LibreHardwareMonitor:DataUrl`; pusty wyłącza tę drogę). Bez tego programu `cpu.temp` ma stan `needsSetup`. Serwer uruchomiony jako administrator odczytuje temperaturę sam.
 
 Bez sprzętu (np. do pracy nad aplikacją mobilną):
 
@@ -36,10 +36,10 @@ Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=
 
 **Folder danych** użytkownika: `%APPDATA%\DeskDash` (Linux: `~/.config/deskdash`, macOS: `~/Library/Application Support/DeskDash`; inny: `--datadir C:\folder`). W nim:
 
-- `settings.json`: ustawienia użytkownika. Nadpisują pole po polu domyślne z `appsettings.json`; zmienne środowiskowe i argumenty wygrywają z obydwoma. Np. port i dostęp z sieci: `{ "Server": { "Port": 5267, "AllowLan": true } }`; `"AllowLan": false` = tylko ten komputer (`localhost`). Zmiana portu działa po restarcie; `--urls` i `ASPNETCORE_URLS` mają pierwszeństwo. Uwaga: `dotnet run` i Visual Studio ustawiają `ASPNETCORE_URLS` z `applicationUrl` w `Properties/launchSettings.json` (`http://0.0.0.0:5267`), więc przy pracy nad kodem adres jest stamtąd, a `settings.json` decyduje przy uruchomieniu samego programu.
+- `settings.json`: ustawienia użytkownika. Nadpisują pole po polu domyślne z `appsettings.json`; zmienne środowiskowe i argumenty wygrywają z obydwoma. Np. port: `{ "Server": { "Port": 5267 } }`. Progi (`Thresholds`), adres LibreHardwareMonitor i `Demand:HttpLeaseSeconds` działają od razu po zapisaniu pliku (także ręcznym); port po restarcie. Próg z `appsettings.json` wyłącza `"cpu.temp": "off"` (`null` nie wystarcza). Plik z błędem składni nie zatrzymuje serwera: zostają dotychczasowe ustawienia, a błąd jest w logu i w panelu. `--urls` i `ASPNETCORE_URLS` mają pierwszeństwo przed `Server`. Uwaga: `dotnet run` i Visual Studio ustawiają `ASPNETCORE_URLS` z `applicationUrl` w `Properties/launchSettings.json` (`http://0.0.0.0:5267`), więc przy pracy nad kodem adres jest stamtąd, a `settings.json` decyduje przy uruchomieniu samego programu.
 - `dashboards/`: dashboardy. Przy pierwszym uruchomieniu, gdy folderu nie ma, serwer kopiuje do niego domyślne z `src/DeskDash.Server/Dashboards`. Potem już niczego nie nadpisuje, więc zmiany w repo nie trafiają do działającego serwera (usuń folder, żeby skopiował je od nowa).
 
-**Admin API** (`/api/admin/*`) jest dla panelu admina i działa tylko na komputerze z serwerem: połączenie z `localhost`, nagłówek `Host` równy `localhost`/`127.0.0.1`/`[::1]` i nagłówek `X-DeskDash-Admin` (dowolna wartość); inaczej 403. `GET /api/admin/status` (wersja, adresy, podłączone urządzenia, stan funkcji, pliki dashboardów z błędami), `GET`/`PUT /api/admin/settings` (cały `settings.json`; znane ustawienia sprawdzane przed zapisem; działają po restarcie), `GET /api/admin/dashboards`, `PUT`/`DELETE /api/admin/dashboards/{id}`. Po zmianie dashboardu (przez API albo ręcznie w pliku) serwer wysyła klientom SignalR `DashboardsChanged`, a telefon sam pobiera nowy układ.
+**Admin API** (`/api/admin/*`) jest dla panelu admina i działa tylko na komputerze z serwerem: połączenie z `localhost`, nagłówek `Host` równy `localhost`/`127.0.0.1`/`[::1]` i nagłówek `X-DeskDash-Admin` (dowolna wartość); inaczej 403. `GET /api/admin/status` (wersja, adresy, podłączone urządzenia, stan funkcji, pliki dashboardów z błędami), `GET`/`PUT /api/admin/settings` (ustawienia w użyciu, adres, pod którym serwer działa, `restartRequired`, błąd pliku i wartości, których serwer nie może użyć; `PUT` przyjmuje `{ server, libreHardwareMonitor, thresholds, demand }`, każda sekcja opcjonalna, sprawdza je, wpisuje do `settings.json` z zachowaniem innych pól i stosuje od razu), `GET /api/admin/dashboards`, `PUT`/`DELETE /api/admin/dashboards/{id}`. Po zmianie dashboardu (przez API albo ręcznie w pliku) serwer wysyła klientom SignalR `DashboardsChanged`, a telefon sam pobiera nowy układ.
 
 **Dashboardy** to pliki JSON w `dashboards/` folderu danych (inny katalog: ustawienie `Dashboards:Path`, względem folderu danych). Dashboard ma do 15 kart po 10 widgetów; widget wskazuje dane i akcję, np. `"kind": "slider", "bind": { "value": "audio.volume", "set": "audio.setVolume" }`. Zmieniony plik serwer widzi bez restartu; plik z błędami pomija i opisuje w logu, co jest nie tak.
 
@@ -55,7 +55,7 @@ Rodzaje widgetów w aplikacji:
 
 `accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Nieznany `kind` aplikacja pokazuje jako zaślepkę.
 
-**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem). Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
+**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów i ustawienia (port, źródło temperatury CPU, progi). Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
 
 ```
 cd web/admin
@@ -63,7 +63,7 @@ npm install
 npm run build
 ```
 
-Przy pracy nad panelem: `npm run dev` (`http://localhost:5173/admin/`, przeładowanie na żywo; `/api` i `/hubs` idą do serwera na 5267, inny adres: zmienna `DESKDASH_URL`). Typy protokołu, `DeskClient` i paleta kolorów pochodzą z aplikacji mobilnej przez aliasy `@protocol` i `@theme` (`vite.config.ts`, `tsconfig.json`), więc jest jedno źródło. Gdy dojdzie kolejny klient (np. ekran ESP32), ten wspólny kod trzeba będzie wydzielić: do pakietu npm dla klientów w TypeScript albo do opisu protokołu (np. JSON Schema) dla klientów w C/C++.
+Testy logiki panelu: `npm test`. Przy pracy nad panelem: `npm run dev` (`http://localhost:5173/admin/`, przeładowanie na żywo; `/api` i `/hubs` idą do serwera na 5267, inny adres: zmienna `DESKDASH_URL`). Typy protokołu, `DeskClient` i paleta kolorów pochodzą z aplikacji mobilnej przez aliasy `@protocol` i `@theme` (`vite.config.ts`, `tsconfig.json`), więc jest jedno źródło. Gdy dojdzie kolejny klient (np. ekran ESP32), ten wspólny kod trzeba będzie wydzielić: do pakietu npm dla klientów w TypeScript albo do opisu protokołu (np. JSON Schema) dla klientów w C/C++.
 
 **Testy** (xunit.v3, Microsoft.Testing.Platform):
 

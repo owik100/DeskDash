@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Platform;
-using DeskDash.Core.Settings;
 using DeskDash.Server.Hosting;
 using DeskDash.Server.Transports.SignalR;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -37,15 +36,14 @@ public static class AdminEndpoints
 
         group.MapGet("/settings", GetSettings)
             .WithName("GetSettings")
-            .WithSummary("The user's settings.json as it is ({} when there is none)")
-            .Produces<JsonObject>()
-            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
+            .WithSummary("The settings in use, how the server runs, and whether it needs a restart");
 
         group.MapPut("/settings", PutSettingsAsync)
             .WithName("PutSettings")
-            .WithSummary("Replace settings.json; known settings are checked first")
-            .Produces<SettingsSavedDto>()
-            .Produces<ProblemsDto>(StatusCodes.Status400BadRequest);
+            .WithSummary("Change settings: checked, written into settings.json (other fields kept) and applied at once; the port after a restart")
+            .Produces<AdminSettingsDto>()
+            .Produces<ProblemsDto>(StatusCodes.Status400BadRequest)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
 
         group.MapGet("/dashboards", GetDashboards)
             .WithName("GetAdminDashboards")
@@ -93,19 +91,16 @@ public static class AdminEndpoints
             new DashboardsStatusDto(dashboards.All().Count, Problems(dashboards)));
     }
 
-    private static IResult GetSettings(SettingsStore store)
-    {
-        try
-        {
-            return Results.Ok(store.Read());
-        }
-        catch (InvalidDataException ex)
-        {
-            return Results.Json(new ErrorDto(ex.Message), statusCode: StatusCodes.Status409Conflict);
-        }
-    }
+    private static AdminSettingsDto GetSettings(IConfiguration configuration, LiveSettings live, ListenSettings running, SettingsFile file) =>
+        SettingsOf(configuration, live, running, file);
 
-    private static async Task<IResult> PutSettingsAsync(HttpRequest request, SettingsStore store, CancellationToken cancellationToken)
+    private static async Task<IResult> PutSettingsAsync(
+        HttpRequest request,
+        IConfiguration configuration,
+        LiveSettings live,
+        ListenSettings running,
+        SettingsFile file,
+        CancellationToken cancellationToken)
     {
         var body = await ReadBodyAsync(request, MaxSettingsBytes, cancellationToken);
         if (body is null)
@@ -123,19 +118,59 @@ public static class AdminEndpoints
             return Results.BadRequest(new ErrorDto($"The body is not valid JSON: {ex.Message}"));
         }
 
-        if (node is not JsonObject settings)
+        if (node is not JsonObject change)
         {
             return Results.BadRequest(new ErrorDto("Send the settings as a JSON object { ... }."));
         }
 
-        var problems = SettingsRules.Validate(settings);
+        var problems = SettingsRules.Validate(change);
         if (problems.Count > 0)
         {
             return Results.BadRequest(new ProblemsDto("The settings have problems; nothing was saved.", problems));
         }
 
-        store.Write(settings);
-        return Results.Ok(new SettingsSavedDto(settings, RestartRequired: true));
+        try
+        {
+            var outside = file.ThresholdsOutsideTheFile(configuration);
+            file.Store.Update(settings => SettingsMerge.Apply(settings, change, outside));
+        }
+        catch (InvalidDataException ex)
+        {
+            // Never overwritten: the user may be editing it by hand.
+            return Results.Json(new ErrorDto($"{ex.Message} Fix or delete the file, then save again."), statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Results.Json(new ErrorDto($"{file.Path} can't be written: {ex.Message}"), statusCode: StatusCodes.Status409Conflict);
+        }
+
+        // Applied now, not when the file watcher notices: the response already shows the new state.
+        (configuration as IConfigurationRoot)?.Reload();
+        live.Refresh();
+        return Results.Ok(SettingsOf(configuration, live, running, file));
+    }
+
+    private static AdminSettingsDto SettingsOf(IConfiguration configuration, LiveSettings live, ListenSettings running, SettingsFile file)
+    {
+        var current = live.Current;
+        var values = new SettingsValuesDto(
+            new ServerSettingsDto(current.Port),
+            new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? ""),
+            current.Thresholds.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => t.Value),
+            new DemandSettingsDto(current.HttpLeaseSeconds));
+
+        var restart = running.Override is null && current.Port != running.Port;
+        return new AdminSettingsDto(
+            values,
+            new RunningServerDto(running.Port, running.Override),
+            restart,
+            file.Path,
+            live.FileError,
+            [
+                .. live.Problems,
+                .. file.OverriddenSettings(configuration).Select(name =>
+                    $"{name} is also set by an environment variable or the command line, which wins over settings.json."),
+            ]);
     }
 
     private static AdminDashboardsDto GetDashboards(DashboardFolder folder) => new(
