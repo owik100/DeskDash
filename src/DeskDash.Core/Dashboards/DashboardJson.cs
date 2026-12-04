@@ -41,6 +41,7 @@ public static class DashboardJson
             return new DashboardReadResult(null, ["The file holds null instead of a dashboard."]);
         }
 
+        dashboard = DashboardProfiles.WithGrid(dashboard);
         var errors = DashboardRules.Validate(dashboard);
         return new DashboardReadResult(errors.Count == 0 ? dashboard : null, errors);
     }

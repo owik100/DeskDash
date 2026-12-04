@@ -6,7 +6,7 @@ import { useCatalogAction, useCatalogKey } from '@/lib/catalog';
 import { useData } from '@/lib/use-data';
 import { formatNumber, sliderValue, throttle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { CARD_PADDING, WidgetCard } from '@/widgets/widget-card';
+import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { configNumber, configString, statusColor, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
@@ -17,6 +17,9 @@ const HOLD_MS = 1500;
 const THUMB = 26;
 const TRACK = 10;
 const TOUCH_HEIGHT = 44;
+const MAX_NUMBER = 40;
+/** Under this the number does not fit above the track and only the track is shown. */
+const MIN_NUMBER = 14;
 
 /**
  * kind "slider": a number the user sets by dragging, e.g. the volume.
@@ -61,18 +64,21 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   );
   useEffect(() => () => send.cancel(), [send]);
 
-  const trackWidth = width - 2 * CARD_PADDING;
+  const inner = cardInner(width, height);
+  const numberSize = Math.min(MAX_NUMBER, inner.height - TOUCH_HEIGHT - 4);
 
   return (
     <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
       <View style={styles.body}>
         <View>
-          <View style={styles.reading}>
-            <Text style={[styles.number, { color: theme.text }]}>
-              {current === null ? '—' : formatNumber(current, keyInfo?.precision ?? 0)}
-            </Text>
-            {current !== null && unit !== '' && <Text style={[styles.unit, { color: theme.muted }]}>{unit}</Text>}
-          </View>
+          {numberSize >= MIN_NUMBER && (
+            <View style={styles.reading}>
+              <Text style={[styles.number, { color: theme.text, fontSize: numberSize }]}>
+                {current === null ? '—' : formatNumber(current, keyInfo?.precision ?? 0)}
+              </Text>
+              {current !== null && unit !== '' && <Text style={[styles.unit, { color: theme.muted }]}>{unit}</Text>}
+            </View>
+          )}
           {error && (
             <Text style={[styles.error, { color: theme.critical }]} numberOfLines={2}>
               {error}
@@ -84,7 +90,7 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
           min={min}
           max={max}
           step={step}
-          width={trackWidth}
+          width={inner.width}
           color={color}
           track={theme.track}
           thumb={theme.scheme === 'dark' ? theme.text : '#ffffff'}
@@ -187,7 +193,7 @@ function SliderTrack(props: SliderTrackProps) {
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
   reading: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
-  number: { fontSize: 40, fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -1 },
+  number: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -1 },
   unit: { fontSize: 16, fontWeight: '600' },
   error: { fontSize: 11, lineHeight: 15 },
   touch: { height: TOUCH_HEIGHT, justifyContent: 'center' },

@@ -6,12 +6,14 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useData } from '@/lib/use-data';
 import { toOption, toOptions, type Option } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { WidgetCard } from '@/widgets/widget-card';
+import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** After a choice the card shows it this long, unless the PC confirms sooner (switching audio can take a moment). */
 const HOLD_MS = 3000;
+const LINE = 22;
+const HINT = 18;
 
 /**
  * kind "select": one choice from a list, e.g. the audio output. Tapping the card opens the list.
@@ -43,6 +45,10 @@ function Select({
   const { shown, pending, hold, release } = useOptimistic(currentOption?.id ?? null, HOLD_MS);
   const label = options.find(o => o.id === shown)?.label ?? currentOption?.label ?? '—';
   const canOpen = options.length > 0;
+  // As many lines of the name as fit; the hint under it only when there is room for it too.
+  const inner = cardInner(width, height);
+  const showHint = inner.height >= LINE + HINT;
+  const lines = Math.max(1, Math.min(3, Math.floor((inner.height - (showHint ? HINT : 0)) / LINE)));
 
   const choose = async (option: Option) => {
     setOpen(false);
@@ -61,18 +67,19 @@ function Select({
         style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
         <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
           <View style={styles.body}>
-            <Text style={[styles.current, { color: theme.text }, pending && styles.pending]} numberOfLines={3}>
+            <Text style={[styles.current, { color: theme.text }, pending && styles.pending]} numberOfLines={lines}>
               {label}
             </Text>
-            {error ? (
-              <Text style={[styles.hint, { color: theme.critical }]} numberOfLines={2}>
-                {error}
-              </Text>
-            ) : (
-              <Text style={[styles.hint, { color: theme.muted }]}>
-                {canOpen ? `${options.length} to choose from  ›` : 'Nothing to choose'}
-              </Text>
-            )}
+            {showHint &&
+              (error ? (
+                <Text style={[styles.hint, { color: theme.critical }]} numberOfLines={2}>
+                  {error}
+                </Text>
+              ) : (
+                <Text style={[styles.hint, { color: theme.muted }]} numberOfLines={1}>
+                  {canOpen ? `${options.length} to choose from  ›` : 'Nothing to choose'}
+                </Text>
+              ))}
           </View>
         </WidgetCard>
       </Pressable>
@@ -147,7 +154,7 @@ function OptionSheet({
 
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
-  current: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
+  current: { fontSize: 17, fontWeight: '700', lineHeight: LINE },
   pending: { opacity: 0.6 },
   hint: { fontSize: 12 },
   backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.45)' },

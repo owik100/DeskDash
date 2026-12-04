@@ -154,7 +154,8 @@ namespace DeskDash.Core.Tests.Dashboards
 
             var read = DashboardJson.Read(File.ReadAllBytes(Path.Combine(_path, "d.json")));
             read.Errors.Should().BeEmpty();
-            read.Dashboard.Should().BeEquivalentTo(dashboard);
+            // The grid it left out is written as the profile's.
+            read.Dashboard.Should().BeEquivalentTo(dashboard with { Columns = 4, Rows = 8 });
         }
 
         [Fact]

@@ -99,8 +99,14 @@ export interface DashboardSummary {
 export interface Dashboard {
   id: string;
   name: string;
+  /**
+   * The screen it is made for: "phone-portrait" or "phone-landscape". The app shows it in that orientation, and
+   * every page fills exactly one screen, without scrolling.
+   */
   profile: string;
+  /** The grid the screen is divided into, shared by all pages (4 × 8 in portrait, 8 × 4 in landscape). */
   columns: number;
+  rows: number;
   pages: DashboardPage[];
 }
 

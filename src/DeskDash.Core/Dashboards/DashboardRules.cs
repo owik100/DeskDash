@@ -6,14 +6,15 @@ namespace DeskDash.Core.Dashboards;
 
 /// <summary>
 /// What a valid dashboard looks like. The limits keep a phone fast: it renders only the active page, so the cost
-/// depends on the widgets on one page, not on how many pages there are.
+/// depends on the widgets on one page, not on how many pages there are. Every page fills one screen without
+/// scrolling, so all its widgets must fit in the grid of columns × rows.
 /// </summary>
 public static partial class DashboardRules
 {
     public const int MaxPages = 15;
     public const int MaxWidgetsPerPage = 10;
     public const int MaxColumns = 12;
-    public const int MaxRows = 50;
+    public const int MaxRows = 12;
     public const int MaxNameLength = 100;
     public const int MaxBindSlots = 20;
     public const string DefaultProfile = "phone-portrait";
@@ -39,9 +40,23 @@ public static partial class DashboardRules
             errors.Add($"profile: '{dashboard.Profile}' is not a valid profile name (lowercase letters, digits, '-').");
         }
 
-        if (dashboard.Columns is < 1 or > MaxColumns)
+        var gridValid = true;
+        foreach (var (name, value, max) in new[] { ("columns", dashboard.Columns, MaxColumns), ("rows", dashboard.Rows, MaxRows) })
         {
-            errors.Add($"columns: {dashboard.Columns} is out of range 1–{MaxColumns}.");
+            if (value == 0 && !IsValidId(dashboard.Profile))
+            {
+                gridValid = false; // the profile is reported already
+            }
+            else if (value == 0)
+            {
+                errors.Add($"{name}: left out, and profile '{dashboard.Profile}' has no default grid; give columns and rows.");
+                gridValid = false;
+            }
+            else if (value < 1 || value > max)
+            {
+                errors.Add($"{name}: {value} is out of range 1–{max}.");
+                gridValid = false;
+            }
         }
 
         if (dashboard.Pages.Count == 0)
@@ -94,16 +109,19 @@ public static partial class DashboardRules
                     errors.Add($"{widgetPath}.id: '{widget.Id}' is used by another widget; widget ids are unique in the whole dashboard.");
                 }
 
-                CheckWidget(errors, $"{widgetPath} '{widget.Id}'", widget, dashboard.Columns);
+                CheckWidget(errors, $"{widgetPath} '{widget.Id}'", widget, dashboard.Columns, dashboard.Rows);
             }
 
-            CheckOverlaps(errors, pagePath, page);
+            if (CheckOverlaps(errors, pagePath, page) && gridValid)
+            {
+                CheckFreeCells(errors, pagePath, page, dashboard.Columns, dashboard.Rows);
+            }
         }
 
         return errors;
     }
 
-    private static void CheckWidget(List<string> errors, string path, DashboardWidget widget, int columns)
+    private static void CheckWidget(List<string> errors, string path, DashboardWidget widget, int columns, int rows)
     {
         if (!KindRegex().IsMatch(widget.Kind))
         {
@@ -149,16 +167,20 @@ public static partial class DashboardRules
             {
                 errors.Add($"{path}: position reaches column {position.Column + position.ColumnSpan - 1}, but the dashboard has {columns} columns (0–{columns - 1}).");
             }
-            else if (position.Row + position.RowSpan > MaxRows)
+            else if (position.Row + position.RowSpan > rows)
             {
-                errors.Add($"{path}: position reaches row {position.Row + position.RowSpan - 1}; at most {MaxRows} rows are allowed.");
+                errors.Add($"{path}: position reaches row {position.Row + position.RowSpan - 1}, but the dashboard has {rows} rows (0–{rows - 1}).");
             }
         }
     }
 
-    /// <summary>Widgets with a position must not cover the same cell. Widgets without one fill the free cells later.</summary>
-    private static void CheckOverlaps(List<string> errors, string pagePath, DashboardPage page)
+    /// <summary>
+    /// Widgets with a position must not cover the same cell. Widgets without one fill the free cells later.
+    /// Returns whether the page had no overlap.
+    /// </summary>
+    private static bool CheckOverlaps(List<string> errors, string pagePath, DashboardPage page)
     {
+        var clean = true;
         var taken = new Dictionary<(int Row, int Column), string>();
         foreach (var widget in page.Widgets)
         {
@@ -174,6 +196,7 @@ public static partial class DashboardRules
             if (clash is { } cell)
             {
                 errors.Add($"{pagePath}: widgets '{taken[cell]}' and '{widget.Id}' both cover row {cell.Row}, column {cell.Column}.");
+                clean = false;
                 continue;
             }
 
@@ -181,6 +204,48 @@ public static partial class DashboardRules
             {
                 taken[c] = widget.Id;
             }
+        }
+
+        return clean;
+    }
+
+    /// <summary>
+    /// Widgets without a position take the next free cell (1 × 1), row by row, as clients place them; the page has
+    /// no scrolling, so each must find one inside the grid.
+    /// </summary>
+    private static void CheckFreeCells(List<string> errors, string pagePath, DashboardPage page, int columns, int rows)
+    {
+        var taken = new bool[rows, columns];
+        var unplaced = new List<DashboardWidget>();
+        foreach (var widget in page.Widgets)
+        {
+            if (widget is null)
+            {
+                continue;
+            }
+
+            if (widget.Position is not { } p)
+            {
+                unplaced.Add(widget);
+                continue;
+            }
+
+            for (var r = p.Row; r < Math.Min(rows, p.Row + p.RowSpan); r++)
+            {
+                for (var c = p.Column; c < Math.Min(columns, p.Column + p.ColumnSpan); c++)
+                {
+                    if (r >= 0 && c >= 0)
+                    {
+                        taken[r, c] = true;
+                    }
+                }
+            }
+        }
+
+        var free = (from r in Enumerable.Range(0, rows) from c in Enumerable.Range(0, columns) where !taken[r, c] select (r, c)).Count();
+        foreach (var widget in unplaced.Skip(free))
+        {
+            errors.Add($"{pagePath}: widget '{widget.Id}' has no position and no free cell is left on the page ({columns} × {rows}); place it, or move it to another page.");
         }
     }
 

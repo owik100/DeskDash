@@ -6,7 +6,7 @@ import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { CARD_HEADER, CARD_PADDING, WidgetCard } from '@/widgets/widget-card';
+import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import {
   configNumber,
   configString,
@@ -20,6 +20,9 @@ import {
 const WIDE = 260;
 const SPARK_HEIGHT = 30;
 const MAX_RING = 116;
+const MIN_RING = 24;
+/** Under the ring the chart needs at least this much ring above it; in a lower cell only the ring is shown. */
+const RING_WITH_CHART = 48;
 
 /**
  * kind "gauge": a number on a ring, with a chart of the last minute.
@@ -45,12 +48,11 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const number = typeof value?.v === 'number' ? value.v : null;
   const fraction = number === null || max <= min ? null : Math.min(1, Math.max(0, (number - min) / (max - min)));
 
-  const innerWidth = width - 2 * CARD_PADDING;
-  const innerHeight = height - 2 * CARD_PADDING - CARD_HEADER;
+  const { width: innerWidth, height: innerHeight } = cardInner(width, height);
   const wide = width >= WIDE;
-  const ringSize = Math.floor(
-    Math.max(40, Math.min(MAX_RING, wide ? innerHeight : Math.min(innerWidth, innerHeight - SPARK_HEIGHT - 6))),
-  );
+  const chartUnder = !wide && innerHeight - SPARK_HEIGHT - 6 >= RING_WITH_CHART;
+  const ringRoom = wide ? innerHeight : Math.min(innerWidth, chartUnder ? innerHeight - SPARK_HEIGHT - 6 : innerHeight);
+  const ringSize = Math.floor(Math.max(MIN_RING, Math.min(MAX_RING, ringRoom)));
 
   const center = (
     <View style={styles.reading}>
@@ -89,7 +91,9 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             unit={unit}
           />
         ) : (
-          <Sparkline points={history} width={innerWidth} height={SPARK_HEIGHT} color={color} min={min} max={max} />
+          chartUnder && (
+            <Sparkline points={history} width={innerWidth} height={SPARK_HEIGHT} color={color} min={min} max={max} />
+          )
         )}
       </View>
     </WidgetCard>

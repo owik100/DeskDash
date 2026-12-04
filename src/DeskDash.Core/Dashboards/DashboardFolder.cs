@@ -57,6 +57,7 @@ public sealed class DashboardFolder
     public DashboardSaveResult Save(Dashboard dashboard)
     {
         ArgumentNullException.ThrowIfNull(dashboard);
+        dashboard = DashboardProfiles.WithGrid(dashboard);
         var errors = DashboardRules.Validate(dashboard);
         if (errors.Count > 0)
         {

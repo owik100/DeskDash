@@ -40,8 +40,45 @@ namespace DeskDash.Core.Tests.Dashboards
 
             result.Errors.Should().BeEmpty();
             result.Dashboard!.Profile.Should().Be("phone-portrait");
-            result.Dashboard.Columns.Should().Be(2);
+            result.Dashboard.Columns.Should().Be(4);
+            result.Dashboard.Rows.Should().Be(8);
             result.Dashboard.Pages[0].Widgets.Should().BeEmpty();
+        }
+
+        [Theory]
+        [InlineData("phone-portrait", 4, 8)]
+        [InlineData("phone-landscape", 8, 4)]
+        public void Grid_ComesFromTheProfile(string profile, int columns, int rows)
+        {
+            var result = Read($$"""{ "id": "d", "name": "D", "profile": "{{profile}}", "pages": [ { "id": "p", "name": "P" } ] }""");
+
+            result.Dashboard!.Columns.Should().Be(columns);
+            result.Dashboard.Rows.Should().Be(rows);
+        }
+
+        [Fact]
+        public void Grid_GivenInTheFile_IsKept_AndAnUnknownProfileMustGiveOne()
+        {
+            Read("""{ "id": "d", "name": "D", "columns": 2, "pages": [ { "id": "p", "name": "P" } ] }""")
+                .Dashboard!.Should().Match<Dashboard>(d => d.Columns == 2 && d.Rows == 8);
+            Read("""{ "id": "d", "name": "D", "profile": "esp32-cyd", "columns": 4, "rows": 3, "pages": [ { "id": "p", "name": "P" } ] }""")
+                .Errors.Should().BeEmpty();
+
+            var missing = Read("""{ "id": "d", "name": "D", "profile": "esp32-cyd", "columns": 4, "pages": [ { "id": "p", "name": "P" } ] }""");
+            missing.Errors.Should().ContainSingle().Which.Should().Contain("rows: left out, and profile 'esp32-cyd' has no default grid");
+        }
+
+        [Fact]
+        public void WidgetsWithoutAPosition_MustFindAFreeCell()
+        {
+            var result = Read("""
+                { "id": "d", "name": "D", "columns": 2, "rows": 2, "pages": [ { "id": "p", "name": "P", "widgets": [
+                  { "id": "big", "kind": "value", "position": { "row": 0, "column": 0, "columnSpan": 2 } },
+                  { "id": "a", "kind": "value" }, { "id": "b", "kind": "value" }, { "id": "c", "kind": "value" } ] } ] }
+                """);
+
+            result.Errors.Should().ContainSingle().Which.Should().Be(
+                "pages[0]: widget 'c' has no position and no free cell is left on the page (2 × 2); place it, or move it to another page.");
         }
 
         [Fact]
@@ -121,11 +158,11 @@ namespace DeskDash.Core.Tests.Dashboards
         }
 
         [Theory]
-        [InlineData("""{ "row": 0, "column": 2 }""", "reaches column 2, but the dashboard has 2 columns")]
-        [InlineData("""{ "row": 0, "column": 1, "columnSpan": 2 }""", "reaches column 2")]
+        [InlineData("""{ "row": 0, "column": 4 }""", "reaches column 4, but the dashboard has 4 columns")]
+        [InlineData("""{ "row": 0, "column": 3, "columnSpan": 2 }""", "reaches column 4")]
         [InlineData("""{ "row": -1, "column": 0 }""", "row and column of 0 or more")]
         [InlineData("""{ "row": 0, "column": 0, "rowSpan": 0 }""", "spans of 1 or more")]
-        [InlineData("""{ "row": 50, "column": 0 }""", "at most 50 rows")]
+        [InlineData("""{ "row": 7, "column": 0, "rowSpan": 2 }""", "reaches row 8, but the dashboard has 8 rows")]
         public void Position_StaysInTheGrid(string position, string error)
         {
             var result = Read(OnePage($$"""{ "id": "w", "kind": "value", "position": {{position}} }"""));
@@ -148,7 +185,8 @@ namespace DeskDash.Core.Tests.Dashboards
         [Theory]
         [InlineData("""{ "id": "PC", "name": "D", "pages": [ { "id": "p", "name": "P" } ] }""", "id: 'PC' is not a valid id")]
         [InlineData("""{ "id": "d", "name": " ", "pages": [ { "id": "p", "name": "P" } ] }""", "name: must not be empty")]
-        [InlineData("""{ "id": "d", "name": "D", "columns": 0, "pages": [ { "id": "p", "name": "P" } ] }""", "columns: 0 is out of range")]
+        [InlineData("""{ "id": "d", "name": "D", "columns": 13, "pages": [ { "id": "p", "name": "P" } ] }""", "columns: 13 is out of range 1–12")]
+        [InlineData("""{ "id": "d", "name": "D", "rows": -1, "pages": [ { "id": "p", "name": "P" } ] }""", "rows: -1 is out of range 1–12")]
         [InlineData("""{ "id": "d", "name": "D", "profile": "Phone Portrait", "pages": [ { "id": "p", "name": "P" } ] }""", "profile:")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ { "id": "p", "name": "P", "widgets": [ { "id": "w", "kind": "Gauge" } ] } ] }""", "kind 'Gauge'")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ null ] }""", "pages[0]: is null")]

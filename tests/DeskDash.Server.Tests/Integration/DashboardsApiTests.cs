@@ -33,17 +33,19 @@ namespace DeskDash.Server.Tests.Integration
         {
             var dashboard = JsonNode.Parse(await _client.GetStringAsync("/api/dashboards/pc-monitoring", Ct))!;
 
-            dashboard["columns"]!.GetValue<int>().Should().Be(2);
+            dashboard["columns"]!.GetValue<int>().Should().Be(4);
+            dashboard["rows"]!.GetValue<int>().Should().Be(8);
             var pages = dashboard["pages"]!.AsArray();
             pages.Select(p => (string?)p!["id"]).Should().Equal("pc", "audio");
 
             var cpu = pages[0]!["widgets"]![0]!;
             cpu.ToJsonString().Should().Be(
-                """{"id":"cpu-usage","kind":"gauge","title":"CPU","bind":{"value":"cpu.usage"},"position":{"row":0,"column":0,"rowSpan":1,"columnSpan":1}}""");
+                """{"id":"cpu-usage","kind":"gauge","title":"CPU","bind":{"value":"cpu.usage"},"position":{"row":0,"column":0,"rowSpan":2,"columnSpan":2}}""");
 
             var mute = pages[1]!["widgets"]![1]!.AsObject();
-            mute.ContainsKey("position").Should().BeFalse("widgets without a position are placed by the client");
             mute["bind"]!["set"]!.GetValue<string>().Should().Be("audio.setMute");
+            var output = pages[1]!["widgets"]![2]!.AsObject();
+            output.ContainsKey("config").Should().BeFalse("empty fields are left out");
         }
 
         [Fact]

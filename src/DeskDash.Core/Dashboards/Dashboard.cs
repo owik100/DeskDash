@@ -14,11 +14,20 @@ public sealed record Dashboard
 
     public required string Name { get; init; }
 
-    /// <summary>The screen the dashboard was made for, e.g. "phone-portrait"; the layout editor keeps to its limits.</summary>
+    /// <summary>
+    /// The screen the dashboard is made for: "phone-portrait" or "phone-landscape" (<see cref="DashboardProfiles"/>).
+    /// It sets the orientation the client shows it in and the default grid.
+    /// </summary>
     public string Profile { get; init; } = DashboardRules.DefaultProfile;
 
-    /// <summary>Grid columns, shared by all pages.</summary>
-    public int Columns { get; init; } = 2;
+    /// <summary>
+    /// Grid columns, shared by all pages. Every page fills exactly one screen, so columns × rows divide the screen.
+    /// Left out (0): the profile's (4 in portrait, 8 in landscape).
+    /// </summary>
+    public int Columns { get; init; }
+
+    /// <summary>Grid rows, shared by all pages. Left out (0): the profile's (8 in portrait, 4 in landscape).</summary>
+    public int Rows { get; init; }
 
     public required IReadOnlyList<DashboardPage> Pages { get; init; }
 }

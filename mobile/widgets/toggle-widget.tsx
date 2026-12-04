@@ -5,7 +5,7 @@ import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTimin
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { WidgetCard } from '@/widgets/widget-card';
+import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { configString, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
@@ -14,6 +14,10 @@ const HOLD_MS = 2000;
 const SWITCH_WIDTH = 52;
 const SWITCH_HEIGHT = 30;
 const KNOB = 24;
+/** Lower than this, the label and the switch share one line. */
+const ONE_LINE_BELOW = 64;
+/** Narrower than this on one line, only the switch is shown (it shows the state too). */
+const LABEL_BESIDE_FROM = 130;
 
 /**
  * kind "toggle": an on/off value the user flips by tapping the card, e.g. mute.
@@ -37,6 +41,9 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const label =
     shown === null ? '—' : shown ? configString(widget, 'onLabel', 'On') : configString(widget, 'offLabel', 'Off');
   const canPress = setId !== undefined && shown !== null;
+  const inner = cardInner(width, height);
+  const oneLine = inner.height < ONE_LINE_BELOW;
+  const showLabel = !oneLine || inner.width >= LABEL_BESIDE_FROM;
 
   const flip = async () => {
     if (shown === null) return;
@@ -54,18 +61,26 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
       accessibilityLabel={widget.title ?? valueKey}
       style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
       <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
-        <View style={styles.body}>
-          <View>
-            <Text style={[styles.label, { color: theme.text }]} numberOfLines={2}>
-              {label}
-            </Text>
-            {error && (
-              <Text style={[styles.error, { color: theme.critical }]} numberOfLines={2}>
-                {error}
+        <View style={[styles.body, oneLine && styles.oneLine]}>
+          {oneLine ? (
+            showLabel && (
+              <Text style={[styles.label, styles.labelBeside, { color: theme.text }]} numberOfLines={1}>
+                {label}
               </Text>
-            )}
-          </View>
-          <View style={[styles.footer, pending && styles.pending]}>
+            )
+          ) : (
+            <View>
+              <Text style={[styles.label, { color: theme.text }]} numberOfLines={2}>
+                {label}
+              </Text>
+              {error && (
+                <Text style={[styles.error, { color: theme.critical }]} numberOfLines={2}>
+                  {error}
+                </Text>
+              )}
+            </View>
+          )}
+          <View style={[styles.footer, oneLine && !showLabel && styles.centered, pending && styles.pending]}>
             <Switch on={shown === true} color={accent} track={theme.track} />
           </View>
         </View>
@@ -96,7 +111,10 @@ function Switch({ on, color, track }: { on: boolean; color: string; track: strin
 
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
+  oneLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  labelBeside: { flex: 1, fontSize: 16 },
   label: { fontSize: 24, fontWeight: '700', letterSpacing: -0.5 },
+  centered: { flex: 1, alignItems: 'center' },
   error: { fontSize: 11, lineHeight: 15, marginTop: 4 },
   footer: { alignItems: 'flex-end' },
   pending: { opacity: 0.6 },

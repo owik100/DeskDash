@@ -2,7 +2,6 @@
   "id": "pc-monitoring",
   "name": "PC Monitoring",
   "profile": "phone-portrait",
-  "columns": 2,
   "pages": [
     {
       "id": "pc",
@@ -13,35 +12,35 @@
           "kind": "gauge",
           "title": "CPU",
           "bind": { "value": "cpu.usage" },
-          "position": { "row": 0, "column": 0 }
+          "position": { "row": 0, "column": 0, "rowSpan": 2, "columnSpan": 2 }
         },
         {
           "id": "cpu-temp",
           "kind": "value",
           "title": "CPU Temp",
           "bind": { "value": "cpu.temp" },
-          "position": { "row": 0, "column": 1 }
+          "position": { "row": 0, "column": 2, "rowSpan": 2, "columnSpan": 2 }
         },
         {
           "id": "gpu-usage",
           "kind": "gauge",
           "title": "GPU",
           "bind": { "value": "gpu.0.usage" },
-          "position": { "row": 1, "column": 0 }
+          "position": { "row": 2, "column": 0, "rowSpan": 2, "columnSpan": 2 }
         },
         {
           "id": "gpu-temp",
           "kind": "value",
           "title": "GPU Temp",
           "bind": { "value": "gpu.0.temp" },
-          "position": { "row": 1, "column": 1 }
+          "position": { "row": 2, "column": 2, "rowSpan": 2, "columnSpan": 2 }
         },
         {
           "id": "ram-usage",
           "kind": "gauge",
           "title": "RAM",
           "bind": { "value": "ram.usage" },
-          "position": { "row": 2, "column": 0, "columnSpan": 2 }
+          "position": { "row": 4, "column": 0, "rowSpan": 2, "columnSpan": 4 }
         }
       ]
     },
@@ -54,7 +53,7 @@
           "kind": "slider",
           "title": "Volume",
           "bind": { "value": "audio.volume", "set": "audio.setVolume" },
-          "position": { "row": 0, "column": 0, "columnSpan": 2 },
+          "position": { "row": 0, "column": 0, "rowSpan": 2, "columnSpan": 4 },
           "config": { "step": 2 }
         },
         {
@@ -62,13 +61,15 @@
           "kind": "toggle",
           "title": "Sound",
           "bind": { "value": "audio.muted", "set": "audio.setMute" },
+          "position": { "row": 2, "column": 0, "rowSpan": 2, "columnSpan": 2 },
           "config": { "onLabel": "Muted", "offLabel": "On" }
         },
         {
           "id": "output",
           "kind": "select",
           "title": "Output",
-          "bind": { "options": "audio.devices", "value": "audio.device", "set": "audio.setDefaultDevice" }
+          "bind": { "options": "audio.devices", "value": "audio.device", "set": "audio.setDefaultDevice" },
+          "position": { "row": 2, "column": 2, "rowSpan": 2, "columnSpan": 2 }
         }
       ]
     }

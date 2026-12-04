@@ -8,7 +8,7 @@ import type { CatalogKey, DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
 import { autoRange, formatNumber } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { CARD_HEADER, CARD_PADDING, WidgetCard } from '@/widgets/widget-card';
+import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import {
   configNumber,
   configString,
@@ -19,6 +19,8 @@ import {
 } from '@/widgets/widget-props';
 
 const SPARK_HEIGHT = 34;
+/** The chart is shown only when the number keeps at least this much height above it. */
+const NUMBER_WITH_CHART = 28;
 
 /**
  * kind "value": one value in big digits, with a chart of the last minute for numbers.
@@ -47,8 +49,13 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
     return { min: configNumber(widget, 'min', auto.min), max: configNumber(widget, 'max', auto.max) };
   }, [history, widget]);
 
-  const innerWidth = width - 2 * CARD_PADDING;
-  const big = Math.min(44, Math.round((height - 2 * CARD_PADDING - CARD_HEADER - SPARK_HEIGHT) * 0.55));
+  const inner = cardInner(width, height);
+  const withChart = inner.height - SPARK_HEIGHT >= NUMBER_WITH_CHART;
+  const big = Math.max(
+    12,
+    Math.min(44, Math.round(withChart ? (inner.height - SPARK_HEIGHT) * 0.55 : inner.height * 0.8)),
+  );
+  const unitSize = Math.max(10, Math.min(16, Math.round(big * 0.4)));
 
   return (
     <WidgetCard
@@ -64,7 +71,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             <Text style={[styles.number, { color: theme.text, fontSize: big }]} numberOfLines={1}>
               {formatNumber(number, info?.precision)}
             </Text>
-            {unit !== '' && <Text style={[styles.unit, { color: theme.muted }]}>{unit}</Text>}
+            {unit !== '' && <Text style={[styles.unit, { color: theme.muted, fontSize: unitSize }]}>{unit}</Text>}
           </View>
         ) : (
           <Text style={[styles.text, { color: theme.text }]} numberOfLines={2}>
@@ -72,11 +79,11 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
           </Text>
         )}
         {note ? (
-          <Text style={[styles.note, { color: theme.muted }]} numberOfLines={3}>
+          <Text style={[styles.note, { color: theme.muted }]} numberOfLines={withChart ? 3 : 1}>
             {note}
           </Text>
         ) : (
-          <Sparkline points={history} width={innerWidth} height={SPARK_HEIGHT} color={color} {...range} />
+          withChart && <Sparkline points={history} width={inner.width} height={SPARK_HEIGHT} color={color} {...range} />
         )}
       </View>
     </WidgetCard>
@@ -103,7 +110,7 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.45 },
   reading: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
   number: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -1 },
-  unit: { fontSize: 16, fontWeight: '600' },
+  unit: { fontWeight: '600' },
   text: { fontSize: 20, fontWeight: '600' },
   note: { fontSize: 11, lineHeight: 15 },
 });
