@@ -1,5 +1,6 @@
-import { AreaAccents, Palette, type PaletteName, type ThemeTokens } from '@/constants/theme';
+import { AreaAccents, Palette, type ThemeTokens } from '@/constants/theme';
 import type { DataValue, DashboardWidget } from '@/lib/protocol/types';
+import { isPaletteName, isWidgetColor } from '@/lib/protocol/widget-kinds';
 
 /** What every widget gets from the dashboard: its definition and the size of its cell in px. */
 export interface WidgetProps {
@@ -8,22 +9,14 @@ export interface WidgetProps {
   height: number;
 }
 
-const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-function isPaletteName(value: string): value is PaletteName {
-  return Object.prototype.hasOwnProperty.call(Palette, value);
-}
-
 /**
  * The widget's accent: config.accent as a palette name ("jade", fits both themes) or a #hex color; otherwise the
  * color of the data's area (CPU, GPU...), or the brand accent.
  */
 export function widgetAccent(widget: DashboardWidget, theme: ThemeTokens): string {
+  // Read from config directly, not through the kind's options: a placeholder for an unknown kind has it too.
   const configured = widget.config?.accent;
-  if (typeof configured === 'string') {
-    if (isPaletteName(configured)) return Palette[configured][theme.scheme];
-    if (HEX_COLOR.test(configured)) return configured;
-  }
+  if (isWidgetColor(configured)) return isPaletteName(configured) ? Palette[configured][theme.scheme] : configured;
   const key = widget.bind.value ?? '';
   const area = AreaAccents.find(a => a.match(key));
   return area ? Palette[area.color][theme.scheme] : theme.accent;
@@ -42,14 +35,4 @@ export function valueBadge(value: DataValue | undefined): string | undefined {
   if (value?.s === 'critical') return 'critical';
   if (value?.s === 'warning') return 'warning';
   return undefined;
-}
-
-export function configNumber(widget: DashboardWidget, name: string, fallback: number): number {
-  const value = widget.config?.[name];
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-export function configString(widget: DashboardWidget, name: string, fallback: string): string {
-  const value = widget.config?.[name];
-  return typeof value === 'string' ? value : fallback;
 }

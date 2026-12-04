@@ -43,17 +43,17 @@ Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=
 
 **Dashboardy** to pliki JSON w `dashboards/` folderu danych (inny katalog: ustawienie `Dashboards:Path`, względem folderu danych). Dashboard ma do 15 kart po 10 widgetów; widget wskazuje dane i akcję, np. `"kind": "slider", "bind": { "value": "audio.volume", "set": "audio.setVolume" }`. `profile` mówi, w jakiej orientacji telefon pokazuje dashboard: `phone-portrait` (siatka 4 kolumny × 8 wierszy) albo `phone-landscape` (8 × 4). Każda karta to dokładnie jeden ekran, bez przewijania: siatka dzieli cały ekran, a `position` (`row`, `column`, `rowSpan`, `columnSpan`) wskazuje komórki widgetu; `columns` i `rows` w pliku zastępują siatkę profilu. Widget bez `position` zajmuje pierwszą wolną komórkę, a gdy żadnej nie ma, plik jest odrzucony. Zmieniony plik serwer widzi bez restartu; plik z błędami pomija i opisuje w logu, co jest nie tak.
 
-Rodzaje widgetów w aplikacji:
+Rodzaje widgetów w aplikacji (opis każdego rodzaju, z danymi, rozmiarem minimalnym i opcjami, jest w `mobile/lib/protocol/widget-kinds.ts`; z niego telefon bierze wartości domyślne, a edytor w panelu zbuduje formularz):
 
-| `kind` | `bind` | `config` |
-|---|---|---|
-| `gauge` | `value` (liczba) | `accent`, `min` (0), `max` (100), `unit` (`%`) |
-| `value` | `value` | `accent`, `unit` (z katalogu), `min`/`max` wykresu |
-| `slider` | `value`, `set` | `accent`, `step` (1), `min`/`max` (z katalogu akcji), `unit` |
-| `toggle` | `value` (bool), `set` | `accent`, `onLabel` (`On`), `offLabel` (`Off`) |
-| `select` | `options` (lista `{ id, name }`), `value`, `set` | `accent` |
+| `kind` | `bind` | `config` | rozmiar min. (kolumny × wiersze) |
+|---|---|---|---|
+| `gauge` | `value` (liczba) | `accent`, `min` (0), `max` (100), `unit` (`%`), `chart` (true) | 1 × 2 |
+| `value` | `value` | `accent`, `unit` (z katalogu), `chart` (true), `min`/`max` wykresu | 1 × 1 |
+| `slider` | `value`, `set` | `accent`, `step` (1), `min`/`max` (z katalogu akcji), `unit` | 2 × 2 |
+| `toggle` | `value` (bool), `set` | `accent`, `onLabel` (`On`), `offLabel` (`Off`) | 1 × 1 |
+| `select` | `options` (lista `{ id, name }`), `value`, `set` | `accent` | 2 × 1 |
 
-`accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Nieznany `kind` aplikacja pokazuje jako zaślepkę.
+`accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Wartość, która nie pasuje do opcji (np. `"step": 0`), aplikacja pomija i bierze domyślną. Wykres widget pokazuje tylko wtedy, gdy jest na niego miejsce. Nieznany `kind` aplikacja pokazuje jako zaślepkę.
 
 **Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów i ustawienia serwera (port, źródło temperatury CPU). Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
 

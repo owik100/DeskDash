@@ -1,0 +1,302 @@
+import { Palette } from '../../constants/theme.ts';
+import type { CatalogAction, CatalogKey, DashboardWidget, JsonValue } from './types';
+
+/**
+ * What every widget kind is: the data it shows, the actions it runs, how small it can get and its own options.
+ * One description per kind, shared by the phone (it reads options through it, so the defaults live here) and the
+ * admin panel (the editor builds its forms from it). No React here: tested under Node (widget-kinds.test.ts).
+ *
+ * Options here are the widget's own and live in its "config" in the dashboard file. Thresholds and the colors and
+ * blinking of warning and critical are not: they are kept on the server for the data key, so every widget of
+ * "CPU usage" shows them the same way.
+ */
+
+/** A slot of `bind`: the data key or the action a widget uses, e.g. a slider's `value` and `set`. */
+export type BindSlot =
+  | {
+      name: string;
+      label: string;
+      target: 'key';
+      /** Key types that fit. */
+      types: readonly CatalogKey['type'][];
+      required: boolean;
+    }
+  | {
+      name: string;
+      label: string;
+      target: 'action';
+      /** What value the action must take. */
+      value: NonNullable<CatalogAction['value']>['type'];
+      required: boolean;
+    };
+
+interface OptionBase {
+  /** Name in `config`. */
+  name: string;
+  label: string;
+  help?: string;
+  /** What the widget uses when the option has no default and is not set, e.g. "The data's unit". */
+  otherwise?: string;
+}
+
+/** A palette name ("jade", fits both themes) or a #hex color. */
+export interface ColorOption extends OptionBase {
+  type: 'color';
+  default?: string;
+}
+
+export interface NumberOption extends OptionBase {
+  type: 'number';
+  default?: number;
+  min?: number;
+  max?: number;
+  /** Steps of the field in the editor; not checked. */
+  step?: number;
+  /** Greater than zero, e.g. a slider's step. */
+  positive?: boolean;
+}
+
+export interface TextOption extends OptionBase {
+  type: 'text';
+  default?: string;
+  maxLength: number;
+}
+
+export interface BooleanOption extends OptionBase {
+  type: 'boolean';
+  default: boolean;
+}
+
+export interface ChoiceOption extends OptionBase {
+  type: 'choice';
+  default: string;
+  choices: readonly { value: string; label: string }[];
+}
+
+export type WidgetOption = ColorOption | NumberOption | TextOption | BooleanOption | ChoiceOption;
+
+/** Size in grid cells. */
+export interface CellSize {
+  columns: number;
+  rows: number;
+}
+
+export interface WidgetKind {
+  /** The `kind` in the dashboard file. */
+  kind: string;
+  name: string;
+  description: string;
+  binds: readonly BindSlot[];
+  /** The smallest size it is still usable at (cells are about 85 × 65 px on a phone in both profiles). */
+  minSize: CellSize;
+  /** The size a new widget of this kind gets. */
+  defaultSize: CellSize;
+  options: readonly WidgetOption[];
+}
+
+const accent: ColorOption = {
+  type: 'color',
+  name: 'accent',
+  label: 'Accent',
+  help: 'A palette color (fits the light and dark theme) or a #hex color.',
+  otherwise: "The color of the data's area: CPU, GPU, RAM, audio",
+};
+
+const chart: BooleanOption = {
+  type: 'boolean',
+  name: 'chart',
+  label: 'Chart of the last minute',
+  help: 'Shown only when the cell has room for it.',
+  default: true,
+};
+
+export const WidgetKinds: readonly WidgetKind[] = [
+  {
+    kind: 'gauge',
+    name: 'Gauge',
+    description: 'A number on a ring, e.g. CPU usage, with a chart of the last minute.',
+    binds: [{ name: 'value', label: 'Value', target: 'key', types: ['number'], required: true }],
+    minSize: { columns: 1, rows: 2 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      accent,
+      { type: 'number', name: 'min', label: 'Ring from', default: 0 },
+      { type: 'number', name: 'max', label: 'Ring to', default: 100 },
+      { type: 'text', name: 'unit', label: 'Unit', default: '%', maxLength: 8 },
+      chart,
+    ],
+  },
+  {
+    kind: 'value',
+    name: 'Value',
+    description: 'One value in big digits, with a chart of the last minute for numbers.',
+    binds: [
+      { name: 'value', label: 'Value', target: 'key', types: ['number', 'string', 'bool', 'object'], required: true },
+    ],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 1 },
+    options: [
+      accent,
+      { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
+      chart,
+      { type: 'number', name: 'min', label: 'Chart from', otherwise: 'Around the readings' },
+      { type: 'number', name: 'max', label: 'Chart to', otherwise: 'Around the readings' },
+    ],
+  },
+  {
+    kind: 'slider',
+    name: 'Slider',
+    description: 'A number set by dragging, e.g. the volume.',
+    binds: [
+      { name: 'value', label: 'Value', target: 'key', types: ['number'], required: true },
+      { name: 'set', label: 'Sets it', target: 'action', value: 'number', required: true },
+    ],
+    minSize: { columns: 2, rows: 2 },
+    defaultSize: { columns: 4, rows: 2 },
+    options: [
+      accent,
+      { type: 'number', name: 'step', label: 'Step', default: 1, positive: true },
+      { type: 'number', name: 'min', label: 'From', otherwise: "The action's range, else 0" },
+      { type: 'number', name: 'max', label: 'To', otherwise: "The action's range, else 100" },
+      { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
+    ],
+  },
+  {
+    kind: 'toggle',
+    name: 'Switch',
+    description: 'On or off, flipped by tapping the card, e.g. mute.',
+    binds: [
+      { name: 'value', label: 'State', target: 'key', types: ['bool'], required: true },
+      { name: 'set', label: 'Sets it', target: 'action', value: 'bool', required: false },
+    ],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 1 },
+    options: [
+      accent,
+      { type: 'text', name: 'onLabel', label: 'Text when on', default: 'On', maxLength: 16 },
+      { type: 'text', name: 'offLabel', label: 'Text when off', default: 'Off', maxLength: 16 },
+    ],
+  },
+  {
+    kind: 'select',
+    name: 'Choice',
+    description: 'One choice from a list, e.g. the audio output; tapping the card opens the list.',
+    binds: [
+      { name: 'options', label: 'Choices', target: 'key', types: ['list'], required: true },
+      { name: 'value', label: 'Current', target: 'key', types: ['object', 'string'], required: true },
+      { name: 'set', label: 'Sets it', target: 'action', value: 'string', required: true },
+    ],
+    minSize: { columns: 2, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [accent],
+  },
+];
+
+const byKind = new Map(WidgetKinds.map(k => [k.kind, k]));
+
+/** The description of a kind; undefined for a kind this version does not know (shown as a placeholder). */
+export function findWidgetKind(kind: string): WidgetKind | undefined {
+  return byKind.get(kind);
+}
+
+const HEX_COLOR = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+export function isPaletteName(value: string): value is keyof typeof Palette {
+  return Object.prototype.hasOwnProperty.call(Palette, value);
+}
+
+/** A color a widget option can hold: a palette name or #hex. */
+export function isWidgetColor(value: unknown): value is string {
+  return typeof value === 'string' && (isPaletteName(value) || HEX_COLOR.test(value));
+}
+
+/** Why a value does not fit the option; undefined when it fits. */
+export function optionProblem(option: WidgetOption, value: JsonValue): string | undefined {
+  switch (option.type) {
+    case 'color':
+      return isWidgetColor(value) ? undefined : 'a palette color or a #hex color';
+    case 'number':
+      if (typeof value !== 'number' || !Number.isFinite(value)) return 'a number';
+      if (option.positive && value <= 0) return 'greater than 0';
+      if (option.min !== undefined && value < option.min) return `at least ${option.min}`;
+      if (option.max !== undefined && value > option.max) return `at most ${option.max}`;
+      return undefined;
+    case 'text':
+      if (typeof value !== 'string') return 'text';
+      return value.length > option.maxLength ? `at most ${option.maxLength} characters` : undefined;
+    case 'boolean':
+      return typeof value === 'boolean' ? undefined : 'true or false';
+    case 'choice':
+      return option.choices.some(c => c.value === value)
+        ? undefined
+        : `one of ${option.choices.map(c => c.value).join(', ')}`;
+  }
+}
+
+/**
+ * The value of one option of a widget: its config when that fits the option, else the option's default. Undefined
+ * when neither gives one; the widget then works it out itself (see `otherwise`), e.g. from the catalog.
+ */
+export function readOption(widget: DashboardWidget, name: string): JsonValue | undefined {
+  const option = findWidgetKind(widget.kind)?.options.find(o => o.name === name);
+  const value = widget.config?.[name];
+  if (!option) return undefined;
+  if (value !== undefined && optionProblem(option, value) === undefined) return value;
+  return option.default;
+}
+
+export function optionNumber(widget: DashboardWidget, name: string): number | undefined {
+  const value = readOption(widget, name);
+  return typeof value === 'number' ? value : undefined;
+}
+
+export function optionString(widget: DashboardWidget, name: string): string | undefined {
+  const value = readOption(widget, name);
+  return typeof value === 'string' ? value : undefined;
+}
+
+export function optionBoolean(widget: DashboardWidget, name: string): boolean | undefined {
+  const value = readOption(widget, name);
+  return typeof value === 'boolean' ? value : undefined;
+}
+
+/**
+ * What is wrong with a widget for its kind, as short sentences for the editor: missing binds, options that do not
+ * fit, a size under the minimum, two options that contradict each other. Options the kind does not have are kept
+ * and not reported (a newer app may know them). An unknown kind has no problems here; the phone shows it as a
+ * placeholder.
+ */
+export function widgetProblems(widget: DashboardWidget): string[] {
+  const kind = findWidgetKind(widget.kind);
+  if (!kind) return [];
+  const problems: string[] = [];
+
+  for (const slot of kind.binds) {
+    if (slot.required && !widget.bind[slot.name]) {
+      problems.push(`${slot.label}: choose ${slot.target === 'key' ? 'the data' : 'the action'}.`);
+    }
+  }
+
+  for (const option of kind.options) {
+    const value = widget.config?.[option.name];
+    if (value === undefined) continue;
+    const problem = optionProblem(option, value);
+    if (problem) problems.push(`${option.label}: must be ${problem}.`);
+  }
+
+  const minOption = kind.options.find(o => o.name === 'min');
+  const maxOption = kind.options.find(o => o.name === 'max');
+  const min = optionNumber(widget, 'min');
+  const max = optionNumber(widget, 'max');
+  if (minOption && maxOption && min !== undefined && max !== undefined && min >= max) {
+    problems.push(`${minOption.label} must be less than ${maxOption.label.toLowerCase()}.`);
+  }
+
+  const p = widget.position;
+  if (p && (p.columnSpan < kind.minSize.columns || p.rowSpan < kind.minSize.rows)) {
+    const { columns, rows } = kind.minSize;
+    problems.push(`Size: at least ${columns} × ${rows} cells (columns × rows), now ${p.columnSpan} × ${p.rowSpan}.`);
+  }
+
+  return problems;
+}

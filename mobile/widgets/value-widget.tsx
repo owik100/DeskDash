@@ -9,14 +9,8 @@ import { useData, useHistory } from '@/lib/use-data';
 import { autoRange, formatNumber } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
-import {
-  configNumber,
-  configString,
-  statusColor,
-  valueBadge,
-  widgetAccent,
-  type WidgetProps,
-} from '@/widgets/widget-props';
+import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
+import { statusColor, valueBadge, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 const SPARK_HEIGHT = 34;
 /** The chart is shown only when the number keeps at least this much height above it. */
@@ -24,7 +18,7 @@ const NUMBER_WITH_CHART = 28;
 
 /**
  * kind "value": one value in big digits, with a chart of the last minute for numbers.
- * bind: value. config: accent, unit (default: the catalog's), min and max of the chart (default: around the readings).
+ * Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const ValueWidget = memo(function ValueWidget(props: WidgetProps) {
   const key = props.widget.bind.value;
@@ -40,21 +34,21 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
 
   const accent = widgetAccent(widget, theme);
   const color = statusColor(value, accent, theme);
-  const unit = configString(widget, 'unit', info?.unit ?? '');
+  const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const number = typeof value?.v === 'number' ? value.v : null;
   const note = setupNote(value, info);
 
   const range = useMemo(() => {
     const auto = autoRange(history.map(p => p.v));
-    return { min: configNumber(widget, 'min', auto.min), max: configNumber(widget, 'max', auto.max) };
+    return { min: optionNumber(widget, 'min') ?? auto.min, max: optionNumber(widget, 'max') ?? auto.max };
   }, [history, widget]);
 
   const inner = cardInner(width, height);
+  // Room under the number for the chart, or for the note on why there is no value.
   const withChart = inner.height - SPARK_HEIGHT >= NUMBER_WITH_CHART;
-  const big = Math.max(
-    12,
-    Math.min(44, Math.round(withChart ? (inner.height - SPARK_HEIGHT) * 0.55 : inner.height * 0.8)),
-  );
+  const showChart = withChart && (optionBoolean(widget, 'chart') ?? true);
+  const numberRoom = showChart || (withChart && note) ? (inner.height - SPARK_HEIGHT) * 0.55 : inner.height * 0.8;
+  const big = Math.max(12, Math.min(44, Math.round(numberRoom)));
   const unitSize = Math.max(10, Math.min(16, Math.round(big * 0.4)));
 
   return (
@@ -83,7 +77,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             {note}
           </Text>
         ) : (
-          withChart && <Sparkline points={history} width={inner.width} height={SPARK_HEIGHT} color={color} {...range} />
+          showChart && <Sparkline points={history} width={inner.width} height={SPARK_HEIGHT} color={color} {...range} />
         )}
       </View>
     </WidgetCard>

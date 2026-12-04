@@ -1,0 +1,135 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+
+import type { Dashboard, DashboardWidget } from './types';
+import {
+  WidgetKinds,
+  findWidgetKind,
+  isWidgetColor,
+  optionBoolean,
+  optionNumber,
+  optionProblem,
+  optionString,
+  widgetProblems,
+} from './widget-kinds.ts';
+
+function widget(kind: string, config?: DashboardWidget['config'], bind: Record<string, string> = {}): DashboardWidget {
+  return { id: 'w', kind, bind, config };
+}
+
+describe('the descriptions', () => {
+  test('kinds and their option and bind names are unique', () => {
+    const unique = (names: string[]) => assert.equal(new Set(names).size, names.length, names.join(', '));
+    unique(WidgetKinds.map(k => k.kind));
+    for (const kind of WidgetKinds) {
+      unique(kind.options.map(o => o.name));
+      unique(kind.binds.map(b => b.name));
+    }
+  });
+
+  test('defaults fit their options, and every option without one says what is used instead', () => {
+    for (const kind of WidgetKinds) {
+      for (const option of kind.options) {
+        if (option.default === undefined) {
+          assert.ok(option.otherwise, `${kind.kind}.${option.name} needs "otherwise"`);
+        } else {
+          assert.equal(optionProblem(option, option.default), undefined, `${kind.kind}.${option.name}`);
+        }
+      }
+    }
+  });
+
+  test('sizes fit on both phone profiles (4 × 8 and 8 × 4)', () => {
+    for (const kind of WidgetKinds) {
+      const { minSize: min, defaultSize: size } = kind;
+      assert.ok(min.columns >= 1 && min.rows >= 1, kind.kind);
+      assert.ok(size.columns >= min.columns && size.rows >= min.rows, `${kind.kind}: default under the minimum`);
+      assert.ok(size.columns <= 4 && size.rows <= 4, `${kind.kind}: default too big for a phone`);
+    }
+  });
+
+  test('the shipped dashboard has no problems', () => {
+    const file = new URL('../../../src/DeskDash.Server/Dashboards/pc-monitoring.json', import.meta.url);
+    const dashboard = JSON.parse(readFileSync(file, 'utf8')) as Dashboard;
+    const widgets = dashboard.pages.flatMap(p => p.widgets);
+
+    assert.ok(widgets.length > 0);
+    for (const w of widgets) {
+      assert.ok(findWidgetKind(w.kind), `unknown kind ${w.kind}`);
+      assert.deepEqual(widgetProblems(w), [], w.id);
+    }
+  });
+});
+
+describe('reading options', () => {
+  test('a value that fits is used', () => {
+    const gauge = widget('gauge', { max: 120, unit: '°C', chart: false });
+
+    assert.equal(optionNumber(gauge, 'max'), 120);
+    assert.equal(optionString(gauge, 'unit'), '°C');
+    assert.equal(optionBoolean(gauge, 'chart'), false);
+  });
+
+  test('a missing or unusable value gives the default', () => {
+    const gauge = widget('gauge', { max: '120', unit: 'much too long', chart: 1 });
+
+    assert.equal(optionNumber(gauge, 'min'), 0);
+    assert.equal(optionNumber(gauge, 'max'), 100);
+    assert.equal(optionString(gauge, 'unit'), '%');
+    assert.equal(optionBoolean(gauge, 'chart'), true);
+    assert.equal(optionNumber(widget('slider', { step: 0 }), 'step'), 1);
+  });
+
+  test('no default: undefined, the widget works it out (e.g. from the catalog)', () => {
+    assert.equal(optionString(widget('value'), 'unit'), undefined);
+    assert.equal(optionNumber(widget('slider'), 'max'), undefined);
+  });
+
+  test('options the kind does not have, and unknown kinds, give nothing', () => {
+    assert.equal(optionNumber(widget('toggle', { max: 5 }), 'max'), undefined);
+    assert.equal(optionString(widget('clock', { unit: 'h' }), 'unit'), undefined);
+  });
+
+  test('colors are palette names or #hex', () => {
+    for (const ok of ['jade', '#abc', '#2dd4bf', '#2dd4bf80']) assert.ok(isWidgetColor(ok), ok);
+    for (const bad of ['green', '#12', 'jade ', 7, null]) assert.ok(!isWidgetColor(bad), String(bad));
+  });
+});
+
+describe('widgetProblems', () => {
+  test('a complete widget has none', () => {
+    const slider = widget('slider', { step: 2 }, { value: 'audio.volume', set: 'audio.setVolume' });
+
+    assert.deepEqual(widgetProblems(slider), []);
+  });
+
+  test('lists missing binds, options that do not fit and contradicting ranges', () => {
+    const slider = widget('slider', { accent: 'green', step: -1, min: 50, max: 10 }, { value: 'audio.volume' });
+
+    assert.deepEqual(widgetProblems(slider), [
+      'Sets it: choose the action.',
+      'Accent: must be a palette color or a #hex color.',
+      'Step: must be greater than 0.',
+      'From must be less than to.',
+    ]);
+  });
+
+  test('an optional bind may be left out, and unknown options are kept quietly', () => {
+    assert.deepEqual(widgetProblems(widget('toggle', { future: 1 }, { value: 'audio.muted' })), []);
+  });
+
+  test('a size under the minimum', () => {
+    const gauge: DashboardWidget = {
+      ...widget('gauge', undefined, { value: 'cpu.usage' }),
+      position: { row: 0, column: 0, rowSpan: 1, columnSpan: 2 },
+    };
+
+    assert.deepEqual(widgetProblems(gauge), ['Size: at least 1 × 2 cells (columns × rows), now 2 × 1.']);
+  });
+
+  test('an unknown kind has none (the phone shows a placeholder)', () => {
+    assert.deepEqual(widgetProblems(widget('clock')), []);
+  });
+});

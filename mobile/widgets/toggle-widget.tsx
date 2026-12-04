@@ -7,7 +7,8 @@ import { useData } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
-import { configString, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+import { optionString } from '@/lib/protocol/widget-kinds';
+import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** After a tap the switch shows the new state this long, unless the PC confirms sooner. */
 const HOLD_MS = 2000;
@@ -21,8 +22,7 @@ const LABEL_BESIDE_FROM = 130;
 
 /**
  * kind "toggle": an on/off value the user flips by tapping the card, e.g. mute.
- * bind: value (bool key), set (action taking { value: true/false }; without it the card only shows the state).
- * config: accent, onLabel ("On"), offLabel ("Off").
+ * Without an action in bind.set the card only shows the state. Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const ToggleWidget = memo(function ToggleWidget(props: WidgetProps) {
   const key = props.widget.bind.value;
@@ -38,8 +38,9 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
 
   const server = typeof value?.v === 'boolean' ? value.v : null;
   const { shown, pending, hold, release } = useOptimistic(server, HOLD_MS);
-  const label =
-    shown === null ? '—' : shown ? configString(widget, 'onLabel', 'On') : configString(widget, 'offLabel', 'Off');
+  const onLabel = optionString(widget, 'onLabel') ?? 'On';
+  const offLabel = optionString(widget, 'offLabel') ?? 'Off';
+  const label = shown === null ? '—' : shown ? onLabel : offLabel;
   const canPress = setId !== undefined && shown !== null;
   const inner = cardInner(width, height);
   const oneLine = inner.height < ONE_LINE_BELOW;

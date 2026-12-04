@@ -7,14 +7,8 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
-import {
-  configNumber,
-  configString,
-  statusColor,
-  valueBadge,
-  widgetAccent,
-  type WidgetProps,
-} from '@/widgets/widget-props';
+import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
+import { statusColor, valueBadge, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** Cells at least this wide show the chart next to the ring instead of under it. */
 const WIDE = 260;
@@ -26,7 +20,7 @@ const RING_WITH_CHART = 48;
 
 /**
  * kind "gauge": a number on a ring, with a chart of the last minute.
- * bind: value (a number key). config: accent, min (0), max (100), unit ("%").
+ * Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const GaugeWidget = memo(function GaugeWidget(props: WidgetProps) {
   const key = props.widget.bind.value;
@@ -39,9 +33,10 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const value = useData(dataKey);
   const history = useHistory(dataKey);
 
-  const min = configNumber(widget, 'min', 0);
-  const max = configNumber(widget, 'max', 100);
-  const unit = configString(widget, 'unit', '%');
+  const min = optionNumber(widget, 'min') ?? 0;
+  const max = optionNumber(widget, 'max') ?? 100;
+  const unit = optionString(widget, 'unit') ?? '%';
+  const showChart = optionBoolean(widget, 'chart') ?? true;
   const accent = widgetAccent(widget, theme);
   const color = statusColor(value, accent, theme);
 
@@ -49,8 +44,8 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const fraction = number === null || max <= min ? null : Math.min(1, Math.max(0, (number - min) / (max - min)));
 
   const { width: innerWidth, height: innerHeight } = cardInner(width, height);
-  const wide = width >= WIDE;
-  const chartUnder = !wide && innerHeight - SPARK_HEIGHT - 6 >= RING_WITH_CHART;
+  const wide = showChart && width >= WIDE;
+  const chartUnder = showChart && !wide && innerHeight - SPARK_HEIGHT - 6 >= RING_WITH_CHART;
   const ringRoom = wide ? innerHeight : Math.min(innerWidth, chartUnder ? innerHeight - SPARK_HEIGHT - 6 : innerHeight);
   const ringSize = Math.floor(Math.max(MIN_RING, Math.min(MAX_RING, ringRoom)));
 
@@ -78,7 +73,13 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
       height={height}
       badge={valueBadge(value)}
       badgeColor={value?.stale ? undefined : color}>
-      <View style={[styles.body, wide && styles.row, value?.stale && styles.stale]}>
+      <View
+        style={[
+          styles.body,
+          wide && styles.row,
+          !chartUnder && !wide && styles.centered,
+          value?.stale && styles.stale,
+        ]}>
         {ring}
         {wide ? (
           <WideChart
@@ -137,6 +138,7 @@ function WideChart({
 const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
   row: { flexDirection: 'row', gap: 16 },
+  centered: { justifyContent: 'center' },
   stale: { opacity: 0.45 },
   reading: { flexDirection: 'row', alignItems: 'baseline' },
   number: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },

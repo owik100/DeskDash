@@ -8,7 +8,8 @@ import { formatNumber, sliderValue, throttle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
-import { configNumber, configString, statusColor, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+import { optionNumber, optionString } from '@/lib/protocol/widget-kinds';
+import { statusColor, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** How often a value goes to the PC while dragging: often enough to follow the finger, not a request per pixel. */
 const SEND_EVERY_MS = 100;
@@ -23,8 +24,7 @@ const MIN_NUMBER = 14;
 
 /**
  * kind "slider": a number the user sets by dragging, e.g. the volume.
- * bind: value (number key), set (action taking { value }). config: accent, step (1), min and max (default: the
- * action's range from the catalog, else 0-100), unit (default: the catalog's).
+ * Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const SliderWidget = memo(function SliderWidget(props: WidgetProps) {
   const { value, set } = props.widget.bind;
@@ -39,10 +39,10 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const actionInfo = useCatalogAction(setId);
   const { run, error } = useWidgetAction(setId);
 
-  const min = configNumber(widget, 'min', actionInfo?.value?.min ?? 0);
-  const max = configNumber(widget, 'max', actionInfo?.value?.max ?? 100);
-  const step = configNumber(widget, 'step', 1);
-  const unit = configString(widget, 'unit', keyInfo?.unit ?? '');
+  const min = optionNumber(widget, 'min') ?? actionInfo?.value?.min ?? 0;
+  const max = optionNumber(widget, 'max') ?? actionInfo?.value?.max ?? 100;
+  const step = optionNumber(widget, 'step') ?? 1;
+  const unit = optionString(widget, 'unit') ?? keyInfo?.unit ?? '';
   const accent = widgetAccent(widget, theme);
   const color = statusColor(value, accent, theme);
 

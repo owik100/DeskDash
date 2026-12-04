@@ -17,8 +17,8 @@ const HINT = 18;
 
 /**
  * kind "select": one choice from a list, e.g. the audio output. Tapping the card opens the list.
- * bind: options (list key: [{ id, name }] or plain strings), value (the current one: { id, name } or an id),
- * set (action taking { value: id }).
+ * The list: [{ id, name }] or plain strings; the current one: { id, name } or an id; the action takes { value: id }.
+ * Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const SelectWidget = memo(function SelectWidget(props: WidgetProps) {
   const { options, value, set } = props.widget.bind;
