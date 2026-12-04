@@ -64,7 +64,11 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, keys, onSelectP
     <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
       <div className="phone-screen" style={{ padding: PADDING }}>
         <div className="phone-head">
-          <span className="phone-title">{dashboard.name || 'Untitled'}</span>
+          {/* As on the phone: the gear to the settings and the connection dot, then the pages; no dashboard name. */}
+          <span className="phone-gear" aria-hidden>
+            ⚙
+          </span>
+          <span className="phone-dot" aria-hidden />
           <span className="phone-pages" role="tablist" aria-label="Pages">
             {dashboard.pages.map((p, i) => (
               <button

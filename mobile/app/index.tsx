@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   PanResponder,
@@ -10,12 +10,12 @@ import {
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useConnection } from '@/lib/desk-provider';
 import { dashboardGrid, layoutGrid } from '@/lib/grid-layout';
@@ -42,7 +42,7 @@ export default function DashboardScreen() {
   }, [reload]);
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top', 'bottom', 'left', 'right']}>
       {/* A page fills the screen and does not scroll; the scroll view is there for pull-to-refresh. */}
       <ScrollView
         contentContainerStyle={styles.content}
@@ -52,9 +52,9 @@ export default function DashboardScreen() {
           <DashboardView key={state.dashboard.id} dashboard={state.dashboard} />
         ) : (
           <>
-            <Header title="DeskDash" />
+            <TopBar />
             {state.status === 'loading' && <ActivityIndicator style={styles.message} color={theme.muted} />}
-            {state.status === 'noServer' && <Message text="No server address yet. Set it in the Settings tab." />}
+            {state.status === 'noServer' && <Message text="No server address yet. Set it in the settings (the gear above)." />}
             {state.status === 'none' && (
               <Message text="The server has no dashboards. Add a file to its Dashboards folder." />
             )}
@@ -91,18 +91,17 @@ function lock(orientation: ScreenOrientation.OrientationLock) {
  * sends only the data on screen.
  */
 function DashboardView({ dashboard }: { dashboard: Dashboard }) {
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [pageId, setPageId] = useState(dashboard.pages[0]?.id);
   // 1: the new page comes from the right, -1: from the left, 0: no animation (first show, reload).
   const [direction, setDirection] = useState(0);
-  // The room left for the grid under the header; measured, since the header and the tab bar take what they need.
+  // The room left for the grid under the top bar; measured, since the bar takes what it needs. The grid lies over
+  // this area (absolute), so its own size never feeds back into the measure: otherwise, after the phone turns
+  // sideways, the grid sized for the upright screen would keep the area tall and the page would scroll.
   const [area, setArea] = useState<{ width: number; height: number } | null>(null);
   const pages = dashboard.pages;
   const index = Math.max(0, pages.findIndex(p => p.id === pageId));
   const page = pages[index];
   const grid = dashboardGrid(dashboard);
-  // Sideways the screen is low: the title and the page names share one line.
-  const sideways = windowWidth > windowHeight;
 
   const go = useCallback(
     (to: number) => {
@@ -135,36 +134,22 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   if (!page) {
     return (
       <>
-        <Header title={dashboard.name} />
+        <TopBar />
         <Message text="This dashboard has no pages." />
       </>
     );
   }
 
   const entering = direction === 0 ? undefined : (direction > 0 ? SlideInRight : SlideInLeft).duration(220);
-  const pageNav =
-    pages.length > 1 ? (
-      <PageBar pages={pages} index={index} onSelect={go} sideways={sideways} />
-    ) : (
-      <PageName name={page.name} sideways={sideways} />
-    );
 
   return (
     <View style={styles.fill} {...swipe.panHandlers}>
-      {sideways ? (
-        <View style={styles.topLine}>
-          <Header title={dashboard.name} compact />
-          {pageNav}
-        </View>
-      ) : (
-        <>
-          <Header title={dashboard.name} />
-          {pageNav}
-        </>
-      )}
+      <TopBar>
+        {pages.length > 1 ? <PageBar pages={pages} index={index} onSelect={go} /> : <PageName name={page.name} />}
+      </TopBar>
       <View style={styles.fill} onLayout={measure}>
         {area && (
-          <Animated.View key={page.id} entering={entering}>
+          <Animated.View key={page.id} entering={entering} style={styles.layer}>
             <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} />
           </Animated.View>
         )}
@@ -173,7 +158,11 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-function Header({ title, compact }: { title: string; compact?: boolean }) {
+/**
+ * The only line above the grid: the gear to the settings, the connection dot, and the pages. No dashboard name and
+ * no tab bar, so the widgets get the screen.
+ */
+function TopBar({ children }: { children?: ReactNode }) {
   const theme = useTheme();
   const connection = useConnection();
   const dot =
@@ -186,45 +175,40 @@ function Header({ title, compact }: { title: string; compact?: boolean }) {
         : theme.critical;
 
   return (
-    <View style={[styles.header, compact && styles.compactHeader]}>
-      <Text style={[styles.title, compact && styles.compactTitle, { color: theme.text }]} numberOfLines={1}>
-        {title}
-      </Text>
+    <View style={styles.topBar}>
+      <Pressable
+        onPress={() => router.push('/settings')}
+        hitSlop={12}
+        accessibilityRole="button"
+        accessibilityLabel="Settings"
+        style={({ pressed }) => [styles.gear, pressed && styles.pressed]}>
+        <IconSymbol name="gearshape.fill" size={22} color={theme.muted} />
+      </Pressable>
       <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connection.status}`} />
+      {children}
     </View>
   );
 }
 
-function PageName({ name, sideways }: { name: string; sideways: boolean }) {
+function PageName({ name }: { name: string }) {
   const theme = useTheme();
   return (
-    <Text style={[styles.pageName, sideways && styles.pageNameBeside, { color: theme.muted }]}>
+    <Text style={[styles.pageName, { color: theme.muted }]} numberOfLines={1}>
       {name.toUpperCase()}
     </Text>
   );
 }
 
 /** Names of the pages; the open one stands out. Scrolls sideways when they do not fit. */
-function PageBar({
-  pages,
-  index,
-  onSelect,
-  sideways,
-}: {
-  pages: DashboardPage[];
-  index: number;
-  onSelect: (i: number) => void;
-  /** Next to the title instead of under it. */
-  sideways: boolean;
-}) {
+function PageBar({ pages, index, onSelect }: { pages: DashboardPage[]; index: number; onSelect: (i: number) => void }) {
   const theme = useTheme();
 
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={sideways ? styles.barBeside : styles.bar}
-      contentContainerStyle={[styles.barContent, sideways && styles.barContentBeside]}>
+      style={styles.bar}
+      contentContainerStyle={styles.barContent}>
       {pages.map((p, i) => {
         const active = i === index;
         return (
@@ -298,19 +282,15 @@ const PageGrid = memo(function PageGrid({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   content: { padding: PADDING, flexGrow: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
-  compactHeader: { marginTop: 0, flexShrink: 1, maxWidth: '40%' },
-  title: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5, flexShrink: 1 },
-  compactTitle: { fontSize: 20 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  topLine: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 10 },
-  pageName: { fontSize: 12, fontWeight: '600', letterSpacing: 1.2, marginTop: 4, marginBottom: 12 },
-  pageNameBeside: { marginTop: 0, marginBottom: 0 },
-  bar: { marginTop: 10, marginBottom: 12, marginHorizontal: -PADDING, flexGrow: 0 },
-  barBeside: { flex: 1 },
-  barContent: { paddingHorizontal: PADDING, gap: 8 },
-  barContentBeside: { paddingHorizontal: 0 },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, minHeight: 34 },
+  gear: { padding: 2 },
+  pressed: { opacity: 0.5 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 4 },
+  pageName: { flex: 1, fontSize: 12, fontWeight: '600', letterSpacing: 1.2 },
+  bar: { flex: 1, marginRight: -PADDING },
+  barContent: { gap: 8, paddingRight: PADDING },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   chipText: { fontSize: 14, fontWeight: '600' },
   message: { marginTop: 24, fontSize: 15, lineHeight: 21 },

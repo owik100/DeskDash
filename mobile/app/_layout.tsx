@@ -10,11 +10,7 @@ import { DashboardChoiceProvider } from '@/hooks/use-dashboard-choice';
 import { CatalogProvider } from '@/lib/catalog';
 import { DeskProvider } from '@/lib/desk-provider';
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
-
-// Navigation (tab bar, screen background) in the colors of our themes.
+// Navigation (the settings header, screen background) in the colors of our themes.
 const navigationThemes: Record<'light' | 'dark', Theme> = {
   light: {
     ...DefaultTheme,
@@ -49,7 +45,9 @@ function Shell() {
   return (
     <ThemeProvider value={navigationThemes[colorScheme]}>
       <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        {/* The dashboard fills the screen; settings open from the gear in its corner. */}
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
     </ThemeProvider>

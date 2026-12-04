@@ -14,8 +14,6 @@ type IconSymbolName = keyof typeof MAPPING;
  * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
  */
 const MAPPING = {
-  'globe.fill': 'public',
-  'chart.bar.fill': 'bar-chart',
   'gearshape.fill': 'settings',
 } as const satisfies IconMapping;
 

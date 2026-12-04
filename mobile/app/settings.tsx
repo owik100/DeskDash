@@ -74,9 +74,8 @@ function SettingsForm() {
 
   return (
     <ThemedView style={styles.fill}>
-      <SafeAreaView style={styles.container} edges={['top']}>
-        <ThemedText type="title">Settings</ThemedText>
-
+      {/* The header (with the way back) covers the top. */}
+      <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
         <ThemedText type="defaultSemiBold" style={styles.label}>Server address</ThemedText>
         <TextInput
           value={input}

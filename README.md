@@ -85,7 +85,7 @@ npm install
 npx expo start
 ```
 
-Adres serwera (np. `192.168.0.102:5267`) wpisz w zakładce Settings.
+Aplikacja to sam dashboard na cały ekran: w lewym górnym rogu zębatka (ustawienia) i kropka stanu połączenia, obok nazwy kart. Adres serwera (np. `192.168.0.102:5267`) wpisz w ustawieniach (zębatka).
 
 Testy klienta protokołu (`mobile/lib/protocol`, wbudowany `node --test`, potrzebny Node 24):
 

@@ -130,32 +130,32 @@
 .phone-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 10px;
   min-height: 30px;
 }
 
-.phone:not(.landscape) .phone-head {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+.phone-gear {
+  font-size: 20px;
+  line-height: 1;
+  color: var(--muted);
 }
 
-.phone-title {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+.phone-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  background: var(--jade);
 }
 
 .phone-pages {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  max-width: 100%;
 }
 
 .phone-pages button {
