@@ -8,8 +8,14 @@ import type { ActionResult, DataMessage, DataValue, HelloMessage, JsonValue, Wel
 /** Protocol version this app speaks; the server refuses another one in Hello. */
 export const PROTOCOL_VERSION = 1;
 
-/** Readings kept per number key for charts (about a minute at one value per second). */
-export const HISTORY_SIZE = 60;
+/** Readings kept per number key for charts: a minute at one reading per second, with room for extra changes. */
+export const HISTORY_SIZE = 90;
+
+/**
+ * How often the value of every watched number key is written to its history, changed or not. The server sends
+ * only changes, so without this a steady value (RAM at 51 % for a minute) would leave no line in the chart.
+ */
+export const SAMPLE_MS = 1000;
 
 /** Waits before reconnect attempts, in ms; the last one repeats for as long as the app is open. */
 export const RETRY_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000];
@@ -31,7 +37,7 @@ export type ConnectionState =
   /** The server refused this app (e.g. another protocol version); no more attempts until start() is called again. */
   | { status: 'refused'; error: string };
 
-/** One reading of a number key: server time in seconds and the value. */
+/** One reading of a number key: the phone's time in seconds (Date.now() / 1000) and the value. */
 export interface HistoryPoint {
   t: number;
   v: number;
@@ -55,6 +61,7 @@ export interface DeskClientOptions {
   createHub?: (hubUrl: string) => HubLike;
   retryDelays?: readonly number[];
   historySize?: number;
+  sampleMs?: number;
 }
 
 const NO_HISTORY: readonly HistoryPoint[] = Object.freeze([]);
@@ -77,6 +84,7 @@ export class DeskClient {
   private readonly device: string;
   private readonly retryDelays: readonly number[];
   private readonly historySize: number;
+  private readonly sampleMs: number;
 
   private state: ConnectionState = { status: 'paused' };
   private readonly stateListeners = new Set<() => void>();
@@ -95,12 +103,14 @@ export class DeskClient {
   private stopping: Promise<void> = Promise.resolve();
   private syncQueued = false;
   private syncing: Promise<void> = Promise.resolve();
+  private sampleTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(options: DeskClientOptions) {
     this.url = options.url;
     this.device = options.device;
     this.retryDelays = options.retryDelays ?? RETRY_DELAYS;
     this.historySize = options.historySize ?? HISTORY_SIZE;
+    this.sampleMs = options.sampleMs ?? SAMPLE_MS;
     this.hub = (options.createHub ?? createSignalRHub)(`${options.url}/hubs/desk`);
     this.hub.on('Data', (message: DataMessage) => this.receive(message));
     this.hub.onclose(error => this.closed(error));
@@ -202,6 +212,13 @@ export class DeskClient {
 
   private setState(state: ConnectionState): void {
     this.state = state;
+    // Readings only while connected: no line is drawn over the time the app had no data.
+    if (state.status === 'connected' && this.sampleTimer === undefined) {
+      this.sampleTimer = setInterval(() => this.sample(), this.sampleMs);
+    } else if (state.status !== 'connected' && this.sampleTimer !== undefined) {
+      clearInterval(this.sampleTimer);
+      this.sampleTimer = undefined;
+    }
     this.stateListeners.forEach(listener => listener());
   }
 
@@ -237,7 +254,10 @@ export class DeskClient {
   /** The last value of a key, or undefined before the first one arrives. */
   get = (key: string): DataValue | undefined => this.values.get(key);
 
-  /** The last readings of a number key, oldest first. The same array until a new reading comes. */
+  /**
+   * The last readings of a number key, oldest first: one when a value arrives and one every second while connected,
+   * so a steady value is a flat line and a pause in the connection is a gap. The same array until a new reading.
+   */
   history = (key: string): readonly HistoryPoint[] => this.histories.get(key) ?? NO_HISTORY;
 
   private receive(message: DataMessage): void {
@@ -246,16 +266,27 @@ export class DeskClient {
       if (!set) continue; // sent before our Unsubscribe reached the server
 
       this.values.set(key, value);
-      if (typeof value.v === 'number') this.record(key, { t: message.ts, v: value.v });
+      if (typeof value.v === 'number') this.record(key, value.v);
       set.forEach(listener => listener());
     }
   }
 
-  private record(key: string, point: HistoryPoint): void {
-    const points = this.histories.get(key) ?? NO_HISTORY;
-    const last = points[points.length - 1];
-    if (last && last.t === point.t && last.v === point.v) return; // the same reading sent again after Subscribe
+  /** Writes the current value of every watched number key, unless it got a reading just now. */
+  private sample(): void {
+    const now = Date.now() / 1000;
+    for (const [key, set] of this.watchers) {
+      const value = this.values.get(key)?.v;
+      if (typeof value !== 'number') continue;
+      const last = this.histories.get(key)?.at(-1);
+      if (last && now - last.t < this.sampleMs / 2000) continue;
+      this.record(key, value, now);
+      set.forEach(listener => listener());
+    }
+  }
 
+  private record(key: string, value: number, t = Date.now() / 1000): void {
+    const points = this.histories.get(key) ?? NO_HISTORY;
+    const point = { t, v: value };
     const kept = points.length >= this.historySize ? points.slice(points.length - this.historySize + 1) : points;
     this.histories.set(key, [...kept, point]);
   }

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Node types only here: the app itself runs in React Native, where they do not exist.
 import assert from 'node:assert/strict';
-import { beforeEach, describe, test } from 'node:test';
+import { afterEach, beforeEach, describe, test } from 'node:test';
 
 import { DeskClient, isDataKey, type HubLike } from './client.ts';
 import type { ActionResult, DataMessage, WelcomeMessage } from './types';
@@ -96,6 +96,9 @@ beforeEach(() => {
   hub = new FakeHub();
   client = createClient();
 });
+
+afterEach(() => client.pause()); // stops the sample timer and retries
+
 
 describe('connection', () => {
   test('connects to /hubs/desk and says Hello with the protocol version and device name', async () => {
@@ -318,33 +321,60 @@ describe('data', () => {
     assert.equal(client.get('cpu.usage'), undefined);
   });
 
-  test('history keeps the last readings of numbers, oldest first', async () => {
-    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, historySize: 3 });
+  test('history keeps the last readings of numbers, oldest first, in phone time', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, historySize: 3, sampleMs: 60_000 });
     await connected();
     client.watch('cpu.usage', () => {});
     client.watch('audio.device', () => {});
+    const before = Date.now() / 1000;
 
     for (let i = 1; i <= 5; i++) hub.send({ ts: i, values: { 'cpu.usage': { v: i * 10 } } });
     hub.send({ ts: 9, values: { 'audio.device': { v: { id: 'a', name: 'Speakers' } } } });
 
-    assert.deepEqual(client.history('cpu.usage'), [
-      { t: 3, v: 30 },
-      { t: 4, v: 40 },
-      { t: 5, v: 50 },
-    ]);
+    const history = client.history('cpu.usage');
+    assert.deepEqual(history.map(p => p.v), [30, 40, 50]);
+    assert.ok(history.every(p => p.t >= before && p.t <= Date.now() / 1000));
     assert.deepEqual(client.history('audio.device'), []);
   });
 
-  test('history is the same array until a new reading comes, and a repeated reading is not a new one', async () => {
+  test('a steady value gets a reading every sampleMs, so the chart draws a flat line', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, sampleMs: 20 });
+    await connected();
+    let calls = 0;
+    client.watch('ram.usage', () => calls++);
+    hub.send({ ts: 1, values: { 'ram.usage': { v: 51 } } });
+
+    await settle(110);
+
+    const history = client.history('ram.usage');
+    assert.ok(history.length >= 3, `expected several readings, got ${history.length}`);
+    assert.ok(history.every(p => p.v === 51));
+    assert.ok(calls >= history.length);
+  });
+
+  test('history is the same array until a new reading comes', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, sampleMs: 60_000 });
     await connected();
     client.watch('cpu.usage', () => {});
     hub.send({ ts: 1, values: { 'cpu.usage': { v: 5 } } });
+
+    assert.equal(client.history('cpu.usage'), client.history('cpu.usage'));
     const before = client.history('cpu.usage');
+    hub.send({ ts: 2, values: { 'cpu.usage': { v: 6 } } });
+    assert.notEqual(client.history('cpu.usage'), before);
+  });
 
-    hub.send({ ts: 1, values: { 'cpu.usage': { v: 5 } } }); // sent again with the state after a Subscribe
+  test('nothing is written while paused, so the time without data is a gap', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, sampleMs: 20 });
+    await connected();
+    client.watch('ram.usage', () => {});
+    hub.send({ ts: 1, values: { 'ram.usage': { v: 51 } } });
 
-    assert.equal(client.history('cpu.usage'), before);
-    assert.equal(before.length, 1);
+    client.pause();
+    const length = client.history('ram.usage').length;
+    await settle(80);
+
+    assert.equal(client.history('ram.usage').length, length);
   });
 
   test('an unsubscribed key forgets its value and history', async () => {

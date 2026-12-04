@@ -35,6 +35,9 @@ public sealed class DeskHub : Hub<IDeskClient>
 
     private string ClientId => SignalRBroadcaster.ClientId(Context.ConnectionId);
 
+    /// <summary>The name the client gave in Hello, for the log.</summary>
+    private string Device => Context.Items.TryGetValue(DeviceItem, out var device) ? (string)device! : "unnamed";
+
     /// <summary>Checks the protocol version and introduces the device. Must come before anything else.</summary>
     public WelcomeMessage Hello(HelloMessage hello)
     {
@@ -73,6 +76,8 @@ public sealed class DeskHub : Hub<IDeskClient>
             throw new HubException(ex.Message);
         }
 
+        // One line per page switch on the phone: shows that only the keys on screen are sent.
+        _logger.LogInformation("{Device} subscribed: {Keys}", Device, string.Join(", ", keys));
         await _broadcaster.SendStateAsync(Context.ConnectionId, keys, Context.ConnectionAborted);
     }
 
@@ -80,7 +85,13 @@ public sealed class DeskHub : Hub<IDeskClient>
     public void Unsubscribe(string[]? keys)
     {
         RequireHello();
-        _demand.Unsubscribe(ClientId, keys ?? []);
+        if (keys is not { Length: > 0 })
+        {
+            return;
+        }
+
+        _demand.Unsubscribe(ClientId, keys);
+        _logger.LogInformation("{Device} unsubscribed: {Keys}", Device, string.Join(", ", keys));
     }
 
     /// <summary>Runs an action with { "value": ... } (or nothing) and returns { ok, error?, code? }.</summary>
