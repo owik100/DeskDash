@@ -1,6 +1,8 @@
 using DeskDash.Core.Data;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Windows.Hardware;
+using DeskDash.Server.Transports.SignalR;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Primitives;
 
 namespace DeskDash.Server.Hosting;
@@ -9,7 +11,8 @@ namespace DeskDash.Server.Hosting;
 /// Applies the settings while the server runs: whenever the configuration reloads (settings.json saved by the admin
 /// panel or by hand) the thresholds, the LibreHardwareMonitor address and the HTTP lease change at once. The port
 /// needs a restart. A file that is not valid JSON (e.g. half-edited) changes nothing: the current
-/// settings stay until it is fixed. Values that can't be used are logged and their previous value kept.
+/// settings stay until it is fixed. Values that can't be used are logged and their previous value kept. Clients are
+/// told "CatalogChanged" when thresholds change, since the catalog carries them.
 /// </summary>
 public sealed class LiveSettings : IHostedService, IDisposable
 {
@@ -18,6 +21,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
     private readonly IDataStore _store;
     private readonly DemandTracker _demand;
     private readonly LhmWebSensors? _lhm;
+    private readonly IHubContext<DeskHub, IDeskClient>? _hub;
     private readonly ILogger<LiveSettings> _logger;
     private readonly Lock _gate = new();
     private IDisposable? _watch;
@@ -39,6 +43,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _store = store;
         _demand = demand;
         _lhm = services.GetService<LhmWebSensors>(); // Windows only
+        _hub = services.GetService<IHubContext<DeskHub, IDeskClient>>();
         _logger = logger;
         _fileError = file.Check();
         _current = DeskSettings.Read(configuration, DeskSettings.Defaults, out _problems);
@@ -133,10 +138,25 @@ public sealed class LiveSettings : IHostedService, IDisposable
         if (!settings.SameThresholds(_store.Thresholds))
         {
             _store.SetThresholds(settings.Thresholds);
+            TellCatalogChanged();
         }
 
         _demand.LeaseDuration = TimeSpan.FromSeconds(settings.HttpLeaseSeconds);
         _lhm?.SetDataUrl(settings.LibreHardwareMonitorDataUrl);
+    }
+
+    private void TellCatalogChanged()
+    {
+        if (_hub is null)
+        {
+            return;
+        }
+
+        _ = _hub.Clients.All.CatalogChanged().ContinueWith(
+            t => _logger.LogWarning(t.Exception, "Could not tell clients the catalog changed"),
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted,
+            TaskScheduler.Default);
     }
 
     private void LogProblems(IReadOnlyList<string> problems)

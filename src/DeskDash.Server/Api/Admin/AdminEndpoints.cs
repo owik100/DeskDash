@@ -156,7 +156,7 @@ public static class AdminEndpoints
         var values = new SettingsValuesDto(
             new ServerSettingsDto(current.Port),
             new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? ""),
-            current.Thresholds.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => t.Value),
+            current.Thresholds.OrderBy(t => t.Key, StringComparer.Ordinal).ToDictionary(t => t.Key, t => ThresholdDto.From(t.Value)),
             new DemandSettingsDto(current.HttpLeaseSeconds));
 
         var restart = running.Override is null && current.Port != running.Port;

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { JsonValue } from '@/lib/protocol/types';
+import { useTheme } from '@/hooks/use-theme-preference';
+import { useCatalogKey } from '@/lib/catalog';
+import type { DataValue, JsonValue } from '@/lib/protocol/types';
 import { useAction } from '@/lib/use-action';
+import { statusLook, type StatusLook } from '@/lib/widget-logic';
 
 const ERROR_SHOWN_MS = 4000;
 
@@ -71,4 +74,11 @@ export function useOptimistic<T>(
 
   const pending = local !== null && !Object.is(local.value, server);
   return { shown: pending ? local.value : server, pending, hold, release };
+}
+
+/** How the widget shows its value's status: colors and blinking from the key's threshold in the catalog. */
+export function useStatusLook(value: DataValue | undefined, key: string, accent: string): StatusLook {
+  const theme = useTheme();
+  const threshold = useCatalogKey(key)?.threshold;
+  return statusLook(value, accent, theme, threshold);
 }

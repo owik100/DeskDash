@@ -67,6 +67,21 @@ export interface CatalogKey {
   cost: 'cheap' | 'onDemand';
   state: CapabilityState;
   reason?: string;
+  /** Left out when the key has none. */
+  threshold?: Threshold;
+}
+
+/**
+ * Levels the server computes "s" from, and how every widget of the key shows warning and critical. The colors are a
+ * palette name ("rose") or #hex; left out: the theme's warning and critical colors.
+ */
+export interface Threshold {
+  warning: number;
+  critical: number;
+  warningColor?: string;
+  criticalColor?: string;
+  /** Blink the widget: slowly at warning, faster at critical. */
+  blink: boolean;
 }
 
 export interface CatalogAction {

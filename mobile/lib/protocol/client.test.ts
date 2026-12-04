@@ -65,6 +65,11 @@ class FakeHub implements HubLike {
     this.handlers.get('dashboardschanged')!();
   }
 
+  /** The server sends "CatalogChanged". */
+  catalogChanged(): void {
+    this.handlers.get('catalogchanged')!();
+  }
+
   /** The connection drops by itself (server restart, Wi-Fi off). */
   drop(): void {
     this.connected = false;
@@ -413,6 +418,20 @@ describe('kind', () => {
     await connected();
 
     assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: 1, device: 'Admin panel', token: null, kind: 'admin' }]]);
+  });
+});
+
+describe('catalog', () => {
+  test('CatalogChanged from the server reaches the listeners until they stop listening', async () => {
+    await connected();
+    let calls = 0;
+    const stop = client.onCatalogChanged(() => calls++);
+
+    hub.catalogChanged();
+    stop();
+    hub.catalogChanged();
+
+    assert.equal(calls, 1);
   });
 });
 

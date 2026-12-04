@@ -92,6 +92,7 @@ export class DeskClient {
   private state: ConnectionState = { status: 'paused' };
   private readonly stateListeners = new Set<() => void>();
   private readonly dashboardListeners = new Set<() => void>();
+  private readonly catalogListeners = new Set<() => void>();
   /** Whether a connection was up before: after a reconnect the dashboards may have changed meanwhile. */
   private connectedBefore = false;
   private readonly values = new Map<string, DataValue>();
@@ -121,6 +122,7 @@ export class DeskClient {
     this.hub = (options.createHub ?? createSignalRHub)(`${options.url}/hubs/desk`);
     this.hub.on('Data', (message: DataMessage) => this.receive(message));
     this.hub.on('DashboardsChanged', () => this.dashboardsChanged());
+    this.hub.on('CatalogChanged', () => this.catalogListeners.forEach(listener => listener()));
     this.hub.onclose(error => this.closed(error));
   }
 
@@ -140,6 +142,15 @@ export class DeskClient {
   onDashboardsChanged = (listener: () => void): (() => void) => {
     this.dashboardListeners.add(listener);
     return () => this.dashboardListeners.delete(listener);
+  };
+
+  /**
+   * Called when the server says the catalog changed, e.g. a threshold or its colors were saved. Fetch GET /api/catalog
+   * again. (A reconnect is not reported here: the catalog is fetched at every connection anyway.)
+   */
+  onCatalogChanged = (listener: () => void): (() => void) => {
+    this.catalogListeners.add(listener);
+    return () => this.catalogListeners.delete(listener);
   };
 
   /** Connects, or tries again at once when waiting. Does nothing while connecting or connected. */

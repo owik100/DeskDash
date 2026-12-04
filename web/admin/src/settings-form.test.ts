@@ -7,7 +7,7 @@ import { changesTheAddress, formFrom, isChanged, parseNumber, toSettings, valida
 const SAVED: SettingsValues = {
   server: { port: 5267 },
   libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json' },
-  thresholds: { 'cpu.usage': { warning: 80, critical: 95 } },
+  thresholds: { 'cpu.usage': { warning: 80, critical: 95, blink: true } },
   demand: { httpLeaseSeconds: 30 },
 };
 

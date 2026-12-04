@@ -10,7 +10,8 @@ import { autoRange, formatNumber } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
-import { statusColor, valueBadge, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+import { useStatusLook } from '@/widgets/widget-hooks';
+import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 const SPARK_HEIGHT = 34;
 /** The chart is shown only when the number keeps at least this much height above it. */
@@ -33,7 +34,8 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const info = useCatalogKey(dataKey);
 
   const accent = widgetAccent(widget, theme);
-  const color = statusColor(value, accent, theme);
+  const look = useStatusLook(value, dataKey, accent);
+  const color = look.color;
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const number = typeof value?.v === 'number' ? value.v : null;
   const note = setupNote(value, info);
@@ -57,8 +59,9 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
       accent={accent}
       width={width}
       height={height}
-      badge={valueBadge(value)}
-      badgeColor={value?.stale ? undefined : color}>
+      badge={look.badge}
+      badgeColor={look.badgeColor}
+      alert={look.alert}>
       <View style={[styles.body, value?.stale && styles.stale]}>
         {number !== null ? (
           <View style={styles.reading}>

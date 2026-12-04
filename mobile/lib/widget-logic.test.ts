@@ -2,7 +2,17 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { autoRange, formatNumber, sliderValue, throttle, toOption, toOptions } from './widget-logic.ts';
+import {
+  autoRange,
+  blinkHalfPeriod,
+  formatNumber,
+  sliderValue,
+  statusLook,
+  themeColor,
+  throttle,
+  toOption,
+  toOptions,
+} from './widget-logic.ts';
 
 describe('formatNumber', () => {
   test('whole numbers without decimals, others to the precision', () => {
@@ -104,5 +114,47 @@ describe('throttle', () => {
     await wait(40);
 
     assert.deepEqual(sent, [1]);
+  });
+});
+
+describe('statusLook', () => {
+  const theme = { scheme: 'dark' as const, warning: '#warn', critical: '#crit' };
+  const accent = '#accent';
+
+  test('a normal value keeps the accent, with no badge and no frame', () => {
+    assert.deepEqual(statusLook({ v: 40, s: 'normal' }, accent, theme), { color: accent });
+    assert.deepEqual(statusLook(undefined, accent, theme), { color: accent });
+  });
+
+  test("warning and critical take the theme's colors and blink unless the threshold says otherwise", () => {
+    assert.deepEqual(statusLook({ v: 85, s: 'warning' }, accent, theme), {
+      color: '#warn',
+      badge: 'warning',
+      badgeColor: '#warn',
+      alert: { level: 'warning', color: '#warn', blink: true },
+    });
+    const threshold = { warning: 80, critical: 95, blink: false };
+    assert.deepEqual(statusLook({ v: 99, s: 'critical' }, accent, theme, threshold).alert, {
+      level: 'critical',
+      color: '#crit',
+      blink: false,
+    });
+  });
+
+  test('colors of the threshold: palette names in the theme, #hex as is, anything else falls back', () => {
+    const threshold = { warning: 80, critical: 95, warningColor: 'jade', criticalColor: '#ff00ff', blink: true };
+    assert.equal(statusLook({ v: 85, s: 'warning' }, accent, theme, threshold).color, '#07a366');
+    assert.equal(statusLook({ v: 99, s: 'critical' }, accent, theme, threshold).color, '#ff00ff');
+    assert.equal(themeColor('mauve', theme, '#fallback'), '#fallback');
+    assert.equal(themeColor('jade', { scheme: 'light' }, '#fallback'), '#00814f');
+  });
+
+  test('a stale value says so first and does not blink', () => {
+    assert.deepEqual(statusLook({ v: 99, s: 'critical', stale: true }, accent, theme), { color: '#crit', badge: 'stale' });
+  });
+
+  test('blinking stays under 3 flashes a second', () => {
+    for (const level of ['warning', 'critical'] as const) assert.ok(1000 / (2 * blinkHalfPeriod(level)) <= 3);
+    assert.ok(blinkHalfPeriod('critical') < blinkHalfPeriod('warning'));
   });
 });

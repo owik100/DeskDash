@@ -35,6 +35,12 @@ public interface IDeskClient
     /// without arguments, so it fetches the dashboard it shows again (client method "DashboardsChanged").
     /// </summary>
     Task DashboardsChanged();
+
+    /// <summary>
+    /// The catalog changed, e.g. a threshold or its colors were saved; clients fetch GET /api/catalog again
+    /// (client method "CatalogChanged", without arguments).
+    /// </summary>
+    Task CatalogChanged();
 }
 
 /// <summary>Version of the client-server protocol. A client with another major version is refused in Hello.</summary>

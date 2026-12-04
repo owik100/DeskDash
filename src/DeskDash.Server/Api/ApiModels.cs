@@ -26,6 +26,10 @@ public sealed record DataResponse(
     IReadOnlyDictionary<string, DataValueDto> Values,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Unknown);
 
+/// <summary>
+/// A data key in the catalog. "threshold" is there when the key has one: the levels the server computes "s" from, and
+/// how clients show warning and critical (colors left out: the theme's).
+/// </summary>
 public sealed record CatalogKeyDto(
     string Key,
     string Type,
@@ -34,9 +38,10 @@ public sealed record CatalogKeyDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Precision,
     string Cost,
     string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ThresholdDto? Threshold)
 {
-    public static CatalogKeyDto From(CatalogKey key) => new(
+    public static CatalogKeyDto From(CatalogKey key, IReadOnlyDictionary<string, Threshold> thresholds) => new(
         key.Info.Key,
         ApiNames.Of(key.Info.Type),
         key.Info.Description,
@@ -44,7 +49,19 @@ public sealed record CatalogKeyDto(
         key.Info.Precision,
         ApiNames.Of(key.Info.Cost),
         ApiNames.Of(key.Status.State),
-        key.Status.Reason);
+        key.Status.Reason,
+        thresholds.TryGetValue(key.Info.Key, out var threshold) ? ThresholdDto.From(threshold) : null);
+}
+
+/// <summary>{ "warning": 80, "critical": 95, "warningColor": "#f59e0b", "criticalColor": "rose", "blink": true }.</summary>
+public sealed record ThresholdDto(
+    double Warning,
+    double Critical,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WarningColor,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CriticalColor,
+    bool Blink)
+{
+    public static ThresholdDto From(Threshold t) => new(t.Warning, t.Critical, t.WarningColor, t.CriticalColor, t.Blink);
 }
 
 /// <summary>

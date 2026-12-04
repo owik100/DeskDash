@@ -32,11 +32,14 @@ public static class DataEndpoints
         return app;
     }
 
-    private static CatalogResponse GetCatalog(CatalogService catalog, IPlatformCapabilities capabilities) =>
-        new(
+    private static CatalogResponse GetCatalog(CatalogService catalog, IPlatformCapabilities capabilities, IDataStore store)
+    {
+        var thresholds = store.Thresholds;
+        return new(
             capabilities.Platform,
-            catalog.GetKeys().Select(CatalogKeyDto.From).ToList(),
+            catalog.GetKeys().Select(k => CatalogKeyDto.From(k, thresholds)).ToList(),
             catalog.GetActions().Select(CatalogActionDto.From).ToList());
+    }
 
     private static IResult GetData(HttpRequest request, IDataStore store, DemandTracker demand, TimeProvider time)
     {

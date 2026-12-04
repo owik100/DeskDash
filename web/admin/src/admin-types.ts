@@ -1,4 +1,4 @@
-import type { CapabilityState } from '@protocol/types';
+import type { CapabilityState, Threshold } from '@protocol/types';
 
 /**
  * Answers of the admin API, as the server sends them (camelCase JSON).
@@ -86,11 +86,6 @@ export interface SettingsValues {
  */
 export type SettingsChange = Omit<SettingsValues, 'demand' | 'thresholds'>;
 
-/** At or above warning a value shows as a warning on the phone, at or above critical as critical. */
-export interface Threshold {
-  warning: number;
-  critical: number;
-}
 
 export interface RunningServer {
   port: number;

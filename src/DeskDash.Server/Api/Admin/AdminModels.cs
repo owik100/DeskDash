@@ -63,7 +63,7 @@ public sealed record AdminSettingsDto(
 public sealed record SettingsValuesDto(
     ServerSettingsDto Server,
     LhmSettingsDto LibreHardwareMonitor,
-    IReadOnlyDictionary<string, Threshold> Thresholds,
+    IReadOnlyDictionary<string, ThresholdDto> Thresholds,
     DemandSettingsDto Demand);
 
 /// <summary>The port; it applies after a restart. The server listens on every network card.</summary>

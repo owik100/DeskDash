@@ -12,7 +12,8 @@ namespace DeskDash.Server.Api.Admin;
 /// ignoring case, as the server reads them; a name the server doesn't know is refused, so a typo isn't lost silently.
 /// <code>
 /// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" },
-///   "thresholds": { "cpu.usage": { "warning": 80, "critical": 95 } }, "demand": { "httpLeaseSeconds": 30 } }
+///   "thresholds": { "cpu.usage": { "warning": 80, "critical": 95, "warningColor": "#f59e0b", "blink": true } },
+///   "demand": { "httpLeaseSeconds": 30 } }
 /// </code>
 /// </summary>
 public static class SettingsRules
@@ -24,6 +25,12 @@ public static class SettingsRules
     public const string Thresholds = "Thresholds";
     public const string Warning = "Warning";
     public const string Critical = "Critical";
+    public const string WarningColor = "WarningColor";
+    public const string CriticalColor = "CriticalColor";
+    public const string Blink = "Blink";
+
+    /// <summary>Fields of one threshold; the levels are required, the rest optional (null: not set).</summary>
+    public static readonly string[] ThresholdFields = [Warning, Critical, WarningColor, CriticalColor, Blink];
     public const string Demand = "Demand";
     public const string HttpLeaseSeconds = "HttpLeaseSeconds";
 
@@ -113,7 +120,21 @@ public static class SettingsRules
             return;
         }
 
-        errors.AddRange(UnknownFields($"Thresholds.{key}", threshold, [Warning, Critical]));
+        errors.AddRange(UnknownFields($"Thresholds.{key}", threshold, ThresholdFields));
+        foreach (var name in new[] { WarningColor, CriticalColor })
+        {
+            if (Get(threshold, name) is { } color &&
+                !(color.GetValueKind() == JsonValueKind.String && Threshold.IsColor(color.GetValue<string>())))
+            {
+                errors.Add($"Thresholds.{key}.{name} must be a palette name like \"rose\" or a #hex color, or null.");
+            }
+        }
+
+        if (Get(threshold, Blink) is { } blink && blink.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            errors.Add($"Thresholds.{key}.{Blink} must be true or false.");
+        }
+
         double? warning = null, critical = null;
         foreach (var name in new[] { Warning, Critical })
         {

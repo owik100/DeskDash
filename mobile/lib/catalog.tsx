@@ -14,12 +14,16 @@ const CatalogContext = createContext<CatalogIndex | null>(null);
 
 /**
  * The server's catalog (GET /api/catalog): units and precision of keys, ranges of actions, and what needs setup.
- * Loaded at every connection, so a key that became available (e.g. LibreHardwareMonitor started) shows up.
+ * Loaded at every connection, so a key that became available (e.g. LibreHardwareMonitor started) shows up, and
+ * again when the server says CatalogChanged (thresholds and their colors saved).
  */
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const client = useDeskClient();
   const connected = useConnection().status === 'connected';
   const [index, setIndex] = useState<CatalogIndex | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => client?.onCatalogChanged(() => setVersion(v => v + 1)), [client]);
 
   useEffect(() => {
     if (!client || !connected) return;
@@ -37,7 +41,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) console.log(`DeskDash: catalog not loaded: ${error.message}`);
       });
     return () => controller.abort();
-  }, [client, connected]);
+  }, [client, connected, version]);
 
   const current = index && client && index.url === client.url ? index : null;
   return <CatalogContext.Provider value={current}>{children}</CatalogContext.Provider>;

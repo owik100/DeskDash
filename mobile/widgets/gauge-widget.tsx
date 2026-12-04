@@ -8,7 +8,8 @@ import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
-import { statusColor, valueBadge, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+import { useStatusLook } from '@/widgets/widget-hooks';
+import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** Cells at least this wide show the chart next to the ring instead of under it. */
 const WIDE = 260;
@@ -38,7 +39,8 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const unit = optionString(widget, 'unit') ?? '%';
   const showChart = optionBoolean(widget, 'chart') ?? true;
   const accent = widgetAccent(widget, theme);
-  const color = statusColor(value, accent, theme);
+  const look = useStatusLook(value, dataKey, accent);
+  const color = look.color;
 
   const number = typeof value?.v === 'number' ? value.v : null;
   const fraction = number === null || max <= min ? null : Math.min(1, Math.max(0, (number - min) / (max - min)));
@@ -71,8 +73,9 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
       accent={accent}
       width={width}
       height={height}
-      badge={valueBadge(value)}
-      badgeColor={value?.stale ? undefined : color}>
+      badge={look.badge}
+      badgeColor={look.badgeColor}
+      alert={look.alert}>
       <View
         style={[
           styles.body,

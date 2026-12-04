@@ -1,7 +1,17 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { useTheme } from '@/hooks/use-theme-preference';
+import { blinkHalfPeriod, type StatusLook } from '@/lib/widget-logic';
 
 /** The space the card's frame takes: padding all around and the title line (with the gap under it) on top. */
 export interface CardInsets {
@@ -11,6 +21,8 @@ export interface CardInsets {
   compact: boolean;
 }
 
+const RADIUS = 20;
+const COMPACT_RADIUS = 14;
 const NORMAL: CardInsets = { padding: 14, header: 24, compact: false };
 const COMPACT: CardInsets = { padding: 8, header: 18, compact: true };
 /** Cells narrower or lower than this (px) get the compact card. */
@@ -38,6 +50,7 @@ export function WidgetCard({
   height,
   badge,
   badgeColor,
+  alert,
   children,
 }: {
   title: string;
@@ -48,6 +61,8 @@ export function WidgetCard({
   badge?: string;
   /** Color of the badge (e.g. the status color); muted when left out. */
   badgeColor?: string;
+  /** Warning or critical: a frame in the status color, blinking when the threshold says so. */
+  alert?: StatusLook['alert'];
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -72,17 +87,55 @@ export function WidgetCard({
         )}
       </View>
       {children}
+      {alert && (
+        <AlertFrame
+          color={alert.color}
+          halfPeriod={alert.blink ? blinkHalfPeriod(alert.level) : 0}
+          radius={(insets.compact ? COMPACT_RADIUS : RADIUS) - 1}
+        />
+      )}
     </View>
+  );
+}
+
+/**
+ * The frame of a card at warning or critical. It pulses smoothly (not a hard on/off) when halfPeriod is set; with
+ * "reduce motion" on in the system it stays still, the color and the badge still say it.
+ */
+function AlertFrame({ color, halfPeriod, radius }: { color: string; halfPeriod: number; radius: number }) {
+  const reduceMotion = useReducedMotion();
+  const opacity = useSharedValue(1);
+
+  useEffect(() => {
+    opacity.value = 1;
+    if (halfPeriod > 0 && !reduceMotion) {
+      opacity.value = withRepeat(
+        withTiming(0.15, { duration: halfPeriod, easing: Easing.inOut(Easing.sin) }),
+        -1,
+        true,
+      );
+    }
+    return () => cancelAnimation(opacity);
+  }, [halfPeriod, reduceMotion, opacity]);
+
+  const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.frame, { borderColor: color, borderRadius: radius }, pulse]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 20,
+    borderRadius: RADIUS,
     borderWidth: StyleSheet.hairlineWidth * 2,
     overflow: 'hidden',
   },
-  compactCard: { borderRadius: 14 },
+  compactCard: { borderRadius: COMPACT_RADIUS },
+  frame: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderWidth: 2 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
   dot: { width: 7, height: 7, borderRadius: 4, marginTop: 4 },
   title: { flex: 1, fontSize: 11, fontWeight: '600', letterSpacing: 1.2 },

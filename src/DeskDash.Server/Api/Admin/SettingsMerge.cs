@@ -27,11 +27,17 @@ public static class SettingsMerge
                 foreach (var (key, threshold) in values)
                 {
                     var limits = (JsonObject)threshold!;
-                    thresholds[key] = new JsonObject
+                    var written = new JsonObject();
+                    foreach (var field in ThresholdFields)
                     {
-                        [Warning] = Get(limits, Warning)!.DeepClone(),
-                        [Critical] = Get(limits, Critical)!.DeepClone(),
-                    };
+                        // Null or left out: not set (the theme's color, blinking).
+                        if (Get(limits, field) is { } value)
+                        {
+                            written[field] = value.DeepClone();
+                        }
+                    }
+
+                    thresholds[key] = written;
                 }
 
                 foreach (var key in thresholdsOutsideTheFile)

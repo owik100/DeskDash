@@ -1,4 +1,6 @@
-import type { JsonValue } from './protocol/types';
+import { Palette, type ThemeTokens } from '../constants/theme.ts';
+import type { DataValue, JsonValue, Threshold } from './protocol/types';
+import { isPaletteName, isWidgetColor } from './protocol/widget-kinds.ts';
 
 // Small pure helpers of the widgets. No React here: tested under Node (widget-logic.test.ts).
 
@@ -104,4 +106,49 @@ export function throttle<T>(send: (value: T) => void, ms: number): Throttled<T> 
     waiting = undefined;
   };
   return call;
+}
+
+/** A color from the server or a widget option in the theme: a palette name gives its shade, #hex stays as is. */
+export function themeColor(color: string | undefined, theme: Pick<ThemeTokens, 'scheme'>, fallback: string): string {
+  if (!isWidgetColor(color)) return fallback;
+  return isPaletteName(color) ? Palette[color][theme.scheme] : color;
+}
+
+export type AlertLevel = 'warning' | 'critical';
+
+/** How a widget shows the status the server computed for its value. */
+export interface StatusLook {
+  /** For the value itself (ring, chart, number): the accent, or the status color. */
+  color: string;
+  /** Short text for the card: "stale" first, then the status (never shown by color alone). */
+  badge?: string;
+  badgeColor?: string;
+  /** A frame around the card in the status color, blinking when the threshold says so; not for a stale value. */
+  alert?: { level: AlertLevel; color: string; blink: boolean };
+}
+
+export function statusLook(
+  value: DataValue | undefined,
+  accent: string,
+  theme: Pick<ThemeTokens, 'scheme' | 'warning' | 'critical'>,
+  threshold?: Threshold,
+): StatusLook {
+  const level: AlertLevel | undefined = value?.s === 'critical' || value?.s === 'warning' ? value.s : undefined;
+  const color = !level
+    ? accent
+    : level === 'critical'
+      ? themeColor(threshold?.criticalColor, theme, theme.critical)
+      : themeColor(threshold?.warningColor, theme, theme.warning);
+
+  if (value?.stale) return { color, badge: 'stale' };
+  if (!level) return { color };
+  return { color, badge: level, badgeColor: color, alert: { level, color, blink: threshold?.blink ?? true } };
+}
+
+/**
+ * Half a blink in ms: warning about once in 1.5 s, critical twice a second. Never faster than 3 flashes a second
+ * (photosensitive epilepsy).
+ */
+export function blinkHalfPeriod(level: AlertLevel): number {
+  return level === 'critical' ? 250 : 750;
 }

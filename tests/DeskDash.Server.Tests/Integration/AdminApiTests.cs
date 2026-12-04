@@ -153,7 +153,7 @@ namespace DeskDash.Server.Tests.Integration
             var settings = await Json(await _admin.GetAsync("/api/admin/settings", Ct));
 
             settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
-            settings["settings"]!["thresholds"]!["cpu.usage"]!.ToJsonString().Should().Be("""{"warning":80,"critical":95}""");
+            settings["settings"]!["thresholds"]!["cpu.usage"]!.ToJsonString().Should().Be("""{"warning":80,"critical":95,"blink":true}""");
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
             settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["restartRequired"]!.GetValue<bool>().Should().BeFalse();
@@ -174,7 +174,7 @@ namespace DeskDash.Server.Tests.Integration
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var settings = await Json(response);
             settings["restartRequired"]!.GetValue<bool>().Should().Be(settings["running"]!["addressOverride"] is null);
-            settings["settings"]!["thresholds"]!.ToJsonString().Should().Be("""{"cpu.usage":{"warning":10,"critical":20}}""");
+            settings["settings"]!["thresholds"]!.ToJsonString().Should().Be("""{"cpu.usage":{"warning":10,"critical":20,"blink":true}}""");
 
             var file = JsonNode.Parse(File.ReadAllText(SettingsFile))!;
             file["MyNote"]!.GetValue<string>().Should().Be("keep me");
@@ -294,6 +294,27 @@ namespace DeskDash.Server.Tests.Integration
             first.StatusCode.Should().Be(HttpStatusCode.NoContent);
             second.StatusCode.Should().Be(HttpStatusCode.NotFound);
             File.Exists(Path.Combine(DashboardsFolder, "pc-monitoring.json")).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task Settings_PutThresholdLook_ReachesTheCatalog_AndTellsConnectedClients()
+        {
+            var changed = Channel.CreateUnbounded<bool>();
+            await using var hub = await ConnectHubAsync("test-phone");
+            hub.On("CatalogChanged", () => changed.Writer.TryWrite(true));
+
+            var response = await _admin.PutAsync("/api/admin/settings", JsonBody("""
+                { "thresholds": { "cpu.usage": { "warning": 70, "critical": 90, "criticalColor": "rose", "blink": false } } }
+                """), Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            await ReadWithin(changed);
+            var catalog = await Json(await _admin.GetAsync("/api/catalog", Ct));
+            var keys = catalog["keys"]!.AsArray();
+            keys.Single(k => (string)k!["key"]! == "cpu.usage")!["threshold"]!.ToJsonString().Should().Be(
+                """{"warning":70,"critical":90,"criticalColor":"rose","blink":false}""");
+            keys.Single(k => (string)k!["key"]! == "ram.usage")!.AsObject().ContainsKey("threshold").Should().BeFalse(
+                "thresholds the body left out are removed");
         }
 
         // DashboardsChanged

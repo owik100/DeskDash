@@ -51,6 +51,38 @@ namespace DeskDash.Server.Tests.Api
         }
 
         [Fact]
+        public void Thresholds_ReadColorsAndBlink_AndABadOneIsLeftOut()
+        {
+            var settings = DeskSettings.Read(Layers(
+                """{ "Thresholds": { "cpu.usage": { "Warning": 80, "Critical": 95 }, "cpu.temp": { "Warning": 80, "Critical": 95 } } }""",
+                """
+                { "Thresholds": {
+                    "cpu.usage": { "WarningColor": "#f59e0b", "CriticalColor": "rose", "Blink": false },
+                    "cpu.temp": { "WarningColor": "dark orange", "Blink": "often" } } }
+                """), DeskSettings.Defaults, out var problems);
+
+            settings.Thresholds["cpu.usage"].Should().Be(new Threshold(80, 95, "#f59e0b", "rose", Blink: false));
+            settings.Thresholds["cpu.temp"].Should().Be(new Threshold(80, 95), "a bad color or blink falls back, the levels stay");
+            problems.Should().HaveCount(2);
+            problems[0].Should().Contain("Thresholds.cpu.temp.WarningColor must be a palette name");
+            problems[1].Should().Contain("Thresholds.cpu.temp.Blink must be true or false");
+        }
+
+        [Theory]
+        [InlineData("#abc", true)]
+        [InlineData("#AABBCC", true)]
+        [InlineData("#aabbcc80", true)]
+        [InlineData("rose", true)]
+        [InlineData("#abcd", false)]
+        [InlineData("Rose", false)]
+        [InlineData("dark orange", false)]
+        [InlineData("", false)]
+        public void ThresholdColors(string text, bool valid)
+        {
+            Threshold.IsColor(text).Should().Be(valid);
+        }
+
+        [Fact]
         public void ThresholdOff_RemovesADefault_AndEmptyDataUrlTurnsItOff()
         {
             var settings = DeskSettings.Read(Layers(

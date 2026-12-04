@@ -7,9 +7,9 @@ import { useData } from '@/lib/use-data';
 import { formatNumber, sliderValue, throttle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
-import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
+import { useOptimistic, useStatusLook, useWidgetAction } from '@/widgets/widget-hooks';
 import { optionNumber, optionString } from '@/lib/protocol/widget-kinds';
-import { statusColor, widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** How often a value goes to the PC while dragging: often enough to follow the finger, not a request per pixel. */
 const SEND_EVERY_MS = 100;
@@ -44,7 +44,7 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const step = optionNumber(widget, 'step') ?? 1;
   const unit = optionString(widget, 'unit') ?? keyInfo?.unit ?? '';
   const accent = widgetAccent(widget, theme);
-  const color = statusColor(value, accent, theme);
+  const color = useStatusLook(value, valueKey, accent).color;
 
   const server = typeof value?.v === 'number' ? value.v : null;
   const { shown, hold } = useOptimistic(server, HOLD_MS);

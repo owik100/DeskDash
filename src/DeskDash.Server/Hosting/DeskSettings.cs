@@ -30,8 +30,9 @@ public sealed record DeskSettings(
 
     /// <summary>
     /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl" }, "Demand": { "HttpLeaseSeconds" },
-    /// "Thresholds": { "cpu.usage": { "Warning": 80, "Critical": 95 }, "cpu.temp": "off" }. A threshold set to "off"
-    /// removes one from an earlier layer, e.g. a default of appsettings.json (null can not: it is read as not set).
+    /// "Thresholds": { "cpu.usage": { "Warning": 80, "Critical": 95, "WarningColor": "#f59e0b", "CriticalColor": "rose",
+    /// "Blink": false }, "cpu.temp": "off" }; the colors and Blink are optional. A threshold set to "off" removes one
+    /// from an earlier layer, e.g. a default of appsettings.json (null can not: it is read as not set).
     /// </summary>
     /// <param name="fallback">Used for every value that is missing or can't be used.</param>
     public static DeskSettings Read(IConfiguration configuration, DeskSettings fallback, out IReadOnlyList<string> problems)
@@ -107,7 +108,12 @@ public sealed record DeskSettings(
             }
             else
             {
-                thresholds[section.Key] = new Threshold(warning.Value, critical.Value);
+                thresholds[section.Key] = new Threshold(
+                    warning.Value,
+                    critical.Value,
+                    Color(section, "WarningColor", errors),
+                    Color(section, "CriticalColor", errors),
+                    Blink(section, errors));
                 continue;
             }
 
@@ -134,6 +140,35 @@ public sealed record DeskSettings(
 
     public static bool IsHttpUrl(string text, out Uri url) =>
         Uri.TryCreate(text, UriKind.Absolute, out url!) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps);
+
+    private static string? Color(IConfigurationSection threshold, string name, List<string> errors)
+    {
+        var text = threshold[name];
+        if (string.IsNullOrEmpty(text) || Threshold.IsColor(text))
+        {
+            return string.IsNullOrEmpty(text) ? null : text;
+        }
+
+        errors.Add($"Thresholds.{threshold.Key}.{name} must be a palette name like \"rose\" or a #hex color, not '{text}'; using the theme's.");
+        return null;
+    }
+
+    private static bool Blink(IConfigurationSection threshold, List<string> errors)
+    {
+        var text = threshold["Blink"];
+        if (text is null)
+        {
+            return true;
+        }
+
+        if (bool.TryParse(text, out var blink))
+        {
+            return blink;
+        }
+
+        errors.Add($"Thresholds.{threshold.Key}.Blink must be true or false, not '{text}'; blinking.");
+        return true;
+    }
 
     private static double? Number(string? text) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null;
