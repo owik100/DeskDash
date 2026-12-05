@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useTheme } from '@/hooks/use-theme-preference';
-import { useCatalogKey } from '@/lib/catalog';
-import type { DataValue, JsonValue } from '@/lib/protocol/types';
+import { useDashboardId } from '@/lib/dashboard-context';
+import type { DashboardWidget, DataValue, JsonValue } from '@/lib/protocol/types';
 import { useAction } from '@/lib/use-action';
-import { statusLook, type StatusLook } from '@/lib/widget-logic';
+import { serverStatus, statusLook, widgetBlinks, type StatusLook } from '@/lib/widget-logic';
 
 const ERROR_SHOWN_MS = 4000;
 
@@ -76,9 +76,12 @@ export function useOptimistic<T>(
   return { shown: pending ? local.value : server, pending, hold, release };
 }
 
-/** How the widget shows its value's status: colors and blinking from the key's threshold in the catalog. */
-export function useStatusLook(value: DataValue | undefined, key: string, accent: string): StatusLook {
+/**
+ * How the widget shows its status: the server computes it from the widget's own levels and sends it with the
+ * value; the widget only shows it (theme colors, blinking unless its "blink" option is off).
+ */
+export function useStatusLook(value: DataValue | undefined, widget: DashboardWidget, accent: string): StatusLook {
   const theme = useTheme();
-  const threshold = useCatalogKey(key)?.threshold;
-  return statusLook(value, accent, theme, threshold);
+  const dashboardId = useDashboardId();
+  return statusLook(value, accent, theme, serverStatus(value, dashboardId, widget.id), widgetBlinks(widget));
 }

@@ -1,59 +1,57 @@
-import type { Catalog, CatalogKey, DashboardWidget, JsonValue, Threshold } from '@protocol/types';
-import { findWidgetKind, widgetProblems, type BindSlot, type WidgetOption } from '@protocol/widget-kinds';
-
-import { ColorPicker, Field, NumberField } from './fields';
-import { accentOf } from './live';
 import { useState } from 'react';
 
-import { kindChoices, setBind, setOption, setTitle, thresholdProblems } from './model';
+import type { Catalog, DashboardWidget, JsonValue } from '@protocol/types';
+import { findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
+
+import { ColorPicker, Field, NumberField } from './fields';
+import { KindPicture } from './icons';
+import { accentOf } from './live';
+import { kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, type NewWidget } from './model';
+
+/**
+ * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
+ * is not needed yet. The phone still reads them from a file, so a hand-set unit keeps working.
+ */
+const HIDDEN_OPTIONS = new Set(['unit']);
 
 const STATE_NOTE = { available: '', needsSetup: ' (needs setup)', unsupported: ' (not on this PC)' } as const;
 
 interface Props {
   widget: DashboardWidget;
   catalog: Catalog | undefined;
-  /** The thresholds being edited, saved with the dashboard. */
-  thresholds: Record<string, Threshold>;
+  /** The ready-made widget for its data, which "Reset widget" brings back. */
+  start: NewWidget | undefined;
   onChange: (widget: DashboardWidget) => void;
   /** Turns the widget into another kind; returns why it cannot. */
   onKind: (kind: string) => string | undefined;
-  onThreshold: (key: string, threshold: Threshold | undefined) => void;
   onRemove: () => void;
 }
 
 /**
- * The options of the selected widget, in two parts: this widget's own (saved in the dashboard), and what every
- * widget of its data shares (thresholds, their colors, blinking; saved on the server).
+ * The options of the selected widget, saved in the dashboard: title, data, its kind's options, and its own warning
+ * and critical levels (the server computes the status from them).
  */
-export function WidgetPanel({ widget, catalog, thresholds, onChange, onKind, onThreshold, onRemove }: Props) {
+export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove }: Props) {
   const kind = findWidgetKind(widget.kind);
   const problems = widgetProblems(widget);
-  const valueKey = widget.bind.value;
-  const keyInfo = catalog?.keys.find(k => k.key === valueKey);
   const p = widget.position;
   const kinds = kindChoices(widget, key => catalog?.keys.find(k => k.key === key)?.type);
   const [kindError, setKindError] = useState<{ id: string; text: string }>();
+  const reset = resetWidget(widget, start);
 
   return (
     <>
       <section className="card side-card">
         <h2>This widget</h2>
         {kinds.length > 1 ? (
-          <Field label="Kind" hint="The same data shown another way; title, data and colors stay.">
-            <select
-              className="input"
-              value={widget.kind}
-              onChange={event => {
-                const error = onKind(event.target.value);
-                setKindError(error ? { id: widget.id, text: error } : undefined);
-              }}>
-              {kinds.map(k => (
-                <option key={k.kind} value={k.kind}>
-                  {k.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <KindTiles
+            kinds={kinds}
+            current={widget.kind}
+            onPick={next => {
+              const error = onKind(next);
+              setKindError(error ? { id: widget.id, text: error } : undefined);
+            }}
+          />
         ) : (
           <p className="strong">{kind?.name ?? widget.kind}</p>
         )}
@@ -74,14 +72,31 @@ export function WidgetPanel({ widget, catalog, thresholds, onChange, onKind, onT
           <BindField key={slot.name} slot={slot} widget={widget} catalog={catalog} onChange={onChange} />
         ))}
 
-        {kind?.options.map(option => (
-          <OptionField
-            key={option.name}
-            option={option}
-            widget={widget}
-            onChange={value => onChange(setOption(widget, option.name, value))}
-          />
-        ))}
+        {kind && optionRows(kind.options.filter(o => shown(o, widget))).map(row =>
+          row.length === 1 ? (
+            <OptionField
+              key={row[0].name}
+              option={row[0]}
+              widget={widget}
+              onChange={value => onChange(setOption(widget, row[0].name, value))}
+            />
+          ) : (
+            <div key={row[0].name} className="field-pair">
+              <div className="field-pair-inputs">
+                {row.map(option => (
+                  <OptionField
+                    key={option.name}
+                    option={option}
+                    widget={widget}
+                    hideHint
+                    onChange={value => onChange(setOption(widget, option.name, value))}
+                  />
+                ))}
+              </div>
+              {pairHint(row) && <span className="muted small">{pairHint(row)}</span>}
+            </div>
+          ),
+        )}
 
         {p && kind && (
           <p className="muted small">
@@ -99,21 +114,47 @@ export function WidgetPanel({ widget, catalog, thresholds, onChange, onKind, onT
         )}
 
         <div className="side-actions">
+          <button
+            type="button"
+            className="ghost"
+            disabled={sameJson(reset, widget)}
+            title="Title and every option (color, range, chart, warning levels) as when the widget is added from the list; kind, data and place stay."
+            onClick={() => onChange(reset)}>
+            Reset widget
+          </button>
           <button type="button" className="danger" onClick={onRemove}>
             Remove widget
           </button>
         </div>
       </section>
-
-      {keyInfo?.type === 'number' && valueKey && (
-        <ThresholdCard
-          dataKey={valueKey}
-          info={keyInfo}
-          threshold={thresholds[valueKey]}
-          onChange={threshold => onThreshold(valueKey, threshold)}
-        />
-      )}
     </>
+  );
+}
+
+/** The kinds that show the same data, as tiles with a picture; the widget's own is marked. */
+function KindTiles({ kinds, current, onPick }: { kinds: WidgetKind[]; current: string; onPick: (kind: string) => void }) {
+  return (
+    <div className="field">
+      <span className="field-label" id="kind-label">
+        Kind
+      </span>
+      <div className="kind-tiles" role="radiogroup" aria-labelledby="kind-label">
+        {kinds.map(k => (
+          <button
+            key={k.kind}
+            type="button"
+            role="radio"
+            aria-checked={k.kind === current}
+            className={`kind-tile${k.kind === current ? ' on' : ''}`}
+            title={k.description}
+            onClick={() => k.kind !== current && onPick(k.kind)}>
+            <KindPicture kind={k.kind} />
+            <span>{k.name}</span>
+          </button>
+        ))}
+      </div>
+      <span className="muted small">The same data shown another way; title, data and colors stay.</span>
+    </div>
   );
 }
 
@@ -158,17 +199,60 @@ function BindField({
   );
 }
 
+/** Whether the panel shows the option: not the hidden ones, and "blink" only when the widget has a level. */
+function shown(option: WidgetOption, widget: DashboardWidget): boolean {
+  if (HIDDEN_OPTIONS.has(option.name)) return false;
+  if (option.name === 'blink') return widget.config?.warning !== undefined || widget.config?.critical !== undefined;
+  return true;
+}
+
+/** Number options shown side by side: a range, and the warning and critical levels. */
+const PAIRS: [string, string][] = [
+  ['min', 'max'],
+  ['warning', 'critical'],
+];
+
+/** The options in rows: the two numbers of a pair right after each other share one row, the rest one each. */
+function optionRows(options: readonly WidgetOption[]): WidgetOption[][] {
+  const rows: WidgetOption[][] = [];
+  for (let i = 0; i < options.length; i++) {
+    const option = options[i];
+    const next = options[i + 1];
+    const paired = PAIRS.some(([first, second]) => option.name === first && next?.name === second);
+    if (paired && option.type === 'number' && next?.type === 'number') {
+      rows.push([option, next]);
+      i++;
+    } else {
+      rows.push([option]);
+    }
+  }
+  return rows;
+}
+
+/** "Empty: around the readings." from an option's "otherwise". */
+function emptyHint(option: WidgetOption): string | undefined {
+  return option.otherwise ? `Empty: ${option.otherwise.charAt(0).toLowerCase()}${option.otherwise.slice(1)}.` : undefined;
+}
+
+/** The one hint under a range: the help of its first field, else what an empty field means. */
+function pairHint(row: WidgetOption[]): string | undefined {
+  return row[0].help ?? emptyHint(row[0]);
+}
+
 function OptionField({
   option,
   widget,
+  hideHint,
   onChange,
 }: {
   option: WidgetOption;
   widget: DashboardWidget;
+  /** In a range row the hint is shown once under both fields. */
+  hideHint?: boolean;
   onChange: (value: JsonValue | undefined) => void;
 }) {
   const raw = widget.config?.[option.name];
-  const otherwise = option.otherwise ? `Empty: ${option.otherwise.charAt(0).toLowerCase()}${option.otherwise.slice(1)}.` : undefined;
+  const otherwise = emptyHint(option);
 
   switch (option.type) {
     case 'color':
@@ -184,7 +268,7 @@ function OptionField({
       );
     case 'number':
       return (
-        <Field label={option.label} hint={option.help ?? otherwise}>
+        <Field label={option.label} hint={hideHint ? undefined : (option.help ?? otherwise)}>
           <NumberField
             value={typeof raw === 'number' ? raw : undefined}
             placeholder={option.default !== undefined ? String(option.default) : 'auto'}
@@ -231,97 +315,4 @@ function OptionField({
         </Field>
       );
   }
-}
-
-/** Warning and critical of a data key, for every widget that shows it. */
-function ThresholdCard({
-  dataKey,
-  info,
-  threshold,
-  onChange,
-}: {
-  dataKey: string;
-  info: CatalogKey;
-  threshold: Threshold | undefined;
-  onChange: (threshold: Threshold | undefined) => void;
-}) {
-  const unit = info.unit ? ` (${info.unit})` : '';
-  const problems = threshold ? thresholdProblems(threshold) : [];
-
-  return (
-    <section className="card side-card">
-      <h2>Every widget of {dataKey}</h2>
-      <p className="muted small">
-        Saved on the server with the dashboard. The server marks the value as warning or critical, and every widget
-        showing {dataKey} changes the same way.
-      </p>
-
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={threshold !== undefined}
-          onChange={event => onChange(event.target.checked ? { warning: 80, critical: 95, blink: true } : undefined)}
-        />
-        <span>Warning and critical</span>
-      </label>
-
-      {threshold && (
-        <>
-          <div className="inline">
-            <Field label={`Warning from${unit}`}>
-              <NumberField
-                value={threshold.warning}
-                invalid={problems.length > 0 && threshold.warning > threshold.critical}
-                onChange={value => value !== undefined && onChange({ ...threshold, warning: value })}
-              />
-            </Field>
-            <Field label={`Critical from${unit}`}>
-              <NumberField
-                value={threshold.critical}
-                invalid={problems.length > 0 && threshold.warning > threshold.critical}
-                onChange={value => value !== undefined && onChange({ ...threshold, critical: value })}
-              />
-            </Field>
-          </div>
-          <Field label="Warning color">
-            <ColorPicker
-              value={threshold.warningColor}
-              onChange={color => onChange(withColor(threshold, 'warningColor', color))}
-              defaultLabel="Theme"
-              defaultColor="var(--warning)"
-            />
-          </Field>
-          <Field label="Critical color">
-            <ColorPicker
-              value={threshold.criticalColor}
-              onChange={color => onChange(withColor(threshold, 'criticalColor', color))}
-              defaultLabel="Theme"
-              defaultColor="var(--critical)"
-            />
-          </Field>
-          <label className="check">
-            <input type="checkbox" checked={threshold.blink} onChange={event => onChange({ ...threshold, blink: event.target.checked })} />
-            <span>
-              Blink
-              <span className="muted small block">Slowly at warning, faster at critical. Phones set to reduce motion only show the frame.</span>
-            </span>
-          </label>
-          {problems.length > 0 && (
-            <ul className="problem-list">
-              {problems.map(text => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
-function withColor(threshold: Threshold, name: 'warningColor' | 'criticalColor', color: string | undefined): Threshold {
-  const next = { ...threshold };
-  if (color === undefined) delete next[name];
-  else next[name] = color;
-  return next;
 }

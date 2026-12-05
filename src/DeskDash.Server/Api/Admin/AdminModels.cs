@@ -58,12 +58,11 @@ public sealed record AdminSettingsDto(
     IReadOnlyList<string> Problems);
 
 /// <summary>
-/// The settings the panel edits. Thresholds are every key with one; a key that is left out has none.
+/// The settings the panel edits. Warning and critical levels are not here: each widget sets its own in the dashboard.
 /// </summary>
 public sealed record SettingsValuesDto(
     ServerSettingsDto Server,
     LhmSettingsDto LibreHardwareMonitor,
-    IReadOnlyDictionary<string, ThresholdDto> Thresholds,
     DemandSettingsDto Demand);
 
 /// <summary>The port; it applies after a restart. The server listens on every network card.</summary>

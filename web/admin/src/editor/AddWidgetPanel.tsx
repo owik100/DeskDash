@@ -1,9 +1,11 @@
-import type { Preset } from './presets';
+import { AreaIcon } from './icons';
 import type { NewWidget } from './model';
+import type { Preset } from './presets';
 
-const GROUP_ORDER: Preset['group'][] = ['CPU', 'GPU', 'Memory', 'Audio', 'Other'];
-
-/** The ready-made widgets, by area; a click adds one to the open page at the first free place. */
+/**
+ * The ready-made widgets by area, one line per piece of data. A click adds it to the open page at the first free
+ * place, in the form that usually suits it; the Kind field of the widget changes the form.
+ */
 export function AddWidgetPanel({
   presets,
   error,
@@ -13,20 +15,26 @@ export function AddWidgetPanel({
   error: string | undefined;
   onAdd: (widget: NewWidget) => void;
 }) {
+  const groups = [...new Set(presets.map(p => p.group))];
+
   return (
     <section className="card side-card">
       <h2>Add a widget</h2>
-      <p className="muted small">It goes to the first free place on this page. Select a tile to change it.</p>
+      <p className="muted small">
+        It goes to the first free place on this page. Select a tile to change it, e.g. a gauge into a chart (Kind).
+      </p>
       {error && <p className="field-error">{error}</p>}
       {presets.length === 0 && <p className="muted">Loading the catalog…</p>}
-      {GROUP_ORDER.map(group => {
-        const items = presets.filter(p => p.group === group);
-        if (items.length === 0) return null;
-        return (
-          <div key={group} className="preset-group">
-            <h3>{group}</h3>
-            <ul className="presets">
-              {items.map(p => (
+      {groups.map(group => (
+        <div key={group} className="preset-group">
+          <h3>
+            <AreaIcon group={group} />
+            {group}
+          </h3>
+          <ul className="presets">
+            {presets
+              .filter(p => p.group === group)
+              .map(p => (
                 <li key={p.id}>
                   <button type="button" className="preset" title={p.description} onClick={() => onAdd(p.widget)}>
                     <span className="preset-label">{p.label}</span>
@@ -38,10 +46,9 @@ export function AddWidgetPanel({
                   </button>
                 </li>
               ))}
-            </ul>
-          </div>
-        );
-      })}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

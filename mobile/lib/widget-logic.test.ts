@@ -14,10 +14,15 @@ import {
   throttle,
   toOption,
   toOptions,
+  levelOf,
+  serverStatus,
+  widgetBlinks,
+  widgetLevels,
   widgetName,
+  widgetRef,
   widgetTitle,
 } from './widget-logic.ts';
-import type { CatalogKey } from './protocol/types';
+import type { CatalogKey, DashboardWidget } from './protocol/types';
 
 describe('formatNumber', () => {
   test('whole numbers without decimals, others to the precision', () => {
@@ -127,35 +132,33 @@ describe('statusLook', () => {
   const accent = '#accent';
 
   test('a normal value keeps the accent, with no badge and no frame', () => {
-    assert.deepEqual(statusLook({ v: 40, s: 'normal' }, accent, theme), { color: accent });
+    assert.deepEqual(statusLook({ v: 40 }, accent, theme), { color: accent });
     assert.deepEqual(statusLook(undefined, accent, theme), { color: accent });
   });
 
-  test("warning and critical take the theme's colors and blink unless the threshold says otherwise", () => {
-    assert.deepEqual(statusLook({ v: 85, s: 'warning' }, accent, theme), {
+  test("warning and critical take the theme's colors and blink unless the widget says otherwise", () => {
+    assert.deepEqual(statusLook({ v: 85 }, accent, theme, 'warning'), {
       color: '#warn',
       badge: 'warning',
       badgeColor: '#warn',
       alert: { level: 'warning', color: '#warn', blink: true },
     });
-    const threshold = { warning: 80, critical: 95, blink: false };
-    assert.deepEqual(statusLook({ v: 99, s: 'critical' }, accent, theme, threshold).alert, {
+    assert.deepEqual(statusLook({ v: 99 }, accent, theme, 'critical', false).alert, {
       level: 'critical',
       color: '#crit',
       blink: false,
     });
   });
 
-  test('colors of the threshold: palette names in the theme, #hex as is, anything else falls back', () => {
-    const threshold = { warning: 80, critical: 95, warningColor: 'jade', criticalColor: '#ff00ff', blink: true };
-    assert.equal(statusLook({ v: 85, s: 'warning' }, accent, theme, threshold).color, '#07a366');
-    assert.equal(statusLook({ v: 99, s: 'critical' }, accent, theme, threshold).color, '#ff00ff');
+  test('themeColor: palette names in the theme, #hex as is, anything else falls back', () => {
+    assert.equal(themeColor('jade', theme, '#fallback'), '#07a366');
+    assert.equal(themeColor('#ff00ff', theme, '#fallback'), '#ff00ff');
     assert.equal(themeColor('mauve', theme, '#fallback'), '#fallback');
     assert.equal(themeColor('jade', { scheme: 'light' }, '#fallback'), '#00814f');
   });
 
   test('a stale value says so first and does not blink', () => {
-    assert.deepEqual(statusLook({ v: 99, s: 'critical', stale: true }, accent, theme), { color: '#crit', badge: 'stale' });
+    assert.deepEqual(statusLook({ v: 99, stale: true }, accent, theme, 'critical'), { color: '#crit', badge: 'stale' });
   });
 
   test('blinking stays under 3 flashes a second', () => {
@@ -180,28 +183,49 @@ describe('widgetTitle and widgetName', () => {
 });
 
 describe('thresholdGuides', () => {
-  const theme = { scheme: 'dark' as const, warning: '#warn', critical: '#crit' };
-  const threshold = { warning: 70, critical: 90, blink: true };
+  const theme = { warning: '#warn', critical: '#crit' };
+  const levels = { warning: 70, critical: 90 };
 
-  test('both levels in their colors when inside the range', () => {
-    assert.deepEqual(thresholdGuides(threshold, { min: 0, max: 100 }, theme), [
+  test("both levels in the theme's colors when inside the range", () => {
+    assert.deepEqual(thresholdGuides(levels, { min: 0, max: 100 }, theme), [
       { value: 70, color: '#warn' },
       { value: 90, color: '#crit' },
     ]);
   });
 
-  test('levels outside the range, and no threshold, give no lines', () => {
-    assert.deepEqual(thresholdGuides(threshold, { min: 0, max: 80 }, theme), [{ value: 70, color: '#warn' }]);
-    assert.deepEqual(thresholdGuides(threshold, { min: 10, max: 40 }, theme), []);
+  test('levels outside the range, a level left out, and no levels give no lines', () => {
+    assert.deepEqual(thresholdGuides(levels, { min: 0, max: 80 }, theme), [{ value: 70, color: '#warn' }]);
+    assert.deepEqual(thresholdGuides(levels, { min: 10, max: 40 }, theme), []);
+    assert.deepEqual(thresholdGuides({ critical: 90 }, { min: 0, max: 100 }, theme), [{ value: 90, color: '#crit' }]);
     assert.deepEqual(thresholdGuides(undefined, { min: 0, max: 100 }, theme), []);
   });
+});
 
-  test('own colors of the threshold', () => {
-    const own = { ...threshold, warningColor: '#123456', criticalColor: '#abcdef' };
-    assert.deepEqual(
-      thresholdGuides(own, { min: 0, max: 100 }, theme).map(g => g.color),
-      ['#123456', '#abcdef'],
-    );
+describe("a widget's levels and status", () => {
+  const gauge = (config?: DashboardWidget['config']): DashboardWidget => ({ id: 'cpu', kind: 'gauge', bind: { value: 'cpu.usage' }, config });
+
+  test('levels and blinking come from the options; none when neither level is set', () => {
+    assert.equal(widgetLevels(gauge()), undefined);
+    assert.deepEqual(widgetLevels(gauge({ warning: 70 })), { warning: 70, critical: undefined });
+    assert.equal(widgetBlinks(gauge()), true);
+    assert.equal(widgetBlinks(gauge({ blink: false })), false);
+  });
+
+  test("the server's status is looked up by dashboard and widget", () => {
+    const value = { v: 91, w: { 'pc/cpu': 'warning' as const } };
+    assert.equal(widgetRef('pc', 'cpu'), 'pc/cpu');
+    assert.equal(serverStatus(value, 'pc', 'cpu'), 'warning');
+    assert.equal(serverStatus(value, 'pc', 'ram'), undefined);
+    assert.equal(serverStatus(value, undefined, 'cpu'), undefined);
+  });
+
+  test("the editor's preview follows the server's rule: higher is worse, one level alone works", () => {
+    assert.equal(levelOf({ v: 95 }, { warning: 80, critical: 95 }), 'critical');
+    assert.equal(levelOf({ v: 80 }, { warning: 80, critical: 95 }), 'warning');
+    assert.equal(levelOf({ v: 79.9 }, { warning: 80, critical: 95 }), undefined);
+    assert.equal(levelOf({ v: 92 }, { critical: 90 }), 'critical');
+    assert.equal(levelOf({ v: 'hot' }, { warning: 1 }), undefined);
+    assert.equal(levelOf({ v: 92 }, undefined), undefined);
   });
 });
 

@@ -77,7 +77,8 @@ describe('reading options', () => {
 
     assert.equal(optionNumber(gauge, 'min'), 0);
     assert.equal(optionNumber(gauge, 'max'), 100);
-    assert.equal(optionString(gauge, 'unit'), '%');
+    // No default: the gauge takes the data's unit from the catalog.
+    assert.equal(optionString(gauge, 'unit'), undefined);
     assert.equal(optionBoolean(gauge, 'chart'), true);
     assert.equal(optionNumber(widget('slider', { step: 0 }), 'step'), 1);
   });

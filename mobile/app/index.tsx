@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/hooks/use-theme-preference';
+import { DashboardIdContext } from '@/lib/dashboard-context';
 import { useConnection } from '@/lib/desk-provider';
 import { dashboardGrid, layoutGrid } from '@/lib/grid-layout';
 import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
@@ -143,18 +144,21 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   const entering = direction === 0 ? undefined : (direction > 0 ? SlideInRight : SlideInLeft).duration(220);
 
   return (
-    <View style={styles.fill} {...swipe.panHandlers}>
-      <TopBar>
-        {pages.length > 1 ? <PageBar pages={pages} index={index} onSelect={go} /> : <PageName name={page.name} />}
-      </TopBar>
-      <View style={styles.fill} onLayout={measure}>
-        {area && (
-          <Animated.View key={page.id} entering={entering} style={styles.layer}>
-            <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} />
-          </Animated.View>
-        )}
+    // Widgets find their status from the server under this dashboard's id.
+    <DashboardIdContext.Provider value={dashboard.id}>
+      <View style={styles.fill} {...swipe.panHandlers}>
+        <TopBar>
+          {pages.length > 1 ? <PageBar pages={pages} index={index} onSelect={go} /> : <PageName name={page.name} />}
+        </TopBar>
+        <View style={styles.fill} onLayout={measure}>
+          {area && (
+            <Animated.View key={page.id} entering={entering} style={styles.layer}>
+              <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} />
+            </Animated.View>
+          )}
+        </View>
       </View>
-    </View>
+    </DashboardIdContext.Provider>
   );
 }
 

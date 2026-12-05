@@ -102,6 +102,28 @@ const accent: ColorOption = {
   otherwise: "The color of the data's area: CPU, GPU, RAM, audio",
 };
 
+/**
+ * The widget's own warning and critical levels. The server computes the status from them (higher is worse) and
+ * sends it with the value; the widget shows it in the theme's colors.
+ */
+const warning: NumberOption = {
+  type: 'number',
+  name: 'warning',
+  label: 'Warning from',
+  help: 'The card turns to the warning color from the first value and to the critical color from the second; leave one empty to skip it.',
+  otherwise: 'No warning',
+};
+
+const critical: NumberOption = { type: 'number', name: 'critical', label: 'Critical from', otherwise: 'No critical level' };
+
+const blink: BooleanOption = {
+  type: 'boolean',
+  name: 'blink',
+  label: 'Blink',
+  help: 'Slowly at warning, faster at critical. Phones set to reduce motion only show the frame.',
+  default: true,
+};
+
 const chart: BooleanOption = {
   type: 'boolean',
   name: 'chart',
@@ -120,27 +142,19 @@ export const WidgetKinds: readonly WidgetKind[] = [
     defaultSize: { columns: 2, rows: 2 },
     options: [
       accent,
-      { type: 'number', name: 'min', label: 'Ring from', default: 0 },
-      { type: 'number', name: 'max', label: 'Ring to', default: 100 },
-      { type: 'text', name: 'unit', label: 'Unit', default: '%', maxLength: 8 },
-      chart,
-    ],
-  },
-  {
-    kind: 'value',
-    name: 'Value',
-    description: 'One value in big digits, with a chart of the last minute for numbers.',
-    binds: [
-      { name: 'value', label: 'Value', target: 'key', types: ['number', 'string', 'bool', 'object'], required: true },
-    ],
-    minSize: { columns: 1, rows: 1 },
-    defaultSize: { columns: 2, rows: 1 },
-    options: [
-      accent,
+      {
+        type: 'number',
+        name: 'min',
+        label: 'Empty at',
+        help: 'The ring is empty at the first value and full at the second; the chart under it uses the same range.',
+        default: 0,
+      },
+      { type: 'number', name: 'max', label: 'Full at', default: 100 },
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
       chart,
-      { type: 'number', name: 'min', label: 'Chart from', otherwise: 'Around the readings' },
-      { type: 'number', name: 'max', label: 'Chart to', otherwise: 'Around the readings' },
+      warning,
+      critical,
+      blink,
     ],
   },
   {
@@ -166,9 +180,32 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'boolean',
         name: 'thresholds',
         label: 'Threshold lines',
-        help: "Dashed lines at the data's warning and critical levels, when they lie in the chart's range (set Chart from and to, to always see them).",
+        help: "Dashed lines at the warning and critical levels below, when they lie in the chart's range (set Chart from and to, to always see them).",
         default: true,
       },
+      warning,
+      critical,
+      blink,
+    ],
+  },
+  {
+    kind: 'value',
+    name: 'Value',
+    description: 'One value in big digits, with a chart of the last minute for numbers.',
+    binds: [
+      { name: 'value', label: 'Value', target: 'key', types: ['number', 'string', 'bool', 'object'], required: true },
+    ],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 1 },
+    options: [
+      accent,
+      { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
+      chart,
+      { type: 'number', name: 'min', label: 'Chart from', otherwise: 'Around the readings' },
+      { type: 'number', name: 'max', label: 'Chart to', otherwise: 'Around the readings' },
+      warning,
+      critical,
+      blink,
     ],
   },
   {
@@ -184,8 +221,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
     options: [
       accent,
       { type: 'number', name: 'step', label: 'Step', default: 1, positive: true },
-      { type: 'number', name: 'min', label: 'From', otherwise: "The action's range, else 0" },
-      { type: 'number', name: 'max', label: 'To', otherwise: "The action's range, else 100" },
+      { type: 'number', name: 'min', label: 'From', otherwise: "The action's range, else 0–100" },
+      { type: 'number', name: 'max', label: 'To', otherwise: "The action's range, else 0–100" },
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
     ],
   },
@@ -318,6 +355,12 @@ export function widgetProblems(widget: DashboardWidget): string[] {
   const max = optionNumber(widget, 'max');
   if (minOption && maxOption && min !== undefined && max !== undefined && min >= max) {
     problems.push(`${minOption.label} must be less than ${maxOption.label.toLowerCase()}.`);
+  }
+
+  const warningLevel = optionNumber(widget, 'warning');
+  const criticalLevel = optionNumber(widget, 'critical');
+  if (warningLevel !== undefined && criticalLevel !== undefined && warningLevel > criticalLevel) {
+    problems.push('Warning from must not be above critical from.');
   }
 
   const p = widget.position;

@@ -315,11 +315,11 @@ describe('data', () => {
     client.watch('cpu.usage', () => cpuCalls++);
     client.watch('ram.usage', () => ramCalls++);
 
-    hub.send({ ts: 100, values: { 'cpu.usage': { v: 34.2, s: 'normal' } } });
+    hub.send({ ts: 100, values: { 'cpu.usage': { v: 34.2, w: { 'pc/cpu': 'warning' } } } });
 
     assert.equal(cpuCalls, 1);
     assert.equal(ramCalls, 0);
-    assert.deepEqual(client.get('cpu.usage'), { v: 34.2, s: 'normal' });
+    assert.deepEqual(client.get('cpu.usage'), { v: 34.2, w: { 'pc/cpu': 'warning' } });
     assert.equal(client.get('ram.usage'), undefined);
   });
 

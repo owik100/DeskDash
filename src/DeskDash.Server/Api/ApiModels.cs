@@ -8,16 +8,20 @@ using DeskDash.Core.Data;
 namespace DeskDash.Server.Api;
 
 /// <summary>
-/// Value of one key on the wire: { "v": 34.2, "s": "normal", "stale": true }.
-/// "s" and "stale" are left out when not set, to keep messages small for ESP32.
+/// Value of one key on the wire: { "v": 91, "w": { "pc-monitoring/cpu": "warning" }, "stale": true }.
+/// "w" lists the widgets ("{dashboardId}/{widgetId}") whose warning or critical level the value reaches; a widget
+/// that is not there is normal. "w" and "stale" are left out when not set, to keep messages small for ESP32.
 /// </summary>
 public sealed record DataValueDto(
     [property: JsonPropertyName("v")] JsonNode? V,
-    [property: JsonPropertyName("s"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? S,
+    [property: JsonPropertyName("w"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, string>? W,
     [property: JsonPropertyName("stale"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Stale)
 {
     public static DataValueDto From(DataValue value) =>
-        new(value.Value, value.Status is { } s ? ApiNames.Of(s) : null, value.Stale ? true : null);
+        new(
+            value.Value,
+            value.Widgets is { Count: > 0 } widgets ? widgets.ToDictionary(w => w.Key, w => ApiNames.Of(w.Value), StringComparer.Ordinal) : null,
+            value.Stale ? true : null);
 }
 
 /// <summary>Response of GET /api/data: same shape as the "data" message, plus patterns that matched nothing.</summary>
@@ -26,10 +30,7 @@ public sealed record DataResponse(
     IReadOnlyDictionary<string, DataValueDto> Values,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Unknown);
 
-/// <summary>
-/// A data key in the catalog. "threshold" is there when the key has one: the levels the server computes "s" from, and
-/// how clients show warning and critical (colors left out: the theme's).
-/// </summary>
+/// <summary>A data key in the catalog.</summary>
 public sealed record CatalogKeyDto(
     string Key,
     string Type,
@@ -38,10 +39,9 @@ public sealed record CatalogKeyDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Precision,
     string Cost,
     string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ThresholdDto? Threshold)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason)
 {
-    public static CatalogKeyDto From(CatalogKey key, IReadOnlyDictionary<string, Threshold> thresholds) => new(
+    public static CatalogKeyDto From(CatalogKey key) => new(
         key.Info.Key,
         ApiNames.Of(key.Info.Type),
         key.Info.Description,
@@ -49,19 +49,7 @@ public sealed record CatalogKeyDto(
         key.Info.Precision,
         ApiNames.Of(key.Info.Cost),
         ApiNames.Of(key.Status.State),
-        key.Status.Reason,
-        thresholds.TryGetValue(key.Info.Key, out var threshold) ? ThresholdDto.From(threshold) : null);
-}
-
-/// <summary>{ "warning": 80, "critical": 95, "warningColor": "#f59e0b", "criticalColor": "rose", "blink": true }.</summary>
-public sealed record ThresholdDto(
-    double Warning,
-    double Critical,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? WarningColor,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? CriticalColor,
-    bool Blink)
-{
-    public static ThresholdDto From(Threshold t) => new(t.Warning, t.Critical, t.WarningColor, t.CriticalColor, t.Blink);
+        key.Status.Reason);
 }
 
 /// <summary>

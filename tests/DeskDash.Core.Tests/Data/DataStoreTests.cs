@@ -13,10 +13,8 @@ namespace DeskDash.Core.Tests.Data
 
         public DataStoreTests()
         {
-            _store = new DataStore(_time, new Dictionary<string, Threshold>
-            {
-                ["cpu.usage"] = new(Warning: 80, Critical: 95),
-            });
+            _store = new DataStore(_time);
+            _store.SetWidgetLevels(Levels(("cpu.usage", new WidgetLevels(Cpu, Warning: 80, Critical: 95))));
             _store.Register(
             [
                 new("cpu.usage", DataValueType.Number, "CPU", "%", Precision: 1),
@@ -29,8 +27,18 @@ namespace DeskDash.Core.Tests.Data
             _store.Changed += keys => _events.Add(keys);
         }
 
+        private const string Cpu = "pc/cpu";
+
         private IReadOnlyCollection<string> Publish(string key, JsonNode? value) =>
             _store.Publish([new KeyValuePair<string, JsonNode?>(key, value)]);
+
+        /// <summary>The levels per key, as <see cref="DataStore.SetWidgetLevels"/> takes them.</summary>
+        private static Dictionary<string, IReadOnlyList<WidgetLevels>> Levels(params (string Key, WidgetLevels Levels)[] widgets) =>
+            widgets.GroupBy(w => w.Key).ToDictionary(g => g.Key, g => (IReadOnlyList<WidgetLevels>)[.. g.Select(w => w.Levels)]);
+
+        /// <summary>The status of one widget of a key; null when the widget is normal (left out) or has none.</summary>
+        private DataStatus? StatusOf(string key, string widget) =>
+            _store.Get(key)!.Widgets is { } widgets && widgets.TryGetValue(widget, out var status) ? status : null;
 
         // ---------- registration ----------
 
@@ -183,38 +191,93 @@ namespace DeskDash.Core.Tests.Data
             _events.Should().BeEmpty();
         }
 
-        // ---------- thresholds ----------
+        // ---------- widget statuses ----------
 
         [Theory]
-        [InlineData(50, DataStatus.Normal)]
-        [InlineData(79.9, DataStatus.Normal)]
+        [InlineData(50, null)]
+        [InlineData(79.9, null)]
         [InlineData(80, DataStatus.Warning)]
         [InlineData(94.9, DataStatus.Warning)]
         [InlineData(95, DataStatus.Critical)]
         [InlineData(100, DataStatus.Critical)]
-        public void Status_FollowsThresholds(double value, DataStatus expected)
+        public void WidgetStatus_FollowsItsLevels_NormalIsLeftOut(double value, DataStatus? expected)
         {
             Publish("cpu.usage", value);
 
-            _store.Get("cpu.usage")!.Status.Should().Be(expected);
+            StatusOf("cpu.usage", Cpu).Should().Be(expected);
+            if (expected is null)
+            {
+                _store.Get("cpu.usage")!.Widgets.Should().BeNull();
+            }
         }
 
         [Fact]
-        public void Status_UsesRoundedValue()
+        public void WidgetStatus_UsesRoundedValue()
         {
             Publish("cpu.usage", 79.96); // rounds to 80.0
 
-            _store.Get("cpu.usage")!.Status.Should().Be(DataStatus.Warning);
+            StatusOf("cpu.usage", Cpu).Should().Be(DataStatus.Warning);
         }
 
         [Fact]
-        public void Status_IsNullWithoutThresholdsOrValue()
+        public void WidgetStatus_EachWidgetOfAKeyHasItsOwnLevels()
         {
+            _store.SetWidgetLevels(Levels(
+                ("cpu.usage", new WidgetLevels("a/calm", Warning: 95, Critical: 99)),
+                ("cpu.usage", new WidgetLevels("a/busy", Warning: 50, Critical: 80)),
+                ("cpu.usage", new WidgetLevels("b/warn", Warning: 60, Critical: 90))));
+
+            Publish("cpu.usage", 85.0);
+
+            _store.Get("cpu.usage")!.Widgets.Should().BeEquivalentTo(new Dictionary<string, DataStatus>
+            {
+                ["a/busy"] = DataStatus.Critical,
+                ["b/warn"] = DataStatus.Warning,
+            });
+        }
+
+        [Theory]
+        [InlineData(50, null)]
+        [InlineData(70, DataStatus.Warning)]
+        [InlineData(1000, DataStatus.Warning)]
+        public void WidgetStatus_WarningOnly_NeverCritical(double value, DataStatus? expected)
+        {
+            _store.SetWidgetLevels(Levels(("cpu.usage", new WidgetLevels(Cpu, Warning: 70, Critical: null))));
+
+            Publish("cpu.usage", value);
+
+            StatusOf("cpu.usage", Cpu).Should().Be(expected);
+        }
+
+        [Theory]
+        [InlineData(85, null)]
+        [InlineData(90, DataStatus.Critical)]
+        public void WidgetStatus_CriticalOnly_SkipsWarning(double value, DataStatus? expected)
+        {
+            _store.SetWidgetLevels(Levels(("cpu.usage", new WidgetLevels(Cpu, Warning: null, Critical: 90))));
+
+            Publish("cpu.usage", value);
+
+            StatusOf("cpu.usage", Cpu).Should().Be(expected);
+        }
+
+        [Fact]
+        public void WidgetStatus_IsNullWithoutLevelsOrForValuesThatAreNotNumbers()
+        {
+            _store.SetWidgetLevels(Levels(
+                ("cpu.usage", new WidgetLevels(Cpu, 80, 95)),
+                ("gpu.0.name", new WidgetLevels("pc/gpu", 0, 0)),
+                ("audio.muted", new WidgetLevels("pc/mute", 0, 0))));
+
             Publish("audio.volume", 99);
             Publish("cpu.usage", null);
+            Publish("gpu.0.name", "RTX");
+            Publish("audio.muted", true);
 
-            _store.Get("audio.volume")!.Status.Should().BeNull();
-            _store.Get("cpu.usage")!.Status.Should().BeNull();
+            _store.Get("audio.volume")!.Widgets.Should().BeNull();
+            _store.Get("cpu.usage")!.Widgets.Should().BeNull();
+            _store.Get("gpu.0.name")!.Widgets.Should().BeNull();
+            _store.Get("audio.muted")!.Widgets.Should().BeNull();
         }
 
         // ---------- stale ----------
@@ -296,49 +359,99 @@ namespace DeskDash.Core.Tests.Data
             _store.Get("cpu.usage")!.Value.Should().NotBeNull();
         }
 
-        // ---------- thresholds changed while running ----------
+        // ---------- widget levels changed while running ----------
 
         [Fact]
-        public void SetThresholds_GivesCurrentValuesTheirNewStatus_AndReportsThem()
+        public void SetWidgetLevels_GivesCurrentValuesTheirNewStatuses_AndReportsOnlyChangedKeys()
         {
             Publish("cpu.usage", 85.0);
             Publish("audio.volume", 40);
-            _store.Get("cpu.usage")!.Status.Should().Be(DataStatus.Warning);
+            Publish("gpu.0.name", "RTX");
+            StatusOf("cpu.usage", Cpu).Should().Be(DataStatus.Warning);
+            var stamp = _store.Get("cpu.usage")!.Timestamp;
             _events.Clear();
+            _time.Advance(TimeSpan.FromSeconds(5));
 
-            _store.SetThresholds(new Dictionary<string, Threshold>
-            {
-                ["cpu.usage"] = new(Warning: 90, Critical: 99),
-                ["audio.volume"] = new(Warning: 30, Critical: 50),
-            });
+            _store.SetWidgetLevels(Levels(
+                ("cpu.usage", new WidgetLevels(Cpu, Warning: 90, Critical: 99)),
+                ("audio.volume", new WidgetLevels("pc/volume", Warning: 30, Critical: 50))));
 
-            _store.Get("cpu.usage")!.Status.Should().Be(DataStatus.Normal);
-            _store.Get("audio.volume")!.Status.Should().Be(DataStatus.Warning);
+            _store.Get("cpu.usage")!.Widgets.Should().BeNull();
+            StatusOf("audio.volume", "pc/volume").Should().Be(DataStatus.Warning);
             _events.Should().ContainSingle().Which.Should().BeEquivalentTo(["cpu.usage", "audio.volume"]);
-            _store.Thresholds.Keys.Should().BeEquivalentTo(["cpu.usage", "audio.volume"]);
+            _store.Get("cpu.usage")!.Timestamp.Should().Be(stamp, "the value itself did not change");
         }
 
         [Fact]
-        public void SetThresholds_WithoutStatusChanges_ReportsNothing()
+        public void SetWidgetLevels_WithoutStatusChanges_ReportsNothing()
         {
             Publish("cpu.usage", 50.0);
+            Publish("audio.volume", 99);
             _events.Clear();
 
-            _store.SetThresholds(new Dictionary<string, Threshold> { ["cpu.usage"] = new(Warning: 70, Critical: 90) });
+            _store.SetWidgetLevels(Levels(("cpu.usage", new WidgetLevels(Cpu, Warning: 70, Critical: 90))));
 
             _events.Should().BeEmpty();
-            _store.Get("cpu.usage")!.Status.Should().Be(DataStatus.Normal);
+            _store.Get("cpu.usage")!.Widgets.Should().BeNull();
         }
 
         [Fact]
-        public void SetThresholds_AppliesToNextValuesToo_AndRemovedThresholdsMeanNoStatus()
+        public void SetWidgetLevels_SameStatusesInNewMaps_AreNotAChange()
+        {
+            Publish("cpu.usage", 85.0);
+            _events.Clear();
+
+            // Other levels, same outcome: the statuses are compared by content, not by the map they are in.
+            _store.SetWidgetLevels(Levels(("cpu.usage", new WidgetLevels(Cpu, Warning: 81, Critical: 96))));
+            Publish("cpu.usage", 85.0).Should().BeEmpty();
+
+            _events.Should().BeEmpty();
+            StatusOf("cpu.usage", Cpu).Should().Be(DataStatus.Warning);
+        }
+
+        [Fact]
+        public void SetWidgetLevels_KeysWithoutAValueYet_AreNotReported()
+        {
+            _store.SetWidgetLevels(Levels(("audio.volume", new WidgetLevels("pc/volume", 0, 0))));
+
+            _events.Should().BeEmpty();
+            _store.Get("audio.volume").Should().Be(DataValue.Empty);
+        }
+
+        [Fact]
+        public void SetWidgetLevels_AppliesToNextValuesToo_AndRemovedLevelsMeanNoStatus()
         {
             Publish("cpu.usage", 50.0);
 
-            _store.SetThresholds(new Dictionary<string, Threshold>());
+            _store.SetWidgetLevels(new Dictionary<string, IReadOnlyList<WidgetLevels>>());
             Publish("cpu.usage", 99.0);
 
-            _store.Get("cpu.usage")!.Status.Should().BeNull();
+            _store.Get("cpu.usage")!.Widgets.Should().BeNull();
+        }
+
+        [Fact]
+        public void SetWidgetLevels_KeepsACopy_LaterChangesToTheCallersListsDoNotLeakIn()
+        {
+            var list = new List<WidgetLevels> { new(Cpu, 90, 99) };
+            _store.SetWidgetLevels(new Dictionary<string, IReadOnlyList<WidgetLevels>> { ["cpu.usage"] = list });
+
+            list.Add(new WidgetLevels("pc/other", 10, 20));
+            Publish("cpu.usage", 50.0);
+
+            _store.Get("cpu.usage")!.Widgets.Should().BeNull();
+        }
+
+        [Fact]
+        public void SameWidgets_ComparesByContent_NullAndEmptyAreTheSame()
+        {
+            var a = new Dictionary<string, DataStatus> { ["x/a"] = DataStatus.Warning };
+            var b = new Dictionary<string, DataStatus> { ["x/a"] = DataStatus.Warning };
+            var c = new Dictionary<string, DataStatus> { ["x/a"] = DataStatus.Critical };
+
+            DataValue.SameWidgets(a, b).Should().BeTrue();
+            DataValue.SameWidgets(a, c).Should().BeFalse();
+            DataValue.SameWidgets(a, null).Should().BeFalse();
+            DataValue.SameWidgets(null, new Dictionary<string, DataStatus>()).Should().BeTrue();
         }
     }
 }

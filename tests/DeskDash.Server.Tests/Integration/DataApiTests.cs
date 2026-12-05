@@ -99,14 +99,35 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task Data_StatusFollowsThresholdsFromConfiguration()
+        public async Task Data_WidgetStatusesFollowTheLevelsOfTheDefaultDashboard()
         {
+            // pc-monitoring: the CPU gauge warns at 80 and is critical at 95; the GPU temperature at 80 and 90.
             _server.Metrics.Fixed = new SystemMetrics(97, 50, 50, 1, 2, [new GpuMetrics(0, "GPU", 10, 40)]);
 
             var values = await _server.WaitForDataAsync("cpu.usage,gpu.0.temp",
-                v => v["cpu.usage"]?["s"]?.GetValue<string>() == "critical");
+                v => v["cpu.usage"]?["w"]?["pc-monitoring/cpu-usage"]?.GetValue<string>() == "critical");
 
-            values["gpu.0.temp"]!["s"]!.GetValue<string>().Should().Be("normal");
+            values["cpu.usage"]!["w"]!.ToJsonString().Should().Be("""{"pc-monitoring/cpu-usage":"critical"}""");
+            values["cpu.usage"]!.AsObject().ContainsKey("s").Should().BeFalse("\"s\" was replaced by \"w\"");
+            values["gpu.0.temp"]!.AsObject().ContainsKey("w").Should().BeFalse("a normal widget is left out");
+        }
+
+        [Fact]
+        public async Task Data_LevelsOfDashboardsInTheFolderAtStartup_AreApplied()
+        {
+            await using var server = new FakeServerFactory();
+            var folder = Path.Combine(server.DataDirectory, "dashboards");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "mine.json"), """
+                { "id": "mine", "name": "Mine", "pages": [ { "id": "p", "name": "P", "widgets": [
+                  { "id": "ram", "kind": "gauge", "bind": { "value": "ram.usage" }, "config": { "warning": 0 } } ] } ] }
+                """);
+            server.Metrics.Fixed = new SystemMetrics(10, 50, 50, 1, 2, [new GpuMetrics(0, "GPU", 10, 40)]);
+
+            var values = await server.WaitForDataAsync("ram.usage", v => v["ram.usage"]?["v"] is not null);
+
+            values["ram.usage"]!["w"]!.ToJsonString().Should().Be("""{"mine/ram":"warning"}""",
+                "the levels are there from the first value on, without waiting for a change of the folder");
         }
 
         [Fact]

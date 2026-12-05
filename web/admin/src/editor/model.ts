@@ -5,7 +5,7 @@
  * Runtime imports from the phone app use relative paths, not the @protocol alias: node --test does not know the
  * aliases of Vite and TypeScript. The files are the same ones.
  */
-import type { Dashboard, DashboardPage, DashboardWidget, JsonValue, Threshold } from '@protocol/types';
+import type { Dashboard, DashboardPage, DashboardWidget, JsonValue } from '@protocol/types';
 
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
 import {
@@ -245,6 +245,22 @@ export function setOption(widget: DashboardWidget, name: string, value: JsonValu
   return Object.keys(config).length > 0 ? { ...rest, config } : rest;
 }
 
+/**
+ * The widget as it comes from the list of ready-made widgets for its data (`start`): that title and those options
+ * (levels included), else no title and every option at its default. Kind, data and place stay; options of the
+ * ready-made form that this kind does not have are left out.
+ */
+export function resetWidget(widget: DashboardWidget, start?: NewWidget): DashboardWidget {
+  const { title: _title, config: _config, ...rest } = widget;
+  const names = new Set(findWidgetKind(widget.kind)?.options.map(o => o.name) ?? []);
+  const config = Object.fromEntries(Object.entries(start?.config ?? {}).filter(([name]) => names.has(name)));
+  return {
+    ...rest,
+    ...(start?.title ? { title: start.title } : {}),
+    ...(Object.keys(config).length > 0 ? { config } : {}),
+  };
+}
+
 /** Sets or clears one slot of the widget's bind. */
 export function setBind(widget: DashboardWidget, slot: string, target: string | undefined): DashboardWidget {
   const bind = { ...widget.bind };
@@ -393,23 +409,6 @@ export function editorProblems(dashboard: Dashboard): EditorProblem[] {
       }
     }
   });
-  return problems;
-}
-
-/** What is wrong with a threshold being edited; empty when the server will take it. */
-export function thresholdProblems(threshold: Threshold): string[] {
-  const problems: string[] = [];
-  if (!Number.isFinite(threshold.warning)) problems.push('Warning must be a number.');
-  if (!Number.isFinite(threshold.critical)) problems.push('Critical must be a number.');
-  if (threshold.warning > threshold.critical) problems.push('Warning must not be above critical.');
-  for (const [label, color] of [
-    ['Warning color', threshold.warningColor],
-    ['Critical color', threshold.criticalColor],
-  ] as const) {
-    if (color !== undefined && optionProblem({ type: 'color', name: 'c', label }, color)) {
-      problems.push(`${label}: a palette color or a #hex color.`);
-    }
-  }
   return problems;
 }
 

@@ -63,31 +63,9 @@ public sealed class SettingsFile
 
         var later = providers.Skip(index + 1).ToList();
         string[] keys = ["Server:Port", "LibreHardwareMonitor:DataUrl", "Demand:HttpLeaseSeconds"];
-        var thresholds = later.Aggregate(Enumerable.Empty<string>(), (k, p) => p.GetChildKeys(k, "Thresholds"))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(k => $"Thresholds:{k}");
 
         return keys.Where(k => later.Any(p => p.TryGet(k, out _)))
-            .Concat(thresholds)
             .Select(k => k.Replace(':', '.'))
-            .ToList();
-    }
-
-    /// <summary>
-    /// Threshold keys set by the other configuration layers (appsettings.json, environment, command line), so a
-    /// threshold removed in the panel can be written as "off" to hide such a default.
-    /// </summary>
-    public IReadOnlyCollection<string> ThresholdsOutsideTheFile(IConfiguration configuration)
-    {
-        if (configuration is not IConfigurationRoot root)
-        {
-            return [];
-        }
-
-        return root.Providers
-            .Where(p => p is not JsonConfigurationProvider json || !ReferenceEquals(json.Source, Source))
-            .Aggregate(Enumerable.Empty<string>(), (keys, provider) => provider.GetChildKeys(keys, "Thresholds"))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 }

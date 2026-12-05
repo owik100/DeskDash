@@ -3,11 +3,15 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using DeskDash.Core.Platform;
+using DeskDash.Core.Subscriptions;
 using DeskDash.Server.Api.Admin;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace DeskDash.Server.Tests.Integration
@@ -153,8 +157,8 @@ namespace DeskDash.Server.Tests.Integration
             var settings = await Json(await _admin.GetAsync("/api/admin/settings", Ct));
 
             settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
-            settings["settings"]!["thresholds"]!["cpu.usage"]!.ToJsonString().Should().Be("""{"warning":80,"critical":95,"blink":true}""");
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
+            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand");
             settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["restartRequired"]!.GetValue<bool>().Should().BeFalse();
             settings["file"]!.GetValue<string>().Should().Be(SettingsFile);
@@ -163,40 +167,66 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task Settings_Put_KeepsOtherFields_AndAppliesThresholdsAtOnce()
+        public async Task Settings_Put_KeepsOtherFields_AndAppliesAtOnce()
         {
             File.WriteAllText(SettingsFile, """{ "MyNote": "keep me", "Server": { "Port": 5267 } }""");
 
             var response = await _admin.PutAsync("/api/admin/settings", JsonBody("""
-                { "server": { "port": 6000 }, "thresholds": { "cpu.usage": { "warning": 10, "critical": 20 } } }
+                { "server": { "port": 6000 }, "demand": { "httpLeaseSeconds": 12 } }
                 """), Ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var settings = await Json(response);
             settings["restartRequired"]!.GetValue<bool>().Should().Be(settings["running"]!["addressOverride"] is null);
-            settings["settings"]!["thresholds"]!.ToJsonString().Should().Be("""{"cpu.usage":{"warning":10,"critical":20,"blink":true}}""");
+            settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(12);
 
             var file = JsonNode.Parse(File.ReadAllText(SettingsFile))!;
             file["MyNote"]!.GetValue<string>().Should().Be("keep me");
             file["Server"]!.ToJsonString().Should().Be("""{"Port":6000}""");
-            // The defaults of appsettings.json that were left out are written as "off", so they stay removed.
-            file["Thresholds"]!.AsObject().Where(t => t.Value is JsonValue).Select(t => t.Key)
-                .Should().BeEquivalentTo(["cpu.temp", "ram.usage", "gpu.0.usage", "gpu.0.temp"]);
 
-            _server.Store.Thresholds.Should().ContainSingle().Which.Value.Should().Be(new DeskDash.Core.Data.Threshold(10, 20));
+            _server.Services.GetRequiredService<DemandTracker>().LeaseDuration.Should().Be(TimeSpan.FromSeconds(12));
         }
 
         [Fact]
         public async Task Settings_PutInvalid_ListsEveryProblem_AndWritesNothing()
         {
             var response = await _admin.PutAsync("/api/admin/settings",
-                JsonBody("""{ "Server": { "Port": 70000, "Prot": 1 }, "Thresholds": { "cpu.usage": { "Warning": 95, "Critical": 80 } } }"""), Ct);
+                JsonBody("""{ "Server": { "Port": 70000, "Prot": 1 }, "Demand": { "HttpLeaseSeconds": 0 } }"""), Ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var problems = (await Json(response))["problems"]!.AsArray().Select(p => (string)p!).ToList();
             problems.Should().HaveCount(3);
-            problems.Should().Contain(p => p.Contains("Server.Port")).And.Contain(p => p.Contains("Server.Prot")).And.Contain(p => p.Contains("Warning (95)"));
+            problems.Should().Contain(p => p.Contains("Server.Port")).And.Contain(p => p.Contains("Server.Prot")).And.Contain(p => p.Contains("HttpLeaseSeconds"));
             File.Exists(SettingsFile).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task Settings_PutThresholds_IsRefusedAsUnknown()
+        {
+            var response = await _admin.PutAsync("/api/admin/settings",
+                JsonBody("""{ "thresholds": { "cpu.usage": { "warning": 80, "critical": 95 } } }"""), Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Json(response))["problems"]!.AsArray().Should().ContainSingle().Which!.GetValue<string>().Should().Contain("Unknown setting 'thresholds'");
+            File.Exists(SettingsFile).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task Settings_AnOldFileWithThresholds_StillWorks_WithoutProblems()
+        {
+            File.WriteAllText(SettingsFile, """
+                { "Server": { "Port": 5267 }, "Thresholds": { "cpu.usage": { "Warning": 80, "Critical": 95, "Blink": false }, "cpu.temp": "off" } }
+                """);
+            (_server.Services.GetRequiredService<IConfiguration>() as IConfigurationRoot)!.Reload();
+
+            var settings = await Json(await _admin.GetAsync("/api/admin/settings", Ct));
+
+            settings["fileError"].Should().BeNull();
+            settings["problems"]!.AsArray().Should().BeEmpty();
+
+            var put = await _admin.PutAsync("/api/admin/settings", JsonBody("""{ "demand": { "httpLeaseSeconds": 20 } }"""), Ct);
+            put.StatusCode.Should().Be(HttpStatusCode.OK);
+            JsonNode.Parse(File.ReadAllText(SettingsFile))!["Thresholds"].Should().NotBeNull("the panel leaves sections it does not edit alone");
         }
 
         [Theory]
@@ -213,10 +243,11 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task Settings_HandEdits_AreAppliedWhileRunning_AndABrokenFileKeepsTheCurrentOnes()
         {
-            File.WriteAllText(SettingsFile, """{ "Thresholds": { "cpu.usage": { "Warning": 1, "Critical": 2 } } }""");
-            await WaitUntil(() => _server.Store.Thresholds.TryGetValue("cpu.usage", out var t) && t.Warning == 1);
+            var demand = _server.Services.GetRequiredService<DemandTracker>();
+            File.WriteAllText(SettingsFile, """{ "Demand": { "HttpLeaseSeconds": 7 } }""");
+            await WaitUntil(() => demand.LeaseDuration == TimeSpan.FromSeconds(7));
 
-            File.WriteAllText(SettingsFile, """{ "Thresholds": { "cpu.usage": { "Warning": 50""");
+            File.WriteAllText(SettingsFile, """{ "Demand": { "HttpLeaseSeconds": 50""");
             JsonNode settings;
             var deadline = DateTime.UtcNow + Wait;
             do
@@ -226,7 +257,7 @@ namespace DeskDash.Server.Tests.Integration
             while (settings["fileError"] is null && DateTime.UtcNow < deadline && await Delay());
 
             settings["fileError"]!.GetValue<string>().Should().Contain("not valid JSON");
-            _server.Store.Thresholds["cpu.usage"].Warning.Should().Be(1, "a half-written file changes nothing");
+            demand.LeaseDuration.Should().Be(TimeSpan.FromSeconds(7), "a half-written file changes nothing");
 
             var put = await _admin.PutAsync("/api/admin/settings", JsonBody("""{ "server": { "port": 6000 } }"""), Ct);
             put.StatusCode.Should().Be(HttpStatusCode.Conflict, "a file being edited by hand is never overwritten");
@@ -297,24 +328,33 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task Settings_PutThresholdLook_ReachesTheCatalog_AndTellsConnectedClients()
+        public async Task Dashboard_PutWithWidgetLevels_GivesValuesTheirWidgetStatusesAtOnce()
         {
-            var changed = Channel.CreateUnbounded<bool>();
-            await using var hub = await ConnectHubAsync("test-phone");
-            hub.On("CatalogChanged", () => changed.Writer.TryWrite(true));
+            _server.Metrics.Fixed = new SystemMetrics(60, 50, 50, 1, 2, [new GpuMetrics(0, "GPU", 10, 40)]);
+            await _server.WaitForDataAsync("cpu.usage", v => v["cpu.usage"]?["v"]?.GetValue<double>() == 60);
 
-            var response = await _admin.PutAsync("/api/admin/settings", JsonBody("""
-                { "thresholds": { "cpu.usage": { "warning": 70, "critical": 90, "criticalColor": "rose", "blink": false } } }
+            var response = await _admin.PutAsync("/api/admin/dashboards/desk", JsonBody("""
+                { "id": "desk", "name": "Desk", "pages": [ { "id": "p", "name": "P", "widgets": [
+                  { "id": "low", "kind": "gauge", "bind": { "value": "cpu.usage" }, "config": { "warning": 50, "critical": 90 } },
+                  { "id": "high", "kind": "value", "bind": { "value": "cpu.usage" }, "config": { "critical": 55 } } ] } ] }
                 """), Ct);
 
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-            await ReadWithin(changed);
+            response.StatusCode.Should().Be(HttpStatusCode.Created);
+            // Read once, without waiting: saving applies the levels before the response, not on the next poll.
+            var values = (await Json(await _admin.GetAsync("/api/data?keys=cpu.usage", Ct)))["values"]!;
+            values["cpu.usage"]!["w"]!.ToJsonString().Should().Be("""{"desk/low":"warning","desk/high":"critical"}""");
+
+            (await _admin.DeleteAsync("/api/admin/dashboards/desk", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            values = (await Json(await _admin.GetAsync("/api/data?keys=cpu.usage", Ct)))["values"]!;
+            values["cpu.usage"]!.AsObject().ContainsKey("w").Should().BeFalse("the default dashboard's CPU gauge warns at 80 only");
+        }
+
+        [Fact]
+        public async Task Catalog_HasNoThresholdsAnyMore()
+        {
             var catalog = await Json(await _admin.GetAsync("/api/catalog", Ct));
-            var keys = catalog["keys"]!.AsArray();
-            keys.Single(k => (string)k!["key"]! == "cpu.usage")!["threshold"]!.ToJsonString().Should().Be(
-                """{"warning":70,"critical":90,"criticalColor":"rose","blink":false}""");
-            keys.Single(k => (string)k!["key"]! == "ram.usage")!.AsObject().ContainsKey("threshold").Should().BeFalse(
-                "thresholds the body left out are removed");
+
+            catalog["keys"]!.AsArray().Should().OnlyContain(k => !k!.AsObject().ContainsKey("threshold"));
         }
 
         // DashboardsChanged

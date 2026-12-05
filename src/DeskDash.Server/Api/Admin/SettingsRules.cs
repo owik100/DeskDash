@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using DeskDash.Core.Data;
 using DeskDash.Server.Hosting;
 
 namespace DeskDash.Server.Api.Admin;
@@ -11,9 +9,7 @@ namespace DeskDash.Server.Api.Admin;
 /// into settings.json that the server can't use. Every section is optional (left out: unchanged); names are compared
 /// ignoring case, as the server reads them; a name the server doesn't know is refused, so a typo isn't lost silently.
 /// <code>
-/// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" },
-///   "thresholds": { "cpu.usage": { "warning": 80, "critical": 95, "warningColor": "#f59e0b", "blink": true } },
-///   "demand": { "httpLeaseSeconds": 30 } }
+/// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 } }
 /// </code>
 /// </summary>
 public static class SettingsRules
@@ -22,15 +18,6 @@ public static class SettingsRules
     public const string Port = "Port";
     public const string LibreHardwareMonitor = "LibreHardwareMonitor";
     public const string DataUrl = "DataUrl";
-    public const string Thresholds = "Thresholds";
-    public const string Warning = "Warning";
-    public const string Critical = "Critical";
-    public const string WarningColor = "WarningColor";
-    public const string CriticalColor = "CriticalColor";
-    public const string Blink = "Blink";
-
-    /// <summary>Fields of one threshold; the levels are required, the rest optional (null: not set).</summary>
-    public static readonly string[] ThresholdFields = [Warning, Critical, WarningColor, CriticalColor, Blink];
     public const string Demand = "Demand";
     public const string HttpLeaseSeconds = "HttpLeaseSeconds";
 
@@ -38,7 +25,6 @@ public static class SettingsRules
     {
         [Server] = [Port],
         [LibreHardwareMonitor] = [DataUrl],
-        [Thresholds] = [],
         [Demand] = [HttpLeaseSeconds],
     };
 
@@ -56,7 +42,7 @@ public static class SettingsRules
             {
                 errors.Add($"{Canonical(name)} must be an object {{ ... }}.");
             }
-            else if (fields.Length > 0)
+            else
             {
                 errors.AddRange(UnknownFields(Canonical(name), section, fields));
             }
@@ -86,14 +72,6 @@ public static class SettingsRules
             errors.Add("Demand.HttpLeaseSeconds must be a number above 0.");
         }
 
-        if (Section(settings, Thresholds) is { } thresholds)
-        {
-            foreach (var (key, value) in thresholds)
-            {
-                ValidateThreshold(key, value, errors);
-            }
-        }
-
         return errors;
     }
 
@@ -106,68 +84,11 @@ public static class SettingsRules
     public static bool Has(JsonObject obj, string name) =>
         obj.Any(p => string.Equals(p.Key, name, StringComparison.OrdinalIgnoreCase));
 
-    private static void ValidateThreshold(string key, JsonNode? value, List<string> errors)
-    {
-        if (!DataKeys.IsValidKey(key))
-        {
-            errors.Add($"Thresholds: '{key}' is not a data key like 'cpu.usage'.");
-            return;
-        }
-
-        if (value is not JsonObject threshold)
-        {
-            errors.Add($"Thresholds.{key} must be an object {{ \"warning\": 80, \"critical\": 95 }}.");
-            return;
-        }
-
-        errors.AddRange(UnknownFields($"Thresholds.{key}", threshold, ThresholdFields));
-        foreach (var name in new[] { WarningColor, CriticalColor })
-        {
-            if (Get(threshold, name) is { } color &&
-                !(color.GetValueKind() == JsonValueKind.String && Threshold.IsColor(color.GetValue<string>())))
-            {
-                errors.Add($"Thresholds.{key}.{name} must be a palette name like \"rose\" or a #hex color, or null.");
-            }
-        }
-
-        if (Get(threshold, Blink) is { } blink && blink.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
-        {
-            errors.Add($"Thresholds.{key}.{Blink} must be true or false.");
-        }
-
-        double? warning = null, critical = null;
-        foreach (var name in new[] { Warning, Critical })
-        {
-            if (Get(threshold, name) is { } limit && IsNumber(limit, out var number))
-            {
-                if (name == Warning)
-                {
-                    warning = number;
-                }
-                else
-                {
-                    critical = number;
-                }
-            }
-            else
-            {
-                errors.Add($"Thresholds.{key}.{name} must be a number.");
-            }
-        }
-
-        if (warning > critical)
-        {
-            errors.Add($"Thresholds.{key}: Warning ({Format(warning.Value)}) must not be above Critical ({Format(critical!.Value)}).");
-        }
-    }
-
     private static IEnumerable<string> UnknownFields(string section, JsonObject obj, string[] known) =>
         obj.Where(p => !known.Contains(p.Key, StringComparer.OrdinalIgnoreCase))
             .Select(p => $"Unknown setting '{section}.{p.Key}'; known: {string.Join(", ", known)}.");
 
     private static string Canonical(string name) => Sections.Keys.First(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
-
-    private static string Format(double value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static bool IsNumber(JsonNode node, out double value)
     {

@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace DeskDash.Core.Data;
 
-/// <summary>Status of a numeric value against its configured thresholds.</summary>
+/// <summary>Status of a numeric value against the warning and critical levels of a widget.</summary>
 public enum DataStatus
 {
     Normal,
@@ -12,33 +12,47 @@ public enum DataStatus
 
 /// <summary>Current value of a key.</summary>
 /// <param name="Value">The value; null when unavailable or not read yet.</param>
-/// <param name="Status">Threshold status; null when the key has no thresholds or the value is not a number.</param>
+/// <param name="Widgets">
+/// Widget ("{dashboardId}/{widgetId}") → its status, for the widgets of this key whose levels the value reaches
+/// (warning or critical; normal ones are left out to keep messages small). Null when there is none, e.g. the value is
+/// not a number or no widget of the key has levels. The server computes it so every client shows the same.
+/// </param>
 /// <param name="Stale">True when the source stopped responding and the value is old.</param>
 /// <param name="Timestamp">When the value last changed; null before the first read.</param>
-public sealed record DataValue(JsonNode? Value, DataStatus? Status, bool Stale, DateTimeOffset? Timestamp)
+public sealed record DataValue(
+    JsonNode? Value,
+    IReadOnlyDictionary<string, DataStatus>? Widgets,
+    bool Stale,
+    DateTimeOffset? Timestamp)
 {
     public static DataValue Empty { get; } = new(null, null, false, null);
+
+    /// <summary>
+    /// Whether two widget status maps say the same (records compare dictionaries by reference); null and empty are the same.
+    /// </summary>
+    public static bool SameWidgets(IReadOnlyDictionary<string, DataStatus>? a, IReadOnlyDictionary<string, DataStatus>? b)
+    {
+        var countA = a?.Count ?? 0;
+        var countB = b?.Count ?? 0;
+        if (countA != countB)
+        {
+            return false;
+        }
+
+        return countA == 0 || a!.All(p => b!.TryGetValue(p.Key, out var status) && status == p.Value);
+    }
 }
 
 /// <summary>
-/// Warning and critical levels for a numeric key; higher values are worse. The server computes the status from the
-/// levels; the rest says how clients show it, the same in every widget of the key.
+/// The warning and critical levels of one widget, for the key it shows; higher values are worse. Either level may be
+/// left out (null).
 /// </summary>
-/// <param name="WarningColor">A palette name of the clients ("rose") or "#hex"; null: the theme's warning color.</param>
-/// <param name="CriticalColor">As <paramref name="WarningColor"/>; null: the theme's critical color.</param>
-/// <param name="Blink">Clients blink the widget: slowly at warning, faster at critical.</param>
-public sealed record Threshold(
-    double Warning,
-    double Critical,
-    string? WarningColor = null,
-    string? CriticalColor = null,
-    bool Blink = true)
+/// <param name="Widget">"{dashboardId}/{widgetId}", as clients find it in <see cref="DataValue.Widgets"/>.</param>
+public sealed record WidgetLevels(string Widget, double? Warning, double? Critical)
 {
-    /// <summary>
-    /// A color clients can show: "#" with 3, 6 or 8 hex digits, or a palette name (lowercase letters; a name a client
-    /// does not know falls back to the theme's color).
-    /// </summary>
-    public static bool IsColor(string? text) =>
-        text is not null && System.Text.RegularExpressions.Regex.IsMatch(
-            text, "^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|[a-z]{1,20})$");
+    /// <summary>Critical when the value reaches critical, else warning when it reaches warning, else normal.</summary>
+    public DataStatus StatusOf(double value) =>
+        Critical is { } critical && value >= critical ? DataStatus.Critical
+        : Warning is { } warning && value >= warning ? DataStatus.Warning
+        : DataStatus.Normal;
 }

@@ -1,6 +1,6 @@
 import { Palette, type ThemeTokens } from '../constants/theme.ts';
-import type { CatalogKey, DataValue, JsonValue, Threshold } from './protocol/types';
-import { isPaletteName, isWidgetColor } from './protocol/widget-kinds.ts';
+import type { CatalogKey, DashboardWidget, DataValue, JsonValue, WidgetStatus } from './protocol/types';
+import { isPaletteName, isWidgetColor, optionBoolean, optionNumber } from './protocol/widget-kinds.ts';
 
 // Small pure helpers of the widgets. No React here: tested under Node (widget-logic.test.ts).
 
@@ -124,35 +124,71 @@ export function themeColor(color: string | undefined, theme: Pick<ThemeTokens, '
   return isPaletteName(color) ? Palette[color][theme.scheme] : color;
 }
 
-export type AlertLevel = 'warning' | 'critical';
+export type AlertLevel = WidgetStatus;
 
-/** How a widget shows the status the server computed for its value. */
+/** How the server names a widget in a value's "w": "dashboardId/widgetId". */
+export function widgetRef(dashboardId: string, widgetId: string): string {
+  return `${dashboardId}/${widgetId}`;
+}
+
+/** The widget's status as the server sent it with the value; undefined: normal. */
+export function serverStatus(value: DataValue | undefined, dashboardId: string | undefined, widgetId: string): AlertLevel | undefined {
+  return dashboardId ? value?.w?.[widgetRef(dashboardId, widgetId)] : undefined;
+}
+
+/** The widget's own levels (options "warning" and "critical"); undefined when it has neither. */
+export interface Levels {
+  warning?: number;
+  critical?: number;
+}
+
+export function widgetLevels(widget: DashboardWidget): Levels | undefined {
+  const warning = optionNumber(widget, 'warning');
+  const critical = optionNumber(widget, 'critical');
+  return warning === undefined && critical === undefined ? undefined : { warning, critical };
+}
+
+/** Whether the widget blinks at warning and critical (option "blink", on unless turned off). */
+export function widgetBlinks(widget: DashboardWidget): boolean {
+  return optionBoolean(widget, 'blink') ?? true;
+}
+
+/**
+ * The server's rule (higher is worse), for the editor's preview of levels not saved yet; the phone takes the
+ * status the server sends.
+ */
+export function levelOf(value: DataValue | undefined, levels: Levels | undefined): AlertLevel | undefined {
+  const v = value?.v;
+  if (typeof v !== 'number' || !levels) return undefined;
+  if (levels.critical !== undefined && v >= levels.critical) return 'critical';
+  if (levels.warning !== undefined && v >= levels.warning) return 'warning';
+  return undefined;
+}
+
+/** How a widget shows the status the server computed for it. */
 export interface StatusLook {
   /** For the value itself (ring, chart, number): the accent, or the status color. */
   color: string;
   /** Short text for the card: "stale" first, then the status (never shown by color alone). */
   badge?: string;
   badgeColor?: string;
-  /** A frame around the card in the status color, blinking when the threshold says so; not for a stale value. */
+  /** A frame around the card in the status color, blinking when the widget says so; not for a stale value. */
   alert?: { level: AlertLevel; color: string; blink: boolean };
 }
 
 export function statusLook(
   value: DataValue | undefined,
   accent: string,
-  theme: Pick<ThemeTokens, 'scheme' | 'warning' | 'critical'>,
-  threshold?: Threshold,
+  theme: Pick<ThemeTokens, 'warning' | 'critical'>,
+  level?: AlertLevel,
+  blink = true,
 ): StatusLook {
-  const level: AlertLevel | undefined = value?.s === 'critical' || value?.s === 'warning' ? value.s : undefined;
-  const color = !level
-    ? accent
-    : level === 'critical'
-      ? themeColor(threshold?.criticalColor, theme, theme.critical)
-      : themeColor(threshold?.warningColor, theme, theme.warning);
+  // Always the theme's warning and critical colors (user's decision 2026-12-05).
+  const color = !level ? accent : level === 'critical' ? theme.critical : theme.warning;
 
   if (value?.stale) return { color, badge: 'stale' };
   if (!level) return { color };
-  return { color, badge: level, badgeColor: color, alert: { level, color, blink: threshold?.blink ?? true } };
+  return { color, badge: level, badgeColor: color, alert: { level, color, blink } };
 }
 
 /**
@@ -170,15 +206,15 @@ export function setupNote(value: DataValue | undefined, info: CatalogKey | undef
   return info.reason ?? (info.state === 'needsSetup' ? 'Needs setup on the PC' : 'Not available on this PC');
 }
 
-/** Lines at the warning and critical levels in their colors; only those inside the chart's range. */
+/** Lines at the widget's warning and critical levels in the theme's colors; only those inside the chart's range. */
 export function thresholdGuides(
-  threshold: Threshold | undefined,
+  levels: Levels | undefined,
   range: { min: number; max: number },
-  theme: Pick<ThemeTokens, 'scheme' | 'warning' | 'critical'>,
+  theme: Pick<ThemeTokens, 'warning' | 'critical'>,
 ): { value: number; color: string }[] {
-  if (!threshold) return [];
-  return [
-    { value: threshold.warning, color: themeColor(threshold.warningColor, theme, theme.warning) },
-    { value: threshold.critical, color: themeColor(threshold.criticalColor, theme, theme.critical) },
-  ].filter(guide => Number.isFinite(guide.value) && guide.value > range.min && guide.value < range.max);
+  if (!levels) return [];
+  const guides: { value: number; color: string }[] = [];
+  if (levels.warning !== undefined) guides.push({ value: levels.warning, color: theme.warning });
+  if (levels.critical !== undefined) guides.push({ value: levels.critical, color: theme.critical });
+  return guides.filter(guide => Number.isFinite(guide.value) && guide.value > range.min && guide.value < range.max);
 }

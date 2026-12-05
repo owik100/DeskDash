@@ -8,7 +8,7 @@ const NO_HISTORY: readonly HistoryPoint[] = Object.freeze([]);
 const noop = () => {};
 
 /**
- * The current value of a data key, e.g. useData('cpu.usage') → { v: 34.2, s: 'normal' }; undefined until the
+ * The current value of a data key, e.g. useData('cpu.usage') → { v: 34.2 }; undefined until the
  * first value arrives. Subscribes the key on the server while the component is mounted, and re-renders the
  * component only when this key changes.
  */

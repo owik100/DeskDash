@@ -15,7 +15,7 @@ const CatalogContext = createContext<CatalogIndex | null>(null);
 /**
  * The server's catalog (GET /api/catalog): units and precision of keys, ranges of actions, and what needs setup.
  * Loaded at every connection, so a key that became available (e.g. LibreHardwareMonitor started) shows up, and
- * again when the server says CatalogChanged (thresholds and their colors saved).
+ * again when the server says CatalogChanged.
  */
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const client = useDeskClient();

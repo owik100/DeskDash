@@ -49,13 +49,13 @@ namespace DeskDash.Server.Tests.Integration
             Directory.CreateDirectory(server.DataDirectory);
             File.WriteAllText(Path.Combine(server.DataDirectory, "settings.json"), """
                 // comments are allowed
-                { "Thresholds": { "cpu.usage": { "Warning": 50 } } }
+                { "Logging": { "LogLevel": { "Default": "Debug" } } }
                 """);
 
             var configuration = server.Services.GetRequiredService<IConfiguration>();
 
-            configuration["Thresholds:cpu.usage:Warning"].Should().Be("50");
-            configuration["Thresholds:cpu.usage:Critical"].Should().Be("95", "the rest still comes from appsettings.json");
+            configuration["Logging:LogLevel:Default"].Should().Be("Debug");
+            configuration["Logging:LogLevel:Microsoft.AspNetCore"].Should().Be("Warning", "the rest still comes from appsettings.json");
         }
 
         [Fact]

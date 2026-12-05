@@ -29,8 +29,8 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Data store, providers, catalog and the collection worker. Thresholds come from the "Thresholds" section:
-    /// { "cpu.usage": { "Warning": 80, "Critical": 95 } }.
+    /// Data store, providers, catalog and the collection worker. The widgets' warning and critical levels come from
+    /// the dashboards (<see cref="AddDashboards"/>).
     /// </summary>
     public static IServiceCollection AddDeskDashData(this IServiceCollection services, IConfiguration configuration)
     {
@@ -41,8 +41,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IDataStore>(sp =>
         {
-            var thresholds = DeskSettings.Read(configuration, DeskSettings.Defaults, out _).Thresholds;
-            var store = new DataStore(sp.GetRequiredService<TimeProvider>(), thresholds);
+            var store = new DataStore(sp.GetRequiredService<TimeProvider>());
             foreach (var provider in sp.GetServices<IDataProvider>())
             {
                 store.Register(provider.Keys);
@@ -62,7 +61,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(),
             TimeSpan.FromSeconds(DeskSettings.Read(configuration, DeskSettings.Defaults, out _).HttpLeaseSeconds)));
 
-        // Thresholds, the LibreHardwareMonitor address and the lease change while running when settings.json does.
+        // The LibreHardwareMonitor address and the lease change while running when settings.json does.
         services.AddSingleton<LiveSettings>();
         services.AddHostedService(sp => sp.GetRequiredService<LiveSettings>());
 

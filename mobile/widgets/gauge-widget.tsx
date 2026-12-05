@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ring } from '@/components/charts/ring';
 import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
+import { useCatalogKey } from '@/lib/catalog';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { widgetTitle } from '@/lib/widget-logic';
@@ -34,13 +35,14 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const theme = useTheme();
   const value = useData(dataKey);
   const history = useHistory(dataKey);
+  const info = useCatalogKey(dataKey);
 
   const min = optionNumber(widget, 'min') ?? 0;
   const max = optionNumber(widget, 'max') ?? 100;
-  const unit = optionString(widget, 'unit') ?? '%';
+  const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const showChart = optionBoolean(widget, 'chart') ?? true;
   const accent = widgetAccent(widget, theme);
-  const look = useStatusLook(value, dataKey, accent);
+  const look = useStatusLook(value, widget, accent);
   const color = look.color;
 
   const number = typeof value?.v === 'number' ? value.v : null;
@@ -58,7 +60,7 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
       <Text style={[styles.number, { color: theme.text, fontSize: Math.round(ringSize * 0.27) }]}>
         {number === null ? '—' : Math.round(number)}
       </Text>
-      {number !== null && (
+      {number !== null && unit !== '' && (
         <Text style={[styles.unit, { color: theme.muted, fontSize: Math.round(ringSize * 0.13) }]}>{unit}</Text>
       )}
     </View>

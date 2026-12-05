@@ -24,7 +24,7 @@ public interface IDataStore
 
     /// <summary>
     /// Publishes new values. Numbers are rounded to the key's precision; a value counts as changed when it
-    /// differs as JSON, when its status changes, or when it was stale. Raises <see cref="Changed"/> once.
+    /// differs as JSON, when its widget statuses change, or when it was stale. Raises <see cref="Changed"/> once.
     /// </summary>
     /// <returns>Keys whose value changed.</returns>
     IReadOnlyCollection<string> Publish(IEnumerable<KeyValuePair<string, JsonNode?>> values);
@@ -32,15 +32,16 @@ public interface IDataStore
     /// <summary>Marks values as stale (the source stopped responding). Raises <see cref="Changed"/> for newly stale keys.</summary>
     void MarkStale(IEnumerable<string> keys);
 
-    /// <summary>Warning and critical limits per key, which give number values their status.</summary>
-    IReadOnlyDictionary<string, Threshold> Thresholds { get; }
+    /// <summary>
+    /// Replaces the warning and critical levels of the widgets, per data key (dashboards changed). Current values get
+    /// their new widget statuses at once; raises <see cref="Changed"/> for keys whose statuses changed, so clients see
+    /// the new colors without waiting for the next reading.
+    /// </summary>
+    void SetWidgetLevels(IReadOnlyDictionary<string, IReadOnlyList<WidgetLevels>> levels);
 
     /// <summary>
-    /// Replaces the thresholds (settings changed while running). Current values get their new status at once;
-    /// raises <see cref="Changed"/> for keys whose status changed, so clients see the new colors.
+    /// Keys that changed in one <see cref="Publish"/>, <see cref="MarkStale"/> or <see cref="SetWidgetLevels"/> call.
+    /// Raised outside any lock.
     /// </summary>
-    void SetThresholds(IReadOnlyDictionary<string, Threshold> thresholds);
-
-    /// <summary>Keys that changed in one <see cref="Publish"/> or <see cref="MarkStale"/> call. Raised outside any lock.</summary>
     event Action<IReadOnlyCollection<string>>? Changed;
 }

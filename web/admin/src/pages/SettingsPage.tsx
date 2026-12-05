@@ -75,7 +75,7 @@ export function SettingsPage() {
       <header className="page-head">
         <h1>Settings</h1>
         <p className="muted">
-          The server's own settings. Widget options, such as warning and critical thresholds, belong to the widgets:
+          The server's own settings. Widget options, such as the warning and critical levels, belong to each widget:
           they are set in the editor.
         </p>
         <p className="muted">

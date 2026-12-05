@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { AreaAccents } from '@theme';
-import type { Catalog, DashboardWidget, DataValue, Threshold } from '@protocol/types';
+import type { Catalog, DashboardWidget, DataValue } from '@protocol/types';
 import { isPaletteName, isWidgetColor } from '@protocol/widget-kinds';
 
+import { levelOf, widgetBlinks, widgetLevels } from '../../../../mobile/lib/widget-logic.ts';
 import { adminFetch } from '../api';
 import { desk } from '../desk';
 
@@ -13,7 +14,7 @@ export function useLiveValue(key: string | undefined): DataValue | undefined {
   return useSyncExternalStore(subscribe, () => (key ? desk.get(key) : undefined));
 }
 
-/** GET /api/catalog, again when the server says CatalogChanged (thresholds saved) and after a reconnect. */
+/** GET /api/catalog, again when the server says CatalogChanged (the data on offer changed) and after a reconnect. */
 export function useCatalog(): { catalog: Catalog | undefined; error: string | undefined } {
   const [catalog, setCatalog] = useState<Catalog>();
   const [error, setError] = useState<string>();
@@ -84,17 +85,18 @@ export function accentOf(widget: DashboardWidget): string {
   return cssColor(typeof configured === 'string' ? configured : undefined, area ? `var(--${area.color})` : 'var(--accent)');
 }
 
-/** How a tile shows the status, as on the phone (lib/widget-logic.ts statusLook), in CSS colors. */
+/**
+ * How a tile shows the status, as on the phone (lib/widget-logic.ts statusLook), in CSS colors. The editor works it
+ * out from the widget's levels as they are being edited (the server's rule), so a change shows before it is saved;
+ * the phone takes the status the server sends.
+ */
 export function statusOf(
   value: DataValue | undefined,
-  threshold: Threshold | undefined,
+  widget: DashboardWidget,
 ): { level?: 'warning' | 'critical'; color?: string; blink: boolean; stale: boolean } {
   const stale = value?.stale === true;
-  if (value?.s === 'critical') {
-    return { level: 'critical', color: cssColor(threshold?.criticalColor, 'var(--critical)'), blink: !stale && (threshold?.blink ?? true), stale };
-  }
-  if (value?.s === 'warning') {
-    return { level: 'warning', color: cssColor(threshold?.warningColor, 'var(--warning)'), blink: !stale && (threshold?.blink ?? true), stale };
-  }
-  return { blink: false, stale };
+  const level = levelOf(value, widgetLevels(widget));
+  if (!level) return { blink: false, stale };
+  const blink = !stale && widgetBlinks(widget);
+  return { level, color: level === 'critical' ? 'var(--critical)' : 'var(--warning)', blink, stale };
 }

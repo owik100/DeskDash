@@ -34,7 +34,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const info = useCatalogKey(dataKey);
 
   const accent = widgetAccent(widget, theme);
-  const look = useStatusLook(value, dataKey, accent);
+  const look = useStatusLook(value, widget, accent);
   const color = look.color;
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const number = typeof value?.v === 'number' ? value.v : null;

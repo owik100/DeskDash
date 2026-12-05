@@ -40,7 +40,7 @@ namespace DeskDash.Server.Tests.Integration
 
             var cpu = pages[0]!["widgets"]![0]!;
             cpu.ToJsonString().Should().Be(
-                """{"id":"cpu-usage","kind":"gauge","title":"CPU","bind":{"value":"cpu.usage"},"position":{"row":0,"column":0,"rowSpan":2,"columnSpan":2}}""");
+                """{"id":"cpu-usage","kind":"gauge","title":"CPU","bind":{"value":"cpu.usage"},"position":{"row":0,"column":0,"rowSpan":2,"columnSpan":2},"config":{"warning":80,"critical":95}}""");
 
             var mute = pages[1]!["widgets"]![1]!.AsObject();
             mute["bind"]!["set"]!.GetValue<string>().Should().Be("audio.setMute");

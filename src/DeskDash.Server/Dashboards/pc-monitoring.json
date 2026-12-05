@@ -12,35 +12,40 @@
           "kind": "gauge",
           "title": "CPU",
           "bind": { "value": "cpu.usage" },
-          "position": { "row": 0, "column": 0, "rowSpan": 2, "columnSpan": 2 }
+          "position": { "row": 0, "column": 0, "rowSpan": 2, "columnSpan": 2 },
+          "config": { "warning": 80, "critical": 95 }
         },
         {
           "id": "cpu-temp",
           "kind": "value",
           "title": "CPU Temp",
           "bind": { "value": "cpu.temp" },
-          "position": { "row": 0, "column": 2, "rowSpan": 2, "columnSpan": 2 }
+          "position": { "row": 0, "column": 2, "rowSpan": 2, "columnSpan": 2 },
+          "config": { "warning": 80, "critical": 90 }
         },
         {
           "id": "gpu-usage",
           "kind": "gauge",
           "title": "GPU",
           "bind": { "value": "gpu.0.usage" },
-          "position": { "row": 2, "column": 0, "rowSpan": 2, "columnSpan": 2 }
+          "position": { "row": 2, "column": 0, "rowSpan": 2, "columnSpan": 2 },
+          "config": { "warning": 90, "critical": 98 }
         },
         {
           "id": "gpu-temp",
           "kind": "value",
           "title": "GPU Temp",
           "bind": { "value": "gpu.0.temp" },
-          "position": { "row": 2, "column": 2, "rowSpan": 2, "columnSpan": 2 }
+          "position": { "row": 2, "column": 2, "rowSpan": 2, "columnSpan": 2 },
+          "config": { "warning": 80, "critical": 90 }
         },
         {
           "id": "ram-usage",
           "kind": "gauge",
           "title": "RAM",
           "bind": { "value": "ram.usage" },
-          "position": { "row": 4, "column": 0, "rowSpan": 2, "columnSpan": 4 }
+          "position": { "row": 4, "column": 0, "rowSpan": 2, "columnSpan": 4 },
+          "config": { "warning": 85, "critical": 95 }
         }
       ]
     },

@@ -15,10 +15,10 @@ import {
   newDashboard,
   placeAll,
   removePage,
+  resetWidget,
   setOption,
   setTitle,
   slug,
-  thresholdProblems,
   uniqueId,
 } from './model.ts';
 
@@ -143,11 +143,28 @@ describe('editing', () => {
 
   it('options equal to the default are left out of the file', () => {
     const w = gauge('a');
-    assert.deepEqual(setOption(w, 'unit', '°C').config, { unit: '°C' });
-    assert.equal(setOption(setOption(w, 'unit', '°C'), 'unit', '%').config, undefined);
+    assert.deepEqual(setOption(w, 'max', 120).config, { max: 120 });
+    assert.equal(setOption(setOption(w, 'max', 120), 'max', 100).config, undefined);
+    assert.equal(setOption(setOption(w, 'unit', '°C'), 'unit', '').config, undefined);
     assert.equal(setOption(w, 'chart', true).config, undefined);
     assert.deepEqual(setOption(w, 'chart', false).config, { chart: false });
     assert.equal(setTitle({ ...w, title: 'CPU' }, '').title, '');
+  });
+
+  it('a reset gives the title and options of the ready-made widget; kind, data and place stay', () => {
+    const w: DashboardWidget = { ...gauge('a', at(0, 0, 2, 2)), title: 'Mine', config: { accent: 'jade', max: 120, warning: 50 } };
+    const start = { kind: 'gauge', title: 'CPU', bind: { value: 'cpu.usage' }, config: { warning: 80, critical: 95 } };
+    assert.deepEqual(resetWidget(w, start), {
+      id: 'a',
+      kind: 'gauge',
+      bind: { value: 'cpu.usage' },
+      position: at(0, 0, 2, 2),
+      title: 'CPU',
+      config: { warning: 80, critical: 95 },
+    });
+    assert.deepEqual(resetWidget(w), { id: 'a', kind: 'gauge', bind: { value: 'cpu.usage' }, position: at(0, 0, 2, 2) }, 'nothing ready-made: no title');
+    const toggle = { kind: 'toggle', title: 'Sound', bind: { value: 'cpu.usage' }, config: { onLabel: 'Muted' } };
+    assert.equal(resetWidget(w, toggle).config, undefined, "options this kind does not have are left out");
   });
 
   it('pages: added with a free name, moved, removed but never the last one', () => {
@@ -167,11 +184,10 @@ describe('problems', () => {
     assert.deepEqual(editorProblems(d), [{ pageIndex: 0, widgetId: 'vol', text: 'P › Volume: Sets it: choose the action.' }]);
   });
 
-  it('checks thresholds as the server does', () => {
-    assert.deepEqual(thresholdProblems({ warning: 80, critical: 95, blink: true }), []);
-    assert.deepEqual(thresholdProblems({ warning: 95, critical: 80, warningColor: 'Dark Orange', blink: true }), [
-      'Warning must not be above critical.',
-      'Warning color: a palette color or a #hex color.',
+  it("a widget's warning level above its critical one is a problem", () => {
+    const d = dashboard([{ ...gauge('cpu', at(0, 0, 2, 2)), title: 'CPU', config: { warning: 95, critical: 80 } }]);
+    assert.deepEqual(editorProblems(d), [
+      { pageIndex: 0, widgetId: 'cpu', text: 'P › CPU: Warning from must not be above critical from.' },
     ]);
   });
 });
@@ -182,7 +198,7 @@ describe('changing the kind', () => {
   const kinds = (w: DashboardWidget) => kindChoices(w, typeOf).map(k => k.kind);
 
   it('offers the kinds that take the same data', () => {
-    assert.deepEqual(kinds(gauge('a')), ['gauge', 'value', 'chart']);
+    assert.deepEqual(kinds(gauge('a')), ['gauge', 'chart', 'value']);
     assert.deepEqual(kinds({ id: 't', kind: 'value', bind: { value: 'audio.muted' } }), ['value', 'toggle']);
     assert.deepEqual(kinds({ id: 's', kind: 'value', bind: { value: 'host.name' } }), ['value']);
     // A slider needs an action to set the value: a gauge cannot become one.
@@ -198,8 +214,8 @@ describe('changing the kind', () => {
       { id: w.id, kind: w.kind, title: w.title, bind: w.bind, position: w.position },
       { id: 'cpu', kind: 'chart', title: 'CPU', bind: { value: 'cpu.usage' }, position: at(0, 0, 2, 2) },
     );
-    // The gauge's defaults (0–100 %) are written out, since a chart would otherwise follow the readings.
-    assert.deepEqual(w.config, { accent: 'jade', min: 0, max: 100, unit: '%' });
+    // The gauge's default range (0–100) is written out, since a chart would otherwise follow the readings.
+    assert.deepEqual(w.config, { accent: 'jade', min: 0, max: 100 });
   });
 
   it('grows in place when the new kind needs more room, or moves to a free place', () => {

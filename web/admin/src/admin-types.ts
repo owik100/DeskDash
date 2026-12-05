@@ -1,4 +1,4 @@
-import type { CapabilityState, Threshold } from '@protocol/types';
+import type { CapabilityState } from '@protocol/types';
 
 /**
  * Answers of the admin API, as the server sends them (camelCase JSON).
@@ -75,16 +75,14 @@ export interface SettingsValues {
   server: { port: number };
   /** "" turns the LibreHardwareMonitor web server off. */
   libreHardwareMonitor: { dataUrl: string };
-  /** Every key with a threshold; a key left out has none. */
-  thresholds: Record<string, Threshold>;
   demand: { httpLeaseSeconds: number };
 }
 
 /**
- * Body of PUT /api/admin/settings from the Settings tab: every section is optional on the server. Thresholds (edited
- * with the widgets) and demand (hidden for now) are left out, so their saved values stay.
+ * Body of PUT /api/admin/settings from the Settings tab: every section is optional on the server. Demand (hidden for
+ * now) is left out, so its saved value stays.
  */
-export type SettingsChange = Omit<SettingsValues, 'demand' | 'thresholds'>;
+export type SettingsChange = Omit<SettingsValues, 'demand'>;
 
 
 export interface RunningServer {

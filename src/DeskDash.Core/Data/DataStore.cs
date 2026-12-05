@@ -11,33 +11,22 @@ public sealed class DataStore : IDataStore
     private readonly List<DataKeyInfo> _keys = [];
     private readonly Dictionary<string, DataKeyInfo> _infos = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DataValue> _values = new(StringComparer.Ordinal);
-    private IReadOnlyDictionary<string, Threshold> _thresholds;
     private readonly TimeProvider _time;
+    private Dictionary<string, IReadOnlyList<WidgetLevels>> _levels = new(StringComparer.Ordinal);
 
-    public DataStore(TimeProvider time, IReadOnlyDictionary<string, Threshold>? thresholds = null)
+    public DataStore(TimeProvider time)
     {
         _time = time;
-        _thresholds = thresholds ?? new Dictionary<string, Threshold>();
     }
 
-    public IReadOnlyDictionary<string, Threshold> Thresholds
+    public void SetWidgetLevels(IReadOnlyDictionary<string, IReadOnlyList<WidgetLevels>> levels)
     {
-        get
-        {
-            lock (_gate)
-            {
-                return _thresholds;
-            }
-        }
-    }
-
-    public void SetThresholds(IReadOnlyDictionary<string, Threshold> thresholds)
-    {
-        ArgumentNullException.ThrowIfNull(thresholds);
+        ArgumentNullException.ThrowIfNull(levels);
         var changed = new List<string>();
         lock (_gate)
         {
-            _thresholds = new Dictionary<string, Threshold>(thresholds, StringComparer.Ordinal);
+            // A copy, so a caller changing its lists later can't change statuses behind the lock.
+            _levels = levels.ToDictionary(p => p.Key, p => (IReadOnlyList<WidgetLevels>)[.. p.Value], StringComparer.Ordinal);
             foreach (var (key, current) in _values.ToList())
             {
                 if (current.Timestamp is null)
@@ -45,10 +34,10 @@ public sealed class DataStore : IDataStore
                     continue;
                 }
 
-                var status = StatusOf(key, current.Value);
-                if (status != current.Status)
+                var widgets = WidgetsOf(key, current.Value);
+                if (!DataValue.SameWidgets(widgets, current.Widgets))
                 {
-                    _values[key] = current with { Status = status };
+                    _values[key] = current with { Widgets = widgets };
                     changed.Add(key);
                 }
             }
@@ -146,16 +135,16 @@ public sealed class DataStore : IDataStore
                     ?? throw new InvalidOperationException($"Data key not registered: '{key}'");
 
                 var value = Normalize(info, raw);
-                var status = StatusOf(key, value);
+                var widgets = WidgetsOf(key, value);
                 var current = _values[key];
 
-                if (!current.Stale && current.Timestamp is not null && current.Status == status &&
+                if (!current.Stale && current.Timestamp is not null && DataValue.SameWidgets(current.Widgets, widgets) &&
                     JsonNode.DeepEquals(current.Value, value))
                 {
                     continue;
                 }
 
-                _values[key] = new DataValue(value, status, Stale: false, now);
+                _values[key] = new DataValue(value, widgets, Stale: false, now);
                 changed.Add(key);
             }
         }
@@ -212,17 +201,27 @@ public sealed class DataStore : IDataStore
         return value.DeepClone();
     }
 
-    private DataStatus? StatusOf(string key, JsonNode? value)
+    /// <summary>The widgets of the key whose levels the (rounded) value reaches; null when none does.</summary>
+    private Dictionary<string, DataStatus>? WidgetsOf(string key, JsonNode? value)
     {
-        if (!_thresholds.TryGetValue(key, out var threshold) || value is not JsonValue v ||
+        if (!_levels.TryGetValue(key, out var levels) || value is not JsonValue v ||
             v.GetValueKind() != JsonValueKind.Number)
         {
             return null;
         }
 
         var number = v.GetValue<double>();
-        return number >= threshold.Critical ? DataStatus.Critical
-            : number >= threshold.Warning ? DataStatus.Warning
-            : DataStatus.Normal;
+        Dictionary<string, DataStatus>? result = null;
+        foreach (var widget in levels)
+        {
+            var status = widget.StatusOf(number);
+            if (status != DataStatus.Normal)
+            {
+                result ??= new Dictionary<string, DataStatus>(StringComparer.Ordinal);
+                result[widget.Widget] = status;
+            }
+        }
+
+        return result;
     }
 }

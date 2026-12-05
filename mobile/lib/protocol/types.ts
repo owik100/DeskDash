@@ -6,14 +6,21 @@
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
-/** Threshold status the server computes for a number. */
-export type DataStatus = 'normal' | 'warning' | 'critical';
+/** The status the server computes for a widget from its own levels (its config "warning" and "critical"). */
+export type WidgetStatus = 'warning' | 'critical';
 
-/** Value of one key: { v: 34.2, s: 'normal', stale: true }. "s" and "stale" are left out when not set. */
+/**
+ * Value of one key: { v: 91, w: { 'pc-monitoring/cpu': 'warning' }, stale: true }. "w" and "stale" are left out
+ * when not set.
+ */
 export interface DataValue {
   /** The value; null when unavailable or not read yet. */
   v: JsonValue;
-  s?: DataStatus;
+  /**
+   * The widgets of this key at warning or critical, by "dashboardId/widgetId"; the server computes them from each
+   * widget's levels. A widget left out is normal.
+   */
+  w?: Record<string, WidgetStatus>;
   /** True when the source stopped responding and the value is old. */
   stale?: boolean;
 }
@@ -67,21 +74,6 @@ export interface CatalogKey {
   cost: 'cheap' | 'onDemand';
   state: CapabilityState;
   reason?: string;
-  /** Left out when the key has none. */
-  threshold?: Threshold;
-}
-
-/**
- * Levels the server computes "s" from, and how every widget of the key shows warning and critical. The colors are a
- * palette name ("rose") or #hex; left out: the theme's warning and critical colors.
- */
-export interface Threshold {
-  warning: number;
-  critical: number;
-  warningColor?: string;
-  criticalColor?: string;
-  /** Blink the widget: slowly at warning, faster at critical. */
-  blink: boolean;
 }
 
 export interface CatalogAction {

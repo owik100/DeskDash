@@ -145,7 +145,7 @@ export class DeskClient {
   };
 
   /**
-   * Called when the server says the catalog changed, e.g. a threshold or its colors were saved. Fetch GET /api/catalog
+   * Called when the server says the catalog changed (not sent at the moment; kept for later catalog changes). Fetch GET /api/catalog
    * again. (A reconnect is not reported here: the catalog is fetched at every connection anyway.)
    */
   onCatalogChanged = (listener: () => void): (() => void) => {

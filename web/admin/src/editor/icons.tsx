@@ -1,0 +1,106 @@
+/**
+ * Small line icons of the areas in the widget list, drawn here (no icon library): 24 × 24, stroked in the text
+ * color, so they follow the theme.
+ */
+const PATHS: Record<string, string> = {
+  // A chip with pins on every side.
+  cpu: 'M7 7h10v10H7z M10 10h4v4h-4z M9 3v4 M15 3v4 M9 17v4 M15 17v4 M3 9h4 M3 15h4 M17 9h4 M17 15h4',
+  // A graphics card: the board, its fan, the bracket.
+  gpu: 'M3 6h18v11H3z M15 9.5h3 M15 13.5h3 M5 17v3 M9 8.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  // A memory module with its chips and contacts.
+  memory: 'M3 7h18v9H3z M6 10h3v3H6z M10.5 10h3v3h-3z M15 10h3v3h-3z M6 16v2 M10 16v2 M14 16v2 M18 16v2',
+  // A speaker with two waves.
+  audio: 'M4 9h4l5-4v14l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11',
+  // Four squares: everything else.
+  other: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+};
+
+/** The icon of a heading in the widget list: "CPU", "GPU 0 · RTX 4060", "Memory", "Audio", anything else. */
+export function AreaIcon({ group }: { group: string }) {
+  const name = group === 'CPU' ? 'cpu' : group.startsWith('GPU') ? 'gpu' : group === 'Memory' ? 'memory' : group === 'Audio' ? 'audio' : 'other';
+  return (
+    <svg
+      className="area-icon"
+      viewBox="0 0 24 24"
+      width={16}
+      height={16}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden>
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/**
+ * A small picture of how a widget kind looks, for the Kind tiles: a ring, a line chart, big digits, a switch, a
+ * slider, a list. Colors come from CSS classes (kind-track, kind-accent...), as SVG attributes do not take CSS
+ * variables.
+ */
+export function KindPicture({ kind }: { kind: string }) {
+  return (
+    <svg className="kind-picture" viewBox="0 0 48 32" width={48} height={32} fill="none" aria-hidden>
+      {picture(kind)}
+    </svg>
+  );
+}
+
+function picture(kind: string) {
+  switch (kind) {
+    case 'gauge':
+      return (
+        <>
+          <circle className="kind-track" cx={24} cy={16} r={11} strokeWidth={4} />
+          {/* Two thirds of the ring from the top, clockwise. */}
+          <path className="kind-accent" d="M24 5a11 11 0 1 1 -9.53 16.5" strokeWidth={4} strokeLinecap="round" />
+        </>
+      );
+    case 'chart':
+      return (
+        <>
+          <path className="kind-fill" d="M4 26L4 20L12 22L19 13L26 17L33 8L40 12L44 9L44 26Z" />
+          <path
+            className="kind-accent"
+            d="M4 20L12 22L19 13L26 17L33 8L40 12L44 9"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      );
+    case 'value':
+      return (
+        <text className="kind-text" x={24} y={23} textAnchor="middle" fontSize={20} fontWeight={700}>
+          42
+        </text>
+      );
+    case 'toggle':
+      return (
+        <>
+          <rect className="kind-solid" x={10} y={9} width={28} height={14} rx={7} />
+          <circle className="kind-knob" cx={31} cy={16} r={5} />
+        </>
+      );
+    case 'slider':
+      return (
+        <>
+          <path className="kind-track" d="M6 16H42" strokeWidth={4} strokeLinecap="round" />
+          <path className="kind-accent" d="M6 16H28" strokeWidth={4} strokeLinecap="round" />
+          <circle className="kind-knob-line" cx={28} cy={16} r={5} strokeWidth={2} />
+        </>
+      );
+    case 'select':
+      return (
+        <>
+          <rect className="kind-track" x={6} y={7} width={36} height={18} rx={5} strokeWidth={2} />
+          <path className="kind-accent" d="M12 16H28" strokeWidth={2.5} strokeLinecap="round" />
+          <path className="kind-muted" d="M33 14l3 3l3-3" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    default:
+      return <rect className="kind-track" x={10} y={6} width={28} height={20} rx={4} strokeWidth={2} strokeDasharray="3 3" />;
+  }
+}

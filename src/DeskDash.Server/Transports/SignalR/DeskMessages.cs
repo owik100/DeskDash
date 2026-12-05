@@ -20,7 +20,7 @@ public sealed record WelcomeMessage(int Protocol, string Server);
 
 /// <summary>
 /// Values sent to a client: the full state of new subscriptions, then only what changed.
-/// { "ts": 1764800000, "values": { "cpu.usage": { "v": 34.2, "s": "normal" } } }.
+/// { "ts": 1764800000, "values": { "cpu.usage": { "v": 91, "w": { "pc-monitoring/cpu-usage": "warning" } } } }.
 /// </summary>
 public sealed record DataMessage(long Ts, IReadOnlyDictionary<string, DataValueDto> Values);
 
@@ -37,7 +37,8 @@ public interface IDeskClient
     Task DashboardsChanged();
 
     /// <summary>
-    /// The catalog changed, e.g. a threshold or its colors were saved; clients fetch GET /api/catalog again
+    /// The catalog changed; clients fetch GET /api/catalog again. Not sent at the moment (nothing in the catalog
+    /// changes while the server runs); kept so clients already listen when a later catalog change needs it
     /// (client method "CatalogChanged", without arguments).
     /// </summary>
     Task CatalogChanged();

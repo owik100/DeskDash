@@ -7,7 +7,6 @@ import { changesTheAddress, formFrom, isChanged, parseNumber, toSettings, valida
 const SAVED: SettingsValues = {
   server: { port: 5267 },
   libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json' },
-  thresholds: { 'cpu.usage': { warning: 80, critical: 95, blink: true } },
   demand: { httpLeaseSeconds: 30 },
 };
 
@@ -37,7 +36,7 @@ describe('validate', () => {
 });
 
 describe('toSettings', () => {
-  it('sends only what the Settings tab edits: thresholds and demand stay as saved', () => {
+  it('sends only what the Settings tab edits: demand stays as saved', () => {
     assert.deepEqual(toSettings({ port: ' 6000 ', dataUrl: ' http://localhost:9000/data.json ' }), {
       server: { port: 6000 },
       libreHardwareMonitor: { dataUrl: 'http://localhost:9000/data.json' },

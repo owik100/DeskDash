@@ -44,14 +44,13 @@ X-DeskDash-Admin: 1
 GET {{host}}/api/admin/settings
 X-DeskDash-Admin: 1
 
-### Admin: change settings (each section optional; thresholds list every key that has one; the port after a restart)
+### Admin: change settings (each section optional; the port after a restart)
 PUT {{host}}/api/admin/settings
 X-DeskDash-Admin: 1
 Content-Type: application/json
 
 {
   "libreHardwareMonitor": { "dataUrl": "http://localhost:8085/data.json" },
-  "thresholds": { "cpu.usage": { "warning": 80, "critical": 95 }, "cpu.temp": { "warning": 80, "critical": 95 } },
   "demand": { "httpLeaseSeconds": 30 }
 }
 
@@ -64,7 +63,7 @@ PUT {{host}}/api/admin/dashboards/test
 X-DeskDash-Admin: 1
 Content-Type: application/json
 
-{ "id": "test", "name": "Test", "pages": [ { "id": "p", "name": "Page", "widgets": [ { "id": "cpu", "kind": "gauge", "title": "CPU", "bind": { "value": "cpu.usage" } } ] } ] }
+{ "id": "test", "name": "Test", "pages": [ { "id": "p", "name": "Page", "widgets": [ { "id": "cpu", "kind": "gauge", "title": "CPU", "bind": { "value": "cpu.usage" }, "config": { "warning": 80, "critical": 95 } } ] } ] }
 
 ### Admin: delete a dashboard
 DELETE {{host}}/api/admin/dashboards/test

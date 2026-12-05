@@ -44,7 +44,7 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const step = optionNumber(widget, 'step') ?? 1;
   const unit = optionString(widget, 'unit') ?? keyInfo?.unit ?? '';
   const accent = widgetAccent(widget, theme);
-  const color = useStatusLook(value, valueKey, accent).color;
+  const color = useStatusLook(value, widget, accent).color;
 
   const server = typeof value?.v === 'number' ? value.v : null;
   const { shown, hold } = useOptimistic(server, HOLD_MS);

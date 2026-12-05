@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Layout } from 'react-grid-layout';
 
-import type { Dashboard, Threshold } from '@protocol/types';
+import type { Dashboard } from '@protocol/types';
 
-import type { AdminDashboards, AdminSettings } from '../admin-types';
+import type { AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote } from '../components';
 import { useDashboardsChanged } from '../desk';
@@ -26,7 +26,6 @@ import {
   removeWidget,
   renamePage,
   sameJson,
-  thresholdProblems,
   updateWidget,
   type NewWidget,
 } from '../editor/model';
@@ -44,7 +43,6 @@ const toError = (failure: unknown) => (failure instanceof AdminError ? failure :
 
 export function EditorPage() {
   const list = useAdmin<AdminDashboards>('/api/admin/dashboards');
-  const settings = useAdmin<AdminSettings>('/api/admin/settings');
   const { catalog, error: catalogError } = useCatalog();
   const gpuNames = useGpuNames();
   const presets = useMemo(() => (catalog ? presetsFrom(catalog, gpuNames) : []), [catalog, gpuNames]);
@@ -63,26 +61,13 @@ export function EditorPage() {
   const [addError, setAddError] = useState<string>();
   const [creating, setCreating] = useState(false);
 
-  // Thresholds of every key, edited with the widgets and saved with the dashboard.
-  const [savedThresholds, setSavedThresholds] = useState<Record<string, Threshold>>();
-  const [thresholds, setThresholds] = useState<Record<string, Threshold>>({});
-
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AdminError>();
   const [savedAt, setSavedAt] = useState<number>();
 
-  const dashboardDirty = draft !== undefined && (saved === undefined || !sameJson(draft, saved));
-  const thresholdsDirty = savedThresholds !== undefined && !sameThresholds(thresholds, savedThresholds);
-  const dirty = dashboardDirty || thresholdsDirty;
+  const dirty = draft !== undefined && (saved === undefined || !sameJson(draft, saved));
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
-
-  useEffect(() => {
-    if (settings.data && savedThresholds === undefined) {
-      setSavedThresholds(settings.data.settings.thresholds);
-      setThresholds(settings.data.settings.thresholds);
-    }
-  }, [settings.data, savedThresholds]);
 
   // Open the first dashboard when none is chosen, or the chosen one is gone.
   useEffect(() => {
@@ -133,8 +118,7 @@ export function EditorPage() {
   const currentPage = draft ? Math.min(pageIndex, draft.pages.length - 1) : 0;
   const selectedWidget = page?.widgets.find(w => w.id === selected);
   const problems = useMemo(() => (draft ? editorProblems(draft) : []), [draft]);
-  const thresholdErrors = Object.entries(thresholds).flatMap(([key, t]) => thresholdProblems(t).map(p => `${key}: ${p}`));
-  const canSave = dirty && !saving && thresholdErrors.length === 0 && !!draft?.name.trim();
+  const canSave = dirty && !saving && !!draft?.name.trim();
 
   function leave(): boolean {
     return !dirty || window.confirm('Leave this dashboard? Unsaved changes are lost.');
@@ -148,7 +132,6 @@ export function EditorPage() {
     setOpenId(id);
     setPageIndex(0);
     setSelected(undefined);
-    setThresholds(savedThresholds ?? {});
   }
 
   function create(name: string, profile: string) {
@@ -198,31 +181,15 @@ export function EditorPage() {
     setSelected(undefined);
   }
 
-  function setThreshold(key: string, threshold: Threshold | undefined) {
-    setThresholds(current => {
-      const next = { ...current };
-      if (threshold) next[key] = threshold;
-      else delete next[key];
-      return next;
-    });
-  }
-
   async function save() {
     if (!draft || !canSave) return;
     setSaving(true);
     setSaveError(undefined);
     try {
-      if (dashboardDirty) {
-        await adminFetch(`/api/admin/dashboards/${encodeURIComponent(draft.id)}`, { method: 'PUT', json: draft });
-        setSaved(draft);
-        setIsNew(false);
-        sessionStorage.setItem(OPEN_IN_EDITOR, draft.id);
-      }
-      if (thresholdsDirty) {
-        const answer = await adminFetch<AdminSettings>('/api/admin/settings', { method: 'PUT', json: { thresholds } });
-        setSavedThresholds(answer.settings.thresholds);
-        setThresholds(answer.settings.thresholds);
-      }
+      await adminFetch(`/api/admin/dashboards/${encodeURIComponent(draft.id)}`, { method: 'PUT', json: draft });
+      setSaved(draft);
+      setIsNew(false);
+      sessionStorage.setItem(OPEN_IN_EDITOR, draft.id);
       setSavedAt(Date.now());
     } catch (failure) {
       setSaveError(toError(failure));
@@ -239,7 +206,6 @@ export function EditorPage() {
     } else {
       setDraft(saved);
     }
-    setThresholds(savedThresholds ?? {});
     setSelected(undefined);
   }
 
@@ -254,7 +220,6 @@ export function EditorPage() {
 
       {list.error && <ErrorNote error={list.error} />}
       {loadError && <ErrorNote error={loadError} />}
-      {settings.error && <ErrorNote error={settings.error} />}
       {catalogError && <p className="field-error">The catalog did not load: {catalogError}</p>}
 
       <section className="card editor-bar">
@@ -382,7 +347,7 @@ export function EditorPage() {
                 <WidgetPanel
                   widget={selectedWidget}
                   catalog={catalog}
-                  thresholds={thresholds}
+                  start={presets.find(p => p.id === selectedWidget.bind.value)?.widget}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}
                   onKind={kind => {
                     const result = changeKind(draft, currentPage, selectedWidget.id, kind);
@@ -390,7 +355,6 @@ export function EditorPage() {
                     setDraft(result.dashboard);
                     return undefined;
                   }}
-                  onThreshold={setThreshold}
                   onRemove={() => {
                     edit(d => removeWidget(d, currentPage, selectedWidget.id));
                     setSelected(undefined);
@@ -429,9 +393,6 @@ export function EditorPage() {
                 ))}
               </ul>
             </div>
-          )}
-          {thresholdErrors.length > 0 && (
-            <p className="field-error">Fix the thresholds before saving: {thresholdErrors.join(' ')}</p>
           )}
           {saveError && <ErrorNote error={saveError} />}
           <div className="save-actions">
@@ -488,10 +449,4 @@ function NewDashboardForm({ onCreate, onCancel }: { onCreate: (name: string, pro
       </button>
     </form>
   );
-}
-
-function sameThresholds(a: Record<string, Threshold>, b: Record<string, Threshold>): boolean {
-  const keys = Object.keys(a);
-  const normal = (t: Threshold) => [t.warning, t.critical, t.warningColor ?? null, t.criticalColor ?? null, t.blink];
-  return keys.length === Object.keys(b).length && keys.every(k => b[k] !== undefined && sameJson(normal(a[k]), normal(b[k])));
 }

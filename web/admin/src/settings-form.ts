@@ -2,9 +2,8 @@
  * The Settings page's form, without React: what the fields hold, how they are checked (the same rules as the
  * server's SettingsRules), and the body of PUT /api/admin/settings. Tested with node --test.
  *
- * The Settings tab manages the server only. Thresholds are widget options (decision 2026-12-04): they are edited in
- * the editor, next to the widget, global per widget type, and the server still computes the status from them. The
- * panel leaves them out of PUT here, so the saved ones stay.
+ * The Settings tab manages the server only. Warning and critical levels are options of each widget (decision
+ * 2026-12-05), set in the editor and saved in the dashboard; the server computes the status from them.
  *
  * Demand.HttpLeaseSeconds is not in the form for now: no data source runs on demand yet, so it changes nothing.
  * Add it back (an "Advanced" section) with the first on-demand module (weather, OBS...). The server still reads it

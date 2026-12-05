@@ -106,34 +106,55 @@ export function ColorPicker({
           onClick={() => onChange(name)}
         />
       ))}
-      <input
-        type="color"
-        className="color-input"
-        value={pickerColor(hex)}
-        title="Pick an own color"
-        aria-label="Pick an own color"
-        onChange={event => {
-          setHex(event.target.value);
-          onChange(event.target.value);
-        }}
-      />
-      <input
-        className="input hex"
+      <span className="hex-group">
+        <input
+          className="input hex"
         value={hex}
         placeholder="#hex"
-        aria-label="Own color as #hex"
-        aria-invalid={hex !== '' && !isWidgetColor(hex)}
-        onChange={event => {
-          const text = event.target.value.trim();
-          setHex(text);
-          if (text === '') {
-            if (custom) onChange(undefined);
-          } else if (isWidgetColor(text) && text.startsWith('#')) {
-            onChange(text);
-          }
-        }}
-      />
+          aria-label="Own color as #hex"
+          aria-invalid={hex !== '' && !isWidgetColor(hex)}
+          onChange={event => {
+            const text = event.target.value.trim();
+            setHex(text);
+            if (text === '') {
+              if (custom) onChange(undefined);
+            } else if (isWidgetColor(text) && text.startsWith('#')) {
+              onChange(text);
+            }
+          }}
+        />
+        {/* The browser's own picker, invisible over a palette button, so a click on the button opens it. */}
+        <span className={`color-button${custom ? ' on' : ''}`} title="Pick an own color">
+          <PaletteIcon />
+          {custom && isWidgetColor(hex) && <span className="color-dot" style={{ background: hex }} />}
+          <input
+            type="color"
+            value={pickerColor(hex)}
+            aria-label="Pick an own color"
+            onChange={event => {
+              setHex(event.target.value);
+              onChange(event.target.value);
+            }}
+          />
+        </span>
+      </span>
     </div>
+  );
+}
+
+/** A painter's palette, so the button reads as "pick a color". */
+function PaletteIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+      <path
+        d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6c0-.5-.2-.8-.4-1.1c-.3-.3-.5-.7-.5-1.1c0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.2-4-7.6-9-7.6z"
+        strokeLinejoin="round"
+      />
+      <circle cx={7.5} cy={11.5} r={1.3} fill="currentColor" stroke="none" />
+      <circle cx={10} cy={7.5} r={1.3} fill="currentColor" stroke="none" />
+      <circle cx={14.5} cy={7.5} r={1.3} fill="currentColor" stroke="none" />
+      <circle cx={17} cy={11} r={1.3} fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 

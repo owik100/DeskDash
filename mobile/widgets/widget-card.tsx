@@ -73,7 +73,7 @@ export function WidgetCard({
   badge?: string;
   /** Color of the badge (e.g. the status color); muted when left out. */
   badgeColor?: string;
-  /** Warning or critical: a frame in the status color, blinking when the threshold says so. */
+  /** Warning or critical: a frame in the status color, blinking when the widget says so. */
   alert?: StatusLook['alert'];
   children: ReactNode;
 }) {

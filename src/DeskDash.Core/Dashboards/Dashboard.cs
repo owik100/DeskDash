@@ -72,7 +72,10 @@ public sealed record DashboardWidget
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WidgetPosition? Position { get; init; }
 
-    /// <summary>Settings for the client (e.g. { "step": 5, "accent": "#2dd4bf" }); the server passes them on unread.</summary>
+    /// <summary>
+    /// Settings for the client (e.g. { "step": 5, "accent": "#2dd4bf" }), passed on as they are. The server reads only
+    /// "warning" and "critical" (numbers), the levels it computes this widget's status from (<see cref="WidgetLevelsIndex"/>).
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonObject? Config { get; init; }
 }

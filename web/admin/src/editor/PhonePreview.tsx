@@ -134,7 +134,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, keys, onSelectP
 const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; info: CatalogKey | undefined }) {
   const value = useLiveValue(widget.bind.value);
   const kind = findWidgetKind(widget.kind);
-  const status = statusOf(value, info?.threshold);
+  const status = statusOf(value, widget);
   const accent = accentOf(widget);
   const problems = widgetProblems(widget);
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';

@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useData, useHistory } from '@/lib/use-data';
-import { autoRange, formatNumber, setupNote, thresholdGuides, widgetTitle } from '@/lib/widget-logic';
+import { autoRange, formatNumber, setupNote, thresholdGuides, widgetLevels, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useStatusLook } from '@/widgets/widget-hooks';
@@ -20,7 +20,7 @@ const SPREAD_FROM = 200;
 
 /**
  * kind "chart": the course of a number over the last minute on the whole card, the newest reading over it and
- * dashed lines at the warning and critical levels of its data. Binds and options: lib/protocol/widget-kinds.ts.
+ * dashed lines at its warning and critical levels. Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const ChartWidget = memo(function ChartWidget(props: WidgetProps) {
   const key = props.widget.bind.value;
@@ -35,7 +35,7 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const info = useCatalogKey(dataKey);
 
   const accent = widgetAccent(widget, theme);
-  const look = useStatusLook(value, dataKey, accent);
+  const look = useStatusLook(value, widget, accent);
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const showCurrent = optionBoolean(widget, 'current') ?? true;
   const showGuides = optionBoolean(widget, 'thresholds') ?? true;
@@ -48,8 +48,8 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
     return { min: optionNumber(widget, 'min') ?? auto.min, max: optionNumber(widget, 'max') ?? auto.max };
   }, [values, widget]);
   const guides = useMemo(
-    () => (showGuides ? thresholdGuides(info?.threshold, range, theme) : []),
-    [showGuides, info?.threshold, range, theme],
+    () => (showGuides ? thresholdGuides(widgetLevels(widget), range, theme) : []),
+    [showGuides, widget, range, theme],
   );
 
   const title = widgetTitle(widget.title);

@@ -34,31 +34,39 @@ describe('presetsFrom', () => {
   const presets = presetsFrom(catalog, { '0': 'NVIDIA GeForce RTX 4060' });
   const byId = new Map(presets.map(p => [p.id, p]));
 
-  it('offers ready-made widgets for what the catalog has, in a fixed order', () => {
+  it('lists one entry per piece of data under its area, in a fixed order', () => {
     assert.deepEqual(
-      presets.map(p => p.label),
+      presets.map(p => `${p.group} › ${p.label}`),
       [
-        'CPU usage',
-        'CPU temperature',
-        'GPU 0 usage, RTX 4060',
-        'GPU 0 temperature, RTX 4060',
-        'Volume',
-        'Audio output',
-        'gpu.0.name',
-        'disk.free',
+        'CPU › Usage',
+        'CPU › Temperature',
+        'GPU 0 · RTX 4060 › Usage',
+        'GPU 0 · RTX 4060 › Temperature',
+        'GPU 0 · RTX 4060 › name',
+        'Audio › Volume',
+        'Audio › Output',
+        'Other › disk.free',
       ],
     );
   });
 
-  it('sets the kind, the data, the actions and fitting options', () => {
+  it('sets the usual form, the data, the actions and fitting options', () => {
     assert.deepEqual(byId.get('audio.volume')!.widget, {
       kind: 'slider',
       title: 'Volume',
       bind: { value: 'audio.volume', set: 'audio.setVolume' },
     });
-    assert.deepEqual(byId.get('cpu.temp')!.widget.config, { unit: '°C' });
+    assert.deepEqual(
+      byId.get('cpu.temp')!.widget,
+      { kind: 'gauge', title: 'CPU temp', bind: { value: 'cpu.temp' }, config: { warning: 80, critical: 90 } },
+      'the unit comes from the data; the levels are a starting point',
+    );
+    assert.deepEqual(byId.get('cpu.usage')!.widget.config, { warning: 80, critical: 95 });
+    assert.equal(byId.get('disk.free')!.widget.config, undefined, 'no starting levels for other keys');
     assert.equal(byId.get('disk.free')!.widget.kind, 'gauge', 'a percentage is shown on a ring');
     assert.equal(byId.get('gpu.0.name')!.widget.kind, 'value');
+    const fans = presetsFrom({ keys: [key('fan.speed', 'number', { unit: 'rpm' })], actions: [] });
+    assert.equal(fans[0].widget.kind, 'value', 'a number without a known range has no ring');
   });
 
   it('leaves out what needs a missing action, and lists that are used by another widget', () => {
@@ -68,8 +76,6 @@ describe('presetsFrom', () => {
 
   it('carries the state of the data, so the editor can say what needs setup', () => {
     assert.deepEqual([byId.get('cpu.temp')!.state, byId.get('cpu.temp')!.reason], ['needsSetup', 'Start LibreHardwareMonitor']);
-    assert.equal(byId.get('cpu.usage')!.group, 'CPU');
-    assert.equal(byId.get('disk.free')!.group, 'Other');
   });
 });
 

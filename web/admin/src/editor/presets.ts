@@ -1,38 +1,32 @@
 /**
- * The ready-made widgets the editor offers ("CPU usage", "GPU 0 temperature, RTX 4060", "Volume"), made from the
- * server's catalog: each sets the kind, the data and actions, and options that suit them. Everything can be changed
- * afterwards. Keys with no ready-made widget are offered as plain values. Tested with node --test.
+ * The ready-made widgets the editor offers, made from the server's catalog: one entry per piece of data ("CPU ›
+ * Usage", "GPU 0 · RTX 4060 › Temperature", "Audio › Volume"), in the form that usually suits it (a gauge for a
+ * percentage, a slider for the volume) with fitting options. The form is changed afterwards in the widget's Kind
+ * field. Keys with nothing ready-made are offered as plain values. Tested with node --test.
  */
-import type { Catalog, CapabilityState } from '@protocol/types';
+import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
 import type { NewWidget } from './model.ts';
 
 export interface Preset {
-  /** Stable within one catalog, e.g. "cpu.usage" or "audio.volume". */
+  /** Stable within one catalog: the data key, e.g. "cpu.usage", or the main key of a control. */
   id: string;
+  /** The heading it is listed under: "CPU", "GPU 0 · RTX 4060", "Memory", "Audio" or "Other". */
+  group: string;
+  /** Its name within the group, e.g. "Usage". */
   label: string;
-  group: 'CPU' | 'GPU' | 'Memory' | 'Audio' | 'Other';
-  widget: NewWidget;
   description?: string;
   /** The worst state of the data and actions it uses: a widget that needs setup still can be added. */
   state: CapabilityState;
   reason?: string;
+  widget: NewWidget;
 }
-
-const GROUPS: { prefix: string; group: Preset['group'] }[] = [
-  { prefix: 'cpu.', group: 'CPU' },
-  { prefix: 'gpu.', group: 'GPU' },
-  { prefix: 'ram.', group: 'Memory' },
-  { prefix: 'audio.', group: 'Audio' },
-];
-
-const groupOf = (key: string): Preset['group'] => GROUPS.find(g => key.startsWith(g.prefix))?.group ?? 'Other';
 
 const ORDER: CapabilityState[] = ['available', 'needsSetup', 'unsupported'];
 
 /**
- * @param gpuNames Card names by index ("0" → "NVIDIA GeForce RTX 4060"), from the gpu.N.name values; used in labels
- * so it is clear which card a widget shows.
+ * @param gpuNames Card names by index ("0" → "NVIDIA GeForce RTX 4060"), from the gpu.N.name values; used in the
+ * headings so it is clear which card a widget shows.
  */
 export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames: Readonly<Record<string, string>> = {}): Preset[] {
   const keys = new Map(catalog.keys.map(k => [k.key, k]));
@@ -40,7 +34,19 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   const used = new Set<string>();
   const presets: Preset[] = [];
 
-  /** Adds a preset when every key and action it uses is in the catalog. */
+  const groupOf = (key: string): string => {
+    const gpu = /^gpu\.(\d+)\./.exec(key);
+    if (gpu) {
+      const name = gpuNames[gpu[1]];
+      return name ? `GPU ${gpu[1]} · ${shortCardName(name)}` : `GPU ${gpu[1]}`;
+    }
+    if (key.startsWith('cpu.')) return 'CPU';
+    if (key.startsWith('ram.')) return 'Memory';
+    if (key.startsWith('audio.')) return 'Audio';
+    return 'Other';
+  };
+
+  /** Adds an entry when every key and action it uses is in the catalog. */
   const add = (id: string, label: string, widget: NewWidget) => {
     const targets = Object.values(widget.bind);
     const items = targets.map(t => keys.get(t) ?? actions.get(t));
@@ -50,41 +56,34 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     const main = keys.get(widget.bind.value ?? '') ?? items[0]!;
     presets.push({
       id,
+      group: groupOf(id),
       label,
-      group: groupOf(targets[0]),
-      widget,
       description: main.description,
       state: worst.state,
       reason: worst.reason,
+      widget,
     });
   };
 
-  add('cpu.usage', 'CPU usage', { kind: 'gauge', title: 'CPU', bind: { value: 'cpu.usage' } });
-  add('cpu.temp', 'CPU temperature', {
-    kind: 'gauge',
-    title: 'CPU temp',
-    bind: { value: 'cpu.temp' },
-    config: { unit: '°C' },
-  });
-  add('ram.usage', 'RAM usage', { kind: 'gauge', title: 'RAM', bind: { value: 'ram.usage' } });
+  /** A reading in the form that suits its data. */
+  const reading = (key: string, label: string, title?: string) => {
+    const info = keys.get(key);
+    if (info) add(key, label, readingWidget(info, title));
+  };
+
+  reading('cpu.usage', 'Usage', 'CPU');
+  reading('cpu.temp', 'Temperature', 'CPU temp');
 
   const gpus = [...keys.keys()]
     .map(k => /^gpu\.(\d+)\.(usage|temp)$/.exec(k))
     .filter((m): m is RegExpExecArray => m !== null)
     .sort((a, b) => Number(a[1]) - Number(b[1]) || a[2].localeCompare(b[2]) * -1);
   for (const [key, index, what] of gpus) {
-    const card = gpuNames[index] ? `, ${shortCardName(gpuNames[index])}` : '';
-    if (what === 'usage') {
-      add(key, `GPU ${index} usage${card}`, { kind: 'gauge', title: `GPU ${index}`, bind: { value: key } });
-    } else {
-      add(key, `GPU ${index} temperature${card}`, {
-        kind: 'gauge',
-        title: `GPU ${index} temp`,
-        bind: { value: key },
-        config: { unit: '°C' },
-      });
-    }
+    if (what === 'usage') reading(key, 'Usage', `GPU ${index}`);
+    else reading(key, 'Temperature', `GPU ${index} temp`);
   }
+
+  reading('ram.usage', 'RAM usage', 'RAM');
 
   add('audio.volume', 'Volume', { kind: 'slider', title: 'Volume', bind: { value: 'audio.volume', set: 'audio.setVolume' } });
   add('audio.muted', 'Mute', {
@@ -93,20 +92,48 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     bind: { value: 'audio.muted', set: 'audio.setMute' },
     config: { onLabel: 'Muted', offLabel: 'On' },
   });
-  add('audio.device', 'Audio output', {
+  add('audio.device', 'Output', {
     kind: 'select',
     title: 'Output',
     bind: { options: 'audio.devices', value: 'audio.device', set: 'audio.setDefaultDevice' },
   });
 
-  // The rest as plain values; lists have no widget of their own yet.
-  for (const key of catalog.keys) {
-    if (used.has(key.key) || key.type === 'list') continue;
-    const percent = key.type === 'number' && key.unit === '%';
-    add(key.key, key.key, { kind: percent ? 'gauge' : 'value', bind: { value: key.key } });
+  // The rest under its area, named by the key; lists have no widget of their own yet.
+  for (const info of catalog.keys) {
+    if (used.has(info.key) || info.type === 'list') continue;
+    const group = groupOf(info.key);
+    const label = group === 'Other' ? info.key : info.key.replace(/^(gpu\.\d+|cpu|ram|audio)\./, '');
+    add(info.key, label, readingWidget(info));
   }
 
-  return presets;
+  // Under their headings, in the order the headings first came.
+  const groups = [...new Set(presets.map(p => p.group))];
+  const rank = (group: string) => (group === 'Other' ? groups.length : groups.indexOf(group));
+  return presets
+    .map((preset, index) => ({ preset, index }))
+    .sort((a, b) => rank(a.preset.group) - rank(b.preset.group) || a.index - b.index)
+    .map(item => item.preset);
+}
+
+/** Warning and critical levels a new widget of the key starts with; everything else starts without. */
+const LEVELS: { match: RegExp; warning: number; critical: number }[] = [
+  { match: /^cpu\.usage$/, warning: 80, critical: 95 },
+  { match: /^ram\.usage$/, warning: 85, critical: 95 },
+  { match: /^gpu\.\d+\.usage$/, warning: 90, critical: 98 },
+  { match: /^(cpu|gpu\.\d+)\.temp$/, warning: 80, critical: 90 },
+];
+
+/**
+ * A reading in the form that suits it: a number with a known range (a percentage, a temperature) on a gauge,
+ * anything else as a value; with starting levels when the key has them.
+ */
+function readingWidget(info: CatalogKey, title?: string): NewWidget {
+  const bind = { value: info.key };
+  const titled = title ? { title } : {};
+  const levels = info.type === 'number' ? LEVELS.find(l => l.match.test(info.key)) : undefined;
+  const config = levels ? { config: { warning: levels.warning, critical: levels.critical } } : {};
+  if (info.type === 'number' && (info.unit === '%' || info.unit === '°C')) return { kind: 'gauge', ...titled, bind, ...config };
+  return { kind: 'value', ...titled, bind, ...config };
 }
 
 /** "NVIDIA GeForce RTX 4060" → "RTX 4060": the part that tells cards apart. */
