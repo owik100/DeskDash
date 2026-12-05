@@ -11,7 +11,7 @@ export interface GaugeLayout {
   /** Diameter of the ring in px. */
   ring: number;
   chart: 'none' | 'under' | 'beside';
-  /** Size of the chart itself in px (0 × 0 without one). */
+  /** Size of the chart itself in px (0 × 0 without one); beside the ring, with its min/max line, as high as the ring. */
   chartWidth: number;
   chartHeight: number;
   /** The min/max line under the chart (FOOTER_HEIGHT more). */
@@ -86,9 +86,12 @@ function arrange(width: number, height: number, withChart: boolean): GaugeLayout
   const beside = Math.min(height, width - CHART_BESIDE_GAP - MIN_CHART_BESIDE);
   if (beside >= RING_WITH_CHART) {
     const ring = clamp(beside);
-    options.push({ ring, chart: 'beside', chartWidth: width - ring - CHART_BESIDE_GAP, chartHeight: height - FOOTER_HEIGHT, footer: true, details: 'none' });
+    // As high as the ring (with its min/max line), so both stand side by side in the middle of the room.
+    options.push({ ring, chart: 'beside', chartWidth: width - ring - CHART_BESIDE_GAP, chartHeight: ring - FOOTER_HEIGHT, footer: true, details: 'none' });
   }
 
-  // The bigger ring; on a tie the chart under it.
-  return options.reduce<GaugeLayout | undefined>((b, o) => (!b || o.ring > b.ring ? o : b), undefined) ?? alone;
+  // The bigger ring; on a tie (e.g. both at MAX_RING in a big card) the bigger chart.
+  const area = (o: GaugeLayout) => o.chartWidth * o.chartHeight;
+  const better = (o: GaugeLayout, b: GaugeLayout) => o.ring > b.ring || (o.ring === b.ring && area(o) > area(b));
+  return options.reduce<GaugeLayout | undefined>((b, o) => (!b || better(o, b) ? o : b), undefined) ?? alone;
 }

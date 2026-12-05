@@ -53,7 +53,8 @@ describe('gaugeLayout', () => {
     }
   });
 
-  test('sizes: the chart under takes the width; beside it takes the rest of the width and the height above min/max', () => {
+  test("sizes: the chart under takes the width; beside it takes the rest of the width and, with min/max, the ring's height", () => {
+    assert.deepEqual(gaugeLayout(233, 96, true), { ring: 71, chart: 'beside', chartWidth: 150, chartHeight: 71 - 18, footer: true, details: 'none' });
     assert.deepEqual(gaugeLayout(143, 96, true), { ring: 69, chart: 'under', chartWidth: 143, chartHeight: 24, footer: false, details: 'none' });
     assert.deepEqual(gaugeLayout(233, 174, true), { ring: 129, chart: 'under', chartWidth: 233, chartHeight: 24, footer: true, details: 'none' });
     assert.deepEqual(gaugeLayout(341, 114, true), { ring: 114, chart: 'beside', chartWidth: 341 - 114 - 12, chartHeight: 114 - 18, footer: true, details: 'none' });
@@ -65,13 +66,21 @@ describe('gaugeLayout', () => {
       assert.equal(extra(phone, '4x2').details, 'column', phone);
       assert.equal(extra(phone, '1x2').details, 'none', `${phone}: too narrow`);
       for (const size of ['2x3', '3x3', '3x4', '4x4'] as const) {
-        assert.equal(extra(phone, size).details, 'bottom', `${phone} ${size}`);
+        assert.notEqual(extra(phone, size).details, 'none', `${phone} ${size}`);
         assert.notEqual(extra(phone, size).chart, 'none', 'the chart stays');
       }
     }
     assert.equal(gaugeLayout(152, 114, true, true).details, 'none', 'a 2 × 2 cell: the ring would lose too much');
     assert.deepEqual(gaugeLayout(341, 114, true, true), { ...gaugeLayout(341, 114, true), chartHeight: 114 - 18 - 18, details: 'column' });
     assert.deepEqual(gaugeLayout(152, 202, true, false), gaugeLayout(152, 202, true), 'nothing changes without extra data');
+  });
+
+  test('a big card where the ring reaches its limit either way: the chart beside it, where it gets more room', () => {
+    const whole = gaugeLayout(682, 252, true); // 8 × 4, the whole screen sideways
+    assert.equal(whole.ring, MAX_RING);
+    assert.equal(whole.chart, 'beside');
+    assert.equal(whole.chartHeight, MAX_RING - 18);
+    assert.equal(gaugeLayout(341, 289, true).chart, 'under', '4 × 4 upright: under gives the bigger ring');
   });
 
   test('the ring fills the room up to a limit; without the chart option, or without room for it, it is alone', () => {

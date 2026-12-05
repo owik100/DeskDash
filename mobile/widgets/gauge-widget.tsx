@@ -5,7 +5,7 @@ import { Ring } from '@/components/charts/ring';
 import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
-import { CHART_BESIDE_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
+import { CHART_BESIDE_GAP, CHART_UNDER_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { widgetDetails, widgetTitle } from '@/lib/widget-logic';
@@ -79,7 +79,6 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
         style={[
           styles.body,
           layout.chart === 'beside' && styles.row,
-          layout.chart === 'none' && styles.centered,
           value?.stale && styles.stale,
         ]}>
         {ring}
@@ -147,9 +146,9 @@ function ChartBlock({
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
+  // Ring and chart together in the middle of the room left, the chart right under the ring.
+  body: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: CHART_UNDER_GAP },
   row: { flexDirection: 'row', gap: CHART_BESIDE_GAP },
-  centered: { justifyContent: 'center' },
   stale: { opacity: 0.45 },
   reading: { flexDirection: 'row', alignItems: 'baseline' },
   number: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
