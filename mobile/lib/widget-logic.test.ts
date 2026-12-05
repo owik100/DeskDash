@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  detailLabel,
+  detailText,
+  widgetDetails,
   autoRange,
   BLINK_HALF_PERIOD_MS,
   formatNumber,
@@ -24,6 +27,35 @@ import {
   widgetTitle,
 } from './widget-logic.ts';
 import type { CatalogKey, DashboardWidget } from './protocol/types';
+
+describe('extra data on a widget', () => {
+  test('detail1 then detail2, the ones that are set', () => {
+    const w = (bind: Record<string, string>): DashboardWidget => ({ id: 'a', kind: 'gauge', bind: { value: 'cpu.usage', ...bind } });
+    assert.deepEqual(widgetDetails(w({})), []);
+    assert.deepEqual(widgetDetails(w({ detail2: 'ram.used', detail1: 'cpu.temp' })), ['cpu.temp', 'ram.used']);
+    assert.deepEqual(widgetDetails(w({ detail2: 'ram.used' })), ['ram.used']);
+  });
+
+  test('the label leaves out what the key shares with the main one', () => {
+    assert.equal(detailLabel('cpu.usage', 'cpu.temp'), 'TEMP');
+    assert.equal(detailLabel('gpu.0.usage', 'gpu.0.temp'), 'TEMP');
+    assert.equal(detailLabel('cpu.usage', 'gpu.0.temp'), 'GPU 0 TEMP');
+    assert.equal(detailLabel('ram.usage', 'ram.used'), 'USED');
+    assert.equal(detailLabel(undefined, 'cpu.temp'), 'CPU TEMP');
+    assert.equal(detailLabel('cpu.temp', 'cpu.temp'), 'TEMP', 'never empty');
+  });
+
+  test('the value as short text with its unit', () => {
+    assert.equal(detailText({ v: 54.27 }, { unit: '°C', precision: 0 }), '54°C');
+    assert.equal(detailText({ v: 1200 }, { unit: 'rpm' }), '1200 rpm');
+    assert.equal(detailText({ v: 13_314_398_617 }, { unit: 'B' }), '12.4 GB');
+    assert.equal(detailText({ v: 512 }, { unit: 'B' }), '512 B');
+    assert.equal(detailText({ v: 'Speakers' }, undefined), 'Speakers');
+    assert.equal(detailText({ v: true }, undefined), 'On');
+    assert.equal(detailText(undefined, { unit: '°C' }), '—');
+    assert.equal(detailText({ v: null }, undefined), '—');
+  });
+});
 
 describe('formatNumber', () => {
   test('whole numbers without decimals, others to the precision', () => {

@@ -46,9 +46,11 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     return 'Other';
   };
 
-  /** Adds an entry when every key and action it uses is in the catalog. */
+  /** Adds an entry when every key and action it uses is in the catalog (extra data aside, see reading). */
   const add = (id: string, label: string, widget: NewWidget) => {
-    const targets = Object.values(widget.bind);
+    const targets = Object.entries(widget.bind)
+      .filter(([slot]) => !DETAIL_SLOTS.includes(slot))
+      .map(([, target]) => target);
     const items = targets.map(t => keys.get(t) ?? actions.get(t));
     if (items.some(item => !item)) return;
     targets.forEach(t => used.add(t));
@@ -65,10 +67,16 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     });
   };
 
-  /** A reading in the form that suits its data. */
+  /** A reading in the form that suits its data, with the extra data that goes with it when the PC has it. */
   const reading = (key: string, label: string, title?: string) => {
     const info = keys.get(key);
-    if (info) add(key, label, readingWidget(info, title));
+    if (!info) return;
+    const widget = readingWidget(info, title);
+    extraFor(key)
+      .filter(extra => keys.has(extra))
+      .slice(0, DETAIL_SLOTS.length)
+      .forEach((extra, i) => (widget.bind = { ...widget.bind, [DETAIL_SLOTS[i]]: extra }));
+    add(key, label, widget);
   };
 
   reading('cpu.usage', 'Usage', 'CPU');
@@ -113,6 +121,17 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     .map((preset, index) => ({ preset, index }))
     .sort((a, b) => rank(a.preset.group) - rank(b.preset.group) || a.index - b.index)
     .map(item => item.preset);
+}
+
+/** Bind slots of a widget's extra data (lib/protocol/widget-kinds.ts). */
+const DETAIL_SLOTS = ['detail1', 'detail2'];
+
+/** The extra data a new widget of the key starts with: CPU and GPU usage with their temperature, RAM with GBs. */
+function extraFor(key: string): string[] {
+  if (key === 'cpu.usage') return ['cpu.temp'];
+  if (key === 'ram.usage') return ['ram.used', 'ram.total'];
+  const gpu = /^gpu\.(\d+)\.usage$/.exec(key);
+  return gpu ? [`gpu.${gpu[1]}.temp`] : [];
 }
 
 /** Warning and critical levels a new widget of the key starts with; everything else starts without. */

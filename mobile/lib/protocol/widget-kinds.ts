@@ -19,6 +19,8 @@ export type BindSlot =
       /** Key types that fit. */
       types: readonly CatalogKey['type'][];
       required: boolean;
+      /** For the editor, under the field while nothing is chosen. */
+      help?: string;
     }
   | {
       name: string;
@@ -27,6 +29,7 @@ export type BindSlot =
       /** What value the action must take. */
       value: NonNullable<CatalogAction['value']>['type'];
       required: boolean;
+      help?: string;
     };
 
 interface OptionBase {
@@ -93,6 +96,22 @@ export interface WidgetKind {
   options: readonly WidgetOption[];
 }
 
+/**
+ * Extra data a widget shows in small text at the bottom of the card when it has room, e.g. the CPU temperature on a
+ * CPU usage gauge (lib/widget-logic.ts widgetDetails).
+ */
+const details: readonly BindSlot[] = [
+  {
+    name: 'detail1',
+    label: 'Extra 1',
+    target: 'key',
+    types: ['number', 'string', 'bool'],
+    required: false,
+    help: 'More data in small text at the bottom of the card, when it has room, e.g. the CPU temperature here.',
+  },
+  { name: 'detail2', label: 'Extra 2', target: 'key', types: ['number', 'string', 'bool'], required: false },
+];
+
 const accent: ColorOption = {
   type: 'color',
   name: 'accent',
@@ -155,7 +174,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     kind: 'gauge',
     name: 'Gauge',
     description: 'A number on a ring, e.g. CPU usage, with a chart of the last minute.',
-    binds: [{ name: 'value', label: 'Value', target: 'key', types: ['number'], required: true }],
+    binds: [{ name: 'value', label: 'Value', target: 'key', types: ['number'], required: true }, ...details],
     minSize: { columns: 1, rows: 2 },
     defaultSize: { columns: 2, rows: 2 },
     options: [
@@ -181,7 +200,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     kind: 'chart',
     name: 'Chart',
     description: 'The course of a number over the last minute on the whole card, with the newest reading over it.',
-    binds: [{ name: 'value', label: 'Value', target: 'key', types: ['number'], required: true }],
+    binds: [{ name: 'value', label: 'Value', target: 'key', types: ['number'], required: true }, ...details],
     minSize: { columns: 2, rows: 1 },
     defaultSize: { columns: 4, rows: 2 },
     options: [
@@ -216,6 +235,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     description: 'One value in big digits, with a chart of the last minute for numbers.',
     binds: [
       { name: 'value', label: 'Value', target: 'key', types: ['number', 'string', 'bool', 'object'], required: true },
+      ...details,
     ],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 2, rows: 1 },

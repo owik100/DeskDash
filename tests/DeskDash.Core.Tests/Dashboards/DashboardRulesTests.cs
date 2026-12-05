@@ -146,6 +146,7 @@ namespace DeskDash.Core.Tests.Dashboards
         [InlineData("""{ "value": "CPU Usage" }""", "bind 'value' must be a data key")]
         [InlineData("""{ "value": "audio.setVolume" }""", "bind 'value' must be a data key")] // an action where data belongs
         [InlineData("""{ "options": "audio.*" }""", "bind 'options' must be a data key")]
+        [InlineData("""{ "detail1": "audio.setVolume" }""", "bind 'detail1' must be a data key")]
         [InlineData("""{ "set": "set volume" }""", "bind 'set' must be an action id")]
         [InlineData("""{ "load": "" }""", "bind 'load' must be a data key or an action id")]
         [InlineData("""{ "my slot": "cpu.usage" }""", "bind slot 'my slot' is not a valid name")]

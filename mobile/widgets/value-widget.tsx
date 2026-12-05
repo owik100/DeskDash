@@ -6,9 +6,10 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
 import type { DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
-import { autoRange, formatNumber, setupNote, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, formatNumber, setupNote, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
+import { DetailsLine } from '@/widgets/widget-details';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useStatusLook } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
@@ -18,7 +19,8 @@ const SPARK_HEIGHT = 34;
 const NUMBER_WITH_CHART = 28;
 
 /**
- * kind "value": one value in big digits, with a chart of the last minute for numbers.
+ * kind "value": one value in big digits, with a chart of the last minute for numbers and extra data when the card
+ * has room.
  * Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const ValueWidget = memo(function ValueWidget(props: WidgetProps) {
@@ -50,7 +52,13 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   // Room under the number for the chart, or for the note on why there is no value.
   const withChart = inner.height - SPARK_HEIGHT >= NUMBER_WITH_CHART;
   const showChart = withChart && (optionBoolean(widget, 'chart') ?? true);
-  const numberRoom = showChart || (withChart && note) ? (inner.height - SPARK_HEIGHT) * 0.55 : inner.height * 0.8;
+  // The extra data at the bottom, when the number keeps its least height above the chart (or the note) and it.
+  const details = widgetDetails(widget);
+  const below = showChart || (withChart && note) ? SPARK_HEIGHT : 0;
+  const showDetails =
+    details.length > 0 && inner.width >= DETAILS_FROM && inner.height - below - DETAILS_HEIGHT >= NUMBER_WITH_CHART;
+  const room = inner.height - (showDetails ? DETAILS_HEIGHT : 0);
+  const numberRoom = below > 0 ? (room - SPARK_HEIGHT) * 0.55 : room * 0.8;
   const big = Math.max(12, Math.min(44, Math.round(numberRoom)));
   const unitSize = Math.max(10, Math.min(16, Math.round(big * 0.4)));
 
@@ -83,6 +91,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
         ) : (
           showChart && <Sparkline points={history} width={inner.width} height={SPARK_HEIGHT} color={color} {...range} />
         )}
+        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} />}
       </View>
     </WidgetCard>
   );

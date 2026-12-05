@@ -20,7 +20,7 @@ public static partial class DashboardRules
     public const string DefaultProfile = "phone-portrait";
 
     /// <summary>Slots of built-in kinds that must hold a data key; "set" must hold an action id.</summary>
-    private static readonly HashSet<string> DataSlots = new(StringComparer.Ordinal) { "value", "options" };
+    private static readonly HashSet<string> DataSlots = new(StringComparer.Ordinal) { "value", "options", "detail1", "detail2" };
     private const string ActionSlot = "set";
 
     /// <summary>Ids of dashboards, pages and widgets: lowercase letters, digits, "-" and "_", up to 64 characters.</summary>

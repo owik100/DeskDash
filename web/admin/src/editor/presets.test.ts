@@ -62,6 +62,9 @@ describe('presetsFrom', () => {
       'the unit comes from the data; the levels are a starting point',
     );
     assert.deepEqual(byId.get('cpu.usage')!.widget.config, { warning: 80, critical: 95 });
+    assert.deepEqual(byId.get('cpu.usage')!.widget.bind, { value: 'cpu.usage', detail1: 'cpu.temp' }, 'with its temperature');
+    assert.deepEqual(byId.get('gpu.0.usage')!.widget.bind, { value: 'gpu.0.usage', detail1: 'gpu.0.temp' });
+    assert.deepEqual(byId.get('cpu.temp')!.widget.bind, { value: 'cpu.temp' });
     assert.equal(byId.get('disk.free')!.widget.config, undefined, 'no starting levels for other keys');
     assert.equal(byId.get('disk.free')!.widget.kind, 'gauge', 'a percentage is shown on a ring');
     assert.equal(byId.get('gpu.0.name')!.widget.kind, 'value');
@@ -76,6 +79,10 @@ describe('presetsFrom', () => {
 
   it('carries the state of the data, so the editor can say what needs setup', () => {
     assert.deepEqual([byId.get('cpu.temp')!.state, byId.get('cpu.temp')!.reason], ['needsSetup', 'Start LibreHardwareMonitor']);
+    assert.equal(byId.get('cpu.usage')!.state, 'available', 'extra data that needs setup does not make the widget need it');
+    const ram = presetsFrom({ keys: [key('ram.usage', 'number', { unit: '%' }), key('ram.used', 'number', { unit: 'B' })], actions: [] });
+    assert.deepEqual(ram[0].widget.bind, { value: 'ram.usage', detail1: 'ram.used' }, 'only the extra data the PC has');
+    assert.deepEqual(ram.map(p => p.id), ['ram.usage', 'ram.used'], 'extra data is still offered on its own');
   });
 });
 

@@ -47,14 +47,16 @@ Rodzaje widgetów w aplikacji (opis każdego rodzaju, z danymi, rozmiarem minima
 
 | `kind` | `bind` | `config` | rozmiar min. (kolumny × wiersze) |
 |---|---|---|---|
-| `gauge` | `value` (liczba) | `accent`, `min` (0: pusty pierścień), `max` (100: pełny), `unit` (z katalogu), `chart` (true), poziomy | | 1 × 2 |
-| `chart` | `value` (liczba) | `accent`, `unit` (z katalogu), `min`/`max` (wokół odczytów), `current` (true: najnowszy odczyt nad wykresem), `thresholds` (true: przerywane linie poziomów), poziomy | 2 × 1 |
-| `value` | `value` | `accent`, `unit` (z katalogu), `chart` (true), `min`/`max` wykresu, poziomy | 1 × 1 |
+| `gauge` | `value` (liczba), `detail1`/`detail2` | `accent`, `min` (0: pusty pierścień), `max` (100: pełny), `unit` (z katalogu), `chart` (true), poziomy | | 1 × 2 |
+| `chart` | `value` (liczba), `detail1`/`detail2` | `accent`, `unit` (z katalogu), `min`/`max` (wokół odczytów), `current` (true: najnowszy odczyt nad wykresem), `thresholds` (true: przerywane linie poziomów), poziomy | 2 × 1 |
+| `value` | `value`, `detail1`/`detail2` | `accent`, `unit` (z katalogu), `chart` (true), `min`/`max` wykresu, poziomy | 1 × 1 |
 | `slider` | `value`, `set` | `accent`, `step` (1), `min`/`max` (z katalogu akcji), `unit` | 2 × 2 |
 | `toggle` | `value` (bool), `set` | `accent`, `onLabel` (`On`), `offLabel` (`Off`) | 1 × 1 |
 | `select` | `options` (lista `{ id, name }`), `value`, `set` | `accent` | 2 × 1 |
 
 `accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Wartość, która nie pasuje do opcji (np. `"step": 0`), aplikacja pomija i bierze domyślną. Wykres widget pokazuje tylko wtedy, gdy jest na niego miejsce; w gauge pierścień jest tak duży, jak pozwala karta (do 200 px), a wykres idzie pod nim; obok tylko w szerokiej karcie, gdy pierścień jest wtedy większy (np. 4×2); znika tylko wtedy, gdy pierścień byłby mniejszy niż 48 px. Pod wykresem jest najniższy i najwyższy odczyt, gdy się mieści (np. od 3 wierszy wysokości; w 2×2 nie). Nieznany `kind` aplikacja pokazuje jako zaślepkę.
+
+`detail1` i `detail2` (opcjonalne) to dodatkowe dane pokazane małym tekstem u dołu karty, gdy jest miejsce, np. `"bind": { "value": "cpu.usage", "detail1": "cpu.temp" }` daje „TEMP 54°C” pod pierścieniem. Etykieta to klucz bez części wspólnej z `value` (`cpu.temp` przy `cpu.usage` → TEMP), bajty są pokazane jako KB…TB. W gauge linia idzie pod wykres obok pierścienia albo na dół karty, gdy pierścień zachowuje większość rozmiaru (np. od 3 wierszy wysokości; w 2×2 jej nie ma). Gotowe pozycje w edytorze mają je od razu: użycie CPU i GPU z temperaturą, RAM z użytą i całkowitą pamięcią.
 
 Poziomy to opcje `warning` i `critical` (liczby, każda opcjonalna, `warning` nie wyżej niż `critical`) oraz `blink` (domyślnie `true`), `sound` (domyślnie `false`) i `soundAfter` (sekundy, domyślnie 15, 0–3600), np. `"config": { "warning": 80, "critical": 95, "sound": true }`. Każdy widget ma własne. Serwer porównuje z nimi wartość (od `critical` w górę: critical, od `warning`: warning) i wysyła stan w polu `w`; karta przyjmuje wtedy kolor warning albo critical motywu, a przy critical z `blink` miga dwa razy na sekundę (warning bez migania). Przy systemowym „ogranicz ruch” zostaje sama ramka, a nieaktualna wartość nie miga. Z `sound` telefon gra krótki dźwięk (`mobile/assets/sounds/critical.wav`, własny), gdy widget jest critical dłużej niż `soundAfter` sekund, i powtarza go co ok. 3 s przerwy, dopóki critical trwa; także dla widgetów na innych kartach dashboardu, także przy wyciszonym dzwonku; kilka widgetów naraz daje jeden dźwięk. Czas liczy telefon od chwili, gdy zobaczył stan; aplikacja musi być otwarta.
 

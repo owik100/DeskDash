@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Ring } from '@/components/charts/ring';
@@ -8,14 +8,15 @@ import { useCatalogKey } from '@/lib/catalog';
 import { CHART_BESIDE_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { widgetTitle } from '@/lib/widget-logic';
+import { widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
+import { DetailsLine } from '@/widgets/widget-details';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useStatusLook } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /**
- * kind "gauge": a number on a ring, with a chart of the last minute.
+ * kind "gauge": a number on a ring, with a chart of the last minute and extra data when the card has room.
  * Binds and options: lib/protocol/widget-kinds.ts.
  */
 export const GaugeWidget = memo(function GaugeWidget(props: WidgetProps) {
@@ -43,8 +44,10 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
 
   const title = widgetTitle(widget.title);
   const { width: innerWidth, height: innerHeight } = cardInner(width, height, title !== undefined);
-  // The biggest ring the room allows; the chart under it, beside it or left out (lib/gauge-layout.ts).
-  const layout = gaugeLayout(innerWidth, innerHeight, showChart);
+  const details = widgetDetails(widget);
+  // The biggest ring the room allows; the chart under it, beside it or left out, and where the extra data fits
+  // (lib/gauge-layout.ts).
+  const layout = gaugeLayout(innerWidth, innerHeight, showChart, details.length > 0);
   const ringSize = layout.ring;
 
   const center = (
@@ -89,15 +92,20 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             color={color}
             min={min}
             max={max}
-            unit={unit}
-          />
+            unit={unit}>
+            {layout.details === 'column' && <DetailsLine keys={details} mainKey={dataKey} width={layout.chartWidth} />}
+          </ChartBlock>
         )}
       </View>
+      {layout.details === 'bottom' && <DetailsLine keys={details} mainKey={dataKey} width={innerWidth} />}
     </WidgetCard>
   );
 }
 
-/** The chart (beside or under the ring) and, when there is room, the lowest and highest reading under it. */
+/**
+ * The chart (beside or under the ring) and, when there is room, the lowest and highest reading under it; children
+ * (the extra data) come last.
+ */
 function ChartBlock({
   points,
   width,
@@ -107,6 +115,7 @@ function ChartBlock({
   min,
   max,
   unit,
+  children,
 }: {
   points: Parameters<typeof Sparkline>[0]['points'];
   width: number;
@@ -117,6 +126,7 @@ function ChartBlock({
   min: number;
   max: number;
   unit: string;
+  children?: ReactNode;
 }) {
   const theme = useTheme();
   const values = points.map(p => p.v);
@@ -131,6 +141,7 @@ function ChartBlock({
             : 'last minute'}
         </Text>
       )}
+      {children}
     </View>
   );
 }

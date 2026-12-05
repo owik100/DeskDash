@@ -2,7 +2,9 @@
  * Where a gauge puts its ring and its chart of the last minute in the room inside the card. The ring is as big as
  * the room allows. The chart goes under the ring; in a wide cell it goes beside it when that leaves a bigger ring.
  * Under the chart goes a line with the lowest and highest reading when it fits without taking much of the ring.
- * The chart is left out only when the ring would get too small for it. No React here: tested under Node.
+ * The chart is left out only when the ring would get too small for it. The line of extra data (DETAILS_HEIGHT) goes
+ * under the chart beside the ring, else at the bottom of the card, when the ring keeps most of its size. No React
+ * here: tested under Node.
  */
 
 export interface GaugeLayout {
@@ -14,7 +16,11 @@ export interface GaugeLayout {
   chartHeight: number;
   /** The min/max line under the chart (FOOTER_HEIGHT more). */
   footer: boolean;
+  /** The line of extra data: under the chart beside the ring ("column"), across the bottom of the card, or none. */
+  details: 'none' | 'column' | 'bottom';
 }
+
+import { DETAILS_FROM, DETAILS_HEIGHT } from './widget-logic.ts';
 
 export const MIN_RING = 24;
 export const MAX_RING = 200;
@@ -36,10 +42,29 @@ const KEEP_WITH_FOOTER = 0.85;
 export const RING_WITH_CHART = 48;
 
 const clamp = (size: number) => Math.floor(Math.max(MIN_RING, Math.min(MAX_RING, size)));
-const none: Omit<GaugeLayout, 'ring'> = { chart: 'none', chartWidth: 0, chartHeight: 0, footer: false };
+const none: Omit<GaugeLayout, 'ring'> = { chart: 'none', chartWidth: 0, chartHeight: 0, footer: false, details: 'none' };
+/** The line of extra data at the bottom is shown when the ring keeps at least this part of its size. */
+const KEEP_WITH_DETAILS = 0.85;
+/** Beside the ring the chart keeps at least this height (px) above the min/max line and the extra data. */
+const MIN_CHART_BESIDE_HEIGHT = 40;
 
-/** @param width, height The room inside the card (cardInner). */
-export function gaugeLayout(width: number, height: number, withChart: boolean): GaugeLayout {
+/**
+ * @param width, height The room inside the card (cardInner).
+ * @param withDetails The widget has extra data to show.
+ */
+export function gaugeLayout(width: number, height: number, withChart: boolean, withDetails = false): GaugeLayout {
+  const base = arrange(width, height, withChart);
+  if (!withDetails || width < DETAILS_FROM) return base;
+  if (base.chart === 'beside' && base.chartHeight - DETAILS_HEIGHT >= MIN_CHART_BESIDE_HEIGHT) {
+    return { ...base, chartHeight: base.chartHeight - DETAILS_HEIGHT, details: 'column' };
+  }
+  const lower = arrange(width, height - DETAILS_HEIGHT, withChart);
+  const keepsChart = base.chart === 'none' || lower.chart !== 'none';
+  return keepsChart && lower.ring >= KEEP_WITH_DETAILS * base.ring ? { ...lower, details: 'bottom' } : base;
+}
+
+/** Ring and chart in the room, without the extra data. */
+function arrange(width: number, height: number, withChart: boolean): GaugeLayout {
   const alone: GaugeLayout = { ring: clamp(Math.min(width, height)), ...none };
   if (!withChart) return alone;
 
@@ -55,12 +80,13 @@ export function gaugeLayout(width: number, height: number, withChart: boolean): 
       chartWidth: width,
       chartHeight: CHART_UNDER_HEIGHT,
       footer,
+      details: 'none',
     });
   }
   const beside = Math.min(height, width - CHART_BESIDE_GAP - MIN_CHART_BESIDE);
   if (beside >= RING_WITH_CHART) {
     const ring = clamp(beside);
-    options.push({ ring, chart: 'beside', chartWidth: width - ring - CHART_BESIDE_GAP, chartHeight: height - FOOTER_HEIGHT, footer: true });
+    options.push({ ring, chart: 'beside', chartWidth: width - ring - CHART_BESIDE_GAP, chartHeight: height - FOOTER_HEIGHT, footer: true, details: 'none' });
   }
 
   // The bigger ring; on a tie the chart under it.

@@ -170,9 +170,14 @@ function BindField({
   onChange: (widget: DashboardWidget) => void;
 }) {
   const current = widget.bind[slot.name] ?? '';
+  const main = widget.bind.value;
   const choices =
     slot.target === 'key'
-      ? (catalog?.keys ?? []).filter(k => slot.types.includes(k.type)).map(k => ({ id: k.key, label: k.key, state: k.state, description: k.description }))
+      ? (catalog?.keys ?? [])
+          .filter(k => slot.types.includes(k.type) && (slot.name === 'value' || k.key !== main))
+          .map(k => ({ id: k.key, label: k.key, state: k.state, description: k.description }))
+          // Extra data: the keys of the main one's area (cpu.*, gpu.0.*) first.
+          .sort((a, b) => (slot.name === 'value' || !main ? 0 : Number(sameArea(b.id, main)) - Number(sameArea(a.id, main))))
       : (catalog?.actions ?? [])
           .filter(a => (a.value?.type ?? 'none') === slot.value)
           .map(a => ({ id: a.id, label: a.id, state: a.state, description: a.description }));
@@ -180,7 +185,7 @@ function BindField({
   const chosen = choices.find(c => c.id === current);
 
   return (
-    <Field label={slot.label} hint={chosen?.description}>
+    <Field label={slot.label} hint={chosen?.description ?? slot.help}>
       <select
         className="input"
         value={current}
@@ -197,6 +202,12 @@ function BindField({
       </select>
     </Field>
   );
+}
+
+/** cpu.temp and cpu.usage, gpu.0.temp and gpu.0.usage: the same area (gpu.0 and gpu.1 are not). */
+function sameArea(a: string, b: string): boolean {
+  const area = (key: string) => key.split('.').slice(0, key.startsWith('gpu.') ? 2 : 1).join('.');
+  return area(a) === area(b);
 }
 
 /**

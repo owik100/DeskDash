@@ -6,9 +6,20 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useData, useHistory } from '@/lib/use-data';
-import { autoRange, formatNumber, setupNote, thresholdGuides, widgetLevels, widgetTitle } from '@/lib/widget-logic';
+import {
+  DETAILS_FROM,
+  DETAILS_HEIGHT,
+  autoRange,
+  formatNumber,
+  setupNote,
+  thresholdGuides,
+  widgetDetails,
+  widgetLevels,
+  widgetTitle,
+} from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
+import { DetailsLine } from '@/widgets/widget-details';
 import { useStatusLook } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
@@ -17,10 +28,13 @@ const READING_MIN = 13;
 const READING_MAX = 26;
 /** The lowest and highest reading at the right of the newest one, when the card is at least this wide. */
 const SPREAD_FROM = 200;
+/** With extra data under it the chart keeps at least this height (px); else the extra data is left out. */
+const CHART_WITH_DETAILS = 40;
 
 /**
  * kind "chart": the course of a number over the last minute on the whole card, the newest reading over it and
- * dashed lines at its warning and critical levels. Binds and options: lib/protocol/widget-kinds.ts.
+ * dashed lines at its warning and critical levels, extra data under it when the card has room. Binds and options:
+ * lib/protocol/widget-kinds.ts.
  */
 export const ChartWidget = memo(function ChartWidget(props: WidgetProps) {
   const key = props.widget.bind.value;
@@ -56,7 +70,10 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const inner = cardInner(width, height, title !== undefined);
   const readingSize = Math.max(READING_MIN, Math.min(READING_MAX, Math.round(inner.height * 0.24)));
   const readingHeight = showCurrent ? Math.round(readingSize * 1.3) : 0;
-  const chartHeight = Math.max(0, inner.height - readingHeight);
+  const details = widgetDetails(widget);
+  const showDetails =
+    details.length > 0 && inner.width >= DETAILS_FROM && inner.height - readingHeight - DETAILS_HEIGHT >= CHART_WITH_DETAILS;
+  const chartHeight = Math.max(0, inner.height - readingHeight - (showDetails ? DETAILS_HEIGHT : 0));
   const show = (v: number) => `${formatNumber(v, info?.precision)}${unit}`;
   const spread =
     inner.width >= SPREAD_FROM && values.length > 1
@@ -107,6 +124,7 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             guides={guides}
           />
         )}
+        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} />}
       </View>
     </WidgetCard>
   );

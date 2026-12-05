@@ -20,6 +20,51 @@ export function formatNumber(value: number, precision?: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(decimals).replace(/\.0+$/, '');
 }
 
+/** The line of extra data at the bottom of a card: its height (with the space above it) and the least width. */
+export const DETAILS_HEIGHT = 18;
+export const DETAILS_FROM = 110;
+
+/** The extra data a widget shows in small text (bind detail1, detail2), in that order. */
+export function widgetDetails(widget: DashboardWidget): string[] {
+  return ['detail1', 'detail2'].map(slot => widget.bind[slot]).filter((key): key is string => !!key);
+}
+
+/**
+ * A detail's label: the key without the part it shares with the widget's main key, so cpu.temp on a cpu.usage
+ * widget is "TEMP" and gpu.0.temp there is "GPU 0 TEMP". Always keeps the key's last part.
+ */
+export function detailLabel(mainKey: string | undefined, key: string): string {
+  const parts = key.split('.');
+  const main = mainKey?.split('.') ?? [];
+  let shared = 0;
+  while (shared < parts.length - 1 && parts[shared] === main[shared]) shared++;
+  return parts.slice(shared).join(' ').toUpperCase();
+}
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+
+/** A detail's value as short text: a number with its unit (bytes as KB…TB), text as is, On/Off, — without one. */
+export function detailText(value: DataValue | undefined, info: Pick<CatalogKey, 'unit' | 'precision'> | undefined): string {
+  const v = value?.v;
+  if (v === undefined || v === null) return '—';
+  if (typeof v === 'boolean') return v ? 'On' : 'Off';
+  if (typeof v === 'string') return v;
+  if (typeof v !== 'number') return '—';
+  const unit = info?.unit ?? '';
+  if (unit === 'B') {
+    let n = v;
+    let i = 0;
+    while (Math.abs(n) >= 1024 && i < BYTE_UNITS.length - 1) {
+      n /= 1024;
+      i++;
+    }
+    return `${formatNumber(Math.round(n * 10) / 10, 1)} ${BYTE_UNITS[i]}`;
+  }
+  const text = formatNumber(v, info?.precision);
+  if (!unit) return text;
+  return /^[A-Za-z]/.test(unit) ? `${text} ${unit}` : `${text}${unit}`;
+}
+
 /** An item of a list a "select" widget offers: { id, name } from the server, or a plain string or number. */
 export interface Option {
   id: string;
