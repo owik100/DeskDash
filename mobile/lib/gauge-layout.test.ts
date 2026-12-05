@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import { gaugeLayout, MAX_RING } from './gauge-layout.ts';
+
+// Rooms inside the card (cardInner) as the app lays them out on two usual phones (393 × 852 and 412 × 915 points,
+// safe areas, top bar), by columns × rows: portrait 4 × 8 cells, landscape 8 × 4.
+type Size = '1x2' | '2x2' | '3x2' | '4x2' | '2x3' | '3x3' | '3x4' | '4x4';
+const phones: Record<string, Record<Size, readonly [number, number]>> = {
+  'small portrait': {
+    '1x2': [70, 132], '2x2': [152, 114], '3x2': [246, 114], '4x2': [341, 114],
+    '2x3': [152, 202], '3x3': [246, 202], '3x4': [246, 289], '4x4': [341, 289],
+  },
+  'large portrait': {
+    '1x2': [75, 153], '2x2': [162, 135], '3x2': [261, 135], '4x2': [360, 135],
+    '2x3': [162, 233], '3x3': [261, 233], '3x4': [261, 331], '4x4': [360, 331],
+  },
+  'small landscape': {
+    '1x2': [65, 114], '2x2': [143, 96], '3x2': [233, 96], '4x2': [323, 96],
+    '2x3': [143, 174], '3x3': [233, 174], '3x4': [233, 252], '4x4': [323, 252],
+  },
+  'large landscape': {
+    '1x2': [82, 122], '2x2': [176, 104], '3x2': [283, 104], '4x2': [389, 104],
+    '2x3': [176, 186], '3x3': [283, 186], '3x4': [283, 268], '4x4': [389, 268],
+  },
+};
+const layout = (phone: string, size: Size) => gaugeLayout(...phones[phone][size], true);
+
+describe('gaugeLayout', () => {
+  test('every gauge from 1 × 2 up keeps its chart', () => {
+    for (const phone of Object.keys(phones)) {
+      for (const size of Object.keys(phones[phone]) as Size[]) assert.notEqual(layout(phone, size).chart, 'none', `${phone} ${size}`);
+      assert.equal(layout(phone, '2x2').chart, 'under', phone);
+      assert.equal(layout(phone, '4x2').chart, 'beside', phone);
+    }
+  });
+
+  test('the min/max line wherever it fits, beside or under: in every cell 3 rows high or more, never in 1 × 2 or 2 × 2', () => {
+    for (const phone of Object.keys(phones)) {
+      for (const size of ['2x3', '3x3', '3x4', '4x4', '4x2'] as const) assert.equal(layout(phone, size).footer, true, `${phone} ${size}`);
+      for (const size of ['1x2', '2x2'] as const) assert.equal(layout(phone, size).footer, false, `${phone} ${size}`);
+    }
+  });
+
+  test('more room, a bigger ring; a wide but low cell is limited by its height', () => {
+    for (const phone of Object.keys(phones)) {
+      const ring = (size: Size) => layout(phone, size).ring;
+      assert.ok(ring('2x3') > ring('2x2'), phone);
+      assert.ok(ring('3x3') > ring('3x2'), phone);
+      assert.ok(ring('3x4') >= ring('3x3'), phone);
+      assert.ok(ring('4x2') > ring('2x2'), phone);
+      if (phone.endsWith('portrait')) assert.ok(ring('2x2') > ring('1x2'), phone);
+    }
+  });
+
+  test('sizes: the chart under takes the width; beside it takes the rest of the width and the height above min/max', () => {
+    assert.deepEqual(gaugeLayout(143, 96, true), { ring: 69, chart: 'under', chartWidth: 143, chartHeight: 24, footer: false });
+    assert.deepEqual(gaugeLayout(233, 174, true), { ring: 129, chart: 'under', chartWidth: 233, chartHeight: 24, footer: true });
+    assert.deepEqual(gaugeLayout(341, 114, true), { ring: 114, chart: 'beside', chartWidth: 341 - 114 - 12, chartHeight: 114 - 18, footer: true });
+  });
+
+  test('the ring fills the room up to a limit; without the chart option, or without room for it, it is alone', () => {
+    assert.equal(gaugeLayout(360, 331, true).ring, MAX_RING);
+    assert.deepEqual(gaugeLayout(70, 132, false), { ring: 70, chart: 'none', chartWidth: 0, chartHeight: 0, footer: false });
+    assert.equal(gaugeLayout(116, 60, true).chart, 'none', 'too low for the chart under, too narrow for one beside');
+    assert.equal(gaugeLayout(10, 10, true).ring, 24, 'never below the smallest ring');
+  });
+});

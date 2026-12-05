@@ -1,0 +1,68 @@
+/**
+ * Where a gauge puts its ring and its chart of the last minute in the room inside the card. The ring is as big as
+ * the room allows. The chart goes under the ring; in a wide cell it goes beside it when that leaves a bigger ring.
+ * Under the chart goes a line with the lowest and highest reading when it fits without taking much of the ring.
+ * The chart is left out only when the ring would get too small for it. No React here: tested under Node.
+ */
+
+export interface GaugeLayout {
+  /** Diameter of the ring in px. */
+  ring: number;
+  chart: 'none' | 'under' | 'beside';
+  /** Size of the chart itself in px (0 × 0 without one). */
+  chartWidth: number;
+  chartHeight: number;
+  /** The min/max line under the chart (FOOTER_HEIGHT more). */
+  footer: boolean;
+}
+
+export const MIN_RING = 24;
+export const MAX_RING = 200;
+/** Height of the chart under the ring, and the space between them. */
+export const CHART_UNDER_HEIGHT = 24;
+export const CHART_UNDER_GAP = 3;
+/** Space between the ring and a chart beside it, and the least width of such a chart. */
+export const CHART_BESIDE_GAP = 12;
+export const MIN_CHART_BESIDE = 150;
+/** The min/max line: its height (with the space above it) and the least chart width it fits under. */
+export const FOOTER_HEIGHT = 18;
+export const FOOTER_FROM = 120;
+/** The min/max line under a chart under the ring is shown when the ring keeps at least this part of its size. */
+const KEEP_WITH_FOOTER = 0.85;
+/**
+ * The least ring a chart is shown with. Otherwise the chart is shown whenever its option is on, even if it costs the
+ * ring some size: a 2 × 2 gauge keeps its chart (user's decision 2026-12-05).
+ */
+export const RING_WITH_CHART = 48;
+
+const clamp = (size: number) => Math.floor(Math.max(MIN_RING, Math.min(MAX_RING, size)));
+const none: Omit<GaugeLayout, 'ring'> = { chart: 'none', chartWidth: 0, chartHeight: 0, footer: false };
+
+/** @param width, height The room inside the card (cardInner). */
+export function gaugeLayout(width: number, height: number, withChart: boolean): GaugeLayout {
+  const alone: GaugeLayout = { ring: clamp(Math.min(width, height)), ...none };
+  if (!withChart) return alone;
+
+  const options: GaugeLayout[] = [];
+  const underRoom = height - CHART_UNDER_HEIGHT - CHART_UNDER_GAP;
+  const under = Math.min(width, underRoom);
+  if (under >= RING_WITH_CHART) {
+    const withFooter = clamp(Math.min(width, underRoom - FOOTER_HEIGHT));
+    const footer = width >= FOOTER_FROM && withFooter >= RING_WITH_CHART && withFooter >= KEEP_WITH_FOOTER * clamp(under);
+    options.push({
+      ring: footer ? withFooter : clamp(under),
+      chart: 'under',
+      chartWidth: width,
+      chartHeight: CHART_UNDER_HEIGHT,
+      footer,
+    });
+  }
+  const beside = Math.min(height, width - CHART_BESIDE_GAP - MIN_CHART_BESIDE);
+  if (beside >= RING_WITH_CHART) {
+    const ring = clamp(beside);
+    options.push({ ring, chart: 'beside', chartWidth: width - ring - CHART_BESIDE_GAP, chartHeight: height - FOOTER_HEIGHT, footer: true });
+  }
+
+  // The bigger ring; on a tie the chart under it.
+  return options.reduce<GaugeLayout | undefined>((b, o) => (!b || o.ring > b.ring ? o : b), undefined) ?? alone;
+}

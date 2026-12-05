@@ -5,6 +5,7 @@ import { Ring } from '@/components/charts/ring';
 import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
+import { CHART_BESIDE_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { widgetTitle } from '@/lib/widget-logic';
@@ -12,14 +13,6 @@ import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useStatusLook } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
-
-/** Cells at least this wide show the chart next to the ring instead of under it. */
-const WIDE = 260;
-const SPARK_HEIGHT = 30;
-const MAX_RING = 116;
-const MIN_RING = 24;
-/** Under the ring the chart needs at least this much ring above it; in a lower cell only the ring is shown. */
-const RING_WITH_CHART = 48;
 
 /**
  * kind "gauge": a number on a ring, with a chart of the last minute.
@@ -50,10 +43,9 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
 
   const title = widgetTitle(widget.title);
   const { width: innerWidth, height: innerHeight } = cardInner(width, height, title !== undefined);
-  const wide = showChart && width >= WIDE;
-  const chartUnder = showChart && !wide && innerHeight - SPARK_HEIGHT - 6 >= RING_WITH_CHART;
-  const ringRoom = wide ? innerHeight : Math.min(innerWidth, chartUnder ? innerHeight - SPARK_HEIGHT - 6 : innerHeight);
-  const ringSize = Math.floor(Math.max(MIN_RING, Math.min(MAX_RING, ringRoom)));
+  // The biggest ring the room allows; the chart under it, beside it or left out (lib/gauge-layout.ts).
+  const layout = gaugeLayout(innerWidth, innerHeight, showChart);
+  const ringSize = layout.ring;
 
   const center = (
     <View style={styles.reading}>
@@ -83,36 +75,34 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
       <View
         style={[
           styles.body,
-          wide && styles.row,
-          !chartUnder && !wide && styles.centered,
+          layout.chart === 'beside' && styles.row,
+          layout.chart === 'none' && styles.centered,
           value?.stale && styles.stale,
         ]}>
         {ring}
-        {wide ? (
-          <WideChart
+        {layout.chart !== 'none' && (
+          <ChartBlock
             points={history}
-            width={innerWidth - ringSize - 16}
-            height={innerHeight}
+            width={layout.chartWidth}
+            height={layout.chartHeight}
+            footer={layout.footer}
             color={color}
             min={min}
             max={max}
             unit={unit}
           />
-        ) : (
-          chartUnder && (
-            <Sparkline points={history} width={innerWidth} height={SPARK_HEIGHT} color={color} min={min} max={max} />
-          )
         )}
       </View>
     </WidgetCard>
   );
 }
 
-/** The chart beside the ring in a wide cell, with the lowest and highest reading under it. */
-function WideChart({
+/** The chart (beside or under the ring) and, when there is room, the lowest and highest reading under it. */
+function ChartBlock({
   points,
   width,
   height,
+  footer,
   color,
   min,
   max,
@@ -120,7 +110,9 @@ function WideChart({
 }: {
   points: Parameters<typeof Sparkline>[0]['points'];
   width: number;
+  /** Of the chart itself; the min/max line comes on top (FOOTER_HEIGHT). */
   height: number;
+  footer: boolean;
   color: string;
   min: number;
   max: number;
@@ -128,27 +120,29 @@ function WideChart({
 }) {
   const theme = useTheme();
   const values = points.map(p => p.v);
-  const footer = 18;
 
   return (
-    <View style={{ width, height }}>
-      <Sparkline points={points} width={width} height={height - footer} color={color} min={min} max={max} />
-      <Text style={[styles.footer, { color: theme.muted }]}>
-        {values.length > 1
-          ? `min ${Math.round(Math.min(...values))}${unit} · max ${Math.round(Math.max(...values))}${unit} · 1 min`
-          : 'last minute'}
-      </Text>
+    <View style={{ width }}>
+      <Sparkline points={points} width={width} height={height} color={color} min={min} max={max} />
+      {footer && (
+        <Text style={[styles.footer, { color: theme.muted }]} numberOfLines={1}>
+          {values.length > 1
+            ? `min ${Math.round(Math.min(...values))}${unit} · max ${Math.round(Math.max(...values))}${unit}`
+            : 'last minute'}
+        </Text>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', justifyContent: 'space-between' },
-  row: { flexDirection: 'row', gap: 16 },
+  row: { flexDirection: 'row', gap: CHART_BESIDE_GAP },
   centered: { justifyContent: 'center' },
   stale: { opacity: 0.45 },
   reading: { flexDirection: 'row', alignItems: 'baseline' },
   number: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
   unit: { fontWeight: '600', marginLeft: 1 },
-  footer: { fontSize: 11, marginTop: 4, fontVariant: ['tabular-nums'] },
+  // FOOTER_HEIGHT in all: the line and the space above it.
+  footer: { fontSize: 11, lineHeight: FOOTER_HEIGHT - 4, marginTop: 4, fontVariant: ['tabular-nums'] },
 });

@@ -347,6 +347,19 @@ describe('data', () => {
     assert.deepEqual(client.history('audio.device'), []);
   });
 
+  test('history is kept by time: two readings a second still fill the minute, older ones go', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, historySeconds: 0.05, sampleMs: 60_000 });
+    await connected();
+    client.watch('cpu.usage', () => {});
+
+    for (let i = 1; i <= 150; i++) hub.send({ ts: i, values: { 'cpu.usage': { v: i } } });
+    assert.equal(client.history('cpu.usage').length, 150, 'more readings than a reading a second, all within the time');
+
+    await settle(80);
+    hub.send({ ts: 200, values: { 'cpu.usage': { v: 7 } } });
+    assert.deepEqual(client.history('cpu.usage').map(p => p.v), [7]);
+  });
+
   test('a steady value gets a reading every sampleMs, so the chart draws a flat line', async () => {
     client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, sampleMs: 20 });
     await connected();

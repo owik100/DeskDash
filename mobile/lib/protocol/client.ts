@@ -8,8 +8,14 @@ import type { ActionResult, ClientKind, DataMessage, DataValue, HelloMessage, Js
 /** Protocol version this app speaks; the server refuses another one in Hello. */
 export const PROTOCOL_VERSION = 1;
 
-/** Readings kept per number key for charts: a minute at one reading per second, with room for extra changes. */
-export const HISTORY_SIZE = 90;
+/**
+ * Seconds of readings kept per number key for charts: the chart's minute and a little more. Kept by time, not by
+ * count: a key gets a reading at each change from the server and at each sample, so the readings per second vary.
+ */
+export const HISTORY_SECONDS = 70;
+
+/** At most this many readings per key, whatever comes in. */
+export const HISTORY_SIZE = 600;
 
 /**
  * How often the value of every watched number key is written to its history, changed or not. The server sends
@@ -63,6 +69,7 @@ export interface DeskClientOptions {
   createHub?: (hubUrl: string) => HubLike;
   retryDelays?: readonly number[];
   historySize?: number;
+  historySeconds?: number;
   sampleMs?: number;
 }
 
@@ -87,6 +94,7 @@ export class DeskClient {
   private readonly kind: ClientKind | undefined;
   private readonly retryDelays: readonly number[];
   private readonly historySize: number;
+  private readonly historySeconds: number;
   private readonly sampleMs: number;
 
   private state: ConnectionState = { status: 'paused' };
@@ -118,6 +126,7 @@ export class DeskClient {
     this.kind = options.kind;
     this.retryDelays = options.retryDelays ?? RETRY_DELAYS;
     this.historySize = options.historySize ?? HISTORY_SIZE;
+    this.historySeconds = options.historySeconds ?? HISTORY_SECONDS;
     this.sampleMs = options.sampleMs ?? SAMPLE_MS;
     this.hub = (options.createHub ?? createSignalRHub)(`${options.url}/hubs/desk`);
     this.hub.on('Data', (message: DataMessage) => this.receive(message));
@@ -320,9 +329,10 @@ export class DeskClient {
 
   private record(key: string, value: number, t = Date.now() / 1000): void {
     const points = this.histories.get(key) ?? NO_HISTORY;
-    const point = { t, v: value };
-    const kept = points.length >= this.historySize ? points.slice(points.length - this.historySize + 1) : points;
-    this.histories.set(key, [...kept, point]);
+    const oldest = t - this.historySeconds;
+    let from = Math.max(0, points.length - this.historySize + 1);
+    while (from < points.length && points[from].t < oldest) from++;
+    this.histories.set(key, [...points.slice(from), { t, v: value }]);
   }
 
   // Subscriptions
