@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { ChartWidget } from '@/widgets/chart-widget';
 import { GaugeWidget } from '@/widgets/gauge-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { SelectWidget } from '@/widgets/select-widget';
@@ -12,6 +13,7 @@ import type { WidgetProps } from '@/widgets/widget-props';
 const widgets: Record<string, ComponentType<WidgetProps>> = {
   gauge: GaugeWidget,
   value: ValueWidget,
+  chart: ChartWidget,
   slider: SliderWidget,
   toggle: ToggleWidget,
   select: SelectWidget,

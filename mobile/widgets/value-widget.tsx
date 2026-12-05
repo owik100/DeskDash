@@ -4,9 +4,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
-import type { CatalogKey, DataValue } from '@/lib/protocol/types';
+import type { DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
-import { autoRange, formatNumber } from '@/lib/widget-logic';
+import { autoRange, formatNumber, setupNote, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
@@ -45,7 +45,8 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
     return { min: optionNumber(widget, 'min') ?? auto.min, max: optionNumber(widget, 'max') ?? auto.max };
   }, [history, widget]);
 
-  const inner = cardInner(width, height);
+  const title = widgetTitle(widget.title);
+  const inner = cardInner(width, height, title !== undefined);
   // Room under the number for the chart, or for the note on why there is no value.
   const withChart = inner.height - SPARK_HEIGHT >= NUMBER_WITH_CHART;
   const showChart = withChart && (optionBoolean(widget, 'chart') ?? true);
@@ -55,7 +56,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
 
   return (
     <WidgetCard
-      title={widget.title ?? dataKey}
+      title={title}
       accent={accent}
       width={width}
       height={height}
@@ -93,13 +94,6 @@ function describe(value: DataValue | undefined): string {
   if (typeof v === 'string') return v;
   if (typeof v === 'boolean') return v ? 'On' : 'Off';
   return JSON.stringify(v);
-}
-
-/** Why there is no value, when the catalog says the PC cannot give it yet (e.g. "Start LibreHardwareMonitor..."). */
-function setupNote(value: DataValue | undefined, info: CatalogKey | undefined): string | undefined {
-  if (value?.v !== undefined && value.v !== null) return undefined;
-  if (!info || info.state === 'available') return undefined;
-  return info.reason ?? (info.state === 'needsSetup' ? 'Needs setup on the PC' : 'Not available on this PC');
 }
 
 const styles = StyleSheet.create({

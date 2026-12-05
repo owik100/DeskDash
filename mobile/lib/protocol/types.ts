@@ -135,6 +135,7 @@ export interface DashboardWidget {
   id: string;
   /** "gauge", "value", "slider"...; a kind the app does not know is shown as a placeholder. */
   kind: string;
+  /** On the card; empty or left out: no title (the value gets the room). */
   title?: string;
   /** Slot to data key or action id: { value: 'audio.volume', set: 'audio.setVolume' }. */
   bind: Record<string, string>;

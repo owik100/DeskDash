@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { sparklinePaths } from './sparkline-path.ts';
+import { sparklinePaths, valueY } from './sparkline-path.ts';
 
 const box = { width: 100, height: 50, min: 0, max: 100, window: 10, maxGap: 3, inset: 0 };
 
@@ -50,4 +50,13 @@ test('readings older than the window are left out, values outside min-max are cl
 test('nothing to draw with fewer than two readings in a run', () => {
   assert.deepEqual(sparklinePaths([], box), { line: '', area: '' });
   assert.deepEqual(sparklinePaths([{ t: 1, v: 5 }], box), { line: '', area: '' });
+});
+
+test('valueY: min at the bottom, max at the top, inside the inset; outside values stay at the edge', () => {
+  const o = { height: 100, min: 0, max: 50, inset: 2 };
+  assert.equal(valueY(0, o), 98);
+  assert.equal(valueY(50, o), 2);
+  assert.equal(valueY(25, o), 50);
+  assert.equal(valueY(80, o), 2);
+  assert.equal(valueY(-5, o), 98);
 });

@@ -1,8 +1,18 @@
 import { Palette, type ThemeTokens } from '../constants/theme.ts';
-import type { DataValue, JsonValue, Threshold } from './protocol/types';
+import type { CatalogKey, DataValue, JsonValue, Threshold } from './protocol/types';
 import { isPaletteName, isWidgetColor } from './protocol/widget-kinds.ts';
 
 // Small pure helpers of the widgets. No React here: tested under Node (widget-logic.test.ts).
+
+/** The title on the card: the widget's own; none when it is empty or left out (the value gets the room). */
+export function widgetTitle(title: string | undefined): string | undefined {
+  return title?.trim() || undefined;
+}
+
+/** A name for screen readers and the choice sheet: the title, or the data key when the card shows none. */
+export function widgetName(title: string | undefined, key: string): string {
+  return title?.trim() || key;
+}
 
 /** A number for display: at most `precision` decimals (1 when unknown), none for whole numbers. */
 export function formatNumber(value: number, precision?: number): string {
@@ -151,4 +161,24 @@ export function statusLook(
  */
 export function blinkHalfPeriod(level: AlertLevel): number {
   return level === 'critical' ? 250 : 750;
+}
+
+/** Why there is no value, when the catalog says the PC cannot give it yet (e.g. "Start LibreHardwareMonitor..."). */
+export function setupNote(value: DataValue | undefined, info: CatalogKey | undefined): string | undefined {
+  if (value?.v !== undefined && value.v !== null) return undefined;
+  if (!info || info.state === 'available') return undefined;
+  return info.reason ?? (info.state === 'needsSetup' ? 'Needs setup on the PC' : 'Not available on this PC');
+}
+
+/** Lines at the warning and critical levels in their colors; only those inside the chart's range. */
+export function thresholdGuides(
+  threshold: Threshold | undefined,
+  range: { min: number; max: number },
+  theme: Pick<ThemeTokens, 'scheme' | 'warning' | 'critical'>,
+): { value: number; color: string }[] {
+  if (!threshold) return [];
+  return [
+    { value: threshold.warning, color: themeColor(threshold.warningColor, theme, theme.warning) },
+    { value: threshold.critical, color: themeColor(threshold.criticalColor, theme, theme.critical) },
+  ].filter(guide => Number.isFinite(guide.value) && guide.value > range.min && guide.value < range.max);
 }

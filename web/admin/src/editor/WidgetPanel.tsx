@@ -3,7 +3,9 @@ import { findWidgetKind, widgetProblems, type BindSlot, type WidgetOption } from
 
 import { ColorPicker, Field, NumberField } from './fields';
 import { accentOf } from './live';
-import { setBind, setOption, setTitle, thresholdProblems } from './model';
+import { useState } from 'react';
+
+import { kindChoices, setBind, setOption, setTitle, thresholdProblems } from './model';
 
 const STATE_NOTE = { available: '', needsSetup: ' (needs setup)', unsupported: ' (not on this PC)' } as const;
 
@@ -13,6 +15,8 @@ interface Props {
   /** The thresholds being edited, saved with the dashboard. */
   thresholds: Record<string, Threshold>;
   onChange: (widget: DashboardWidget) => void;
+  /** Turns the widget into another kind; returns why it cannot. */
+  onKind: (kind: string) => string | undefined;
   onThreshold: (key: string, threshold: Threshold | undefined) => void;
   onRemove: () => void;
 }
@@ -21,25 +25,46 @@ interface Props {
  * The options of the selected widget, in two parts: this widget's own (saved in the dashboard), and what every
  * widget of its data shares (thresholds, their colors, blinking; saved on the server).
  */
-export function WidgetPanel({ widget, catalog, thresholds, onChange, onThreshold, onRemove }: Props) {
+export function WidgetPanel({ widget, catalog, thresholds, onChange, onKind, onThreshold, onRemove }: Props) {
   const kind = findWidgetKind(widget.kind);
   const problems = widgetProblems(widget);
   const valueKey = widget.bind.value;
   const keyInfo = catalog?.keys.find(k => k.key === valueKey);
   const p = widget.position;
+  const kinds = kindChoices(widget, key => catalog?.keys.find(k => k.key === key)?.type);
+  const [kindError, setKindError] = useState<{ id: string; text: string }>();
 
   return (
     <>
       <section className="card side-card">
         <h2>This widget</h2>
-        <p className="strong">{kind?.name ?? widget.kind}</p>
+        {kinds.length > 1 ? (
+          <Field label="Kind" hint="The same data shown another way; title, data and colors stay.">
+            <select
+              className="input"
+              value={widget.kind}
+              onChange={event => {
+                const error = onKind(event.target.value);
+                setKindError(error ? { id: widget.id, text: error } : undefined);
+              }}>
+              {kinds.map(k => (
+                <option key={k.kind} value={k.kind}>
+                  {k.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <p className="strong">{kind?.name ?? widget.kind}</p>
+        )}
+        {kindError?.id === widget.id && <p className="field-error">{kindError.text}</p>}
         <p className="muted small">{kind?.description ?? 'A kind this panel does not know; the phone shows a placeholder.'}</p>
 
-        <Field label="Title" hint="Empty: the data key is shown.">
+        <Field label="Title" hint="Empty: no title on the card; the value gets its room.">
           <input
             className="input"
             value={widget.title ?? ''}
-            placeholder={valueKey ?? widget.id}
+            placeholder="No title"
             maxLength={100}
             onChange={event => onChange(setTitle(widget, event.target.value))}
           />

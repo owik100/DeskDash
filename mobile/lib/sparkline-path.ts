@@ -23,6 +23,13 @@ export interface SparklinePaths {
   area: string;
 }
 
+/** The height (px from the top) of a value in the chart; values outside min–max stay at the edge. */
+export function valueY(value: number, o: Pick<SparklineOptions, 'height' | 'min' | 'max' | 'inset'>): number {
+  const inset = o.inset ?? 1;
+  const share = Math.min(1, Math.max(0, (value - o.min) / (o.max - o.min || 1)));
+  return inset + (1 - share) * (o.height - 2 * inset);
+}
+
 /**
  * SVG paths of a small chart of readings over time: x by the server time of each reading, so a pause (app in the
  * background, server restart) shows as a gap and not as a straight line.
@@ -30,15 +37,10 @@ export interface SparklinePaths {
 export function sparklinePaths(points: readonly HistoryPoint[], o: SparklineOptions): SparklinePaths {
   if (points.length === 0 || o.width <= 0 || o.height <= 0) return { line: '', area: '' };
 
-  const inset = o.inset ?? 1;
   const end = points[points.length - 1].t;
   const start = end - o.window;
-  const range = o.max - o.min || 1;
   const x = (t: number) => ((t - start) / o.window) * o.width;
-  const y = (v: number) => {
-    const share = Math.min(1, Math.max(0, (v - o.min) / range));
-    return inset + (1 - share) * (o.height - 2 * inset);
-  };
+  const y = (v: number) => valueY(v, o);
   const n = (value: number) => Math.round(value * 10) / 10;
 
   // Runs of readings without a long pause; each becomes its own piece of line and area.

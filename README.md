@@ -49,13 +49,14 @@ Rodzaje widgetów w aplikacji (opis każdego rodzaju, z danymi, rozmiarem minima
 |---|---|---|---|
 | `gauge` | `value` (liczba) | `accent`, `min` (0), `max` (100), `unit` (`%`), `chart` (true) | 1 × 2 |
 | `value` | `value` | `accent`, `unit` (z katalogu), `chart` (true), `min`/`max` wykresu | 1 × 1 |
+| `chart` | `value` (liczba) | `accent`, `unit` (z katalogu), `min`/`max` (wokół odczytów), `current` (true: najnowszy odczyt nad wykresem), `thresholds` (true: przerywane linie progów) | 2 × 1 |
 | `slider` | `value`, `set` | `accent`, `step` (1), `min`/`max` (z katalogu akcji), `unit` | 2 × 2 |
 | `toggle` | `value` (bool), `set` | `accent`, `onLabel` (`On`), `offLabel` (`Off`) | 1 × 1 |
 | `select` | `options` (lista `{ id, name }`), `value`, `set` | `accent` | 2 × 1 |
 
 `accent` to nazwa z palety aplikacji (`iris`, `rose`, `violet`, `teal`, `sky`, `lime`, `orchid`, `jade`) albo kolor `#hex`; bez niego kolor wynika z danych (CPU, GPU, RAM, audio, temperatury). Wartość, która nie pasuje do opcji (np. `"step": 0`), aplikacja pomija i bierze domyślną. Wykres widget pokazuje tylko wtedy, gdy jest na niego miejsce. Nieznany `kind` aplikacja pokazuje jako zaślepkę.
 
-**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów, edytor i ustawienia serwera (port, źródło temperatury CPU). W edytorze dashboard ma ramkę telefonu w swojej orientacji (pion albo poziom), a każda karta to jeden ekran. Widgety dodaje się z listy gotowych pozycji („CPU usage”, „GPU 0 temperature, RTX 4060”, „Volume”), przesuwa i powiększa na siatce, a opcje ustawia z boku. Opcje są w dwóch częściach: własne widgetu, zapisywane w dashboardzie, i wspólne dla wszystkich widgetów tych danych (progi, ich kolory, miganie), zapisywane w `settings.json`. Kafelki pokazują wartości na żywo, a prawdziwy wygląd widać na telefonie po zapisie. Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
+**Panel admina** (`http://localhost:5267/admin`, tylko na komputerze z serwerem): stan serwera, lista dashboardów, edytor i ustawienia serwera (port, źródło temperatury CPU). W edytorze dashboard ma ramkę telefonu w swojej orientacji (pion albo poziom), a każda karta to jeden ekran. Widgety dodaje się z listy gotowych pozycji („CPU usage”, „GPU 0 temperature, RTX 4060”, „Volume”), przesuwa i powiększa na siatce, a opcje ustawia z boku; pole Kind zmienia sposób pokazania tych samych danych (np. Gauge → Chart) z zachowaniem tytułu, danych i kolorów. Opcje są w dwóch częściach: własne widgetu, zapisywane w dashboardzie, i wspólne dla wszystkich widgetów tych danych (progi, ich kolory, miganie), zapisywane w `settings.json`. Kafelki pokazują wartości na żywo, a prawdziwy wygląd widać na telefonie po zapisie. Zbudowany trafia do `src/DeskDash.Server/wwwroot/admin` (poza repo), a serwer podaje go od razu, bez restartu:
 
 ```
 cd web/admin

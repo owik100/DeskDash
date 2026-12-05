@@ -6,13 +6,18 @@ import {
   autoRange,
   blinkHalfPeriod,
   formatNumber,
+  setupNote,
   sliderValue,
   statusLook,
   themeColor,
+  thresholdGuides,
   throttle,
   toOption,
   toOptions,
+  widgetName,
+  widgetTitle,
 } from './widget-logic.ts';
+import type { CatalogKey } from './protocol/types';
 
 describe('formatNumber', () => {
   test('whole numbers without decimals, others to the precision', () => {
@@ -156,5 +161,62 @@ describe('statusLook', () => {
   test('blinking stays under 3 flashes a second', () => {
     for (const level of ['warning', 'critical'] as const) assert.ok(1000 / (2 * blinkHalfPeriod(level)) <= 3);
     assert.ok(blinkHalfPeriod('critical') < blinkHalfPeriod('warning'));
+  });
+});
+
+describe('widgetTitle and widgetName', () => {
+  test('own title, none when empty or left out', () => {
+    assert.equal(widgetTitle(' CPU '), 'CPU');
+    assert.equal(widgetTitle(''), undefined);
+    assert.equal(widgetTitle('   '), undefined);
+    assert.equal(widgetTitle(undefined), undefined);
+  });
+
+  test('a name is always there', () => {
+    assert.equal(widgetName('CPU', 'cpu.usage'), 'CPU');
+    assert.equal(widgetName('', 'cpu.usage'), 'cpu.usage');
+    assert.equal(widgetName(undefined, 'cpu.usage'), 'cpu.usage');
+  });
+});
+
+describe('thresholdGuides', () => {
+  const theme = { scheme: 'dark' as const, warning: '#warn', critical: '#crit' };
+  const threshold = { warning: 70, critical: 90, blink: true };
+
+  test('both levels in their colors when inside the range', () => {
+    assert.deepEqual(thresholdGuides(threshold, { min: 0, max: 100 }, theme), [
+      { value: 70, color: '#warn' },
+      { value: 90, color: '#crit' },
+    ]);
+  });
+
+  test('levels outside the range, and no threshold, give no lines', () => {
+    assert.deepEqual(thresholdGuides(threshold, { min: 0, max: 80 }, theme), [{ value: 70, color: '#warn' }]);
+    assert.deepEqual(thresholdGuides(threshold, { min: 10, max: 40 }, theme), []);
+    assert.deepEqual(thresholdGuides(undefined, { min: 0, max: 100 }, theme), []);
+  });
+
+  test('own colors of the threshold', () => {
+    const own = { ...threshold, warningColor: '#123456', criticalColor: '#abcdef' };
+    assert.deepEqual(
+      thresholdGuides(own, { min: 0, max: 100 }, theme).map(g => g.color),
+      ['#123456', '#abcdef'],
+    );
+  });
+});
+
+describe('setupNote', () => {
+  const key: CatalogKey = { key: 'cpu.temp', type: 'number', description: 'CPU temperature', cost: 'cheap', state: 'needsSetup', reason: 'Start LHM' };
+
+  test('the reason when the PC cannot give the value', () => {
+    assert.equal(setupNote(undefined, key), 'Start LHM');
+    assert.equal(setupNote(undefined, { ...key, reason: undefined }), 'Needs setup on the PC');
+    assert.equal(setupNote(undefined, { ...key, state: 'unsupported', reason: undefined }), 'Not available on this PC');
+  });
+
+  test('nothing when there is a value or the key is available', () => {
+    assert.equal(setupNote({ v: 50 }, key), undefined);
+    assert.equal(setupNote(undefined, { ...key, state: 'available' }), undefined);
+    assert.equal(setupNote(undefined, undefined), undefined);
   });
 });

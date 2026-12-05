@@ -8,7 +8,14 @@
 import type { Dashboard, DashboardPage, DashboardWidget, JsonValue, Threshold } from '@protocol/types';
 
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
-import { findWidgetKind, optionProblem, widgetProblems, type CellSize } from '../../../../mobile/lib/protocol/widget-kinds.ts';
+import {
+  WidgetKinds,
+  findWidgetKind,
+  optionProblem,
+  widgetProblems,
+  type CellSize,
+  type WidgetKind,
+} from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 /** As the server's DashboardRules. */
 export const MAX_PAGES = 15;
@@ -177,7 +184,7 @@ export function addWidget(dashboard: Dashboard, pageIndex: number, widget: NewWi
   for (const size of sizes) {
     const spot = freeSpot(page, grid, size);
     if (!spot) continue;
-    const base = widget.title ?? widget.bind.value ?? widget.kind;
+    const base = widget.title?.trim() || widget.bind.value || widget.kind;
     const id = uniqueId(slug(base, widget.kind), widgetIds(dashboard));
     const added: DashboardWidget = { id, ...widget, position: position(spot.row, spot.column, size.rows, size.columns) };
     return { ok: true, id, dashboard: replacePage(dashboard, pageIndex, { ...page, widgets: [...page.widgets, added] }) };
@@ -246,10 +253,88 @@ export function setBind(widget: DashboardWidget, slot: string, target: string | 
   return { ...widget, bind };
 }
 
-/** The title shown on the card; empty removes it (the phone shows the data key instead). */
+/**
+ * The kinds the widget can turn into and keep its data: every required slot of the kind is filled by a slot of the
+ * same name, with data of a type the slot takes (unknown types are let through). Its own kind is always one.
+ */
+export function kindChoices(widget: DashboardWidget, typeOf: (key: string) => string | undefined): WidgetKind[] {
+  return WidgetKinds.filter(kind => {
+    if (kind.kind === widget.kind) return true;
+    if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
+    return kind.binds.every(slot => {
+      const target = widget.bind[slot.name];
+      if (!target) return !slot.required;
+      if (slot.target === 'action') return true;
+      const type = typeOf(target);
+      return type === undefined || (slot.types as readonly string[]).includes(type);
+    });
+  });
+}
+
+/**
+ * Turns the widget into another kind: the same id, title and data (the slots the new kind has), the options both
+ * kinds have with the value it showed (set or default), e.g. a gauge's 0–100 % stays 0–100 % on a chart. When it is
+ * too small for the new kind it grows in place, or moves to the first free place of the new kind's minimum size.
+ */
+export function changeKind(dashboard: Dashboard, pageIndex: number, id: string, kindName: string): EditResult {
+  const page = dashboard.pages[pageIndex];
+  const widget = page?.widgets.find(w => w.id === id);
+  const kind = findWidgetKind(kindName);
+  if (!widget || !kind) return { ok: false, error: 'No such widget or kind.' };
+  if (widget.kind === kind.kind) return { ok: true, id, dashboard };
+
+  const before = findWidgetKind(widget.kind);
+  const bind = Object.fromEntries(kind.binds.filter(s => widget.bind[s.name]).map(s => [s.name, widget.bind[s.name]]));
+  const { config: _config, ...rest } = widget;
+  let changed: DashboardWidget = { ...rest, kind: kind.kind, bind };
+  for (const option of kind.options) {
+    const old = before?.options.find(o => o.name === option.name && o.type === option.type);
+    if (!old) continue;
+    const value = widget.config?.[option.name] ?? old.default;
+    if (value !== undefined && optionProblem(option, value) === undefined) changed = setOption(changed, option.name, value);
+  }
+
+  const grid = gridOf(dashboard);
+  const min = { columns: Math.min(kind.minSize.columns, grid.columns), rows: Math.min(kind.minSize.rows, grid.rows) };
+  const others = page.widgets.filter(w => w.id !== id);
+  const p = widget.position;
+  if (p && (p.columnSpan < min.columns || p.rowSpan < min.rows)) {
+    const columns = Math.max(p.columnSpan, min.columns);
+    const rows = Math.max(p.rowSpan, min.rows);
+    const grown = position(Math.min(p.row, grid.rows - rows), Math.min(p.column, grid.columns - columns), rows, columns);
+    if (cellsFree(others, grown)) {
+      changed = { ...changed, position: grown };
+    } else {
+      const spot = freeSpot({ ...page, widgets: others }, grid, min);
+      if (!spot) {
+        return {
+          ok: false,
+          error: `No room for a ${kind.name} on this page (at least ${min.columns} × ${min.rows} cells): make room first.`,
+        };
+      }
+      changed = { ...changed, position: position(spot.row, spot.column, min.rows, min.columns) };
+    }
+  }
+  return { ok: true, id, dashboard: updateWidget(dashboard, pageIndex, id, () => changed) };
+}
+
+/** Whether no widget covers any cell of the area. */
+function cellsFree(widgets: readonly DashboardWidget[], area: NonNullable<DashboardWidget['position']>): boolean {
+  return widgets.every(w => {
+    const p = w.position;
+    if (!p) return true;
+    return (
+      p.row >= area.row + area.rowSpan ||
+      area.row >= p.row + p.rowSpan ||
+      p.column >= area.column + area.columnSpan ||
+      area.column >= p.column + p.columnSpan
+    );
+  });
+}
+
+/** The title shown on the card, as typed (the phone trims it); empty: no title on the card. */
 export function setTitle(widget: DashboardWidget, title: string): DashboardWidget {
-  const { title: _old, ...rest } = widget;
-  return title.trim() ? { ...rest, title: title.trim() } : rest;
+  return { ...widget, title };
 }
 
 // Pages
@@ -304,7 +389,7 @@ export function editorProblems(dashboard: Dashboard): EditorProblem[] {
     }
     for (const widget of page.widgets) {
       for (const text of widgetProblems(widget)) {
-        problems.push({ pageIndex, widgetId: widget.id, text: `${page.name} › ${widget.title ?? widget.id}: ${text}` });
+        problems.push({ pageIndex, widgetId: widget.id, text: `${page.name} › ${widget.title?.trim() || widget.id}: ${text}` });
       }
     }
   });

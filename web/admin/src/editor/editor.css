@@ -385,3 +385,13 @@
 .input.hex {
   width: 96px;
 }
+
+.color-input {
+  width: 32px;
+  height: 28px;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+}

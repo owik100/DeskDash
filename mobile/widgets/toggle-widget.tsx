@@ -5,6 +5,7 @@ import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTimin
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
+import { widgetName, widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { optionString } from '@/lib/protocol/widget-kinds';
@@ -42,7 +43,8 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const offLabel = optionString(widget, 'offLabel') ?? 'Off';
   const label = shown === null ? '—' : shown ? onLabel : offLabel;
   const canPress = setId !== undefined && shown !== null;
-  const inner = cardInner(width, height);
+  const title = widgetTitle(widget.title);
+  const inner = cardInner(width, height, title !== undefined);
   const oneLine = inner.height < ONE_LINE_BELOW;
   const showLabel = !oneLine || inner.width >= LABEL_BESIDE_FROM;
 
@@ -59,9 +61,9 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
       disabled={!canPress}
       accessibilityRole="switch"
       accessibilityState={{ checked: shown ?? undefined, disabled: !canPress }}
-      accessibilityLabel={widget.title ?? valueKey}
+      accessibilityLabel={widgetName(widget.title, valueKey)}
       style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
-      <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
+      <WidgetCard title={title} accent={accent} width={width} height={height}>
         <View style={[styles.body, oneLine && styles.oneLine]}>
           {oneLine ? (
             showLabel && (

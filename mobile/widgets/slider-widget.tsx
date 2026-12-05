@@ -4,7 +4,7 @@ import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogAction, useCatalogKey } from '@/lib/catalog';
 import { useData } from '@/lib/use-data';
-import { formatNumber, sliderValue, throttle } from '@/lib/widget-logic';
+import { formatNumber, sliderValue, throttle, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useStatusLook, useWidgetAction } from '@/widgets/widget-hooks';
@@ -64,11 +64,12 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   );
   useEffect(() => () => send.cancel(), [send]);
 
-  const inner = cardInner(width, height);
+  const title = widgetTitle(widget.title);
+  const inner = cardInner(width, height, title !== undefined);
   const numberSize = Math.min(MAX_NUMBER, inner.height - TOUCH_HEIGHT - 4);
 
   return (
-    <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
+    <WidgetCard title={title} accent={accent} width={width} height={height}>
       <View style={styles.body}>
         <View>
           {numberSize >= MIN_NUMBER && (

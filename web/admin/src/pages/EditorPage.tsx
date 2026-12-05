@@ -15,6 +15,7 @@ import {
   PROFILES,
   addPage,
   addWidget,
+  changeKind,
   changeProfile,
   editorProblems,
   movePage,
@@ -383,6 +384,12 @@ export function EditorPage() {
                   catalog={catalog}
                   thresholds={thresholds}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}
+                  onKind={kind => {
+                    const result = changeKind(draft, currentPage, selectedWidget.id, kind);
+                    if (!result.ok) return result.error;
+                    setDraft(result.dashboard);
+                    return undefined;
+                  }}
                   onThreshold={setThreshold}
                   onRemove={() => {
                     edit(d => removeWidget(d, currentPage, selectedWidget.id));

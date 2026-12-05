@@ -5,7 +5,7 @@ import 'react-grid-layout/css/styles.css';
 import type { CatalogKey, Dashboard, DashboardWidget, DataValue } from '@protocol/types';
 import { findWidgetKind, optionString, widgetProblems } from '@protocol/widget-kinds';
 
-import { formatNumber, toOption } from '../../../../mobile/lib/widget-logic.ts';
+import { formatNumber, toOption, widgetTitle } from '../../../../mobile/lib/widget-logic.ts';
 import { gridOf } from './model';
 import { accentOf, statusOf, useLiveValue } from './live';
 
@@ -138,6 +138,7 @@ const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; inf
   const accent = accentOf(widget);
   const problems = widgetProblems(widget);
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
+  const title = widgetTitle(widget.title);
 
   const className = ['tile', status.blink && status.level ? `blink-${status.level}` : '', status.stale ? 'stale' : '']
     .filter(Boolean)
@@ -147,7 +148,7 @@ const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; inf
     <div className={className} style={status.color ? { borderColor: status.color } : undefined}>
       <div className="tile-head">
         <span className="tile-dot" style={{ background: accent }} />
-        <span className="tile-title">{(widget.title ?? widget.bind.value ?? widget.id).toUpperCase()}</span>
+        <span className="tile-title">{title?.toUpperCase()}</span>
         {problems.length > 0 && (
           <span className="tile-problem" title={problems.join('\n')}>
             !

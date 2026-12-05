@@ -107,6 +107,17 @@ export function ColorPicker({
         />
       ))}
       <input
+        type="color"
+        className="color-input"
+        value={pickerColor(hex)}
+        title="Pick an own color"
+        aria-label="Pick an own color"
+        onChange={event => {
+          setHex(event.target.value);
+          onChange(event.target.value);
+        }}
+      />
+      <input
         className="input hex"
         value={hex}
         placeholder="#hex"
@@ -124,4 +135,11 @@ export function ColorPicker({
       />
     </div>
   );
+}
+
+/** The picker knows only #rrggbb: #rgb is spread out, the alpha of #rrggbbaa dropped; grey when there is none. */
+function pickerColor(hex: string): string {
+  if (/^#[0-9a-f]{3}$/i.test(hex)) return `#${[...hex.slice(1)].map(c => c + c).join('')}`.toLowerCase();
+  if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex)) return hex.slice(0, 7).toLowerCase();
+  return '#808080';
 }

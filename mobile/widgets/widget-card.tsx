@@ -13,7 +13,7 @@ import Animated, {
 import { useTheme } from '@/hooks/use-theme-preference';
 import { blinkHalfPeriod, type StatusLook } from '@/lib/widget-logic';
 
-/** The space the card's frame takes: padding all around and the title line (with the gap under it) on top. */
+/** The space the card's frame takes: padding all around and the title line (with the gap under it) on top, if any. */
 export interface CardInsets {
   padding: number;
   header: number;
@@ -28,13 +28,21 @@ const COMPACT: CardInsets = { padding: 8, header: 18, compact: true };
 /** Cells narrower or lower than this (px) get the compact card. */
 const COMPACT_BELOW = 120;
 
-export function cardInsets(width: number, height: number): CardInsets {
-  return Math.min(width, height) < COMPACT_BELOW ? COMPACT : NORMAL;
+export function cardInsets(width: number, height: number, titled = true): CardInsets {
+  const insets = Math.min(width, height) < COMPACT_BELOW ? COMPACT : NORMAL;
+  return titled ? insets : { ...insets, header: 0 };
 }
 
-/** The room left inside the card for the widget's content; widgets size their content from it. */
-export function cardInner(width: number, height: number): CardInsets & { width: number; height: number } {
-  const insets = cardInsets(width, height);
+/**
+ * The room left inside the card for the widget's content; widgets size their content from it. Without a title
+ * (titled false) the content gets the header's room too.
+ */
+export function cardInner(
+  width: number,
+  height: number,
+  titled = true,
+): CardInsets & { width: number; height: number } {
+  const insets = cardInsets(width, height, titled);
   return {
     ...insets,
     width: Math.max(0, width - 2 * insets.padding),
@@ -42,7 +50,10 @@ export function cardInner(width: number, height: number): CardInsets & { width: 
   };
 }
 
-/** The frame of every widget: rounded card, thin border, a small title with an accent dot. */
+/**
+ * The frame of every widget: rounded card, thin border, a small title with an accent dot. Without a title there is
+ * no header line; a badge then sits in the top right corner over the content.
+ */
 export function WidgetCard({
   title,
   accent,
@@ -53,7 +64,8 @@ export function WidgetCard({
   alert,
   children,
 }: {
-  title: string;
+  /** Left out: no header line (see cardInner). */
+  title: string | undefined;
   accent: string;
   width: number;
   height: number;
@@ -66,7 +78,12 @@ export function WidgetCard({
   children: ReactNode;
 }) {
   const theme = useTheme();
-  const insets = cardInsets(width, height);
+  const insets = cardInsets(width, height, title !== undefined);
+  const badgeText = badge && (
+    <Text style={[styles.badge, { color: badgeColor ?? theme.muted, borderColor: badgeColor ?? theme.line }]}>
+      {badge}
+    </Text>
+  );
 
   return (
     <View
@@ -75,18 +92,21 @@ export function WidgetCard({
         insets.compact && styles.compactCard,
         { width, height, padding: insets.padding, backgroundColor: theme.card, borderColor: theme.line },
       ]}>
-      <View style={[styles.header, { height: insets.header }]}>
-        <View style={[styles.dot, { backgroundColor: accent }]} />
-        <Text style={[styles.title, insets.compact && styles.compactTitle, { color: theme.muted }]} numberOfLines={1}>
-          {title.toUpperCase()}
-        </Text>
-        {badge && (
-          <Text style={[styles.badge, { color: badgeColor ?? theme.muted, borderColor: badgeColor ?? theme.line }]}>
-            {badge}
+      {title !== undefined && (
+        <View style={[styles.header, { height: insets.header }]}>
+          <View style={[styles.dot, { backgroundColor: accent }]} />
+          <Text style={[styles.title, insets.compact && styles.compactTitle, { color: theme.muted }]} numberOfLines={1}>
+            {title.toUpperCase()}
           </Text>
-        )}
-      </View>
+          {badgeText}
+        </View>
+      )}
       {children}
+      {title === undefined && badgeText && (
+        <View pointerEvents="none" style={[styles.corner, { top: insets.padding / 2, right: insets.padding / 2 }]}>
+          {badgeText}
+        </View>
+      )}
       {alert && (
         <AlertFrame
           color={alert.color}
@@ -138,6 +158,7 @@ const styles = StyleSheet.create({
   frame: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderWidth: 2 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
   dot: { width: 7, height: 7, borderRadius: 4, marginTop: 4 },
+  corner: { position: 'absolute' },
   title: { flex: 1, fontSize: 11, fontWeight: '600', letterSpacing: 1.2 },
   compactTitle: { fontSize: 10, letterSpacing: 0.8 },
   badge: {

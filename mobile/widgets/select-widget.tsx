@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData } from '@/lib/use-data';
-import { toOption, toOptions, type Option } from '@/lib/widget-logic';
+import { toOption, toOptions, widgetName, widgetTitle, type Option } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
@@ -46,7 +46,9 @@ function Select({
   const label = options.find(o => o.id === shown)?.label ?? currentOption?.label ?? '—';
   const canOpen = options.length > 0;
   // As many lines of the name as fit; the hint under it only when there is room for it too.
-  const inner = cardInner(width, height);
+  const title = widgetTitle(widget.title);
+  const name = widgetName(widget.title, valueKey);
+  const inner = cardInner(width, height, title !== undefined);
   const showHint = inner.height >= LINE + HINT;
   const lines = Math.max(1, Math.min(3, Math.floor((inner.height - (showHint ? HINT : 0)) / LINE)));
 
@@ -63,9 +65,9 @@ function Select({
         onPress={canOpen ? () => setOpen(true) : undefined}
         disabled={!canOpen}
         accessibilityRole="button"
-        accessibilityLabel={`${widget.title ?? valueKey}: ${label}`}
+        accessibilityLabel={`${name}: ${label}`}
         style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}>
-        <WidgetCard title={widget.title ?? valueKey} accent={accent} width={width} height={height}>
+        <WidgetCard title={title} accent={accent} width={width} height={height}>
           <View style={styles.body}>
             <Text style={[styles.current, { color: theme.text }, pending && styles.pending]} numberOfLines={lines}>
               {label}
@@ -85,7 +87,7 @@ function Select({
       </Pressable>
       {open && (
         <OptionSheet
-          title={widget.title ?? valueKey}
+          title={name}
           options={options}
           selected={shown}
           accent={accent}

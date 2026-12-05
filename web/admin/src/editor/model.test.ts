@@ -6,8 +6,10 @@ import type { Dashboard, DashboardWidget } from '@protocol/types';
 import {
   addPage,
   addWidget,
+  changeKind,
   changeProfile,
   editorProblems,
+  kindChoices,
   movePage,
   moveWidgets,
   newDashboard,
@@ -145,7 +147,7 @@ describe('editing', () => {
     assert.equal(setOption(setOption(w, 'unit', '°C'), 'unit', '%').config, undefined);
     assert.equal(setOption(w, 'chart', true).config, undefined);
     assert.deepEqual(setOption(w, 'chart', false).config, { chart: false });
-    assert.equal('title' in setTitle({ ...w, title: 'CPU' }, '  '), false);
+    assert.equal(setTitle({ ...w, title: 'CPU' }, '').title, '');
   });
 
   it('pages: added with a free name, moved, removed but never the last one', () => {
@@ -171,5 +173,55 @@ describe('problems', () => {
       'Warning must not be above critical.',
       'Warning color: a palette color or a #hex color.',
     ]);
+  });
+});
+
+describe('changing the kind', () => {
+  const types: Record<string, string> = { 'cpu.usage': 'number', 'audio.muted': 'bool', 'host.name': 'string' };
+  const typeOf = (key: string) => types[key];
+  const kinds = (w: DashboardWidget) => kindChoices(w, typeOf).map(k => k.kind);
+
+  it('offers the kinds that take the same data', () => {
+    assert.deepEqual(kinds(gauge('a')), ['gauge', 'value', 'chart']);
+    assert.deepEqual(kinds({ id: 't', kind: 'value', bind: { value: 'audio.muted' } }), ['value', 'toggle']);
+    assert.deepEqual(kinds({ id: 's', kind: 'value', bind: { value: 'host.name' } }), ['value']);
+    // A slider needs an action to set the value: a gauge cannot become one.
+    assert.ok(!kinds(gauge('a')).includes('slider'));
+  });
+
+  it('keeps id, title and data, and the options both kinds have with the value shown', () => {
+    const d = dashboard([{ ...gauge('cpu', at(0, 0, 2, 2)), title: 'CPU', config: { accent: 'jade', chart: false } }]);
+    const result = changeKind(d, 0, 'cpu', 'chart');
+    assert.ok(result.ok);
+    const w = result.dashboard.pages[0].widgets[0];
+    assert.deepEqual(
+      { id: w.id, kind: w.kind, title: w.title, bind: w.bind, position: w.position },
+      { id: 'cpu', kind: 'chart', title: 'CPU', bind: { value: 'cpu.usage' }, position: at(0, 0, 2, 2) },
+    );
+    // The gauge's defaults (0–100 %) are written out, since a chart would otherwise follow the readings.
+    assert.deepEqual(w.config, { accent: 'jade', min: 0, max: 100, unit: '%' });
+  });
+
+  it('grows in place when the new kind needs more room, or moves to a free place', () => {
+    const value = (id: string, position: DashboardWidget['position']): DashboardWidget => ({
+      id,
+      kind: 'value',
+      bind: { value: 'cpu.usage' },
+      position,
+    });
+    let result = changeKind(dashboard([value('a', at(0, 3))]), 0, 'a', 'chart');
+    assert.ok(result.ok);
+    // Too close to the right edge for 2 columns: it moves left to stay on the screen.
+    assert.deepEqual(result.dashboard.pages[0].widgets[0].position, at(0, 2, 1, 2));
+
+    result = changeKind(dashboard([value('a', at(0, 0)), value('b', at(0, 1))]), 0, 'a', 'chart');
+    assert.ok(result.ok);
+    assert.deepEqual(result.dashboard.pages[0].widgets[0].position, at(0, 2, 1, 2));
+  });
+
+  it('says when the page has no room for the new kind', () => {
+    const full = Array.from({ length: 8 }, (_, row) => ({ ...gauge(`g${row}`, at(row, 0, 1, 4)), kind: 'value' }));
+    const result = changeKind(dashboard(full), 0, 'g0', 'gauge');
+    assert.equal(result.ok, false);
   });
 });

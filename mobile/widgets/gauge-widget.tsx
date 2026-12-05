@@ -6,6 +6,7 @@ import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
+import { widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useStatusLook } from '@/widgets/widget-hooks';
@@ -45,7 +46,8 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const number = typeof value?.v === 'number' ? value.v : null;
   const fraction = number === null || max <= min ? null : Math.min(1, Math.max(0, (number - min) / (max - min)));
 
-  const { width: innerWidth, height: innerHeight } = cardInner(width, height);
+  const title = widgetTitle(widget.title);
+  const { width: innerWidth, height: innerHeight } = cardInner(width, height, title !== undefined);
   const wide = showChart && width >= WIDE;
   const chartUnder = showChart && !wide && innerHeight - SPARK_HEIGHT - 6 >= RING_WITH_CHART;
   const ringRoom = wide ? innerHeight : Math.min(innerWidth, chartUnder ? innerHeight - SPARK_HEIGHT - 6 : innerHeight);
@@ -69,7 +71,7 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
 
   return (
     <WidgetCard
-      title={widget.title ?? dataKey}
+      title={title}
       accent={accent}
       width={width}
       height={height}
