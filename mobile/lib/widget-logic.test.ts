@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 
 import {
   autoRange,
-  blinkHalfPeriod,
+  BLINK_HALF_PERIOD_MS,
   formatNumber,
   setupNote,
   sliderValue,
@@ -20,6 +20,7 @@ import {
   widgetLevels,
   widgetName,
   widgetRef,
+  widgetSoundDelay,
   widgetTitle,
 } from './widget-logic.ts';
 import type { CatalogKey, DashboardWidget } from './protocol/types';
@@ -136,13 +137,14 @@ describe('statusLook', () => {
     assert.deepEqual(statusLook(undefined, accent, theme), { color: accent });
   });
 
-  test("warning and critical take the theme's colors and blink unless the widget says otherwise", () => {
+  test("warning and critical take the theme's colors; only critical blinks, unless the widget says otherwise", () => {
     assert.deepEqual(statusLook({ v: 85 }, accent, theme, 'warning'), {
       color: '#warn',
       badge: 'warning',
       badgeColor: '#warn',
-      alert: { level: 'warning', color: '#warn', blink: true },
+      alert: { level: 'warning', color: '#warn', blink: false },
     });
+    assert.equal(statusLook({ v: 99 }, accent, theme, 'critical').alert?.blink, true);
     assert.deepEqual(statusLook({ v: 99 }, accent, theme, 'critical', false).alert, {
       level: 'critical',
       color: '#crit',
@@ -162,8 +164,7 @@ describe('statusLook', () => {
   });
 
   test('blinking stays under 3 flashes a second', () => {
-    for (const level of ['warning', 'critical'] as const) assert.ok(1000 / (2 * blinkHalfPeriod(level)) <= 3);
-    assert.ok(blinkHalfPeriod('critical') < blinkHalfPeriod('warning'));
+    assert.ok(1000 / (2 * BLINK_HALF_PERIOD_MS) <= 3);
   });
 });
 
@@ -209,6 +210,14 @@ describe("a widget's levels and status", () => {
     assert.deepEqual(widgetLevels(gauge({ warning: 70 })), { warning: 70, critical: undefined });
     assert.equal(widgetBlinks(gauge()), true);
     assert.equal(widgetBlinks(gauge({ blink: false })), false);
+  });
+
+  test('a sound only when it is on and the widget has a critical level; after 15 s unless set', () => {
+    assert.equal(widgetSoundDelay(gauge({ critical: 95 })), undefined, 'off by default');
+    assert.equal(widgetSoundDelay(gauge({ sound: true, warning: 80 })), undefined, 'no critical level');
+    assert.equal(widgetSoundDelay(gauge({ sound: true, critical: 95 })), 15);
+    assert.equal(widgetSoundDelay(gauge({ sound: true, critical: 95, soundAfter: 0 })), 0);
+    assert.equal(widgetSoundDelay(gauge({ sound: true, critical: 95, soundAfter: -5 })), 15, 'a wrong value gives the default');
   });
 
   test("the server's status is looked up by dashboard and widget", () => {

@@ -130,7 +130,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, keys, onSelectP
   );
 }
 
-/** A widget as a simple card: title, live value, kind; the status color and blinking as on the phone. */
+/** A widget as a simple card: title, live value, kind; the status color and blinking (critical only) as on the phone. */
 const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; info: CatalogKey | undefined }) {
   const value = useLiveValue(widget.bind.value);
   const kind = findWidgetKind(widget.kind);
@@ -140,7 +140,7 @@ const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; inf
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const title = widgetTitle(widget.title);
 
-  const className = ['tile', status.blink && status.level ? `blink-${status.level}` : '', status.stale ? 'stale' : '']
+  const className = ['tile', status.level && !status.stale ? 'alert' : '', status.blink ? 'blink' : '', status.stale ? 'stale' : '']
     .filter(Boolean)
     .join(' ');
 

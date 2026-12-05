@@ -148,9 +148,19 @@ export function widgetLevels(widget: DashboardWidget): Levels | undefined {
   return warning === undefined && critical === undefined ? undefined : { warning, critical };
 }
 
-/** Whether the widget blinks at warning and critical (option "blink", on unless turned off). */
+/** Whether the widget blinks at critical (option "blink", on unless turned off). */
 export function widgetBlinks(widget: DashboardWidget): boolean {
   return optionBoolean(widget, 'blink') ?? true;
+}
+
+/**
+ * How many seconds the widget has to stay critical before the phone plays a sound (options "sound" and
+ * "soundAfter"); undefined when it plays none: sound off, no critical level, or no data to watch.
+ */
+export function widgetSoundDelay(widget: DashboardWidget): number | undefined {
+  if (!widget.bind.value || optionBoolean(widget, 'sound') !== true) return undefined;
+  if (optionNumber(widget, 'critical') === undefined) return undefined;
+  return optionNumber(widget, 'soundAfter') ?? 15;
 }
 
 /**
@@ -172,7 +182,7 @@ export interface StatusLook {
   /** Short text for the card: "stale" first, then the status (never shown by color alone). */
   badge?: string;
   badgeColor?: string;
-  /** A frame around the card in the status color, blinking when the widget says so; not for a stale value. */
+  /** A frame around the card in the status color, blinking at critical when the widget says so; not for a stale value. */
   alert?: { level: AlertLevel; color: string; blink: boolean };
 }
 
@@ -188,16 +198,12 @@ export function statusLook(
 
   if (value?.stale) return { color, badge: 'stale' };
   if (!level) return { color };
-  return { color, badge: level, badgeColor: color, alert: { level, color, blink } };
+  // Only critical blinks (user's decision 2026-12-05); warning keeps a still frame.
+  return { color, badge: level, badgeColor: color, alert: { level, color, blink: blink && level === 'critical' } };
 }
 
-/**
- * Half a blink in ms: warning about once in 1.5 s, critical twice a second. Never faster than 3 flashes a second
- * (photosensitive epilepsy).
- */
-export function blinkHalfPeriod(level: AlertLevel): number {
-  return level === 'critical' ? 250 : 750;
-}
+/** Half a blink of a critical card in ms: twice a second, under 3 flashes a second (photosensitive epilepsy). */
+export const BLINK_HALF_PERIOD_MS = 250;
 
 /** Why there is no value, when the catalog says the PC cannot give it yet (e.g. "Start LibreHardwareMonitor..."). */
 export function setupNote(value: DataValue | undefined, info: CatalogKey | undefined): string | undefined {

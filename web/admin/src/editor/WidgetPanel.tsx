@@ -199,10 +199,15 @@ function BindField({
   );
 }
 
-/** Whether the panel shows the option: not the hidden ones, and "blink" only when the widget has a level. */
+/**
+ * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, and
+ * the sound's time only when the sound is on.
+ */
 function shown(option: WidgetOption, widget: DashboardWidget): boolean {
   if (HIDDEN_OPTIONS.has(option.name)) return false;
-  if (option.name === 'blink') return widget.config?.warning !== undefined || widget.config?.critical !== undefined;
+  const c = widget.config;
+  if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
+  if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
   return true;
 }
 

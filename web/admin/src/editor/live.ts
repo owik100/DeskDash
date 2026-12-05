@@ -97,6 +97,6 @@ export function statusOf(
   const stale = value?.stale === true;
   const level = levelOf(value, widgetLevels(widget));
   if (!level) return { blink: false, stale };
-  const blink = !stale && widgetBlinks(widget);
+  const blink = !stale && level === 'critical' && widgetBlinks(widget);
   return { level, color: level === 'critical' ? 'var(--critical)' : 'var(--warning)', blink, stale };
 }

@@ -22,6 +22,7 @@ import { useConnection } from '@/lib/desk-provider';
 import { dashboardGrid, layoutGrid } from '@/lib/grid-layout';
 import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
+import { CriticalSounds } from '@/widgets/critical-sounds';
 import { widgetComponent } from '@/widgets/registry';
 
 const PADDING = 12;
@@ -146,6 +147,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   return (
     // Widgets find their status from the server under this dashboard's id.
     <DashboardIdContext.Provider value={dashboard.id}>
+      <CriticalSounds dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
         <TopBar>
           {pages.length > 1 ? <PageBar pages={pages} index={index} onSelect={go} /> : <PageName name={page.name} />}

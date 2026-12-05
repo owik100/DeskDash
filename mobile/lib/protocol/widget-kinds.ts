@@ -6,9 +6,8 @@ import type { CatalogAction, CatalogKey, DashboardWidget, JsonValue } from './ty
  * One description per kind, shared by the phone (it reads options through it, so the defaults live here) and the
  * admin panel (the editor builds its forms from it). No React here: tested under Node (widget-kinds.test.ts).
  *
- * Options here are the widget's own and live in its "config" in the dashboard file. Thresholds and the colors and
- * blinking of warning and critical are not: they are kept on the server for the data key, so every widget of
- * "CPU usage" shows them the same way.
+ * Options here are the widget's own and live in its "config" in the dashboard file, the warning and critical levels
+ * too: the server reads those and sends each widget's status with the value.
  */
 
 /** A slot of `bind`: the data key or the action a widget uses, e.g. a slider's `value` and `set`. */
@@ -119,9 +118,28 @@ const critical: NumberOption = { type: 'number', name: 'critical', label: 'Criti
 const blink: BooleanOption = {
   type: 'boolean',
   name: 'blink',
-  label: 'Blink',
-  help: 'Slowly at warning, faster at critical. Phones set to reduce motion only show the frame.',
+  label: 'Blink at critical',
+  help: 'At warning the card only changes color. Phones set to reduce motion only show the frame.',
   default: true,
+};
+
+const sound: BooleanOption = {
+  type: 'boolean',
+  name: 'sound',
+  label: 'Sound at critical',
+  help: 'The phone plays a sound when the value stays critical for the time below, and again every few seconds until it is not critical any more; the app has to be open.',
+  default: false,
+};
+
+const soundAfter: NumberOption = {
+  type: 'number',
+  name: 'soundAfter',
+  label: 'Sound after (seconds)',
+  help: 'How long the value has to stay critical before the first sound; 0: at once.',
+  default: 15,
+  min: 0,
+  max: 3600,
+  step: 1,
 };
 
 const chart: BooleanOption = {
@@ -155,6 +173,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
       warning,
       critical,
       blink,
+      sound,
+      soundAfter,
     ],
   },
   {
@@ -186,6 +206,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
       warning,
       critical,
       blink,
+      sound,
+      soundAfter,
     ],
   },
   {
@@ -206,6 +228,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
       warning,
       critical,
       blink,
+      sound,
+      soundAfter,
     ],
   },
   {

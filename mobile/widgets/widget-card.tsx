@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useTheme } from '@/hooks/use-theme-preference';
-import { blinkHalfPeriod, type StatusLook } from '@/lib/widget-logic';
+import { BLINK_HALF_PERIOD_MS, type StatusLook } from '@/lib/widget-logic';
 
 /** The space the card's frame takes: padding all around and the title line (with the gap under it) on top, if any. */
 export interface CardInsets {
@@ -73,7 +73,7 @@ export function WidgetCard({
   badge?: string;
   /** Color of the badge (e.g. the status color); muted when left out. */
   badgeColor?: string;
-  /** Warning or critical: a frame in the status color, blinking when the widget says so. */
+  /** Warning or critical: a frame in the status color, blinking (critical only) when the widget says so. */
   alert?: StatusLook['alert'];
   children: ReactNode;
 }) {
@@ -110,7 +110,7 @@ export function WidgetCard({
       {alert && (
         <AlertFrame
           color={alert.color}
-          halfPeriod={alert.blink ? blinkHalfPeriod(alert.level) : 0}
+          halfPeriod={alert.blink ? BLINK_HALF_PERIOD_MS : 0}
           radius={(insets.compact ? COMPACT_RADIUS : RADIUS) - 1}
         />
       )}

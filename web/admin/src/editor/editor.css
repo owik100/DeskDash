@@ -308,16 +308,14 @@
   color: var(--muted);
 }
 
-/* Status: the frame pulses as on the phone, warning slowly, critical twice a second. */
+/* Status: a frame in the status color; at critical it pulses twice a second, as on the phone. */
 
-.tile.blink-warning,
-.tile.blink-critical {
+.tile.alert {
   border-width: 2px;
-  animation: tile-pulse 1.5s ease-in-out infinite;
 }
 
-.tile.blink-critical {
-  animation-duration: 0.5s;
+.tile.blink {
+  animation: tile-pulse 0.5s ease-in-out infinite;
 }
 
 @keyframes tile-pulse {
@@ -327,8 +325,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tile.blink-warning,
-  .tile.blink-critical {
+  .tile.blink {
     animation: none;
   }
 }
