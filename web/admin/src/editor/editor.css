@@ -240,6 +240,8 @@
   flex-direction: column;
   gap: 2px;
   overflow: hidden;
+  /* The content fits the tile's size (queries below): a one-row tile has no room for every line. */
+  container-type: size;
 }
 
 .tile-slot.selected .tile {
@@ -306,6 +308,24 @@
 .tile-kind {
   font-size: 11px;
   color: var(--muted);
+}
+
+/* A low tile (one row): title and value only, the value smaller; a narrow one (one column): the value smaller. */
+@container (max-height: 60px) {
+  .tile-kind {
+    display: none;
+  }
+
+  .tile-value {
+    font-size: 16px;
+    line-height: 1.15;
+  }
+}
+
+@container (max-width: 72px) {
+  .tile-value {
+    font-size: 15px;
+  }
 }
 
 /* Status: a frame in the status color; at critical it pulses twice a second, as on the phone. */
