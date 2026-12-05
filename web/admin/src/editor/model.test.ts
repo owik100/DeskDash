@@ -205,7 +205,7 @@ describe('changing the kind', () => {
     assert.ok(!kinds(gauge('a')).includes('slider'));
   });
 
-  it('keeps id, title and data, and the options both kinds have with the value shown', () => {
+  it('keeps id, title and data, and the options both kinds have that were set', () => {
     const d = dashboard([{ ...gauge('cpu', at(0, 0, 2, 2)), title: 'CPU', config: { accent: 'jade', chart: false } }]);
     const result = changeKind(d, 0, 'cpu', 'chart');
     assert.ok(result.ok);
@@ -214,8 +214,15 @@ describe('changing the kind', () => {
       { id: w.id, kind: w.kind, title: w.title, bind: w.bind, position: w.position },
       { id: 'cpu', kind: 'chart', title: 'CPU', bind: { value: 'cpu.usage' }, position: at(0, 0, 2, 2) },
     );
-    // The gauge's default range (0–100) is written out, since a chart would otherwise follow the readings.
-    assert.deepEqual(w.config, { accent: 'jade', min: 0, max: 100 });
+    // Only what was set: the gauge's default range is not written in (a chart of percentages has it by default).
+    assert.deepEqual(w.config, { accent: 'jade' });
+    const back = changeKind(result.dashboard, 0, 'cpu', 'gauge');
+    assert.ok(back.ok);
+    assert.deepEqual(back.dashboard.pages[0].widgets[0].config, { accent: 'jade' }, 'and back again: still nothing written in');
+    const ranged = dashboard([{ ...gauge('cpu', at(0, 0, 2, 2)), config: { max: 120 } }]);
+    const kept = changeKind(ranged, 0, 'cpu', 'chart');
+    assert.ok(kept.ok);
+    assert.deepEqual(kept.dashboard.pages[0].widgets[0].config, { max: 120 }, 'a range the user set goes along');
   });
 
   it('grows in place when the new kind needs more room, or moves to a free place', () => {

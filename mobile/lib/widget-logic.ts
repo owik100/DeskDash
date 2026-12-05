@@ -113,6 +113,28 @@ export function autoRange(values: readonly number[], minSpan = 4): { min: number
   return { min: low - room, max: high + room };
 }
 
+/**
+ * The range a chart of the data has when none is set: 0–100 for percentages and temperatures (as a gauge), else none,
+ * and the chart follows its readings.
+ */
+export function dataRange(info: Pick<CatalogKey, 'unit'> | undefined): { min: number; max: number } | undefined {
+  return info?.unit === '%' || info?.unit === '°C' ? { min: 0, max: 100 } : undefined;
+}
+
+/**
+ * A chart's automatic range: around the readings and, when its warning lines are shown, stretched to the warning and
+ * critical levels so the lines are always in view. Before the first reading: 0–100, as autoRange.
+ */
+export function chartAutoRange(
+  values: readonly number[],
+  levels: Levels | undefined,
+  withLevels: boolean,
+): { min: number; max: number } {
+  if (!withLevels || !levels || values.length === 0) return autoRange(values);
+  const marks = [levels.warning, levels.critical].filter((v): v is number => v !== undefined && Number.isFinite(v));
+  return autoRange([...values, ...marks]);
+}
+
 export interface Throttled<T> {
   (value: T): void;
   /** Sends what is still waiting, now. */

@@ -48,8 +48,8 @@ Rodzaje widgetów w aplikacji (opis każdego rodzaju, z danymi, rozmiarem minima
 | `kind` | `bind` | `config` | rozmiar min. (kolumny × wiersze) |
 |---|---|---|---|
 | `gauge` | `value` (liczba), `detail1`/`detail2` | `accent`, `min` (0: pusty pierścień), `max` (100: pełny), `unit` (z katalogu), `chart` (true), poziomy | | 1 × 2 |
-| `chart` | `value` (liczba), `detail1`/`detail2` | `accent`, `unit` (z katalogu), `min`/`max` (wokół odczytów), `current` (true: najnowszy odczyt nad wykresem), `thresholds` (true: przerywane linie poziomów), poziomy | 2 × 1 |
-| `value` | `value`, `detail1`/`detail2` | `accent`, `unit` (z katalogu), `chart` (true), `min`/`max` wykresu, poziomy | 1 × 1 |
+| `chart` | `value` (liczba), `detail1`/`detail2` | `accent`, `unit` (z katalogu), `min`/`max` (0–100 dla % i °C, inaczej wokół odczytów), `current` (true: najnowszy odczyt nad wykresem), `thresholds` (false; true: przerywane linie poziomów, a zakres automatyczny obejmuje poziomy, żeby linie zawsze było widać), poziomy | 2 × 1 |
+| `value` | `value`, `detail1`/`detail2` | `accent`, `unit` (z katalogu), `chart` (true; zakres 0–100 dla % i °C, inaczej wokół odczytów), poziomy | 1 × 1 |
 | `slider` | `value`, `set` | `accent`, `step` (1), `min`/`max` (z katalogu akcji), `unit` | 2 × 2 |
 | `toggle` | `value` (bool), `set` | `accent`, `onLabel` (`On`), `offLabel` (`Off`) | 1 × 1 |
 | `select` | `options` (lista `{ id, name }`), `value`, `set` | `accent` | 2 × 1 |

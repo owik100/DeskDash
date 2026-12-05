@@ -5,6 +5,7 @@ import { findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type Wi
 
 import { ColorPicker, Field, NumberField } from './fields';
 import { KindPicture } from './icons';
+import { dataRange } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf } from './live';
 import { kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, type NewWidget } from './model';
 
@@ -37,6 +38,8 @@ export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove
   const p = widget.position;
   const kinds = kindChoices(widget, key => catalog?.keys.find(k => k.key === key)?.type);
   const [kindError, setKindError] = useState<{ id: string; text: string }>();
+  const info = catalog?.keys.find(k => k.key === widget.bind.value);
+  const shownDefault = (option: WidgetOption) => rangeDefault(widget, option, dataRange(info));
   const reset = resetWidget(widget, start);
 
   return (
@@ -78,6 +81,7 @@ export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove
               key={row[0].name}
               option={row[0]}
               widget={widget}
+              fallback={shownDefault(row[0])}
               onChange={value => onChange(setOption(widget, row[0].name, value))}
             />
           ) : (
@@ -88,6 +92,7 @@ export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove
                     key={option.name}
                     option={option}
                     widget={widget}
+                    fallback={shownDefault(option)}
                     hideHint
                     onChange={value => onChange(setOption(widget, option.name, value))}
                   />
@@ -204,6 +209,19 @@ function BindField({
   );
 }
 
+/**
+ * What an empty chart range field means for the widget's data, shown in the field: a chart of percentages and
+ * temperatures starts at 0–100 (lib/widget-logic.ts dataRange), as on the phone.
+ */
+function rangeDefault(
+  widget: DashboardWidget,
+  option: WidgetOption,
+  range: { min: number; max: number } | undefined,
+): number | undefined {
+  if (!range || widget.kind !== 'chart') return undefined;
+  return option.name === 'min' ? range.min : option.name === 'max' ? range.max : undefined;
+}
+
 /** cpu.temp and cpu.usage, gpu.0.temp and gpu.0.usage: the same area (gpu.0 and gpu.1 are not). */
 function sameArea(a: string, b: string): boolean {
   const area = (key: string) => key.split('.').slice(0, key.startsWith('gpu.') ? 2 : 1).join('.');
@@ -211,13 +229,14 @@ function sameArea(a: string, b: string): boolean {
 }
 
 /**
- * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, and
- * the sound's time only when the sound is on.
+ * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
+ * sound's time only when the sound is on, a chart's warning lines only with a level.
  */
 function shown(option: WidgetOption, widget: DashboardWidget): boolean {
   if (HIDDEN_OPTIONS.has(option.name)) return false;
   const c = widget.config;
   if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
+  if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
   if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
   return true;
 }
@@ -259,12 +278,15 @@ function OptionField({
   option,
   widget,
   hideHint,
+  fallback,
   onChange,
 }: {
   option: WidgetOption;
   widget: DashboardWidget;
   /** In a range row the hint is shown once under both fields. */
   hideHint?: boolean;
+  /** For a number without its own default: what an empty field means for this widget, shown as the placeholder. */
+  fallback?: number;
   onChange: (value: JsonValue | undefined) => void;
 }) {
   const raw = widget.config?.[option.name];
@@ -287,7 +309,7 @@ function OptionField({
         <Field label={option.label} hint={hideHint ? undefined : (option.help ?? otherwise)}>
           <NumberField
             value={typeof raw === 'number' ? raw : undefined}
-            placeholder={option.default !== undefined ? String(option.default) : 'auto'}
+            placeholder={String(option.default ?? fallback ?? 'auto')}
             onChange={onChange}
           />
         </Field>

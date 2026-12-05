@@ -161,11 +161,11 @@ const soundAfter: NumberOption = {
   step: 1,
 };
 
+/** The small chart of a gauge and a value; each kind says where it goes. */
 const chart: BooleanOption = {
   type: 'boolean',
   name: 'chart',
   label: 'Chart of the last minute',
-  help: 'Shown only when the cell has room for it.',
   default: true,
 };
 
@@ -188,7 +188,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
       },
       { type: 'number', name: 'max', label: 'Full at', default: 100 },
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
-      chart,
+      { ...chart, help: "Under or beside the ring, when the card has room; it uses the ring's range." },
       warning,
       critical,
       blink,
@@ -206,21 +206,21 @@ export const WidgetKinds: readonly WidgetKind[] = [
     options: [
       accent,
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
-      { type: 'number', name: 'min', label: 'Chart from', otherwise: 'Around the readings' },
-      { type: 'number', name: 'max', label: 'Chart to', otherwise: 'Around the readings' },
+      { type: 'number', name: 'min', label: 'Chart from', otherwise: '0–100 for percentages and temperatures, else around the readings' },
+      { type: 'number', name: 'max', label: 'Chart to', otherwise: '0–100 for percentages and temperatures, else around the readings' },
       {
         type: 'boolean',
         name: 'current',
-        label: 'Newest reading',
+        label: 'Current value',
         help: 'The number over the chart, with the lowest and highest reading when the card is wide.',
         default: true,
       },
       {
         type: 'boolean',
         name: 'thresholds',
-        label: 'Threshold lines',
-        help: "Dashed lines at the warning and critical levels below, when they lie in the chart's range (set Chart from and to, to always see them).",
-        default: true,
+        label: 'Warning lines',
+        help: "Dashed lines at the warning and critical levels below. The chart's range stretches to show them, so the line of readings gets flatter.",
+        default: false,
       },
       warning,
       critical,
@@ -242,9 +242,10 @@ export const WidgetKinds: readonly WidgetKind[] = [
     options: [
       accent,
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
-      chart,
-      { type: 'number', name: 'min', label: 'Chart from', otherwise: 'Around the readings' },
-      { type: 'number', name: 'max', label: 'Chart to', otherwise: 'Around the readings' },
+      {
+        ...chart,
+        help: 'Under the number, for numbers, when the card has room: 0–100 for percentages and temperatures, else around the readings.',
+      },
       warning,
       critical,
       blink,

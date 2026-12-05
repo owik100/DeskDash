@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
 import type { DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
-import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, formatNumber, setupNote, widgetDetails, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, formatNumber, setupNote, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
@@ -42,10 +42,8 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const number = typeof value?.v === 'number' ? value.v : null;
   const note = setupNote(value, info);
 
-  const range = useMemo(() => {
-    const auto = autoRange(history.map(p => p.v));
-    return { min: optionNumber(widget, 'min') ?? auto.min, max: optionNumber(widget, 'max') ?? auto.max };
-  }, [history, widget]);
+  // The data's own range (0–100 %), else around the readings.
+  const range = useMemo(() => dataRange(info) ?? autoRange(history.map(p => p.v)), [history, info]);
 
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);

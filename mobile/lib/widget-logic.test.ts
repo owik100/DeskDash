@@ -7,6 +7,8 @@ import {
   detailText,
   widgetDetails,
   autoRange,
+  chartAutoRange,
+  dataRange,
   BLINK_HALF_PERIOD_MS,
   formatNumber,
   setupNote,
@@ -212,6 +214,28 @@ describe('widgetTitle and widgetName', () => {
     assert.equal(widgetName('CPU', 'cpu.usage'), 'CPU');
     assert.equal(widgetName('', 'cpu.usage'), 'cpu.usage');
     assert.equal(widgetName(undefined, 'cpu.usage'), 'cpu.usage');
+  });
+});
+
+describe('dataRange', () => {
+  test('0–100 for percentages and temperatures, nothing for the rest', () => {
+    assert.deepEqual(dataRange({ unit: '%' }), { min: 0, max: 100 });
+    assert.deepEqual(dataRange({ unit: '°C' }), { min: 0, max: 100 });
+    assert.equal(dataRange({ unit: 'rpm' }), undefined);
+    assert.equal(dataRange({ unit: 'B' }), undefined);
+    assert.equal(dataRange(undefined), undefined);
+  });
+});
+
+describe('chartAutoRange', () => {
+  test('around the readings; with warning lines also over the levels, so they are in view', () => {
+    const levels = { warning: 80, critical: 95 };
+    assert.deepEqual(chartAutoRange([10, 20], levels, false), autoRange([10, 20]));
+    const range = chartAutoRange([10, 20], levels, true);
+    assert.ok(range.min < 10 && range.max > 95, JSON.stringify(range));
+    assert.equal(thresholdGuides(levels, range, { warning: '#w', critical: '#c' }).length, 2, 'both lines inside');
+    assert.deepEqual(chartAutoRange([10, 20], undefined, true), autoRange([10, 20]), 'no levels: nothing to stretch to');
+    assert.deepEqual(chartAutoRange([], levels, true), { min: 0, max: 100 }, 'no readings yet');
   });
 });
 

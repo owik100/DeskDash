@@ -288,9 +288,10 @@ export function kindChoices(widget: DashboardWidget, typeOf: (key: string) => st
 }
 
 /**
- * Turns the widget into another kind: the same id, title and data (the slots the new kind has), the options both
- * kinds have with the value it showed (set or default), e.g. a gauge's 0–100 % stays 0–100 % on a chart. When it is
- * too small for the new kind it grows in place, or moves to the first free place of the new kind's minimum size.
+ * Turns the widget into another kind: the same id, title and data (the slots the new kind has), and the options both
+ * kinds have that the user set; the rest takes the new kind's defaults (a gauge's 0–100 % is a chart's default for
+ * percentages too, so nothing gets written in). When it is too small for the new kind it grows in place, or moves to
+ * the first free place of the new kind's minimum size.
  */
 export function changeKind(dashboard: Dashboard, pageIndex: number, id: string, kindName: string): EditResult {
   const page = dashboard.pages[pageIndex];
@@ -306,7 +307,7 @@ export function changeKind(dashboard: Dashboard, pageIndex: number, id: string, 
   for (const option of kind.options) {
     const old = before?.options.find(o => o.name === option.name && o.type === option.type);
     if (!old) continue;
-    const value = widget.config?.[option.name] ?? old.default;
+    const value = widget.config?.[option.name];
     if (value !== undefined && optionProblem(option, value) === undefined) changed = setOption(changed, option.name, value);
   }
 

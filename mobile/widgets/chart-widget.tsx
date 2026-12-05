@@ -9,7 +9,8 @@ import { useData, useHistory } from '@/lib/use-data';
 import {
   DETAILS_FROM,
   DETAILS_HEIGHT,
-  autoRange,
+  chartAutoRange,
+  dataRange,
   formatNumber,
   setupNote,
   thresholdGuides,
@@ -33,7 +34,7 @@ const CHART_WITH_DETAILS = 40;
 
 /**
  * kind "chart": the course of a number over the last minute on the whole card, the newest reading over it and
- * dashed lines at its warning and critical levels, extra data under it when the card has room. Binds and options:
+ * dashed lines at its warning and critical levels (an option), extra data under it when the card has room. Binds and options:
  * lib/protocol/widget-kinds.ts.
  */
 export const ChartWidget = memo(function ChartWidget(props: WidgetProps) {
@@ -52,15 +53,21 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const look = useStatusLook(value, widget, accent);
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const showCurrent = optionBoolean(widget, 'current') ?? true;
-  const showGuides = optionBoolean(widget, 'thresholds') ?? true;
+  const showGuides = optionBoolean(widget, 'thresholds') ?? false;
   const number = typeof value?.v === 'number' ? value.v : null;
   const note = setupNote(value, info);
 
   const values = useMemo(() => history.map(p => p.v), [history]);
   const range = useMemo(() => {
-    const auto = autoRange(values);
-    return { min: optionNumber(widget, 'min') ?? auto.min, max: optionNumber(widget, 'max') ?? auto.max };
-  }, [values, widget]);
+    // Set by the user, else the data's own (0–100 %), else around the readings; with warning lines that automatic
+    // range also covers the levels, so the lines are always in view.
+    const fixed = dataRange(info);
+    const auto = chartAutoRange(values, widgetLevels(widget), showGuides);
+    return {
+      min: optionNumber(widget, 'min') ?? fixed?.min ?? auto.min,
+      max: optionNumber(widget, 'max') ?? fixed?.max ?? auto.max,
+    };
+  }, [values, widget, showGuides, info]);
   const guides = useMemo(
     () => (showGuides ? thresholdGuides(widgetLevels(widget), range, theme) : []),
     [showGuides, widget, range, theme],
