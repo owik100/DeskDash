@@ -36,7 +36,7 @@ namespace DeskDash.Server.Tests.Integration
             var cpu = keys["cpu.usage"];
             cpu["type"]!.GetValue<string>().Should().Be("number");
             cpu["unit"]!.GetValue<string>().Should().Be("%");
-            cpu["precision"]!.GetValue<int>().Should().Be(1);
+            cpu["precision"]!.GetValue<int>().Should().Be(0);
             cpu["cost"]!.GetValue<string>().Should().Be("cheap");
             cpu["state"]!.GetValue<string>().Should().Be("available");
             cpu.ContainsKey("reason").Should().BeFalse();

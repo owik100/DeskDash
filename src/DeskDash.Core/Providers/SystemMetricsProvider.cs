@@ -20,8 +20,8 @@ public sealed class SystemMetricsProvider : IDataProvider
         var gpus = source.Read().Gpus;
         List<DataKeyInfo> keys =
         [
-            new("cpu.usage", DataValueType.Number, "Total CPU usage", "%", 1, Feature: PlatformFeature.CpuUsage),
-            new("cpu.temp", DataValueType.Number, "CPU temperature", "°C", 1, Feature: PlatformFeature.CpuTemperature),
+            new("cpu.usage", DataValueType.Number, "Total CPU usage", "%", 0, Feature: PlatformFeature.CpuUsage),
+            new("cpu.temp", DataValueType.Number, "CPU temperature", "°C", 0, Feature: PlatformFeature.CpuTemperature),
             new("ram.usage", DataValueType.Number, "Physical memory in use", "%", 0, Feature: PlatformFeature.RamUsage),
             new("ram.used", DataValueType.Number, "Physical memory in use", "B", 0, Feature: PlatformFeature.RamUsage, MaxKey: "ram.total"),
             new("ram.total", DataValueType.Number, "Total physical memory", "B", 0, Feature: PlatformFeature.RamUsage, Constant: true),
@@ -31,8 +31,8 @@ public sealed class SystemMetricsProvider : IDataProvider
             var i = gpu.Index;
             var card = string.IsNullOrWhiteSpace(gpu.Name) ? $"GPU {i}" : $"GPU {i}, {gpu.Name.Trim()}";
             keys.Add(new($"gpu.{i}.name", DataValueType.String, $"Name of {card}", Feature: PlatformFeature.GpuUsage));
-            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"Usage of {card}: its busiest engine, as in Task Manager", "%", 1, Feature: PlatformFeature.GpuUsage));
-            keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of {card}", "°C", 1, Feature: PlatformFeature.GpuTemperature));
+            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"Usage of {card}: its busiest engine, as in Task Manager", "%", 0, Feature: PlatformFeature.GpuUsage));
+            keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of {card}", "°C", 0, Feature: PlatformFeature.GpuTemperature));
         }
 
         Keys = keys;

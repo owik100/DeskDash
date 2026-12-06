@@ -54,13 +54,13 @@ namespace DeskDash.Core.Tests.Providers
 
             provider.Collect(store);
 
-            Number(store, "cpu.usage").Should().Be(12.3);
-            Number(store, "cpu.temp").Should().Be(55.6);
+            Number(store, "cpu.usage").Should().Be(12, "whole percent: tenths only flicker on a dashboard");
+            Number(store, "cpu.temp").Should().Be(56);
             Number(store, "ram.usage").Should().Be(43);
             Number(store, "ram.used").Should().Be(1_000);
             Number(store, "ram.total").Should().Be(2_000);
             store.Get("gpu.0.name")!.Value!.GetValue<string>().Should().Be("RTX");
-            Number(store, "gpu.0.usage").Should().Be(7.3);
+            Number(store, "gpu.0.usage").Should().Be(7);
             Number(store, "gpu.0.temp").Should().Be(41);
         }
 

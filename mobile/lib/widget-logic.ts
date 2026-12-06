@@ -14,10 +14,13 @@ export function widgetName(title: string | undefined, key: string): string {
   return title?.trim() || key;
 }
 
-/** A number for display: at most `precision` decimals (1 when unknown), none for whole numbers. */
+/**
+ * A number for display at the data's precision from the catalog (at most 2), always with that many decimals so its
+ * width does not jump (11.6 → 12.0 → 11.8). Unknown precision: up to 1 decimal, none for whole numbers.
+ */
 export function formatNumber(value: number, precision?: number): string {
-  const decimals = Math.min(precision ?? 1, 2);
-  return Number.isInteger(value) ? String(value) : value.toFixed(decimals).replace(/\.0+$/, '');
+  if (precision === undefined) return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(/\.0$/, '');
+  return value.toFixed(Math.max(0, Math.min(precision, 2)));
 }
 
 /** The line of extra data at the bottom of a card: its height (with the space above it) and the least width. */
@@ -45,7 +48,7 @@ const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 /**
  * A number and the unit to show it with: bytes (unit "B", e.g. ram.used) scaled to KB…TB with one decimal
- * (13314398617 → 12.4 GB), anything else at the data's precision with its own unit.
+ * (13314398617 → 12.4 GB), anything else at the data's precision with its own unit. Every widget shows numbers so.
  */
 export function numberParts(value: number, unit: string, precision?: number): { text: string; unit: string } {
   if (unit !== 'B') return { text: formatNumber(value, precision), unit };
@@ -55,7 +58,8 @@ export function numberParts(value: number, unit: string, precision?: number): { 
     n /= 1024;
     i++;
   }
-  return { text: formatNumber(Math.round(n * 10) / 10, 1), unit: BYTE_UNITS[i] };
+  // Bytes whole; KB and up with one decimal, always shown (12.0 GB), so the width does not jump.
+  return { text: i === 0 ? String(Math.round(n)) : n.toFixed(1), unit: BYTE_UNITS[i] };
 }
 
 /** A number with its unit as one text: "54°C", "54%", but "1200 rpm" and "12.4 GB" (a unit in letters gets a space). */

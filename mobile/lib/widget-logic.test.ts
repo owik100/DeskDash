@@ -51,7 +51,7 @@ describe('extra data on a widget', () => {
 
   test('bytes are shown as KB…TB, other numbers with their own unit', () => {
     assert.deepEqual(numberParts(13_314_398_617, 'B'), { text: '12.4', unit: 'GB' });
-    assert.deepEqual(numberParts(34_359_738_368, 'B'), { text: '32', unit: 'GB' });
+    assert.deepEqual(numberParts(34_359_738_368, 'B'), { text: '32.0', unit: 'GB' });
     assert.deepEqual(numberParts(1536, 'B'), { text: '1.5', unit: 'KB' });
     assert.deepEqual(numberParts(54.27, '%', 0), { text: '54', unit: '%' });
     assert.equal(numberText(13_314_398_617, 'B'), '12.4 GB');
@@ -72,12 +72,18 @@ describe('extra data on a widget', () => {
 });
 
 describe('formatNumber', () => {
-  test('whole numbers without decimals, others to the precision', () => {
-    assert.equal(formatNumber(54), '54');
+  test('always as many decimals as the precision, so the width does not jump', () => {
     assert.equal(formatNumber(54.27, 1), '54.3');
-    assert.equal(formatNumber(54.27, 0), '54');
-    assert.equal(formatNumber(54.04, 1), '54');
+    assert.equal(formatNumber(54.04, 1), '54.0');
+    assert.equal(formatNumber(54, 1), '54.0');
+    assert.equal(formatNumber(54.6, 0), '55');
+    assert.equal(formatNumber(1.23456, 5), '1.23', 'at most 2');
+  });
+
+  test('without a precision: up to one decimal, none for whole numbers', () => {
+    assert.equal(formatNumber(54), '54');
     assert.equal(formatNumber(3.14159), '3.1');
+    assert.equal(formatNumber(54.04), '54');
   });
 });
 

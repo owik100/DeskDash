@@ -8,7 +8,7 @@ import { useCatalogKey } from '@/lib/catalog';
 import { CHART_BESIDE_GAP, CHART_UNDER_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { dataRange, numberParts, widgetDetails, widgetTitle } from '@/lib/widget-logic';
+import { dataRange, numberParts, numberText, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
@@ -57,7 +57,8 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const layout = gaugeLayout(innerWidth, innerHeight, showChart, details.length > 0);
   const ringSize = layout.ring;
 
-  const reading = number === null ? null : gaugeNumber(number, unit);
+  // At the data's precision, bytes as KB…TB, as in every widget.
+  const reading = number === null ? null : numberParts(number, unit, info?.precision);
   const center = (
     <View style={styles.reading}>
       <Text style={[styles.number, { color: theme.text, fontSize: Math.round(ringSize * 0.27) }]}>
@@ -99,7 +100,8 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             color={color}
             min={min}
             max={max}
-            unit={unit}>
+            unit={unit}
+            precision={info?.precision}>
             {layout.details === 'column' && <DetailsLine keys={details} mainKey={dataKey} width={layout.chartWidth} />}
           </ChartBlock>
         )}
@@ -122,6 +124,7 @@ function ChartBlock({
   min,
   max,
   unit,
+  precision,
   children,
 }: {
   points: Parameters<typeof Sparkline>[0]['points'];
@@ -134,6 +137,7 @@ function ChartBlock({
   /** Undefined while the data's upper bound has no value yet: the chart's default range meanwhile. */
   max: number | undefined;
   unit: string;
+  precision: number | undefined;
   children?: ReactNode;
 }) {
   const theme = useTheme();
@@ -145,26 +149,13 @@ function ChartBlock({
       {footer && (
         <Text style={[styles.footer, { color: theme.muted }]} numberOfLines={1}>
           {values.length > 1
-            ? `min ${gaugeText(Math.min(...values), unit)} · max ${gaugeText(Math.max(...values), unit)}`
+            ? `min ${numberText(Math.min(...values), unit, precision)} · max ${numberText(Math.max(...values), unit, precision)}`
             : 'last minute'}
         </Text>
       )}
       {children}
     </View>
   );
-}
-
-/**
- * A number as the gauge shows it: whole, with its unit; bytes as KB…TB (ram.used as 12.4 GB). The same rounding as the
- * other widgets comes with the rounding step in docs (one rule from the catalog's precision).
- */
-function gaugeNumber(value: number, unit: string): { text: string; unit: string } {
-  return unit === 'B' ? numberParts(value, unit) : { text: String(Math.round(value)), unit };
-}
-
-function gaugeText(value: number, unit: string): string {
-  const parts = gaugeNumber(value, unit);
-  return /^[A-Za-z]/.test(parts.unit) ? `${parts.text} ${parts.unit}` : `${parts.text}${parts.unit}`;
 }
 
 const styles = StyleSheet.create({
