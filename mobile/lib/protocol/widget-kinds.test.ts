@@ -10,6 +10,7 @@ import {
   isWidgetColor,
   optionBoolean,
   optionNumber,
+  optionHidden,
   optionProblem,
   optionString,
   widgetProblems,
@@ -118,6 +119,14 @@ describe('widgetProblems', () => {
     assert.deepEqual(widgetProblems(gauge), ['Empty at must be less than full at.']);
     // A slider takes the action's range: an old file's range is kept quietly and not used.
     assert.deepEqual(widgetProblems({ ...slider, config: { min: 50, max: 10 }, bind: { value: 'audio.volume', set: 'audio.setVolume' } }), []);
+  });
+
+  test('a choice hides items by id', () => {
+    const choice = widget('select', { hide: ['hdmi'] }, { options: 'audio.devices', value: 'audio.device', set: 'audio.setDefaultDevice' });
+    assert.deepEqual(widgetProblems(choice), []);
+    assert.deepEqual(optionHidden(choice, 'hide'), ['hdmi']);
+    assert.deepEqual(widgetProblems({ ...choice, config: { hide: 'hdmi' } }), ['Shown in the list: must be a list of ids.']);
+    assert.deepEqual(optionHidden({ ...choice, config: { hide: [1] } }, 'hide'), [], 'a wrong value hides nothing');
   });
 
   test('an optional bind may be left out, and unknown options are kept quietly', () => {

@@ -213,6 +213,8 @@ describe('changing the kind', () => {
     'cpu.usage': { type: 'number' },
     'audio.muted': { type: 'bool', setBy: 'audio.setMute' },
     'audio.volume': { type: 'number', setBy: 'audio.setVolume' },
+    'audio.device': { type: 'object', setBy: 'audio.setDefaultDevice', choicesKey: 'audio.devices' },
+    'audio.devices': { type: 'list' },
     'host.name': { type: 'string' },
     'ram.total': { type: 'number', constant: true },
   };
@@ -243,6 +245,14 @@ describe('changing the kind', () => {
     const toggle = changeKind(dashboard([{ id: 'm', kind: 'value', bind: { value: 'audio.muted' }, position: at(0, 0, 1, 2) }]), 0, 'm', 'toggle', key => info[key]);
     assert.ok(toggle.ok);
     assert.deepEqual(toggle.dashboard.pages[0].widgets[0].bind, { value: 'audio.muted', set: 'audio.setMute' }, 'a switch that switches');
+  });
+
+  it('offers the audio output as a choice, with its list and action from the catalog', () => {
+    const output: DashboardWidget = { id: 'o', kind: 'value', bind: { value: 'audio.device' }, position: at(0, 0, 2, 2) };
+    assert.deepEqual(kinds(output), ['select', 'value']);
+    const choice = changeKind(dashboard([output]), 0, 'o', 'select', key => info[key]);
+    assert.ok(choice.ok);
+    assert.deepEqual(choice.dashboard.pages[0].widgets[0].bind, { value: 'audio.device', options: 'audio.devices', set: 'audio.setDefaultDevice' });
   });
 
   it('changing the data fits the widget to it: kind when needed, range, levels, extra data and title', () => {

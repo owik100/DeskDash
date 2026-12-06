@@ -102,6 +102,23 @@
   margin-top: 3px;
 }
 
+/* A list of items with ticks (a choice's "Shown in the list"). */
+.items-field {
+  border: 0;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.items-field legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.items-field .check {
+  margin-bottom: 6px;
+}
+
 /* The data dropdown with a search (DataPicker.tsx): the list opens over what is under the field. */
 .picker {
   position: relative;

@@ -5,8 +5,9 @@ import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withTimin
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { widgetName, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, widgetDetails, widgetName, widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
+import { DetailsLine } from '@/widgets/widget-details';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { optionString } from '@/lib/protocol/widget-kinds';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
@@ -47,6 +48,9 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const inner = cardInner(width, height, title !== undefined);
   const oneLine = inner.height < ONE_LINE_BELOW;
   const showLabel = !oneLine || inner.width >= LABEL_BESIDE_FROM;
+  // The extra data left of the switch, when the card has two lines and is wide enough.
+  const details = widgetDetails(widget);
+  const showDetails = !oneLine && details.length > 0 && inner.width >= DETAILS_FROM;
 
   const flip = async () => {
     if (shown === null) return;
@@ -83,8 +87,11 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
               )}
             </View>
           )}
-          <View style={[styles.footer, oneLine && !showLabel && styles.centered, pending && styles.pending]}>
-            <Switch on={shown === true} color={accent} track={theme.track} />
+          <View style={[styles.footer, showDetails && styles.footerWithDetails, oneLine && !showLabel && styles.centered]}>
+            {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width - SWITCH_WIDTH - 8} />}
+            <View style={pending && styles.pending}>
+              <Switch on={shown === true} color={accent} track={theme.track} />
+            </View>
           </View>
         </View>
       </WidgetCard>
@@ -120,6 +127,7 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center' },
   error: { fontSize: 11, lineHeight: 15, marginTop: 4 },
   footer: { alignItems: 'flex-end' },
+  footerWithDetails: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   pending: { opacity: 0.6 },
   switch: { width: SWITCH_WIDTH, height: SWITCH_HEIGHT, borderRadius: SWITCH_HEIGHT / 2, padding: 3 },
   knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: '#ffffff' },

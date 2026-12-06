@@ -4,11 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData } from '@/lib/use-data';
-import { toOption, toOptions, widgetName, widgetTitle, type Option } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, toOption, toOptions, widgetDetails, widgetName, widgetTitle, type Option } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
+import { DetailsLine } from '@/widgets/widget-details';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
+import { optionHidden } from '@/lib/protocol/widget-kinds';
 
 /** After a choice the card shows it this long, unless the PC confirms sooner (switching audio can take a moment). */
 const HOLD_MS = 3000;
@@ -35,7 +37,9 @@ function Select({
   setId,
 }: WidgetProps & { optionsKey: string; valueKey: string; setId: string }) {
   const theme = useTheme();
-  const options = toOptions(useData(optionsKey)?.v);
+  // Without the items unticked in the editor (config.hide).
+  const hidden = optionHidden(widget, 'hide');
+  const options = toOptions(useData(optionsKey)?.v).filter(o => !hidden.includes(o.id));
   const value = useData(valueKey);
   const { run, error } = useWidgetAction(setId);
   const [open, setOpen] = useState(false);
@@ -45,12 +49,16 @@ function Select({
   const { shown, pending, hold, release } = useOptimistic(currentOption?.id ?? null, HOLD_MS);
   const label = options.find(o => o.id === shown)?.label ?? currentOption?.label ?? '—';
   const canOpen = options.length > 0;
-  // As many lines of the name as fit; the hint under it only when there is room for it too.
+  // The extra data at the bottom when the card is wide enough and one line of the name still fits; then as many lines
+  // of the name as fit, and the hint under it only when there is room for it too.
   const title = widgetTitle(widget.title);
   const name = widgetName(widget.title, valueKey);
   const inner = cardInner(width, height, title !== undefined);
-  const showHint = inner.height >= LINE + HINT;
-  const lines = Math.max(1, Math.min(3, Math.floor((inner.height - (showHint ? HINT : 0)) / LINE)));
+  const details = widgetDetails(widget);
+  const showDetails = details.length > 0 && inner.width >= DETAILS_FROM && inner.height >= LINE + DETAILS_HEIGHT;
+  const room = inner.height - (showDetails ? DETAILS_HEIGHT : 0);
+  const showHint = room >= LINE + HINT;
+  const lines = Math.max(1, Math.min(3, Math.floor((room - (showHint ? HINT : 0)) / LINE)));
 
   const choose = async (option: Option) => {
     setOpen(false);
@@ -72,16 +80,19 @@ function Select({
             <Text style={[styles.current, { color: theme.text }, pending && styles.pending]} numberOfLines={lines}>
               {label}
             </Text>
-            {showHint &&
-              (error ? (
-                <Text style={[styles.hint, { color: theme.critical }]} numberOfLines={2}>
-                  {error}
-                </Text>
-              ) : (
-                <Text style={[styles.hint, { color: theme.muted }]} numberOfLines={1}>
-                  {canOpen ? `${options.length} to choose from  ›` : 'Nothing to choose'}
-                </Text>
-              ))}
+            <View>
+              {showHint &&
+                (error ? (
+                  <Text style={[styles.hint, { color: theme.critical }]} numberOfLines={2}>
+                    {error}
+                  </Text>
+                ) : (
+                  <Text style={[styles.hint, { color: theme.muted }]} numberOfLines={1}>
+                    {canOpen ? `${options.length} to choose from  ›` : 'Nothing to choose'}
+                  </Text>
+                ))}
+              {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width} />}
+            </View>
           </View>
         </WidgetCard>
       </Pressable>

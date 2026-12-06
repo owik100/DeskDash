@@ -89,6 +89,8 @@ export interface CatalogKey {
    * slider or a switch changes it, or a value shows it, without a ring, a chart or levels.
    */
   setBy?: string;
+  /** The key of the list the value is chosen from, e.g. "audio.devices" for "audio.device" (a choice widget's list). */
+  choicesKey?: string;
   cost: 'cheap' | 'onDemand';
   state: CapabilityState;
   reason?: string;

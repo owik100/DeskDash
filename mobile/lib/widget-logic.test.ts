@@ -66,6 +66,8 @@ describe('extra data on a widget', () => {
     assert.equal(detailText({ v: 512 }, { unit: 'B' }), '512 B');
     assert.equal(detailText({ v: 'Speakers' }, undefined), 'Speakers');
     assert.equal(detailText({ v: true }, undefined), 'On');
+    assert.equal(detailText({ v: { id: '{0.0.0}', name: 'Speakers (Realtek)' } }, undefined), 'Speakers (Realtek)');
+    assert.equal(detailText({ v: [1, 2] }, undefined), '—');
     assert.equal(detailText(undefined, { unit: '°C' }), '—');
     assert.equal(detailText({ v: null }, undefined), '—');
   });

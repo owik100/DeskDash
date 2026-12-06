@@ -32,6 +32,7 @@ public enum DataCost
 /// The action that sets the value, e.g. "audio.setVolume" for "audio.volume": a setting rather than a reading, so it is
 /// changed with a slider or a switch, or shown as a number, without a ring, a chart or levels.
 /// </param>
+/// <param name="ChoicesKey">The key of the list the value is chosen from, e.g. "audio.devices" for "audio.device".</param>
 public sealed record DataKeyInfo(
     string Key,
     DataValueType Type,
@@ -42,4 +43,5 @@ public sealed record DataKeyInfo(
     PlatformFeature? Feature = null,
     string? MaxKey = null,
     bool Constant = false,
-    string? SetBy = null);
+    string? SetBy = null,
+    string? ChoicesKey = null);

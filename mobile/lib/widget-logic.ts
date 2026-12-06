@@ -75,7 +75,8 @@ export function detailText(value: DataValue | undefined, info: Pick<CatalogKey, 
   if (v === undefined || v === null) return '—';
   if (typeof v === 'boolean') return v ? 'On' : 'Off';
   if (typeof v === 'string') return v;
-  if (typeof v !== 'number') return '—';
+  // An item such as the audio output { id, name }: its name.
+  if (typeof v === 'object') return toOption(v)?.label ?? '—';
   return numberText(v, info?.unit ?? '', info?.precision);
 }
 

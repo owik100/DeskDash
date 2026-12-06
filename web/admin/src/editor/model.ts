@@ -14,6 +14,7 @@ import {
   isSteady,
   optionProblem,
   widgetProblems,
+  type BindSlot,
   type CellSize,
   type WidgetKind,
 } from '../../../../mobile/lib/protocol/widget-kinds.ts';
@@ -237,7 +238,8 @@ export function moveWidgets(
 export function setOption(widget: DashboardWidget, name: string, value: JsonValue | undefined): DashboardWidget {
   const option = findWidgetKind(widget.kind)?.options.find(o => o.name === name);
   const config = { ...widget.config };
-  if (value === undefined || value === '' || (option && option.default === value)) {
+  const emptyList = Array.isArray(value) && value.length === 0;
+  if (value === undefined || value === '' || emptyList || (option && option.default === value)) {
     delete config[name];
   } else {
     config[name] = value;
@@ -286,12 +288,28 @@ export function setBind(widget: DashboardWidget, slot: string, target: string | 
 }
 
 /** What the editor needs to know about a data key. */
-export type KeyInfo = Pick<CatalogKey, 'type' | 'constant' | 'setBy'>;
+export type KeyInfo = Pick<CatalogKey, 'type' | 'constant' | 'setBy' | 'choicesKey'>;
+
+/** The bind slot of a choice widget's list (lib/protocol/widget-kinds.ts). */
+const CHOICES_SLOT = 'options';
+
+/**
+ * What the catalog puts into a slot for the widget's main data: the action that sets it (setBy) into an action slot,
+ * the list it is chosen from (choicesKey) into a choice's list. Undefined when the catalog gives nothing for the slot.
+ */
+export function catalogBind(slot: BindSlot, info: KeyInfo | undefined): string | undefined {
+  if (slot.target === 'action') return info?.setBy;
+  if (slot.name === CHOICES_SLOT) return info?.choicesKey;
+  return undefined;
+}
+
+/** A slot that belongs to the main data (its action, its list of choices): it goes when the data changes. */
+const followsData = (slot: BindSlot | undefined) => slot !== undefined && (slot.target === 'action' || slot.name === CHOICES_SLOT);
 
 /**
  * The kinds the widget can turn into and keep its data: every required slot of the kind is filled by a slot of the
- * same name, with data of a type the slot takes (unknown data is let through), and an action slot also by the action
- * the catalog names for the data (setBy: the volume can always become a slider); no ring or chart for steady data
+ * same name, with data of a type the slot takes (unknown data is let through), or by what the catalog gives for the
+ * data (catalogBind: the volume can always become a slider, the audio output a choice); no ring or chart for steady data
  * (ram.total, the volume). Its own kind is always one. For data that is set (setBy) the kinds that set it come first
  * (slider before value for the volume, switch before value for mute).
  */
@@ -309,23 +327,27 @@ function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: strin
   if (kind.showsChange && isSteady(info)) return false;
   return kind.binds.every(slot => {
     const target = widget.bind[slot.name];
-    if (!target) return !slot.required || (slot.target === 'action' && info?.setBy !== undefined);
+    if (!target) return !slot.required || catalogBind(slot, info) !== undefined;
     if (slot.target === 'action') return true;
     const type = infoOf(target)?.type;
     return type === undefined || (slot.types as readonly string[]).includes(type);
   });
 }
 
-/** Fills the widget's empty action slots with the action that sets its data (the catalog's setBy), if there is one. */
+/** Fills the widget's empty slots with what the catalog gives for its data (catalogBind), where it gives something. */
 function withSetter(widget: DashboardWidget, infoOf: (key: string) => KeyInfo | undefined): DashboardWidget {
-  const setBy = widget.bind.value ? infoOf(widget.bind.value)?.setBy : undefined;
-  const empty = findWidgetKind(widget.kind)?.binds.filter(slot => slot.target === 'action' && !widget.bind[slot.name]) ?? [];
-  if (!setBy || empty.length === 0) return widget;
-  return { ...widget, bind: { ...widget.bind, ...Object.fromEntries(empty.map(slot => [slot.name, setBy])) } };
+  const info = widget.bind.value ? infoOf(widget.bind.value) : undefined;
+  const filled = (findWidgetKind(widget.kind)?.binds ?? [])
+    .filter(slot => !widget.bind[slot.name])
+    .flatMap(slot => {
+      const target = catalogBind(slot, info);
+      return target ? [[slot.name, target] as const] : [];
+    });
+  return filled.length > 0 ? { ...widget, bind: { ...widget.bind, ...Object.fromEntries(filled) } } : widget;
 }
 
 /** Options that belong to the data rather than to the look: its range and its warning levels. */
-const DATA_OPTIONS: readonly string[] = ['min', 'max', ...LEVEL_OPTIONS];
+const DATA_OPTIONS: readonly string[] = ['min', 'max', 'hide', ...LEVEL_OPTIONS];
 
 /** Bind slots of a widget's extra data (lib/protocol/widget-kinds.ts). */
 const DETAIL_SLOTS: readonly string[] = ['detail1', 'detail2'];
@@ -337,7 +359,8 @@ const DETAIL_SLOTS: readonly string[] = ['detail1', 'detail2'];
  *   ram.total becomes a value);
  * - the range, the warning levels and the extra data come from the ready-made widget (cpu.usage's 80/95 does not suit
  *   a temperature); the look (color, chart on or off...) stays;
- * - the old action goes (a slider of the volume must not set the volume for other data); the new data's (setBy) comes;
+ * - the old action and list of choices go (a slider of the volume must not set the volume for other data); the new
+ *   data's (catalogBind) come;
  * - the title follows the data when it was the ready-made one of the old data ("CPU" → "GPU 0"); an own title stays;
  * - id and place stay; when the new kind needs more room it grows as on a change of kind.
  */
@@ -355,10 +378,10 @@ export function changeData(
   const before = widget.bind.value ? ready(widget.bind.value) : undefined;
   const next = ready(key);
 
-  // The data, without the old extra data and action; the ready-made widget's extra data instead.
+  // The data, without the old extra data, action and list; the ready-made widget's extra data instead.
   const current = findWidgetKind(widget.kind);
-  const isAction = (slot: string) => current?.binds.find(s => s.name === slot)?.target === 'action';
-  const bind = Object.fromEntries(Object.entries(widget.bind).filter(([slot]) => !DETAIL_SLOTS.includes(slot) && !isAction(slot)));
+  const ofOldData = (slot: string) => followsData(current?.binds.find(s => s.name === slot));
+  const bind = Object.fromEntries(Object.entries(widget.bind).filter(([slot]) => !DETAIL_SLOTS.includes(slot) && !ofOldData(slot)));
   const nextDetails = Object.fromEntries(Object.entries(next?.bind ?? {}).filter(([slot]) => DETAIL_SLOTS.includes(slot)));
   const moved: DashboardWidget = { ...widget, bind: { ...bind, value: key, ...nextDetails } };
 
@@ -393,8 +416,8 @@ export function changeData(
 /**
  * Turns the widget into another kind: the same id, title and data (the slots the new kind has), and the options both
  * kinds have that the user set; the rest takes the new kind's defaults (a gauge's 0–100 % is a chart's default for
- * percentages too, so nothing gets written in). An action the new kind needs comes from the data's setBy (a value of
- * the volume turned into a slider sets the volume). When it is too small for the new kind it grows in place, or moves
+ * percentages too, so nothing gets written in). An action or list the new kind needs comes from the catalog
+ * (catalogBind: a value of the volume turned into a slider sets the volume). When it is too small for the new kind it grows in place, or moves
  * to the first free place of the new kind's minimum size.
  */
 export function changeKind(

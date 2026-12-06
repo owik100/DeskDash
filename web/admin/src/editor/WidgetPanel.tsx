@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
 import { WidgetKinds, findWidgetKind, isSteady, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField } from './fields';
 import { KindPicture } from './icons';
-import { dataRange } from '../../../../mobile/lib/widget-logic.ts';
-import { accentOf } from './live';
-import { LEVEL_OPTIONS, kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
+import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
+import { accentOf, useLiveValue } from './live';
+import { LEVEL_OPTIONS, catalogBind, kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
 import { SetupNote } from '../components';
 import { DataPicker } from './DataPicker';
 import { groupedKeys, startLevels } from './presets';
@@ -59,7 +59,9 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
 
   // Options in two parts: the widget's look, then the optional warning levels section (a checkbox first).
   const visible = kind ? kind.options.filter(o => shown(o, widget, info)) : [];
-  const general = visible.filter(o => !LEVEL_OPTIONS.includes(o.name));
+  // Which items of a list show (a choice's devices) right under the data, before the extra data; the rest after it.
+  const listOptions = visible.filter(o => o.type === 'hiddenItems');
+  const general = visible.filter(o => !LEVEL_OPTIONS.includes(o.name) && o.type !== 'hiddenItems');
   const levelOptions = visible.filter(o => LEVEL_OPTIONS.includes(o.name));
   const hasLevels = widget.config?.warning !== undefined || widget.config?.critical !== undefined;
   // Ticked with no level yet (fields still empty): open until the user leaves this widget.
@@ -136,18 +138,20 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
         </Field>
 
         {kind?.binds.filter(slot => !setByCatalog(slot, widget, info)).map(slot => (
-          <BindField
-            key={slot.name}
-            slot={slot}
-            widget={widget}
-            catalog={catalog}
-            gpuNames={gpuNames}
-            onChange={onChange}
-            onData={key => {
-              const error = onData(key);
-              setKindError(error ? { id: widget.id, text: error } : undefined);
-            }}
-          />
+          <Fragment key={slot.name}>
+            <BindField
+              slot={slot}
+              widget={widget}
+              catalog={catalog}
+              gpuNames={gpuNames}
+              onChange={onChange}
+              onData={key => {
+                const error = onData(key);
+                setKindError(error ? { id: widget.id, text: error } : undefined);
+              }}
+            />
+            {slot.name === 'value' && rows(listOptions)}
+          </Fragment>
         ))}
 
         {rows(general)}
@@ -229,11 +233,13 @@ function KindTiles({ kinds, current, onPick }: { kinds: WidgetKind[]; current: s
 }
 
 /**
- * Whether the slot is an action the catalog gives for the data (setBy: the volume's slider sets the volume): it is
- * filled in by itself and there is nothing to choose, so the panel does not show it. Another action stays visible.
+ * Whether the slot holds what the catalog gives for the data (catalogBind: the volume slider's action, the audio
+ * output's list): it is filled in by itself and there is nothing to choose, so the panel does not show it. Anything
+ * else stays visible.
  */
 function setByCatalog(slot: BindSlot, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
-  return slot.target === 'action' && info?.setBy !== undefined && widget.bind[slot.name] === info.setBy;
+  const given = catalogBind(slot, info);
+  return given !== undefined && widget.bind[slot.name] === given;
 }
 
 function BindField({
@@ -465,5 +471,46 @@ function OptionField({
           </select>
         </Field>
       );
+    case 'hiddenItems':
+      return <HiddenItemsField option={option} widget={widget} onChange={onChange} />;
   }
+}
+
+/**
+ * The items of the widget's list as it is now on the PC (e.g. the audio outputs), each with a tick: unticked ones the
+ * phone leaves out (config.hide). Hidden items that are gone now stay hidden, in case they come back.
+ */
+function HiddenItemsField({
+  option,
+  widget,
+  onChange,
+}: {
+  option: Extract<WidgetOption, { type: 'hiddenItems' }>;
+  widget: DashboardWidget;
+  onChange: (value: JsonValue | undefined) => void;
+}) {
+  const items = toOptions(useLiveValue(widget.bind[option.of])?.v);
+  const raw = widget.config?.[option.name];
+  const hidden = Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+
+  function tick(id: string, shown: boolean) {
+    onChange(shown ? hidden.filter(h => h !== id) : [...hidden, id]);
+  }
+
+  return (
+    <fieldset className="items-field">
+      <legend>{option.label}</legend>
+      {items.length === 0 ? (
+        <p className="muted small">Nothing in the list right now (the PC sends it while the server runs).</p>
+      ) : (
+        items.map(item => (
+          <label key={item.id} className="check">
+            <input type="checkbox" checked={!hidden.includes(item.id)} onChange={event => tick(item.id, event.target.checked)} />
+            <span>{item.label}</span>
+          </label>
+        ))
+      )}
+      {option.help && <p className="muted small">{option.help}</p>}
+    </fieldset>
+  );
 }

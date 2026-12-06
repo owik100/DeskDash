@@ -79,7 +79,22 @@ export interface ChoiceOption extends OptionBase {
   choices: readonly { value: string; label: string }[];
 }
 
-export type WidgetOption = ColorOption | NumberOption | TextOption | BooleanOption | ChoiceOption;
+/**
+ * Items of the widget's list the phone leaves out, by id (["{0.0.0.00000000}.{...}"]): unticked in the editor. Items
+ * that come later (headphones plugged in) are shown.
+ */
+export interface HiddenItemsOption extends OptionBase {
+  type: 'hiddenItems';
+  /** None: everything shows. */
+  default?: undefined;
+  /** The bind slot of the list, e.g. a choice's "options". */
+  of: string;
+}
+
+/** At most this many hidden items. */
+export const MAX_HIDDEN_ITEMS = 100;
+
+export type WidgetOption = ColorOption | NumberOption | TextOption | BooleanOption | ChoiceOption | HiddenItemsOption;
 
 /** Size in grid cells. */
 export interface CellSize {
@@ -111,11 +126,11 @@ const details: readonly BindSlot[] = [
     name: 'detail1',
     label: 'Extra 1',
     target: 'key',
-    types: ['number', 'string', 'bool'],
+    types: ['number', 'string', 'bool', 'object'],
     required: false,
     help: 'More data in small text at the bottom of the card, when it has room, e.g. the CPU temperature here.',
   },
-  { name: 'detail2', label: 'Extra 2', target: 'key', types: ['number', 'string', 'bool'], required: false },
+  { name: 'detail2', label: 'Extra 2', target: 'key', types: ['number', 'string', 'bool', 'object'], required: false },
 ];
 
 const accent: ColorOption = {
@@ -298,6 +313,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     binds: [
       { name: 'value', label: 'State', target: 'key', types: ['bool'], required: true },
       { name: 'set', label: 'Sets it', target: 'action', value: 'bool', required: false },
+      ...details,
     ],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 2, rows: 1 },
@@ -315,10 +331,21 @@ export const WidgetKinds: readonly WidgetKind[] = [
       { name: 'options', label: 'Choices', target: 'key', types: ['list'], required: true },
       { name: 'value', label: 'Current', target: 'key', types: ['object', 'string'], required: true },
       { name: 'set', label: 'Sets it', target: 'action', value: 'string', required: true },
+      ...details,
     ],
     minSize: { columns: 2, rows: 1 },
     defaultSize: { columns: 2, rows: 2 },
-    options: [accent],
+    options: [
+      accent,
+      {
+        type: 'hiddenItems',
+        name: 'hide',
+        of: 'options',
+        label: 'Shown in the list',
+        otherwise: 'Everything in the list',
+        help: 'Untick what you never pick: the phone leaves it out. Devices that come later (headphones plugged in) show.',
+      },
+    ],
   },
 ];
 
@@ -368,6 +395,9 @@ export function optionProblem(option: WidgetOption, value: JsonValue): string | 
       return option.choices.some(c => c.value === value)
         ? undefined
         : `one of ${option.choices.map(c => c.value).join(', ')}`;
+    case 'hiddenItems':
+      if (!Array.isArray(value) || !value.every(id => typeof id === 'string')) return 'a list of ids';
+      return value.length > MAX_HIDDEN_ITEMS ? `at most ${MAX_HIDDEN_ITEMS} items` : undefined;
   }
 }
 
@@ -386,6 +416,12 @@ export function readOption(widget: DashboardWidget, name: string): JsonValue | u
 export function optionNumber(widget: DashboardWidget, name: string): number | undefined {
   const value = readOption(widget, name);
   return typeof value === 'number' ? value : undefined;
+}
+
+/** The ids an option of type hiddenItems leaves out; empty when none. */
+export function optionHidden(widget: DashboardWidget, name: string): string[] {
+  const value = readOption(widget, name);
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
 }
 
 export function optionString(widget: DashboardWidget, name: string): string | undefined {

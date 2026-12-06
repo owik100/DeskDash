@@ -46,6 +46,8 @@ namespace DeskDash.Server.Tests.Integration
             cpu.ContainsKey("constant").Should().BeFalse();
             keys["audio.volume"]["setBy"]!.GetValue<string>().Should().Be("audio.setVolume");
             cpu.ContainsKey("setBy").Should().BeFalse();
+            keys["audio.device"]["choicesKey"]!.GetValue<string>().Should().Be("audio.devices");
+            cpu.ContainsKey("choicesKey").Should().BeFalse();
             cpu.ContainsKey("steps").Should().BeFalse();
 
             keys["audio.devices"]["type"]!.GetValue<string>().Should().Be("list");
