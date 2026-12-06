@@ -117,6 +117,20 @@ export function EditorPage() {
   const page = draft?.pages[Math.min(pageIndex, draft.pages.length - 1)];
   const currentPage = draft ? Math.min(pageIndex, draft.pages.length - 1) : 0;
   const selectedWidget = page?.widgets.find(w => w.id === selected);
+  const selectedId = selectedWidget?.id;
+
+  // Delete removes the selected widget, as its Remove button does; not while typing in a field.
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Delete' || event.repeat || event.defaultPrevented || typingIn(event.target)) return;
+      event.preventDefault();
+      setDraft(d => (d ? removeWidget(d, currentPage, selectedId) : d));
+      setSelected(undefined);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedId, currentPage]);
   const problems = useMemo(() => (draft ? editorProblems(draft) : []), [draft]);
   const canSave = dirty && !saving && !!draft?.name.trim();
 
@@ -449,4 +463,11 @@ function NewDashboardForm({ onCreate, onCancel }: { onCreate: (name: string, pro
       </button>
     </form>
   );
+}
+
+/** Whether a key goes to a field the user types in, where Delete deletes text (not a checkbox or a button). */
+function typingIn(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;
+  return target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color'].includes(target.type);
 }

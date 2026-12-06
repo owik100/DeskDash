@@ -127,7 +127,7 @@ export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove
             onClick={() => onChange(reset)}>
             Reset widget
           </button>
-          <button type="button" className="danger" onClick={onRemove}>
+          <button type="button" className="danger" title="Or press Delete" onClick={onRemove}>
             Remove widget
           </button>
         </div>
