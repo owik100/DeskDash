@@ -40,7 +40,7 @@ export function App() {
     <div className="shell">
       <nav className="sidebar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden />
+          <img className="brand-mark" src={import.meta.env.BASE_URL + 'favicon.svg'} alt="" />
           DeskDash
         </div>
         <ul className="nav">
