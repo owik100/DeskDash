@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
-import { WidgetKinds, findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
+import { WidgetKinds, findWidgetKind, isSteady, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField } from './fields';
 import { KindPicture } from './icons';
@@ -135,7 +135,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
           />
         </Field>
 
-        {kind?.binds.map(slot => (
+        {kind?.binds.filter(slot => !setByCatalog(slot, widget, info)).map(slot => (
           <BindField
             key={slot.name}
             slot={slot}
@@ -226,6 +226,14 @@ function KindTiles({ kinds, current, onPick }: { kinds: WidgetKind[]; current: s
       <span className="muted small">The same data shown another way; title, data and colors stay.</span>
     </div>
   );
+}
+
+/**
+ * Whether the slot is an action the catalog gives for the data (setBy: the volume's slider sets the volume): it is
+ * filled in by itself and there is nothing to choose, so the panel does not show it. Another action stays visible.
+ */
+function setByCatalog(slot: BindSlot, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
+  return slot.target === 'action' && info?.setBy !== undefined && widget.bind[slot.name] === info.setBy;
 }
 
 function BindField({
@@ -336,9 +344,9 @@ function rangeDefault(widget: DashboardWidget, option: WidgetOption, info: Catal
  */
 function shown(option: WidgetOption, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
   if (HIDDEN_OPTIONS.has(option.name)) return false;
-  // Levels, chart and sound mean nothing for text or on/off (e.g. a GPU's name) or for a number that does not change
-  // (ram.total); unknown data keeps them.
-  if (option.numbersOnly && info !== undefined && (info.type !== 'number' || info.constant)) return false;
+  // Levels, chart and sound mean nothing for text or on/off (e.g. a GPU's name) or for steady numbers (ram.total, the
+  // volume); unknown data keeps them.
+  if (option.numbersOnly && info !== undefined && (info.type !== 'number' || isSteady(info))) return false;
   const c = widget.config;
   if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
   if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;

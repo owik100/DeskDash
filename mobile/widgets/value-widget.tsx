@@ -10,7 +10,7 @@ import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, numberParts, setupN
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
-import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
+import { isSteady, optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useStatusLook } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
@@ -54,7 +54,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   // Room under the number for the chart, or for the note on why there is no value.
   const withChart = inner.height - SPARK_HEIGHT >= NUMBER_WITH_CHART;
   // Data that does not change (ram.total) would only draw a flat line.
-  const showChart = withChart && !info?.constant && (optionBoolean(widget, 'chart') ?? true);
+  const showChart = withChart && !isSteady(info) && (optionBoolean(widget, 'chart') ?? true);
   // The extra data at the bottom, when the number keeps its least height above the chart (or the note) and it.
   const details = widgetDetails(widget);
   const below = showChart || (withChart && note) ? SPARK_HEIGHT : 0;

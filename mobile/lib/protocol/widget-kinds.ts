@@ -98,7 +98,7 @@ export interface WidgetKind {
   /** The size a new widget of this kind gets. */
   defaultSize: CellSize;
   options: readonly WidgetOption[];
-  /** It shows how a number changes (a ring, a chart): not offered for data that does not change (ram.total). */
+  /** It shows how a number changes (a ring, a chart): not offered for steady data (see isSteady). */
   showsChange?: boolean;
 }
 
@@ -277,18 +277,17 @@ export const WidgetKinds: readonly WidgetKind[] = [
   {
     kind: 'slider',
     name: 'Slider',
-    description: 'A number set by dragging, e.g. the volume.',
+    description: "A number set by dragging, e.g. the volume, over the action's range.",
     binds: [
       { name: 'value', label: 'Value', target: 'key', types: ['number'], required: true },
       { name: 'set', label: 'Sets it', target: 'action', value: 'number', required: true },
+      ...details,
     ],
     minSize: { columns: 2, rows: 2 },
     defaultSize: { columns: 4, rows: 2 },
     options: [
       accent,
       { type: 'number', name: 'step', label: 'Step', default: 1, positive: true },
-      { type: 'number', name: 'min', label: 'From', otherwise: "The action's range, else 0–100" },
-      { type: 'number', name: 'max', label: 'To', otherwise: "The action's range, else 0–100" },
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
     ],
   },
@@ -326,6 +325,14 @@ export const WidgetKinds: readonly WidgetKind[] = [
 const byKind = new Map(WidgetKinds.map(k => [k.kind, k]));
 
 /** The description of a kind; undefined for a kind this version does not know (shown as a placeholder). */
+/**
+ * Whether the data does not move by itself: it does not change while the server runs (ram.total), or it is a setting
+ * the user changes (the volume, which an action sets). It gets no ring, chart or warning levels. Unknown data: false.
+ */
+export function isSteady(info: Pick<CatalogKey, 'constant' | 'setBy'> | undefined): boolean {
+  return info?.constant === true || info?.setBy !== undefined;
+}
+
 export function findWidgetKind(kind: string): WidgetKind | undefined {
   return byKind.get(kind);
 }

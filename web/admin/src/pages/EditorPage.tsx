@@ -366,7 +366,7 @@ export function EditorPage() {
                   start={presets.find(p => p.id === selectedWidget.bind.value)?.widget}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}
                   onKind={kind => {
-                    const result = changeKind(draft, currentPage, selectedWidget.id, kind);
+                    const result = changeKind(draft, currentPage, selectedWidget.id, kind, k => catalog?.keys.find(c => c.key === k));
                     if (!result.ok) return result.error;
                     setDraft(result.dashboard);
                     return undefined;

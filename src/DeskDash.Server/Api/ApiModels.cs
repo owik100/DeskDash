@@ -42,6 +42,7 @@ public sealed record CatalogKeyDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MaxKey,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Constant,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SetBy,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Steps)
 {
     public static CatalogKeyDto From(CatalogKey key) => new(
@@ -55,6 +56,7 @@ public sealed record CatalogKeyDto(
         key.Status.Reason,
         key.Info.MaxKey,
         key.Info.Constant ? true : null,
+        key.Info.SetBy,
         key.Status.Steps);
 }
 

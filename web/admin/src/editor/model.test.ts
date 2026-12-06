@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { CatalogKey, Dashboard, DashboardWidget } from '@protocol/types';
+import type { Dashboard, DashboardWidget } from '@protocol/types';
 
 import {
   addPage,
@@ -22,6 +22,7 @@ import {
   slug,
   uniqueId,
   withoutLevels,
+  type KeyInfo,
   type NewWidget,
 } from './model.ts';
 
@@ -154,8 +155,14 @@ describe('editing', () => {
     assert.equal(setTitle({ ...w, title: 'CPU' }, '').title, '');
   });
 
-  it('a reset gives the title and options of the ready-made widget; kind, data and place stay', () => {
+  it('a reset gives the title, options and extra data of the ready-made widget; kind, data and place stay', () => {
     const w: DashboardWidget = { ...gauge('a', at(0, 0, 2, 2)), title: 'Mine', config: { accent: 'jade', max: 120, warning: 50 } };
+    const extra: DashboardWidget = { ...w, bind: { value: 'cpu.usage', detail1: 'ram.used', detail2: 'gpu.0.temp' } };
+    const ready = { kind: 'gauge', title: 'CPU', bind: { value: 'cpu.usage', detail1: 'cpu.temp' } };
+    assert.deepEqual(resetWidget(extra, ready).bind, { value: 'cpu.usage', detail1: 'cpu.temp' });
+    assert.deepEqual(resetWidget(extra).bind, { value: 'cpu.usage' }, 'nothing ready-made: no extra data');
+    const slider: DashboardWidget = { id: 'v', kind: 'slider', bind: { value: 'audio.volume', set: 'audio.setVolume', detail1: 'audio.muted' } };
+    assert.deepEqual(resetWidget(slider, { kind: 'slider', bind: { value: 'audio.volume', set: 'audio.setVolume' } }).bind, { value: 'audio.volume', set: 'audio.setVolume' }, 'the action stays');
     const start = { kind: 'gauge', title: 'CPU', bind: { value: 'cpu.usage' }, config: { warning: 80, critical: 95 } };
     assert.deepEqual(resetWidget(w, start), {
       id: 'a',
@@ -202,9 +209,10 @@ describe('problems', () => {
 });
 
 describe('changing the kind', () => {
-  const info: Record<string, Pick<CatalogKey, 'type' | 'constant'>> = {
+  const info: Record<string, KeyInfo> = {
     'cpu.usage': { type: 'number' },
-    'audio.muted': { type: 'bool' },
+    'audio.muted': { type: 'bool', setBy: 'audio.setMute' },
+    'audio.volume': { type: 'number', setBy: 'audio.setVolume' },
     'host.name': { type: 'string' },
     'ram.total': { type: 'number', constant: true },
   };
@@ -212,7 +220,7 @@ describe('changing the kind', () => {
 
   it('offers the kinds that take the same data', () => {
     assert.deepEqual(kinds(gauge('a')), ['gauge', 'chart', 'value']);
-    assert.deepEqual(kinds({ id: 't', kind: 'value', bind: { value: 'audio.muted' } }), ['value', 'toggle']);
+    assert.deepEqual(kinds({ id: 't', kind: 'value', bind: { value: 'audio.muted' } }), ['toggle', 'value'], 'the switch first: mute is set');
     assert.deepEqual(kinds({ id: 's', kind: 'value', bind: { value: 'host.name' } }), ['value']);
     // A slider needs an action to set the value: a gauge cannot become one.
     assert.ok(!kinds(gauge('a')).includes('slider'));
@@ -223,6 +231,20 @@ describe('changing the kind', () => {
     assert.deepEqual(kinds({ id: 'r', kind: 'gauge', bind: { value: 'ram.total' } }), ['gauge', 'value']);
   });
 
+  it('offers a setting (the volume) as a value or a slider, the slider also from a gauge', () => {
+    const slider: DashboardWidget = { id: 'v', kind: 'slider', bind: { value: 'audio.volume', set: 'audio.setVolume' } };
+    assert.deepEqual(kinds(slider), ['slider', 'value']);
+    assert.deepEqual(kinds({ id: 'v', kind: 'gauge', bind: { value: 'audio.volume' } }), ['slider', 'gauge', 'value']);
+
+    // Back to a slider: the action comes from the catalog.
+    const value = changeKind(dashboard([{ ...slider, kind: 'value', bind: { value: 'audio.volume' }, position: at(0, 0, 2, 4) }]), 0, 'v', 'slider', key => info[key]);
+    assert.ok(value.ok);
+    assert.deepEqual(value.dashboard.pages[0].widgets[0].bind, { value: 'audio.volume', set: 'audio.setVolume' });
+    const toggle = changeKind(dashboard([{ id: 'm', kind: 'value', bind: { value: 'audio.muted' }, position: at(0, 0, 1, 2) }]), 0, 'm', 'toggle', key => info[key]);
+    assert.ok(toggle.ok);
+    assert.deepEqual(toggle.dashboard.pages[0].widgets[0].bind, { value: 'audio.muted', set: 'audio.setMute' }, 'a switch that switches');
+  });
+
   it('changing the data fits the widget to it: kind when needed, range, levels, extra data and title', () => {
     const ready: Record<string, NewWidget> = {
       'cpu.usage': { kind: 'gauge', title: 'CPU', bind: { value: 'cpu.usage', detail1: 'cpu.temp' }, config: { warning: 80, critical: 95 } },
@@ -230,7 +252,7 @@ describe('changing the kind', () => {
       'cpu.temp': { kind: 'gauge', title: 'CPU temp', bind: { value: 'cpu.temp' }, config: { warning: 80, critical: 90 } },
       'ram.total': { kind: 'value', bind: { value: 'ram.total' } },
     };
-    const more: Record<string, Pick<CatalogKey, 'type' | 'constant'>> = {
+    const more: Record<string, KeyInfo> = {
       ...info,
       'gpu.0.usage': { type: 'number' },
       'cpu.temp': { type: 'number' },
@@ -275,6 +297,15 @@ describe('changing the kind', () => {
     const name = change(cpu, 'host.name');
     assert.deepEqual([name.kind, name.title, name.bind], ['value', undefined, { value: 'host.name' }]);
     assert.equal(change({ ...name, title: undefined }, 'cpu.temp').kind, 'value', 'a value shows numbers too: it stays');
+
+    // A setting: a gauge becomes the ready-made slider; a slider of other data does not keep the volume's action.
+    ready['audio.volume'] = { kind: 'slider', title: 'Volume', bind: { value: 'audio.volume', set: 'audio.setVolume' } };
+    const volume = change(cpu, 'audio.volume');
+    assert.deepEqual([volume.kind, volume.bind], ['slider', { value: 'audio.volume', set: 'audio.setVolume' }]);
+    const back = change(volume, 'cpu.usage');
+    assert.deepEqual([back.kind, back.bind], ['gauge', { value: 'cpu.usage', detail1: 'cpu.temp' }]);
+    const shown = change({ ...name, title: undefined }, 'audio.volume');
+    assert.deepEqual([shown.kind, shown.bind], ['value', { value: 'audio.volume' }], 'a value of the volume stays a value');
   });
 
   it('keeps id, title and data, and the options both kinds have that were set', () => {

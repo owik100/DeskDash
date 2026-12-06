@@ -84,6 +84,11 @@ export interface CatalogKey {
   maxKey?: string;
   /** True when the value does not change while the server runs (ram.total): shown as a number, without a chart or levels. */
   constant?: boolean;
+  /**
+   * The action that sets the value, e.g. "audio.setVolume" for "audio.volume": a setting rather than a reading, so a
+   * slider or a switch changes it, or a value shows it, without a ring, a chart or levels.
+   */
+  setBy?: string;
   cost: 'cheap' | 'onDemand';
   state: CapabilityState;
   reason?: string;

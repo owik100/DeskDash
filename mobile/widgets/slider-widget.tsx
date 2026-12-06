@@ -4,9 +4,10 @@ import { PanResponder, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogAction, useCatalogKey } from '@/lib/catalog';
 import { useData } from '@/lib/use-data';
-import { formatNumber, sliderValue, throttle, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, formatNumber, sliderValue, throttle, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
+import { DetailsLine } from '@/widgets/widget-details';
 import { useOptimistic, useStatusLook, useWidgetAction } from '@/widgets/widget-hooks';
 import { optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
@@ -39,8 +40,9 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const actionInfo = useCatalogAction(setId);
   const { run, error } = useWidgetAction(setId);
 
-  const min = optionNumber(widget, 'min') ?? actionInfo?.value?.min ?? 0;
-  const max = optionNumber(widget, 'max') ?? actionInfo?.value?.max ?? 100;
+  // The action's range (the volume 0–100); not set per widget.
+  const min = actionInfo?.value?.min ?? 0;
+  const max = actionInfo?.value?.max ?? 100;
   const step = optionNumber(widget, 'step') ?? 1;
   const unit = optionString(widget, 'unit') ?? keyInfo?.unit ?? '';
   const accent = widgetAccent(widget, theme);
@@ -66,7 +68,11 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
 
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);
-  const numberSize = Math.min(MAX_NUMBER, inner.height - TOUCH_HEIGHT - 4);
+  // The extra data under the track, when the card is wide enough and the number still fits above it.
+  const details = widgetDetails(widget);
+  const showDetails =
+    details.length > 0 && inner.width >= DETAILS_FROM && inner.height - TOUCH_HEIGHT - DETAILS_HEIGHT - 8 >= MIN_NUMBER;
+  const numberSize = Math.min(MAX_NUMBER, inner.height - TOUCH_HEIGHT - 4 - (showDetails ? DETAILS_HEIGHT + 4 : 0));
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
@@ -86,29 +92,32 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
             </Text>
           )}
         </View>
-        <SliderTrack
-          value={current}
-          min={min}
-          max={max}
-          step={step}
-          width={inner.width}
-          color={color}
-          track={theme.track}
-          thumb={theme.scheme === 'dark' ? theme.text : '#ffffff'}
-          onStart={() => {
-            lastSent.current = null;
-          }}
-          onChange={v => {
-            setDrag(v);
-            send(v);
-          }}
-          onEnd={v => {
-            send(v);
-            send.flush();
-            hold(v);
-            setDrag(null);
-          }}
-        />
+        <View>
+          <SliderTrack
+            value={current}
+            min={min}
+            max={max}
+            step={step}
+            width={inner.width}
+            color={color}
+            track={theme.track}
+            thumb={theme.scheme === 'dark' ? theme.text : '#ffffff'}
+            onStart={() => {
+              lastSent.current = null;
+            }}
+            onChange={v => {
+              setDrag(v);
+              send(v);
+            }}
+            onEnd={v => {
+              send(v);
+              send.flush();
+              hold(v);
+              setDrag(null);
+            }}
+          />
+          {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width} />}
+        </View>
       </View>
     </WidgetCard>
   );

@@ -107,14 +107,17 @@ describe('widgetProblems', () => {
   });
 
   test('lists missing binds, options that do not fit and contradicting ranges', () => {
-    const slider = widget('slider', { accent: 'green', step: -1, min: 50, max: 10 }, { value: 'audio.volume' });
+    const slider = widget('slider', { accent: 'green', step: -1 }, { value: 'audio.volume' });
+    const gauge = widget('gauge', { min: 50, max: 10 }, { value: 'cpu.usage' });
 
     assert.deepEqual(widgetProblems(slider), [
       'Sets it: choose the action.',
       'Accent: must be a palette color or a #hex color.',
       'Step: must be greater than 0.',
-      'From must be less than to.',
     ]);
+    assert.deepEqual(widgetProblems(gauge), ['Empty at must be less than full at.']);
+    // A slider takes the action's range: an old file's range is kept quietly and not used.
+    assert.deepEqual(widgetProblems({ ...slider, config: { min: 50, max: 10 }, bind: { value: 'audio.volume', set: 'audio.setVolume' } }), []);
   });
 
   test('an optional bind may be left out, and unknown options are kept quietly', () => {

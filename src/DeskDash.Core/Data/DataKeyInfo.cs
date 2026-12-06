@@ -28,6 +28,10 @@ public enum DataCost
 /// <param name="Feature">Platform feature the key depends on; its state decides whether the key is available.</param>
 /// <param name="MaxKey">Key whose value is this number's upper bound, e.g. "ram.total" for "ram.used": a gauge fills up to it.</param>
 /// <param name="Constant">The value does not change while the server runs (ram.total): shown as a number, without a chart or levels.</param>
+/// <param name="SetBy">
+/// The action that sets the value, e.g. "audio.setVolume" for "audio.volume": a setting rather than a reading, so it is
+/// changed with a slider or a switch, or shown as a number, without a ring, a chart or levels.
+/// </param>
 public sealed record DataKeyInfo(
     string Key,
     DataValueType Type,
@@ -37,4 +41,5 @@ public sealed record DataKeyInfo(
     DataCost Cost = DataCost.Cheap,
     PlatformFeature? Feature = null,
     string? MaxKey = null,
-    bool Constant = false);
+    bool Constant = false,
+    string? SetBy = null);

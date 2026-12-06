@@ -21,9 +21,9 @@ public sealed class AudioProvider : IDataProvider
 
     public IReadOnlyList<DataKeyInfo> Keys { get; } =
     [
-        new("audio.volume", DataValueType.Number, "Volume of the default output device", "%", 0, Feature: PlatformFeature.AudioVolume),
-        new("audio.muted", DataValueType.Bool, "Whether the default output device is muted", Feature: PlatformFeature.AudioVolume),
-        new("audio.device", DataValueType.Object, "Default output device: { id, name }", Feature: PlatformFeature.AudioOutputSwitch),
+        new("audio.volume", DataValueType.Number, "Volume of the default output device", "%", 0, Feature: PlatformFeature.AudioVolume, SetBy: "audio.setVolume"),
+        new("audio.muted", DataValueType.Bool, "Whether the default output device is muted", Feature: PlatformFeature.AudioVolume, SetBy: "audio.setMute"),
+        new("audio.device", DataValueType.Object, "Default output device: { id, name }", Feature: PlatformFeature.AudioOutputSwitch, SetBy: "audio.setDefaultDevice"),
         new("audio.devices", DataValueType.List, "Active output devices: [{ id, name }]", Feature: PlatformFeature.AudioOutputSwitch),
     ];
 

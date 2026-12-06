@@ -44,6 +44,8 @@ namespace DeskDash.Server.Tests.Integration
             keys["ram.used"]["maxKey"]!.GetValue<string>().Should().Be("ram.total");
             keys["ram.total"]["constant"]!.GetValue<bool>().Should().BeTrue();
             cpu.ContainsKey("constant").Should().BeFalse();
+            keys["audio.volume"]["setBy"]!.GetValue<string>().Should().Be("audio.setVolume");
+            cpu.ContainsKey("setBy").Should().BeFalse();
             cpu.ContainsKey("steps").Should().BeFalse();
 
             keys["audio.devices"]["type"]!.GetValue<string>().Should().Be("list");
