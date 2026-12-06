@@ -98,7 +98,6 @@ export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onS
           style={{ width: gridWidth, height: gridHeight }}
           // A click on the empty grid clears the selection; clicks on tiles stop here.
           onClick={() => onSelect(undefined)}>
-          {full && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
           <div className="phone-cells" aria-hidden>
             {Array.from({ length: grid.rows * grid.columns }, (_, n) => (
               <span
@@ -112,6 +111,8 @@ export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onS
               />
             ))}
           </div>
+          {/* Over the cells: the app draws its own (app/embed.tsx). */}
+          {full && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
           <ReactGridLayout
             key={page.id}
             layout={layout}

@@ -311,10 +311,6 @@
   background: var(--bg);
 }
 
-.phone.full .phone-cells {
-  display: none;
-}
-
 .tile-frame {
   height: 100%;
   border-radius: 14px;
