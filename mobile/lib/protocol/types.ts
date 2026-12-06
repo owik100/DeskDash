@@ -32,6 +32,15 @@ export interface DataMessage {
   values: Record<string, DataValue>;
 }
 
+/**
+ * The last minute of number keys just subscribed to (hub method "History", right after their values): one reading
+ * a second from `from` (Unix seconds), null for a second without one. `ts` is the server's time when sent.
+ */
+export interface HistoryMessage {
+  ts: number;
+  keys: Record<string, { from: number; v: (number | null)[] }>;
+}
+
 /** Argument of the hub method "Hello", the first call of every connection. */
 export interface HelloMessage {
   protocol: number;

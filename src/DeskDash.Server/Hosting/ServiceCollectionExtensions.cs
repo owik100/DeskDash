@@ -67,6 +67,8 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<CatalogService>();
         services.AddHostedService<DataCollectionWorker>();
+        services.AddSingleton<DataHistory>();
+        services.AddHostedService<HistoryWorker>();
         return services;
     }
 

@@ -23,6 +23,7 @@ public sealed class SignalRBroadcaster : BackgroundService
 
     private readonly IHubContext<DeskHub, IDeskClient> _hub;
     private readonly IDataStore _store;
+    private readonly DataHistory _history;
     private readonly DemandTracker _demand;
     private readonly TimeProvider _time;
     private readonly ILogger<SignalRBroadcaster> _logger;
@@ -31,10 +32,16 @@ public sealed class SignalRBroadcaster : BackgroundService
     private HashSet<string> _pending = new(StringComparer.Ordinal);
 
     public SignalRBroadcaster(
-        IHubContext<DeskHub, IDeskClient> hub, IDataStore store, DemandTracker demand, TimeProvider time, ILogger<SignalRBroadcaster> logger)
+        IHubContext<DeskHub, IDeskClient> hub,
+        IDataStore store,
+        DataHistory history,
+        DemandTracker demand,
+        TimeProvider time,
+        ILogger<SignalRBroadcaster> logger)
     {
         _hub = hub;
         _store = store;
+        _history = history;
         _demand = demand;
         _time = time;
         _logger = logger;
@@ -44,7 +51,10 @@ public sealed class SignalRBroadcaster : BackgroundService
     /// <summary>The id under which a SignalR connection's subscriptions are kept in the <see cref="DemandTracker"/>.</summary>
     public static string ClientId(string connectionId) => ClientPrefix + connectionId;
 
-    /// <summary>Sends one connection the current values of the patterns it just subscribed to.</summary>
+    /// <summary>
+    /// Sends one connection the current values of the patterns it just subscribed to, then the last minute of those
+    /// that are numbers (<see cref="HistoryMessage"/>), so its charts are full at once.
+    /// </summary>
     public async Task SendStateAsync(string connectionId, IEnumerable<string> patterns, CancellationToken cancellationToken)
     {
         await _sending.WaitAsync(cancellationToken);
@@ -54,6 +64,10 @@ public sealed class SignalRBroadcaster : BackgroundService
             if (values.Count > 0)
             {
                 await _hub.Clients.Client(connectionId).Data(Message(values));
+                if (HistoryOf(values.Keys) is { Keys.Count: > 0 } history)
+                {
+                    await _hub.Clients.Client(connectionId).History(history);
+                }
             }
         }
         finally
@@ -153,6 +167,31 @@ public sealed class SignalRBroadcaster : BackgroundService
         {
             _sending.Release();
         }
+    }
+
+    /// <summary>The kept readings of the keys, a reading a second with null for the seconds without one.</summary>
+    private HistoryMessage? HistoryOf(IEnumerable<string> keys)
+    {
+        var series = new Dictionary<string, HistorySeriesDto>(StringComparer.Ordinal);
+        foreach (var key in keys)
+        {
+            var readings = _history.Get(key);
+            if (readings.Count == 0)
+            {
+                continue;
+            }
+
+            var from = readings[0].Second;
+            var v = new double?[readings[^1].Second - from + 1];
+            foreach (var reading in readings)
+            {
+                v[reading.Second - from] = reading.Value;
+            }
+
+            series[key] = new HistorySeriesDto(from, v);
+        }
+
+        return series.Count > 0 ? new HistoryMessage(_time.GetUtcNow().ToUnixTimeSeconds(), series) : null;
     }
 
     private DataMessage Message(IReadOnlyDictionary<string, DataValue> values) =>

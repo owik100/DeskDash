@@ -42,6 +42,32 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task Subscribe_SendsTheLastMinuteOfNumbers_AfterTheirValues()
+        {
+            var history = Channel.CreateUnbounded<JsonElement>();
+            _hub.On<JsonElement>("History", message => history.Writer.TryWrite(message));
+            await _server.WaitForDataAsync("cpu.usage", v => v["cpu.usage"]?["v"] is not null);
+            var store = _server.Services.GetRequiredService<Core.Data.IDataStore>();
+            var kept = _server.Services.GetRequiredService<Core.Data.DataHistory>();
+            var now = DateTimeOffset.UtcNow;
+            kept.Sample(store, now.AddSeconds(-3));
+            kept.Sample(store, now.AddSeconds(-1));
+            await HelloAsync();
+
+            await _hub.InvokeAsync("Subscribe", new[] { "cpu.usage", "audio.muted" }, Ct);
+
+            await NextDataAsync();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            timeout.CancelAfter(Wait);
+            var message = await history.Reader.ReadAsync(timeout.Token);
+            var keys = message.GetProperty("keys");
+            keys.EnumerateObject().Select(p => p.Name).Should().Equal(["cpu.usage"], "only numbers have a history");
+            var cpu = keys.GetProperty("cpu.usage");
+            cpu.GetProperty("from").GetInt64().Should().BeLessThanOrEqualTo(now.AddSeconds(-3).ToUnixTimeSeconds());
+            cpu.GetProperty("v").EnumerateArray().Should().Contain(v => v.ValueKind == JsonValueKind.Number);
+        }
+
+        [Fact]
         public async Task AStateChange_TellsTheClientsThatTheCatalogChanged()
         {
             var changed = Channel.CreateUnbounded<bool>();

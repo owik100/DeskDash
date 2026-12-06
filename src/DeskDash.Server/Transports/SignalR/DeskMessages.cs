@@ -24,11 +24,23 @@ public sealed record WelcomeMessage(int Protocol, string Server);
 /// </summary>
 public sealed record DataMessage(long Ts, IReadOnlyDictionary<string, DataValueDto> Values);
 
+/// <summary>
+/// The last minute of subscribed number keys, sent right after the values of a new subscription, so a chart is full
+/// at once: { "ts": 1764800070, "keys": { "cpu.usage": { "from": 1764800000, "v": [ 12, 13, null, 14 ] } } }.
+/// One reading a second from "from" (Unix seconds); null: no reading that second (no value, or a stale one).
+/// </summary>
+public sealed record HistoryMessage(long Ts, IReadOnlyDictionary<string, HistorySeriesDto> Keys);
+
+public sealed record HistorySeriesDto(long From, IReadOnlyList<double?> V);
+
 /// <summary>Methods the server calls on SignalR clients.</summary>
 public interface IDeskClient
 {
     /// <summary>New values of subscribed keys (client method "Data").</summary>
     Task Data(DataMessage message);
+
+    /// <summary>The last minute of number keys just subscribed to (client method "History").</summary>
+    Task History(HistoryMessage message);
 
     /// <summary>
     /// A dashboard was added, changed or removed (in the admin panel or by editing a file); sent to every client

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 
 import { DeskClient, isDataKey, type HubLike } from './client.ts';
-import type { ActionResult, DataMessage, WelcomeMessage } from './types';
+import type { ActionResult, DataMessage, HistoryMessage, WelcomeMessage } from './types';
 
 // Run with: npm test (Node strips the types itself; no React Native here).
 
@@ -58,6 +58,11 @@ class FakeHub implements HubLike {
   /** The server sends a "Data" message. */
   send(message: DataMessage): void {
     this.handlers.get('data')!(message);
+  }
+
+  /** The server sends "History". */
+  history(message: HistoryMessage): void {
+    this.handlers.get('history')!(message);
   }
 
   /** The server sends "DashboardsChanged". */
@@ -373,6 +378,26 @@ describe('data', () => {
     assert.ok(history.length >= 3, `expected several readings, got ${history.length}`);
     assert.ok(history.every(p => p.v === 51));
     assert.ok(calls >= history.length);
+  });
+
+  test("the server's last minute comes before the client's own readings, on the phone's clock", async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, sampleMs: 60_000 });
+    await connected();
+    let calls = 0;
+    client.watch('cpu.usage', () => calls++);
+    client.watch('ram.usage', () => {});
+    hub.send({ ts: 1, values: { 'cpu.usage': { v: 50 } } });
+    const own = client.history('cpu.usage')[0].t;
+
+    // The PC's clock is 1000 s behind; its readings end three seconds ago, with one second missing.
+    const serverNow = Math.round(Date.now() / 1000) - 1000;
+    hub.history({ ts: serverNow, keys: { 'cpu.usage': { from: serverNow - 6, v: [10, 11, null, 13] }, 'gpu.0.usage': { from: 0, v: [1] } } });
+
+    const points = client.history('cpu.usage');
+    assert.deepEqual(points.map(p => p.v), [10, 11, 13, 50], 'the gap stays out; the own reading comes last');
+    assert.ok(Math.abs(points[2].t - (own - 3)) < 1.5, 'moved to the phone clock');
+    assert.ok(calls > 0);
+    assert.equal(client.history('gpu.0.usage').length, 0, 'keys nobody watches are ignored');
   });
 
   test('history is the same array until a new reading comes', async () => {

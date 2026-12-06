@@ -1,6 +1,15 @@
 import * as signalR from '@microsoft/signalr';
 
-import type { ActionResult, ClientKind, DataMessage, DataValue, HelloMessage, JsonValue, WelcomeMessage } from './types';
+import type {
+  ActionResult,
+  ClientKind,
+  DataMessage,
+  DataValue,
+  HelloMessage,
+  HistoryMessage,
+  JsonValue,
+  WelcomeMessage,
+} from './types';
 
 // No React and no React Native here: the client also runs under Node in the tests (client.test.ts).
 // That is also why every import of a type is "import type": Node erases those and loads nothing.
@@ -130,6 +139,7 @@ export class DeskClient {
     this.sampleMs = options.sampleMs ?? SAMPLE_MS;
     this.hub = (options.createHub ?? createSignalRHub)(`${options.url}/hubs/desk`);
     this.hub.on('Data', (message: DataMessage) => this.receive(message));
+    this.hub.on('History', (message: HistoryMessage) => this.receiveHistory(message));
     this.hub.on('DashboardsChanged', () => this.dashboardsChanged());
     this.hub.on('CatalogChanged', () => this.catalogListeners.forEach(listener => listener()));
     this.hub.onclose(error => this.closed(error));
@@ -154,7 +164,7 @@ export class DeskClient {
   };
 
   /**
-   * Called when the server says the catalog changed (not sent at the moment; kept for later catalog changes). Fetch GET /api/catalog
+   * Called when the server says the catalog changed (a state changed, e.g. the CPU temperature started working). Fetch GET /api/catalog
    * again. (A reconnect is not reported here: the catalog is fetched at every connection anyway.)
    */
   onCatalogChanged = (listener: () => void): (() => void) => {
@@ -310,6 +320,30 @@ export class DeskClient {
 
       this.values.set(key, value);
       if (typeof value.v === 'number') this.record(key, value.v);
+      set.forEach(listener => listener());
+    }
+  }
+
+  /**
+   * The server's last minute of keys just subscribed to (after a start or a reconnect): put before the readings this
+   * client has of its own, so a chart is full at once and a pause in the connection is filled in. Times are moved to
+   * this device's clock (the PC's and the phone's may differ).
+   */
+  private receiveHistory(message: HistoryMessage): void {
+    const shift = Date.now() / 1000 - message.ts;
+    const oldest = Date.now() / 1000 - this.historySeconds;
+    for (const [key, series] of Object.entries(message.keys)) {
+      const set = this.watchers.get(key);
+      if (!set) continue;
+      const kept: HistoryPoint[] = [];
+      series.v.forEach((v, i) => {
+        const t = series.from + i + shift;
+        if (v !== null && t >= oldest) kept.push({ t, v });
+      });
+      if (kept.length === 0) continue;
+      const last = kept[kept.length - 1].t;
+      const own = (this.histories.get(key) ?? NO_HISTORY).filter(p => p.t > last + 0.5);
+      this.histories.set(key, [...kept, ...own].slice(-this.historySize));
       set.forEach(listener => listener());
     }
   }
