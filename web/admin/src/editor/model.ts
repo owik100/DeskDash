@@ -288,18 +288,83 @@ export function kindChoices(
   widget: DashboardWidget,
   infoOf: (key: string) => Pick<CatalogKey, 'type' | 'constant'> | undefined,
 ): WidgetKind[] {
-  return WidgetKinds.filter(kind => {
-    if (kind.kind === widget.kind) return true;
-    if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
-    if (kind.showsChange && widget.bind.value && infoOf(widget.bind.value)?.constant) return false;
-    return kind.binds.every(slot => {
-      const target = widget.bind[slot.name];
-      if (!target) return !slot.required;
-      if (slot.target === 'action') return true;
-      const type = infoOf(target)?.type;
-      return type === undefined || (slot.types as readonly string[]).includes(type);
-    });
+  return WidgetKinds.filter(kind => kind.kind === widget.kind || kindFits(kind, widget, infoOf));
+}
+
+/** Whether the kind can show the widget's data (see kindChoices). */
+function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: string) => Pick<CatalogKey, 'type' | 'constant'> | undefined): boolean {
+  if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
+  if (kind.showsChange && widget.bind.value && infoOf(widget.bind.value)?.constant) return false;
+  return kind.binds.every(slot => {
+    const target = widget.bind[slot.name];
+    if (!target) return !slot.required;
+    if (slot.target === 'action') return true;
+    const type = infoOf(target)?.type;
+    return type === undefined || (slot.types as readonly string[]).includes(type);
   });
+}
+
+/** Options that belong to the data rather than to the look: its range and its warning levels. */
+const DATA_OPTIONS: readonly string[] = ['min', 'max', ...LEVEL_OPTIONS];
+
+/** Bind slots of a widget's extra data (lib/protocol/widget-kinds.ts). */
+const DETAIL_SLOTS: readonly string[] = ['detail1', 'detail2'];
+
+/**
+ * Puts other data into the widget's main slot (bind.value) and fits the widget to it, as if the ready-made widget of
+ * the new data were added in its place (`ready` gives the ready-made widget of a key):
+ * - the kind stays when it can show the new data, else it becomes the ready-made one's (a gauge of cpu.usage turned to
+ *   ram.total becomes a value);
+ * - the range, the warning levels and the extra data come from the ready-made widget (cpu.usage's 80/95 does not suit
+ *   a temperature); the look (color, chart on or off...) stays;
+ * - the title follows the data when it was the ready-made one of the old data ("CPU" → "GPU 0"); an own title stays;
+ * - id and place stay; when the new kind needs more room it grows as on a change of kind.
+ */
+export function changeData(
+  dashboard: Dashboard,
+  pageIndex: number,
+  id: string,
+  key: string,
+  ready: (key: string) => NewWidget | undefined,
+  infoOf: (key: string) => Pick<CatalogKey, 'type' | 'constant'> | undefined,
+): EditResult {
+  const widget = dashboard.pages[pageIndex]?.widgets.find(w => w.id === id);
+  if (!widget) return { ok: false, error: 'No such widget.' };
+  if (widget.bind.value === key) return { ok: true, id, dashboard };
+  const before = widget.bind.value ? ready(widget.bind.value) : undefined;
+  const next = ready(key);
+
+  // The data, without the old extra data; the ready-made widget's extra data instead.
+  const bind = Object.fromEntries(Object.entries(widget.bind).filter(([slot]) => !DETAIL_SLOTS.includes(slot)));
+  const nextDetails = Object.fromEntries(Object.entries(next?.bind ?? {}).filter(([slot]) => DETAIL_SLOTS.includes(slot)));
+  const moved: DashboardWidget = { ...widget, bind: { ...bind, value: key, ...nextDetails } };
+
+  const current = findWidgetKind(widget.kind);
+  const keepKind = current !== undefined && kindFits(current, moved, infoOf);
+  const kindName = keepKind ? widget.kind : (next?.kind ?? 'value');
+  const changed = changeKind(updateWidget(dashboard, pageIndex, id, () => moved), pageIndex, id, kindName);
+  if (!changed.ok) return changed;
+
+  return {
+    ok: true,
+    id,
+    dashboard: updateWidget(changed.dashboard, pageIndex, id, w => {
+      // The ready-made data options (all of its options when its kind came too), then the look the user set.
+      const fresh = Object.entries(next?.config ?? {}).filter(([name]) => !keepKind || DATA_OPTIONS.includes(name));
+      const look = Object.entries(w.config ?? {}).filter(([name]) => !DATA_OPTIONS.includes(name));
+      const { config: _config, title, ...rest } = w;
+      let fitted: DashboardWidget = rest;
+      // Of the ready-made kind: its whole bind (a slider's action too).
+      if (next && next.kind === fitted.kind) fitted = { ...fitted, bind: { ...next.bind } };
+      for (const [name, value] of [...fresh, ...look]) {
+        const option = findWidgetKind(fitted.kind)?.options.find(o => o.name === name);
+        if (option && optionProblem(option, value) === undefined) fitted = setOption(fitted, name, value);
+      }
+      const ownTitle = (title ?? '') !== (before?.title ?? '');
+      const newTitle = ownTitle ? title : next?.title;
+      return newTitle !== undefined ? { ...fitted, title: newTitle } : fitted;
+    }),
+  };
 }
 
 /**

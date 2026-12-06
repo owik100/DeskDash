@@ -34,17 +34,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   const used = new Set<string>();
   const presets: Preset[] = [];
 
-  const groupOf = (key: string): string => {
-    const gpu = /^gpu\.(\d+)\./.exec(key);
-    if (gpu) {
-      const name = gpuNames[gpu[1]];
-      return name ? `GPU ${gpu[1]} · ${shortCardName(name)}` : `GPU ${gpu[1]}`;
-    }
-    if (key.startsWith('cpu.')) return 'CPU';
-    if (key.startsWith('ram.')) return 'Memory';
-    if (key.startsWith('audio.')) return 'Audio';
-    return 'Other';
-  };
+  const groupOf = (key: string) => keyGroup(key, gpuNames);
 
   /** Adds an entry when every key and action it uses is in the catalog (extra data aside, see reading). */
   const add = (id: string, label: string, widget: NewWidget) => {
@@ -123,6 +113,87 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     .map((preset, index) => ({ preset, index }))
     .sort((a, b) => rank(a.preset.group) - rank(b.preset.group) || a.index - b.index)
     .map(item => item.preset);
+}
+
+/** The heading a key is listed under: "CPU", "GPU 0 · RTX 4060" (by the card names of gpuNames), "Memory", "Audio" or "Other". */
+export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>> = {}): string {
+  const gpu = /^gpu\.(\d+)\./.exec(key);
+  if (gpu) {
+    const name = gpuNames[gpu[1]];
+    return name ? `GPU ${gpu[1]} · ${shortCardName(name)}` : `GPU ${gpu[1]}`;
+  }
+  if (key.startsWith('cpu.')) return 'CPU';
+  if (key.startsWith('ram.')) return 'Memory';
+  if (key.startsWith('audio.')) return 'Audio';
+  return 'Other';
+}
+
+/** Keys under one heading. */
+export interface KeyGroup<K> {
+  group: string;
+  keys: K[];
+}
+
+/**
+ * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, then any
+ * other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
+ * its extra data) the heading of that key comes first.
+ */
+export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
+  keys: readonly K[],
+  gpuNames: Readonly<Record<string, string>> = {},
+  first?: string,
+): KeyGroup<K>[] {
+  const firstGroup = first === undefined ? undefined : keyGroup(first, gpuNames);
+  const rank = (key: string) => {
+    if (keyGroup(key, gpuNames) === firstGroup) return -1;
+    const gpu = /^gpu\.(\d+)\./.exec(key);
+    if (gpu) return 1 + Number(gpu[1]) / 1000;
+    if (key.startsWith('cpu.')) return 0;
+    if (key.startsWith('ram.')) return 2;
+    if (key.startsWith('audio.')) return 3;
+    return 4;
+  };
+  const groups = new Map<string, { group: string; rank: number; keys: K[] }>();
+  for (const k of keys) {
+    const group = keyGroup(k.key, gpuNames);
+    const entry = groups.get(group) ?? { group, rank: rank(k.key), keys: [] };
+    entry.keys.push(k);
+    groups.set(group, entry);
+  }
+  return [...groups.values()].sort((a, b) => a.rank - b.rank).map(({ group, keys: list }) => ({ group, keys: list }));
+}
+
+/**
+ * The groups with only the keys that match what was typed: every word somewhere in the key, its description or its
+ * heading, case aside ("temp", "gpu 0", "rtx", "memory in use"); headings left empty go. Nothing typed: all.
+ */
+export function searchGroups<K extends { key: string; description?: string }>(
+  groups: readonly KeyGroup<K>[],
+  query: string,
+): KeyGroup<K>[] {
+  if (query.trim() === '') return [...groups];
+  return groups
+    .map(g => ({ group: g.group, keys: g.keys.filter(k => matches(`${k.key} ${k.description ?? ''} ${g.group}`, query)) }))
+    .filter(g => g.keys.length > 0);
+}
+
+/**
+ * The ready-made widgets that match what was typed: every word somewhere in the name, the heading, the data key, its
+ * description or the kind ("gpu temp", "rtx", "volume", "slider"), case aside. Nothing typed: all, in their order.
+ */
+export function searchPresets(presets: readonly Preset[], query: string): Preset[] {
+  return presets.filter(p => matches(`${p.label} ${p.group} ${p.id} ${p.description ?? ''} ${p.widget.kind}`, query));
+}
+
+/** Whether every word of the query is somewhere in the text, case aside; an empty query matches everything. */
+function matches(text: string, query: string): boolean {
+  const lower = text.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every(word => lower.includes(word));
 }
 
 /** Bind slots of a widget's extra data (lib/protocol/widget-kinds.ts). */

@@ -15,6 +15,7 @@ import {
   PROFILES,
   addPage,
   addWidget,
+  changeData,
   changeKind,
   changeProfile,
   editorProblems,
@@ -361,10 +362,24 @@ export function EditorPage() {
                 <WidgetPanel
                   widget={selectedWidget}
                   catalog={catalog}
+                  gpuNames={gpuNames}
                   start={presets.find(p => p.id === selectedWidget.bind.value)?.widget}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}
                   onKind={kind => {
                     const result = changeKind(draft, currentPage, selectedWidget.id, kind);
+                    if (!result.ok) return result.error;
+                    setDraft(result.dashboard);
+                    return undefined;
+                  }}
+                  onData={key => {
+                    const result = changeData(
+                      draft,
+                      currentPage,
+                      selectedWidget.id,
+                      key,
+                      k => presets.find(p => p.id === k)?.widget,
+                      k => catalog?.keys.find(c => c.key === k),
+                    );
                     if (!result.ok) return result.error;
                     setDraft(result.dashboard);
                     return undefined;

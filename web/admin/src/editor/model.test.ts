@@ -6,6 +6,7 @@ import type { CatalogKey, Dashboard, DashboardWidget } from '@protocol/types';
 import {
   addPage,
   addWidget,
+  changeData,
   changeKind,
   changeProfile,
   editorProblems,
@@ -21,6 +22,7 @@ import {
   slug,
   uniqueId,
   withoutLevels,
+  type NewWidget,
 } from './model.ts';
 
 const at = (row: number, column: number, rowSpan = 1, columnSpan = 1) => ({ row, column, rowSpan, columnSpan });
@@ -219,6 +221,60 @@ describe('changing the kind', () => {
   it('offers no ring or chart for data that does not change, but keeps the kind a widget already has', () => {
     assert.deepEqual(kinds({ id: 'r', kind: 'value', bind: { value: 'ram.total' } }), ['value']);
     assert.deepEqual(kinds({ id: 'r', kind: 'gauge', bind: { value: 'ram.total' } }), ['gauge', 'value']);
+  });
+
+  it('changing the data fits the widget to it: kind when needed, range, levels, extra data and title', () => {
+    const ready: Record<string, NewWidget> = {
+      'cpu.usage': { kind: 'gauge', title: 'CPU', bind: { value: 'cpu.usage', detail1: 'cpu.temp' }, config: { warning: 80, critical: 95 } },
+      'gpu.0.usage': { kind: 'gauge', title: 'GPU 0', bind: { value: 'gpu.0.usage', detail1: 'gpu.0.temp' }, config: { warning: 90, critical: 98 } },
+      'cpu.temp': { kind: 'gauge', title: 'CPU temp', bind: { value: 'cpu.temp' }, config: { warning: 80, critical: 90 } },
+      'ram.total': { kind: 'value', bind: { value: 'ram.total' } },
+    };
+    const more: Record<string, Pick<CatalogKey, 'type' | 'constant'>> = {
+      ...info,
+      'gpu.0.usage': { type: 'number' },
+      'cpu.temp': { type: 'number' },
+    };
+    const cpu: DashboardWidget = {
+      id: 'cpu',
+      kind: 'gauge',
+      title: 'CPU',
+      bind: { value: 'cpu.usage', detail1: 'cpu.temp' },
+      config: { accent: 'jade', warning: 80, critical: 95, min: 10, max: 90 },
+      position: at(0, 0, 2, 2),
+    };
+    const change = (w: DashboardWidget, key: string) => {
+      const result = changeData(dashboard([w]), 0, w.id, key, k => ready[k], k => more[k]);
+      assert.ok(result.ok);
+      return result.dashboard.pages[0].widgets[0];
+    };
+
+    assert.deepEqual(change(cpu, 'gpu.0.usage'), {
+      id: 'cpu',
+      kind: 'gauge',
+      title: 'GPU 0',
+      bind: { value: 'gpu.0.usage', detail1: 'gpu.0.temp' },
+      config: { warning: 90, critical: 98, accent: 'jade' },
+      position: at(0, 0, 2, 2),
+    });
+    assert.deepEqual(change({ ...cpu, kind: 'chart' }, 'cpu.temp').kind, 'chart', 'a kind that suits the new data stays');
+    assert.deepEqual(change(cpu, 'ram.total'), {
+      id: 'cpu',
+      kind: 'value',
+      bind: { value: 'ram.total' },
+      config: { accent: 'jade' },
+      position: at(0, 0, 2, 2),
+    }, 'no ring for data that does not change; no range, levels or title of the CPU');
+    assert.equal(change({ ...cpu, title: 'Mój procesor' }, 'cpu.temp').title, 'Mój procesor', 'an own title stays');
+    assert.equal(change({ ...cpu, title: '' }, 'cpu.temp').title, '', 'so does no title');
+
+    // Data a gauge cannot show: the ready-made kind, with its whole bind; without one a value.
+    ready['audio.muted'] = { kind: 'toggle', title: 'Sound', bind: { value: 'audio.muted', set: 'audio.setMute' } };
+    const muted = change(cpu, 'audio.muted');
+    assert.deepEqual([muted.kind, muted.title, muted.bind], ['toggle', 'Sound', { value: 'audio.muted', set: 'audio.setMute' }]);
+    const name = change(cpu, 'host.name');
+    assert.deepEqual([name.kind, name.title, name.bind], ['value', undefined, { value: 'host.name' }]);
+    assert.equal(change({ ...name, title: undefined }, 'cpu.temp').kind, 'value', 'a value shows numbers too: it stays');
   });
 
   it('keeps id, title and data, and the options both kinds have that were set', () => {

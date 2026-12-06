@@ -102,6 +102,72 @@
   margin-top: 3px;
 }
 
+/* The data dropdown with a search (DataPicker.tsx): the list opens over what is under the field. */
+.picker {
+  position: relative;
+}
+
+.picker-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+.picker-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.picker-list,
+.picker-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.picker-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.picker-group {
+  padding: 6px 8px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.picker-option {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px 4px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.picker-option[data-active='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.picker-option[aria-selected='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* An optional part of the options (warning levels): a checkbox, then its fields indented under it. */
 .option-group {
   border-top: 1px solid var(--line);
@@ -361,6 +427,11 @@
 }
 
 /* Add a widget */
+
+.preset-search {
+  width: 100%;
+  margin-bottom: 4px;
+}
 
 .preset-group h3 {
   display: flex;

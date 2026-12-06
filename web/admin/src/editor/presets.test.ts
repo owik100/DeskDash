@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
-import { presetsFrom, shortCardName, startLevels } from './presets.ts';
+import { groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels } from './presets.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
   key: k,
@@ -80,6 +80,16 @@ describe('presetsFrom', () => {
     assert.equal(startLevels('disk.free'), undefined);
   });
 
+  it('finds ready-made widgets by name, heading, data, description or kind', () => {
+    const found = (query: string) => searchPresets(presets, query).map(p => p.id);
+    assert.deepEqual(found('gpu temp'), ['gpu.0.temp']);
+    assert.deepEqual(found('RTX'), ['gpu.0.usage', 'gpu.0.temp', 'gpu.0.name'], 'the card name is in the heading');
+    assert.deepEqual(found('slider'), ['audio.volume']);
+    assert.deepEqual(found('About disk'), ['disk.free'], 'the description');
+    assert.equal(found('').length, presets.length);
+    assert.deepEqual(found('fan'), []);
+  });
+
   it('leaves out what needs a missing action, and lists that are used by another widget', () => {
     assert.equal(byId.has('audio.muted'), false);
     assert.equal(byId.has('audio.devices'), false);
@@ -91,6 +101,38 @@ describe('presetsFrom', () => {
     const ram = presetsFrom({ keys: [key('ram.usage', 'number', { unit: '%' }), key('ram.used', 'number', { unit: 'B' })], actions: [] });
     assert.deepEqual(ram[0].widget.bind, { value: 'ram.usage', detail1: 'ram.used' }, 'only the extra data the PC has');
     assert.deepEqual(ram.map(p => p.id), ['ram.usage', 'ram.used'], 'extra data is still offered on its own');
+  });
+});
+
+describe('groupedKeys', () => {
+  it('lists keys under their headings in the order of the ready-made list, Other last', () => {
+    const keys = ['audio.volume', 'disk.free', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
+    assert.deepEqual(
+      groupedKeys(keys, { '0': 'NVIDIA GeForce RTX 4060' }).map(g => `${g.group}: ${g.keys.map(k => k.key).join(', ')}`),
+      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Other: disk.free'],
+    );
+    assert.deepEqual(
+      groupedKeys(keys, {}, 'gpu.1.temp').map(g => g.group),
+      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Other'],
+      'for extra data the area of the main data first',
+    );
+  });
+
+  it('finds keys by any words of the key, the description or the heading', () => {
+    const groups = groupedKeys(
+      [
+        { key: 'cpu.temp', description: 'CPU temperature' },
+        { key: 'gpu.0.temp', description: 'GPU temperature' },
+        { key: 'ram.used', description: 'Physical memory in use' },
+      ],
+      { '0': 'NVIDIA GeForce RTX 4060' },
+    );
+    const found = (query: string) => searchGroups(groups, query).flatMap(g => g.keys.map(k => k.key));
+    assert.deepEqual(found('temp'), ['cpu.temp', 'gpu.0.temp']);
+    assert.deepEqual(found('RTX temp'), ['gpu.0.temp'], 'the card name is in the heading');
+    assert.deepEqual(found('memory in use'), ['ram.used']);
+    assert.deepEqual(found('  '), ['cpu.temp', 'gpu.0.temp', 'ram.used']);
+    assert.deepEqual(searchGroups(groups, 'fan'), []);
   });
 });
 

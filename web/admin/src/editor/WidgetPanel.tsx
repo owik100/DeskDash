@@ -1,14 +1,15 @@
 import { useState } from 'react';
 
 import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
-import { findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
+import { WidgetKinds, findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField } from './fields';
 import { KindPicture } from './icons';
 import { dataRange } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf } from './live';
 import { LEVEL_OPTIONS, kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
-import { startLevels } from './presets';
+import { DataPicker } from './DataPicker';
+import { groupedKeys, startLevels } from './presets';
 
 /**
  * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
@@ -18,14 +19,26 @@ const HIDDEN_OPTIONS = new Set(['unit']);
 
 const STATE_NOTE = { available: '', needsSetup: ' (needs setup)', unsupported: ' (not on this PC)' } as const;
 
+/**
+ * The data some kind of widget can show (numbers, text, on/off, an object; lists not): the main data list offers all
+ * of it, whatever the kind, and a kind that cannot show the chosen data gives way to one that can (model.ts changeData).
+ */
+const MAIN_TYPES: ReadonlySet<string> = new Set(
+  WidgetKinds.flatMap(kind => kind.binds.flatMap(slot => (slot.name === 'value' && slot.target === 'key' ? slot.types : []))),
+);
+
 interface Props {
   widget: DashboardWidget;
   catalog: Catalog | undefined;
+  /** Card names by index, for the headings of the data list ("GPU 0 · RTX 4060"). */
+  gpuNames: Readonly<Record<string, string>>;
   /** The ready-made widget for its data, which "Reset widget" brings back. */
   start: NewWidget | undefined;
   onChange: (widget: DashboardWidget) => void;
   /** Turns the widget into another kind; returns why it cannot. */
   onKind: (kind: string) => string | undefined;
+  /** Puts other main data in and fits the widget to it (kind, range, levels, extra data, title); returns why it cannot. */
+  onData: (key: string) => string | undefined;
   onRemove: () => void;
 }
 
@@ -33,7 +46,7 @@ interface Props {
  * The options of the selected widget, saved in the dashboard: title, data, its kind's options, and its own warning
  * and critical levels (the server computes the status from them).
  */
-export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove }: Props) {
+export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind, onData, onRemove }: Props) {
   const kind = findWidgetKind(widget.kind);
   const problems = widgetProblems(widget);
   const p = widget.position;
@@ -122,7 +135,18 @@ export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove
         </Field>
 
         {kind?.binds.map(slot => (
-          <BindField key={slot.name} slot={slot} widget={widget} catalog={catalog} onChange={onChange} />
+          <BindField
+            key={slot.name}
+            slot={slot}
+            widget={widget}
+            catalog={catalog}
+            gpuNames={gpuNames}
+            onChange={onChange}
+            onData={key => {
+              const error = onData(key);
+              setKindError(error ? { id: widget.id, text: error } : undefined);
+            }}
+          />
         ))}
 
         {rows(general)}
@@ -207,27 +231,57 @@ function BindField({
   slot,
   widget,
   catalog,
+  gpuNames,
   onChange,
+  onData,
 }: {
   slot: BindSlot;
   widget: DashboardWidget;
   catalog: Catalog | undefined;
+  gpuNames: Readonly<Record<string, string>>;
   onChange: (widget: DashboardWidget) => void;
+  /** Other main data (bind.value): the widget fits itself to it. */
+  onData: (key: string) => void;
 }) {
   const current = widget.bind[slot.name] ?? '';
   const main = widget.bind.value;
+  const isMain = slot.name === 'value' && slot.target === 'key';
   const choices =
     slot.target === 'key'
       ? (catalog?.keys ?? [])
-          .filter(k => slot.types.includes(k.type) && (slot.name === 'value' || k.key !== main))
+          // The main data: anything a widget can show; extra data: what the slot takes, not the main data itself.
+          .filter(k => (isMain ? MAIN_TYPES.has(k.type) : slot.types.includes(k.type) && k.key !== main))
           .map(k => ({ id: k.key, label: k.key, state: k.state, description: k.description }))
-          // Extra data: the keys of the main one's area (cpu.*, gpu.0.*) first.
-          .sort((a, b) => (slot.name === 'value' || !main ? 0 : Number(sameArea(b.id, main)) - Number(sameArea(a.id, main))))
       : (catalog?.actions ?? [])
           .filter(a => (a.value?.type ?? 'none') === slot.value)
           .map(a => ({ id: a.id, label: a.id, state: a.state, description: a.description }));
   const known = choices.some(c => c.id === current);
   const chosen = choices.find(c => c.id === current);
+
+  if (slot.target === 'key') {
+    // Under their headings, with a search on top; extra data starts with the area of the main data.
+    const groups = groupedKeys(
+      choices.map(c => ({ key: c.id, note: STATE_NOTE[c.state] || undefined, description: c.description })),
+      gpuNames,
+      isMain ? undefined : main,
+    );
+    return (
+      <Field label={slot.label} hint={chosen?.description ?? slot.help}>
+        <DataPicker
+          value={current}
+          groups={groups}
+          // "Choose…" only while required data is missing; optional extra data can be "None".
+          empty={!slot.required ? 'None' : current ? undefined : 'Choose…'}
+          unknown={!known && current ? `${current} (not in the catalog)` : undefined}
+          invalid={slot.required && !current}
+          onPick={target => {
+            if (isMain && target) onData(target);
+            else onChange(setBind(widget, slot.name, target || undefined));
+          }}
+        />
+      </Field>
+    );
+  }
 
   return (
     <Field label={slot.label} hint={chosen?.description ?? slot.help}>
@@ -235,8 +289,13 @@ function BindField({
         className="input"
         value={current}
         aria-invalid={slot.required && !current}
-        onChange={event => onChange(setBind(widget, slot.name, event.target.value || undefined))}>
-        <option value="">{slot.required ? 'Choose…' : 'None'}</option>
+        onChange={event => {
+          const target = event.target.value;
+          if (slot.name === 'value' && target) onData(target);
+          else onChange(setBind(widget, slot.name, target || undefined));
+        }}>
+        {/* "Choose…" only while required data is missing; optional extra data can be "None". */}
+        {(!slot.required || !current) && <option value="">{slot.required ? 'Choose…' : 'None'}</option>}
         {!known && current && <option value={current}>{current} (not in the catalog)</option>}
         {choices.map(c => (
           <option key={c.id} value={c.id}>
@@ -260,12 +319,6 @@ function rangeDefault(widget: DashboardWidget, option: WidgetOption, info: Catal
   const range = dataRange(info);
   if (!range || widget.kind !== 'chart') return undefined;
   return option.name === 'min' ? range.min : range.max;
-}
-
-/** cpu.temp and cpu.usage, gpu.0.temp and gpu.0.usage: the same area (gpu.0 and gpu.1 are not). */
-function sameArea(a: string, b: string): boolean {
-  const area = (key: string) => key.split('.').slice(0, key.startsWith('gpu.') ? 2 : 1).join('.');
-  return area(a) === area(b);
 }
 
 /**

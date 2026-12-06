@@ -1,10 +1,13 @@
+import { useState } from 'react';
+
 import { AreaIcon } from './icons';
 import type { NewWidget } from './model';
-import type { Preset } from './presets';
+import { searchPresets, type Preset } from './presets';
 
 /**
- * The ready-made widgets by area, one line per piece of data. A click adds it to the open page at the first free
- * place, in the form that usually suits it; the Kind field of the widget changes the form.
+ * The ready-made widgets by area, one line per piece of data, with a search on top ("gpu temp", "volume"). A click adds
+ * it to the open page at the first free place, in the form that usually suits it; the Kind field of the widget changes
+ * the form. Enter in the search adds the only one found; Escape clears it.
  */
 export function AddWidgetPanel({
   presets,
@@ -15,7 +18,9 @@ export function AddWidgetPanel({
   error: string | undefined;
   onAdd: (widget: NewWidget) => void;
 }) {
-  const groups = [...new Set(presets.map(p => p.group))];
+  const [query, setQuery] = useState('');
+  const found = searchPresets(presets, query);
+  const groups = [...new Set(found.map(p => p.group))];
 
   return (
     <section className="card side-card">
@@ -25,6 +30,21 @@ export function AddWidgetPanel({
       </p>
       {error && <p className="field-error">{error}</p>}
       {presets.length === 0 && <p className="muted">Loading the catalog…</p>}
+      {presets.length > 0 && (
+        <input
+          className="input preset-search"
+          type="search"
+          value={query}
+          placeholder="Search, e.g. gpu temp"
+          aria-label="Search widgets"
+          onChange={event => setQuery(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter' && found.length === 1) onAdd(found[0].widget);
+            else if (event.key === 'Escape') setQuery('');
+          }}
+        />
+      )}
+      {presets.length > 0 && found.length === 0 && <p className="muted">Nothing matches.</p>}
       {groups.map(group => (
         <div key={group} className="preset-group">
           <h3>
@@ -32,7 +52,7 @@ export function AddWidgetPanel({
             {group}
           </h3>
           <ul className="presets">
-            {presets
+            {found
               .filter(p => p.group === group)
               .map(p => (
                 <li key={p.id}>
