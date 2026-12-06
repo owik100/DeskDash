@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
-/** The DeskDash server that npm run dev sends /api and /hubs to. */
+/** The DeskDash server that npm run dev sends /api, /hubs and /preview (the editor's full preview) to. */
 const server = process.env.DESKDASH_URL ?? 'http://localhost:5267';
 
 export default defineConfig({
@@ -30,6 +30,7 @@ export default defineConfig({
     proxy: {
       '/api': server,
       '/hubs': { target: server, ws: true },
+      '/preview': server,
     },
   },
   build: {

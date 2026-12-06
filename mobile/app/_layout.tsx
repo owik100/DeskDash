@@ -48,6 +48,8 @@ function Shell() {
         {/* The dashboard fills the screen; settings open from the gear in its corner. */}
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        {/* The editor's full preview in the browser (app/embed.tsx). */}
+        <Stack.Screen name="embed" options={{ headerShown: false }} />
       </Stack>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
     </ThemeProvider>

@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import ReactGridLayout, { noCompactor, type Compactor, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 
@@ -6,6 +6,7 @@ import type { CatalogKey, Dashboard, DashboardWidget, DataValue } from '@protoco
 import { findWidgetKind, optionString, widgetProblems } from '@protocol/widget-kinds';
 
 import { numberText, toOption, widgetTitle } from '../../../../mobile/lib/widget-logic.ts';
+import { useScheme } from '../theme';
 import { gridOf } from './model';
 import { accentOf, statusOf, useLiveValue } from './live';
 
@@ -17,7 +18,14 @@ const GAP = 8;
 /** Widgets stay where they are put; moving onto another one is refused (no pushing), as the phone has no scrolling. */
 const COMPACTOR: Compactor = { ...noCompactor, preventCollision: true };
 
+/** How the editor shows the widgets: simple tiles, or the phone app itself (built for the browser, at /preview). */
+export type PreviewLook = 'simple' | 'full';
+
+/** The phone app's page for the editor (mobile/app/embed.tsx). */
+const EMBED_URL = '/preview/embed';
+
 interface Props {
+  look: PreviewLook;
   dashboard: Dashboard;
   pageIndex: number;
   selectedId: string | undefined;
@@ -28,10 +36,12 @@ interface Props {
 }
 
 /**
- * The open page in a phone frame of the dashboard's orientation: the grid of the whole screen, the widgets as
- * simple tiles with live values. Drag a tile to move it, its corner to resize it. The real look is on the phone.
+ * The open page in a phone frame of the dashboard's orientation: the grid of the whole screen, the widgets as simple
+ * tiles with live values ("simple"), or as the phone app draws them ("full": the app in a frame under the grid, sent
+ * the dashboard as it is being edited; it takes no clicks). Drag a widget to move it, its corner to resize it.
  */
-export function PhonePreview({ dashboard, pageIndex, selectedId, keys, onSelectPage, onSelect, onLayout }: Props) {
+export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onSelectPage, onSelect, onLayout }: Props) {
+  const full = look === 'full';
   const grid = gridOf(dashboard);
   const screen = grid.landscape ? SCREEN.landscape : SCREEN.portrait;
   const gridWidth = screen.width - 2 * PADDING;
@@ -61,7 +71,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, keys, onSelectP
   );
 
   return (
-    <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
+    <div className={`phone${grid.landscape ? ' landscape' : ''}${full ? ' full' : ''}`} style={{ width: screen.width + 24 }}>
       <div className="phone-screen" style={{ padding: PADDING }}>
         <div className="phone-head">
           {/* As on the phone: the gear to the settings and the connection dot, then the pages; no dashboard name. */}
@@ -88,6 +98,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, keys, onSelectP
           style={{ width: gridWidth, height: gridHeight }}
           // A click on the empty grid clears the selection; clicks on tiles stop here.
           onClick={() => onSelect(undefined)}>
+          {full && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
           <div className="phone-cells" aria-hidden>
             {Array.from({ length: grid.rows * grid.columns }, (_, n) => (
               <span
@@ -120,13 +131,49 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, keys, onSelectP
                   event.stopPropagation();
                   onSelect(w.id);
                 }}>
-                <Tile widget={w} info={keys.get(w.bind.value ?? '')} />
+                {full ? <div className="tile-frame" /> : <Tile widget={w} info={keys.get(w.bind.value ?? '')} />}
               </div>
             ))}
           </ReactGridLayout>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The phone app's page in a frame the size of the grid, sent the dashboard, the open page and the panel's light or
+ * dark whenever they change (and when the page says it is ready). Read only: no clicks or keys reach it.
+ */
+function AppFrame({ dashboard, pageIndex, width, height }: { dashboard: Dashboard; pageIndex: number; width: number; height: number }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [ready, setReady] = useState(false);
+  const scheme = useScheme();
+
+  useEffect(() => {
+    const listen = (event: MessageEvent) => {
+      const data = event.data as { type?: unknown } | null;
+      if (event.source === frame.current?.contentWindow && data?.type === 'deskdash.preview.ready') setReady(true);
+    };
+    window.addEventListener('message', listen);
+    return () => window.removeEventListener('message', listen);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    frame.current?.contentWindow?.postMessage({ type: 'deskdash.preview', dashboard, pageIndex, scheme }, window.location.origin);
+  }, [ready, dashboard, pageIndex, scheme]);
+
+  return (
+    <iframe
+      ref={frame}
+      className="app-frame"
+      src={EMBED_URL}
+      title="The page as the phone shows it"
+      tabIndex={-1}
+      aria-hidden
+      style={{ width, height }}
+    />
   );
 }
 

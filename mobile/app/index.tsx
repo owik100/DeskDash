@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   PanResponder,
@@ -15,18 +15,17 @@ import {
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PageGrid } from '@/components/page-grid';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardIdContext } from '@/lib/dashboard-context';
 import { useConnection } from '@/lib/desk-provider';
-import { dashboardGrid, layoutGrid } from '@/lib/grid-layout';
+import { dashboardGrid } from '@/lib/grid-layout';
 import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
 import { CriticalSounds } from '@/widgets/critical-sounds';
-import { widgetComponent } from '@/widgets/registry';
 
 const PADDING = 12;
-const GAP = 8;
 /** A horizontal drag this long (px) turns the page. */
 const SWIPE = 60;
 
@@ -155,7 +154,11 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
         <View style={styles.fill} onLayout={measure}>
           {area && (
             <Animated.View key={page.id} entering={entering} style={styles.layer}>
-              <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} />
+              {page.widgets.length === 0 ? (
+                <Message text="This page has no widgets yet." />
+              ) : (
+                <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} />
+              )}
             </Animated.View>
           )}
         </View>
@@ -240,51 +243,6 @@ function Message({ text }: { text: string }) {
   const theme = useTheme();
   return <Text style={[styles.message, { color: theme.muted }]}>{text}</Text>;
 }
-
-/** One page: the screen area divided into columns × rows, every widget sized to the cells it covers. */
-const PageGrid = memo(function PageGrid({
-  page,
-  columns,
-  rows,
-  width,
-  height,
-}: {
-  page: DashboardPage;
-  columns: number;
-  rows: number;
-  width: number;
-  height: number;
-}) {
-  const layout = useMemo(() => layoutGrid(page.widgets, columns, rows), [page.widgets, columns, rows]);
-
-  if (page.widgets.length === 0) return <Message text="This page has no widgets yet." />;
-
-  const cellWidth = (width - (columns - 1) * GAP) / columns;
-  const cellHeight = (height - (rows - 1) * GAP) / rows;
-
-  return (
-    <View style={{ width, height }}>
-      {layout.placed.map(({ widget, row, column, rowSpan, columnSpan }) => {
-        const Widget = widgetComponent(widget.kind);
-        return (
-          <View
-            key={widget.id}
-            style={{
-              position: 'absolute',
-              left: Math.round(column * (cellWidth + GAP)),
-              top: Math.round(row * (cellHeight + GAP)),
-            }}>
-            <Widget
-              widget={widget}
-              width={Math.floor(columnSpan * cellWidth + (columnSpan - 1) * GAP)}
-              height={Math.floor(rowSpan * cellHeight + (rowSpan - 1) * GAP)}
-            />
-          </View>
-        );
-      })}
-    </View>
-  );
-});
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },

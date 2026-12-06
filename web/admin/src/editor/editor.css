@@ -298,6 +298,38 @@
   border: 1px dashed var(--line);
 }
 
+/* "Real": the phone app in a frame under the grid; the widgets over it are only handles. */
+.look-switch {
+  width: 240px;
+}
+
+.app-frame {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  pointer-events: none;
+  background: var(--bg);
+}
+
+.phone.full .phone-cells {
+  display: none;
+}
+
+.tile-frame {
+  height: 100%;
+  border-radius: 14px;
+  border: 1px solid transparent;
+}
+
+.tile-slot:hover .tile-frame {
+  border-color: var(--muted);
+}
+
+.tile-slot.selected .tile-frame {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* react-grid-layout in our colors */
 
 .phone-grid .react-grid-layout {

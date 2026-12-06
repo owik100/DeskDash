@@ -5,39 +5,56 @@ using Microsoft.Extensions.FileProviders;
 namespace DeskDash.Server.Hosting;
 
 /// <summary>
-/// The admin panel (web/admin, built with npm run build) served at /admin, on this computer only. The files come
-/// from "Admin:PanelPath", relative to the server's folder; default wwwroot/admin, where the build puts them.
+/// Pages served on this computer only:
+/// - the admin panel (web/admin, built with npm run build) at /admin, from "Admin:PanelPath" (default wwwroot/admin);
+/// - the phone app built for the browser (mobile, npm run build:preview) at /preview, from "Admin:PreviewPath"
+///   (default wwwroot/preview): the dashboards as the phone shows them, for a look on the PC.
+/// Paths are relative to the server's folder.
 /// </summary>
 public static class AdminPanel
 {
     public const string Route = "/admin";
+    public const string PreviewRoute = "/preview";
 
     public static WebApplication UseAdminPanel(this WebApplication app)
     {
-        var configured = app.Configuration["Admin:PanelPath"];
-        var folder = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath,
-            configured is { Length: > 0 } ? configured : Path.Combine("wwwroot", "admin")));
+        app.UseLocalPages(Route, Folder(app, "Admin:PanelPath", "admin"), PanelNotBuilt, appRoutes: false);
+        app.UseLocalPages(PreviewRoute, Folder(app, "Admin:PreviewPath", "preview"), PreviewNotBuilt, appRoutes: true);
+        return app;
+    }
 
+    private static string Folder(WebApplication app, string setting, string fallback)
+    {
+        var configured = app.Configuration[setting];
+        return Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath,
+            configured is { Length: > 0 } ? configured : Path.Combine("wwwroot", fallback)));
+    }
+
+    /// <param name="appRoutes">
+    /// The app has its own paths (the phone app's /preview/settings): a path that is no file gets index.html.
+    /// </param>
+    private static void UseLocalPages(this WebApplication app, string route, string folder, Func<string, string> notBuilt, bool appRoutes)
+    {
         // The provider needs the folder to exist; a build later fills it while the server runs.
         Directory.CreateDirectory(folder);
         var files = new PhysicalFileProvider(folder);
         var index = Path.Combine(folder, "index.html");
 
-        app.UseWhen(context => context.Request.Path.StartsWithSegments(Route), branch =>
+        app.UseWhen(context => context.Request.Path.StartsWithSegments(route), branch =>
         {
             branch.Use(async (context, next) =>
             {
                 if (AdminGuard.PageRefusal(context) is { } refusal)
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    await context.Response.WriteAsync(refusal + " Open http://localhost:" + context.Request.Host.Port + "/admin on that computer.");
+                    await context.Response.WriteAsync(refusal + " Open http://localhost:" + context.Request.Host.Port + route + " on that computer.");
                     return;
                 }
 
-                // Relative links in the panel need the trailing slash.
-                if (context.Request.Path.Equals(Route, StringComparison.OrdinalIgnoreCase))
+                // Relative links need the trailing slash.
+                if (context.Request.Path.Equals(route, StringComparison.OrdinalIgnoreCase))
                 {
-                    context.Response.Redirect(Route + "/" + context.Request.QueryString);
+                    context.Response.Redirect(route + "/" + context.Request.QueryString);
                     return;
                 }
 
@@ -45,18 +62,18 @@ public static class AdminPanel
                 {
                     context.Response.StatusCode = StatusCodes.Status404NotFound;
                     context.Response.ContentType = "text/html; charset=utf-8";
-                    await context.Response.WriteAsync(NotBuiltPage(folder));
+                    await context.Response.WriteAsync(notBuilt(folder));
                     return;
                 }
 
                 await next();
             });
 
-            branch.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files, RequestPath = Route });
+            branch.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files, RequestPath = route });
             branch.UseStaticFiles(new StaticFileOptions
             {
                 FileProvider = files,
-                RequestPath = Route,
+                RequestPath = route,
                 OnPrepareResponse = file =>
                 {
                     // index.html names the current build's files, so it is always fetched again; those files have
@@ -64,22 +81,41 @@ public static class AdminPanel
                     file.Context.Response.Headers.CacheControl = file.File.Name == "index.html" ? "no-cache" : "public, max-age=31536000, immutable";
                 },
             });
-        });
 
-        return app;
+            if (appRoutes)
+            {
+                branch.Run(async context =>
+                {
+                    context.Response.ContentType = "text/html; charset=utf-8";
+                    context.Response.Headers.CacheControl = "no-cache";
+                    await context.Response.SendFileAsync(index);
+                });
+            }
+        });
     }
 
-    private static string NotBuiltPage(string folder) => $"""
+    private static string PanelNotBuilt(string folder) => NotBuiltPage(
+        "DeskDash admin",
+        "The admin panel is not built yet",
+        "cd web/admin\nnpm install\nnpm run build",
+        folder,
+        """While working on the panel, <code>npm run dev</code> serves it at <a href="http://localhost:5173/admin/">http://localhost:5173/admin/</a> instead.""");
+
+    private static string PreviewNotBuilt(string folder) => NotBuiltPage(
+        "DeskDash preview",
+        "The phone preview is not built yet",
+        "cd mobile\nnpm install\nnpm run build:preview",
+        folder,
+        "It is the phone app built for the browser: the dashboards as the phone shows them.");
+
+    private static string NotBuiltPage(string title, string heading, string commands, string folder, string note) => $"""
         <!DOCTYPE html>
-        <html lang="en"><head><meta charset="utf-8"><title>DeskDash admin</title></head>
+        <html lang="en"><head><meta charset="utf-8"><title>{title}</title></head>
         <body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; line-height: 1.5">
-        <h1>The admin panel is not built yet</h1>
+        <h1>{heading}</h1>
         <p>Build it once, then reload this page:</p>
-        <pre style="background: #f4f5fa; padding: 1rem">cd web/admin
-        npm install
-        npm run build</pre>
-        <p>It goes to <code>{WebUtility.HtmlEncode(folder)}</code>. While working on the panel, <code>npm run dev</code>
-        serves it at <a href="http://localhost:5173/admin/">http://localhost:5173/admin/</a> instead.</p>
+        <pre style="background: #f4f5fa; padding: 1rem">{commands}</pre>
+        <p>It goes to <code>{WebUtility.HtmlEncode(folder)}</code>. {note}</p>
         </body></html>
         """;
 }

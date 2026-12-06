@@ -374,3 +374,4 @@ docs/
 
 # Admin panel build output (web/admin: npm run build)
 src/DeskDash.Server/wwwroot/admin/
+src/DeskDash.Server/wwwroot/preview/

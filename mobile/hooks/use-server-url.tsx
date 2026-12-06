@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 const STORAGE_KEY = 'deskdash.serverUrl';
 
@@ -31,7 +32,8 @@ export function ServerUrlProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
-      .then(value => setServerUrlState(value ?? ''))
+      // In the browser the app comes from the server itself (/preview), so that is its server unless another is set.
+      .then(value => setServerUrlState(value ?? (Platform.OS === 'web' ? window.location.origin : '')))
       .catch(err => console.warn('Could not read server URL:', err))
       .finally(() => setLoaded(true));
   }, []);

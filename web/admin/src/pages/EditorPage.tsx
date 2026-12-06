@@ -30,12 +30,20 @@ import {
   updateWidget,
   type NewWidget,
 } from '../editor/model';
-import { PhonePreview } from '../editor/PhonePreview';
+import { PhonePreview, type PreviewLook } from '../editor/PhonePreview';
 import { presetsFrom } from '../editor/presets';
 import { WidgetPanel } from '../editor/WidgetPanel';
 import { setLeaveGuard } from '../leave-guard';
 import { useAdmin } from '../use-admin';
 import '../editor/editor.css';
+
+/** Simple tiles or the phone app's look in the editor, kept in this browser. */
+const LOOK_KEY = 'deskdash.editor.look';
+
+const LOOKS: { value: PreviewLook; label: string }[] = [
+  { value: 'simple', label: 'Simple' },
+  { value: 'full', label: 'Real' },
+];
 
 /** The Dashboards tab puts the id here before it opens the editor. */
 export const OPEN_IN_EDITOR = 'deskdash.editor.open';
@@ -59,6 +67,11 @@ export function EditorPage() {
 
   const [pageIndex, setPageIndex] = useState(0);
   const [selected, setSelected] = useState<string>();
+  const [look, setLookState] = useState<PreviewLook>(() => (localStorage.getItem(LOOK_KEY) === 'simple' ? 'simple' : 'full'));
+  const setLook = (next: PreviewLook) => {
+    setLookState(next);
+    localStorage.setItem(LOOK_KEY, next);
+  };
   const [addError, setAddError] = useState<string>();
   const [creating, setCreating] = useState(false);
 
@@ -281,7 +294,21 @@ export function EditorPage() {
       {draft && page && (
         <div className="editor-main">
           <div className="editor-stage">
+            <div className="segments look-switch" role="radiogroup" aria-label="Preview">
+              {LOOKS.map(l => (
+                <button
+                  key={l.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={look === l.value}
+                  className={look === l.value ? 'on' : undefined}
+                  onClick={() => setLook(l.value)}>
+                  {l.label}
+                </button>
+              ))}
+            </div>
             <PhonePreview
+              look={look}
               dashboard={draft}
               pageIndex={currentPage}
               selectedId={selected}

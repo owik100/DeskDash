@@ -5,7 +5,10 @@ using Xunit;
 
 namespace DeskDash.Server.Tests.Integration
 {
-    /// <summary>The built admin panel at /admin. The panel folder is the test server's own temporary one.</summary>
+    /// <summary>
+    /// The built admin panel at /admin and the phone app built for the browser at /preview. Their folders are the test
+    /// server's own temporary ones.
+    /// </summary>
     public sealed class AdminPanelTests : IAsyncLifetime
     {
         private readonly FakeServerFactory _server = new();
@@ -14,6 +17,8 @@ namespace DeskDash.Server.Tests.Integration
         private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
         private string PanelFolder => Path.Combine(_server.DataDirectory, "admin-panel");
+
+        private string PreviewFolder => Path.Combine(_server.DataDirectory, "preview");
 
         public ValueTask InitializeAsync()
         {
@@ -60,6 +65,43 @@ namespace DeskDash.Server.Tests.Integration
 
             response.StatusCode.Should().Be(HttpStatusCode.Redirect);
             response.Headers.Location!.ToString().Should().Be("/admin/");
+        }
+
+        [Fact]
+        public async Task Preview_NotBuilt_SaysHowToBuildIt()
+        {
+            var response = await _client.GetAsync("/preview/", Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("npm run build:preview");
+        }
+
+        [Fact]
+        public async Task Preview_ServesItsFiles_AndIndexForTheAppsOwnPaths()
+        {
+            Directory.CreateDirectory(Path.Combine(PreviewFolder, "_expo"));
+            File.WriteAllText(Path.Combine(PreviewFolder, "index.html"), "<!DOCTYPE html><title>preview</title>");
+            File.WriteAllText(Path.Combine(PreviewFolder, "_expo", "entry-abc.js"), "console.log('app')");
+
+            var script = await _client.GetAsync("/preview/_expo/entry-abc.js", Ct);
+            var settings = await _client.GetAsync("/preview/settings", Ct);
+            var panel = await _client.GetAsync("/admin/settings", Ct);
+
+            script.StatusCode.Should().Be(HttpStatusCode.OK);
+            settings.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await settings.Content.ReadAsStringAsync(Ct)).Should().Contain("<title>preview</title>", "the app shows its own page");
+            panel.StatusCode.Should().Be(HttpStatusCode.NotFound, "the panel has no paths of its own");
+        }
+
+        [Fact]
+        public async Task Preview_FromAnotherComputer_IsRefused()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/preview/");
+            request.Headers.Add(FakeServerFactory.RemoteAddressHeader, "192.168.0.50");
+
+            var response = await _client.SendAsync(request, Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]

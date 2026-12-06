@@ -62,6 +62,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** The scheme in use now: the preference, or the system's. */
+export function useScheme(): Scheme {
+  return useSyncExternalStore(subscribe, scheme);
+}
+
 export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(subscribe, () => preference);
 }
