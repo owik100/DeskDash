@@ -249,7 +249,7 @@ describe('changing the kind', () => {
 
   it('offers the audio output as a choice, with its list and action from the catalog', () => {
     const output: DashboardWidget = { id: 'o', kind: 'value', bind: { value: 'audio.device' }, position: at(0, 0, 2, 2) };
-    assert.deepEqual(kinds(output), ['select', 'value']);
+    assert.deepEqual(kinds(output), ['select', 'swap', 'value']);
     const choice = changeKind(dashboard([output]), 0, 'o', 'select', key => info[key]);
     assert.ok(choice.ok);
     assert.deepEqual(choice.dashboard.pages[0].widgets[0].bind, { value: 'audio.device', options: 'audio.devices', set: 'audio.setDefaultDevice' });

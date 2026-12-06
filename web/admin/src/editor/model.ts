@@ -347,7 +347,7 @@ function withSetter(widget: DashboardWidget, infoOf: (key: string) => KeyInfo | 
 }
 
 /** Options that belong to the data rather than to the look: its range and its warning levels. */
-const DATA_OPTIONS: readonly string[] = ['min', 'max', 'hide', ...LEVEL_OPTIONS];
+const DATA_OPTIONS: readonly string[] = ['min', 'max', 'hide', 'pair', ...LEVEL_OPTIONS];
 
 /** Bind slots of a widget's extra data (lib/protocol/widget-kinds.ts). */
 const DETAIL_SLOTS: readonly string[] = ['detail1', 'detail2'];

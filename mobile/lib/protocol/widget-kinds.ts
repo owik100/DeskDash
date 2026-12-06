@@ -94,7 +94,24 @@ export interface HiddenItemsOption extends OptionBase {
 /** At most this many hidden items. */
 export const MAX_HIDDEN_ITEMS = 100;
 
-export type WidgetOption = ColorOption | NumberOption | TextOption | BooleanOption | ChoiceOption | HiddenItemsOption;
+/** Exactly `count` items of the widget's list, by id, ticked in the editor: e.g. the two a swap switches between. */
+export interface PickedItemsOption extends OptionBase {
+  type: 'pickedItems';
+  /** None: the widget asks for them. */
+  default?: undefined;
+  /** The bind slot of the list. */
+  of: string;
+  count: number;
+}
+
+export type WidgetOption =
+  | ColorOption
+  | NumberOption
+  | TextOption
+  | BooleanOption
+  | ChoiceOption
+  | HiddenItemsOption
+  | PickedItemsOption;
 
 /** Size in grid cells. */
 export interface CellSize {
@@ -347,6 +364,31 @@ export const WidgetKinds: readonly WidgetKind[] = [
       },
     ],
   },
+  {
+    kind: 'swap',
+    name: 'Swap',
+    description: 'Two items of a list, e.g. speakers and headphones: a tap on the card switches to the other one.',
+    binds: [
+      { name: 'options', label: 'Choices', target: 'key', types: ['list'], required: true },
+      { name: 'value', label: 'Current', target: 'key', types: ['object', 'string'], required: true },
+      { name: 'set', label: 'Sets it', target: 'action', value: 'string', required: true },
+      ...details,
+    ],
+    minSize: { columns: 2, rows: 1 },
+    defaultSize: { columns: 2, rows: 1 },
+    options: [
+      accent,
+      {
+        type: 'pickedItems',
+        name: 'pair',
+        of: 'options',
+        count: 2,
+        label: 'The two to swap',
+        otherwise: 'None: the card asks for them',
+        help: 'Tick exactly two: a tap on the card switches between them.',
+      },
+    ],
+  },
 ];
 
 const byKind = new Map(WidgetKinds.map(k => [k.kind, k]));
@@ -398,6 +440,11 @@ export function optionProblem(option: WidgetOption, value: JsonValue): string | 
     case 'hiddenItems':
       if (!Array.isArray(value) || !value.every(id => typeof id === 'string')) return 'a list of ids';
       return value.length > MAX_HIDDEN_ITEMS ? `at most ${MAX_HIDDEN_ITEMS} items` : undefined;
+    case 'pickedItems':
+      if (!Array.isArray(value) || !value.every(id => typeof id === 'string')) return 'a list of ids';
+      return value.length === option.count && new Set(value).size === option.count
+        ? undefined
+        : `exactly ${option.count} different items`;
   }
 }
 
@@ -418,8 +465,8 @@ export function optionNumber(widget: DashboardWidget, name: string): number | un
   return typeof value === 'number' ? value : undefined;
 }
 
-/** The ids an option of type hiddenItems leaves out; empty when none. */
-export function optionHidden(widget: DashboardWidget, name: string): string[] {
+/** The ids of an option of type hiddenItems or pickedItems; empty when none or when they do not fit the option. */
+export function optionIds(widget: DashboardWidget, name: string): string[] {
   const value = readOption(widget, name);
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
 }
@@ -453,6 +500,7 @@ export function widgetProblems(widget: DashboardWidget): string[] {
 
   for (const option of kind.options) {
     const value = widget.config?.[option.name];
+    if (value === undefined && option.type === 'pickedItems') problems.push(`${option.label}: tick ${option.count}.`);
     if (value === undefined) continue;
     const problem = optionProblem(option, value);
     if (problem) problems.push(`${option.label}: must be ${problem}.`);

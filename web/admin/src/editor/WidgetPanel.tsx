@@ -60,8 +60,9 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
   // Options in two parts: the widget's look, then the optional warning levels section (a checkbox first).
   const visible = kind ? kind.options.filter(o => shown(o, widget, info)) : [];
   // Which items of a list show (a choice's devices) right under the data, before the extra data; the rest after it.
-  const listOptions = visible.filter(o => o.type === 'hiddenItems');
-  const general = visible.filter(o => !LEVEL_OPTIONS.includes(o.name) && o.type !== 'hiddenItems');
+  const isList = (o: WidgetOption) => o.type === 'hiddenItems' || o.type === 'pickedItems';
+  const listOptions = visible.filter(isList);
+  const general = visible.filter(o => !LEVEL_OPTIONS.includes(o.name) && !isList(o));
   const levelOptions = visible.filter(o => LEVEL_OPTIONS.includes(o.name));
   const hasLevels = widget.config?.warning !== undefined || widget.config?.critical !== undefined;
   // Ticked with no level yet (fields still empty): open until the user leaves this widget.
@@ -473,7 +474,55 @@ function OptionField({
       );
     case 'hiddenItems':
       return <HiddenItemsField option={option} widget={widget} onChange={onChange} />;
+    case 'pickedItems':
+      return <PickedItemsField option={option} widget={widget} onChange={onChange} />;
   }
+}
+
+/**
+ * The items of the widget's list as it is now on the PC, each with a tick; exactly `count` of them are picked (a
+ * swap's two). With that many ticked the others wait until one is unticked. A picked item that is gone now (headphones
+ * unplugged) stays in the list as "not connected", so it can be unticked.
+ */
+function PickedItemsField({
+  option,
+  widget,
+  onChange,
+}: {
+  option: Extract<WidgetOption, { type: 'pickedItems' }>;
+  widget: DashboardWidget;
+  onChange: (value: JsonValue | undefined) => void;
+}) {
+  const live = toOptions(useLiveValue(widget.bind[option.of])?.v);
+  const raw = widget.config?.[option.name];
+  const picked = Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+  const gone = picked.filter(id => !live.some(item => item.id === id)).map(id => ({ id, label: 'Not connected now' }));
+  const items = [...live, ...gone];
+  const full = picked.length >= option.count;
+
+  function tick(id: string, on: boolean) {
+    onChange(on ? [...picked, id] : picked.filter(p => p !== id));
+  }
+
+  return (
+    <fieldset className="items-field">
+      <legend>{option.label}</legend>
+      {items.length === 0 ? (
+        <p className="muted small">Nothing in the list right now (the PC sends it while the server runs).</p>
+      ) : (
+        items.map(item => {
+          const on = picked.includes(item.id);
+          return (
+            <label key={item.id} className={`check${!on && full ? ' muted' : ''}`}>
+              <input type="checkbox" checked={on} disabled={!on && full} onChange={event => tick(item.id, event.target.checked)} />
+              <span>{item.label}</span>
+            </label>
+          );
+        })
+      )}
+      {option.help && <p className="muted small">{option.help}</p>}
+    </fieldset>
+  );
 }
 
 /**

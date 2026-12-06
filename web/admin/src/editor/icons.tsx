@@ -100,6 +100,13 @@ function picture(kind: string) {
           <path className="kind-muted" d="M33 14l3 3l3-3" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </>
       );
+    case 'swap':
+      return (
+        <>
+          <path className="kind-accent" d="M10 12H36M31 7l5 5l-5 5" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          <path className="kind-muted" d="M38 21H12M17 16l-5 5l5 5" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
     default:
       return <rect className="kind-track" x={10} y={6} width={28} height={20} rx={4} strokeWidth={2} strokeDasharray="3 3" />;
   }

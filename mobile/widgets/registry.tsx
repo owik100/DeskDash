@@ -5,6 +5,7 @@ import { GaugeWidget } from '@/widgets/gauge-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { SelectWidget } from '@/widgets/select-widget';
 import { SliderWidget } from '@/widgets/slider-widget';
+import { SwapWidget } from '@/widgets/swap-widget';
 import { ToggleWidget } from '@/widgets/toggle-widget';
 import { ValueWidget } from '@/widgets/value-widget';
 import type { WidgetProps } from '@/widgets/widget-props';
@@ -17,6 +18,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   slider: SliderWidget,
   toggle: ToggleWidget,
   select: SelectWidget,
+  swap: SwapWidget,
 };
 
 export function widgetComponent(kind: string): ComponentType<WidgetProps> {

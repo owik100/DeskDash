@@ -10,7 +10,7 @@ import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
-import { optionHidden } from '@/lib/protocol/widget-kinds';
+import { optionIds } from '@/lib/protocol/widget-kinds';
 
 /** After a choice the card shows it this long, unless the PC confirms sooner (switching audio can take a moment). */
 const HOLD_MS = 3000;
@@ -38,7 +38,7 @@ function Select({
 }: WidgetProps & { optionsKey: string; valueKey: string; setId: string }) {
   const theme = useTheme();
   // Without the items unticked in the editor (config.hide).
-  const hidden = optionHidden(widget, 'hide');
+  const hidden = optionIds(widget, 'hide');
   const options = toOptions(useData(optionsKey)?.v).filter(o => !hidden.includes(o.id));
   const value = useData(valueKey);
   const { run, error } = useWidgetAction(setId);
