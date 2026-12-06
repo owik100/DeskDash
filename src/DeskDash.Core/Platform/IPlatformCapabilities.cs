@@ -25,10 +25,12 @@ public enum CapabilityState
 }
 
 /// <param name="Reason">For NeedsSetup and Unsupported: what is missing, shown to the user.</param>
-public sealed record CapabilityStatus(CapabilityState State, string? Reason = null)
+/// <param name="Steps">For NeedsSetup: what the user does to make it work, one step each, shown as a list (the panel's
+/// Settings and editor show the same ones).</param>
+public sealed record CapabilityStatus(CapabilityState State, string? Reason = null, IReadOnlyList<string>? Steps = null)
 {
     public static CapabilityStatus Available { get; } = new(CapabilityState.Available);
-    public static CapabilityStatus NeedsSetup(string reason) => new(CapabilityState.NeedsSetup, reason);
+    public static CapabilityStatus NeedsSetup(string reason, IReadOnlyList<string>? steps = null) => new(CapabilityState.NeedsSetup, reason, steps);
     public static CapabilityStatus Unsupported(string reason) => new(CapabilityState.Unsupported, reason);
 }
 

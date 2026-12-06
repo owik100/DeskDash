@@ -145,6 +145,9 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
             var before = capabilities.GetStatus(PlatformFeature.CpuTemperature);
             before.State.Should().Be(CapabilityState.NeedsSetup);
             before.Reason.Should().Contain("LibreHardwareMonitor").And.Contain("8085").And.Contain("administrator");
+            before.Steps.Should().Contain(s => s.Contains("Remote Web Server") && s.Contains("8085"), "the steps say how to set it up");
+            before.Steps.Should().Contain(s => s.Contains("https://github.com/LibreHardwareMonitor"));
+            before.Steps![0].Should().StartWith("Run DeskDash as administrator", "the simplest way comes first");
 
             await _sensors.RefreshAsync();
             capabilities.GetStatus(PlatformFeature.CpuTemperature).Should().Be(CapabilityStatus.Available);

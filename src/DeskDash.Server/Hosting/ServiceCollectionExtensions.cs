@@ -97,6 +97,7 @@ public static class ServiceCollectionExtensions
 
         // Tells the clients when a dashboard file changes, so the phone shows the new layout without a reload.
         services.AddHostedService<DashboardWatcher>();
+        services.AddHostedService<CatalogWatcher>();
         return services;
     }
 

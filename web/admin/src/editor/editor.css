@@ -426,6 +426,11 @@
   }
 }
 
+/* The setup note right under the data field it belongs to. */
+.field + .setup-note {
+  margin: -8px 0 14px;
+}
+
 /* Add a widget */
 
 .preset-search {
@@ -470,6 +475,27 @@
 
 .preset:hover {
   border-color: var(--accent);
+}
+
+/* A ready-made widget and, when it needs setup, its badge that shows the steps. */
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preset-row .preset {
+  flex: 1;
+  min-width: 0;
+}
+
+.badge-button {
+  background: transparent;
+  cursor: pointer;
+}
+
+.presets .setup-note {
+  margin-top: 4px;
 }
 
 .preset-label {

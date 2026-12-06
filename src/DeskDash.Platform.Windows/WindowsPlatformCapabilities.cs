@@ -35,13 +35,31 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
 
         PlatformFeature.CpuTemperature => IsElevated || _webSensors?.HasCpuTemperature == true
             ? CapabilityStatus.Available
-            : CapabilityStatus.NeedsSetup(CpuTemperatureSetup()),
+            : CapabilityStatus.NeedsSetup(CpuTemperatureSetup(), CpuTemperatureSteps()),
 
         _ => CapabilityStatus.Unsupported($"Unknown feature: {feature}"),
     };
 
     private string CpuTemperatureSetup() => _webSensors?.DataUrl is not { } url
         ? "Requires administrator rights, or the LibreHardwareMonitor web server address in the settings"
-        : "Start the LibreHardwareMonitor app with its web server (Options → Remote Web Server → Run, " +
-          $"port {url.Port}), or run DeskDash as administrator";
+        : "Run DeskDash as administrator, or start the LibreHardwareMonitor app with its web server " +
+          $"(Options → Remote Web Server → Run, port {url.Port})";
+
+    /// <summary>How to get the CPU temperature: DeskDash as administrator first, else the LibreHardwareMonitor app.</summary>
+    private IReadOnlyList<string> CpuTemperatureSteps()
+    {
+        var port = _webSensors?.DataUrl?.Port ?? LhmWebSensors.DefaultDataUrl.Port;
+        return
+        [
+            "Run DeskDash as administrator: that is enough, the steps below are not needed.",
+            "Or, to keep DeskDash without administrator rights, use LibreHardwareMonitor. Download it: " +
+                "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases",
+            "Start it as administrator (right-click → Run as administrator): it needs that to read the CPU sensors.",
+            $"In LibreHardwareMonitor: Options → Remote Web Server → Run (port {port}).",
+            "To keep it running: Options → Run On Windows Startup, and Start Minimized.",
+            _webSensors?.DataUrl is null
+                ? $"In DeskDash Settings → CPU temperature, press Default (http://localhost:{port}/data.json) and save."
+                : $"DeskDash reads it from {_webSensors.DataUrl} (Settings → CPU temperature); the temperature shows within a second.",
+        ];
+    }
 }

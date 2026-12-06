@@ -33,6 +33,8 @@ export interface FeatureStatus {
   feature: string;
   state: CapabilityState;
   reason?: string;
+  /** With needsSetup: what the user does to make it work, one step each. */
+  steps?: string[];
 }
 
 /** A dashboard file the server skips, with every problem found in it. */

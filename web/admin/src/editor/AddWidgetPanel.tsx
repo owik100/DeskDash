@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { SetupNote } from '../components';
 import { AreaIcon } from './icons';
 import type { NewWidget } from './model';
 import { searchPresets, type Preset } from './presets';
@@ -19,6 +20,8 @@ export function AddWidgetPanel({
   onAdd: (widget: NewWidget) => void;
 }) {
   const [query, setQuery] = useState('');
+  // The ready-made widget whose setup steps are open (its badge clicked).
+  const [setupOf, setSetupOf] = useState<string>();
   const found = searchPresets(presets, query);
   const groups = [...new Set(found.map(p => p.group))];
 
@@ -56,14 +59,27 @@ export function AddWidgetPanel({
               .filter(p => p.group === group)
               .map(p => (
                 <li key={p.id}>
-                  <button type="button" className="preset" title={p.description} onClick={() => onAdd(p.widget)}>
-                    <span className="preset-label">{p.label}</span>
-                    {p.state !== 'available' && (
-                      <span className={`badge ${p.state}`} title={p.reason}>
-                        {p.state === 'needsSetup' ? 'Needs setup' : 'Not on this PC'}
-                      </span>
+                  <div className="preset-row">
+                    <button type="button" className="preset" title={p.description} onClick={() => onAdd(p.widget)}>
+                      <span className="preset-label">{p.label}</span>
+                      {p.state === 'unsupported' && (
+                        <span className="badge unsupported" title={p.reason}>
+                          Not on this PC
+                        </span>
+                      )}
+                    </button>
+                    {p.state === 'needsSetup' && (
+                      <button
+                        type="button"
+                        className="badge needsSetup badge-button"
+                        title="How to set it up"
+                        aria-expanded={setupOf === p.id}
+                        onClick={() => setSetupOf(open => (open === p.id ? undefined : p.id))}>
+                        Needs setup
+                      </button>
                     )}
-                  </button>
+                  </div>
+                  {setupOf === p.id && <SetupNote reason={p.reason} steps={p.steps} open />}
                 </li>
               ))}
           </ul>

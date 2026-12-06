@@ -78,6 +78,8 @@ export interface CatalogKey {
   cost: 'cheap' | 'onDemand';
   state: CapabilityState;
   reason?: string;
+  /** With needsSetup: what the user does to make it work, one step each. */
+  steps?: string[];
 }
 
 export interface CatalogAction {
@@ -89,6 +91,8 @@ export interface CatalogAction {
   confirm?: 'hold';
   state: CapabilityState;
   reason?: string;
+  /** With needsSetup: what the user does to make it work, one step each. */
+  steps?: string[];
 }
 
 export interface Catalog {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { AdminSettings, AdminStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote } from '../components';
+import { ErrorNote, SetupNote } from '../components';
 import { useAdmin } from '../use-admin';
 import { DEFAULT_LHM_URL, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
 
@@ -180,6 +180,9 @@ export function SettingsPage() {
                 <span className="muted">{cpuTemperature.reason ?? 'The CPU temperature is read.'}</span>
                 <span className={`badge ${cpuTemperature.state}`}>{STATE_LABELS[cpuTemperature.state]}</span>
               </p>
+            )}
+            {cpuTemperature?.state === 'needsSetup' && cpuTemperature.steps && (
+              <SetupNote reason="To read the CPU temperature:" steps={cpuTemperature.steps} open />
             )}
           </section>
 

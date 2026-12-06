@@ -18,7 +18,7 @@ const action = (id: string): CatalogAction => ({ id, description: id, state: 'av
 const catalog = {
   keys: [
     key('cpu.usage', 'number', { unit: '%' }),
-    key('cpu.temp', 'number', { unit: '°C', state: 'needsSetup', reason: 'Start LibreHardwareMonitor' }),
+    key('cpu.temp', 'number', { unit: '°C', state: 'needsSetup', reason: 'Start LibreHardwareMonitor', steps: ['Start it'] }),
     key('gpu.0.temp', 'number', { unit: '°C' }),
     key('gpu.0.usage', 'number', { unit: '%' }),
     key('gpu.0.name', 'string'),
@@ -97,6 +97,7 @@ describe('presetsFrom', () => {
 
   it('carries the state of the data, so the editor can say what needs setup', () => {
     assert.deepEqual([byId.get('cpu.temp')!.state, byId.get('cpu.temp')!.reason], ['needsSetup', 'Start LibreHardwareMonitor']);
+    assert.deepEqual(byId.get('cpu.temp')!.steps, ['Start it'], 'with the steps to set it up');
     assert.equal(byId.get('cpu.usage')!.state, 'available', 'extra data that needs setup does not make the widget need it');
     const ram = presetsFrom({ keys: [key('ram.usage', 'number', { unit: '%' }), key('ram.used', 'number', { unit: 'B' })], actions: [] });
     assert.deepEqual(ram[0].widget.bind, { value: 'ram.usage', detail1: 'ram.used' }, 'only the extra data the PC has');

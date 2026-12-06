@@ -41,7 +41,8 @@ public sealed record CatalogKeyDto(
     string State,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MaxKey,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Constant)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Constant,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Steps)
 {
     public static CatalogKeyDto From(CatalogKey key) => new(
         key.Info.Key,
@@ -53,7 +54,8 @@ public sealed record CatalogKeyDto(
         ApiNames.Of(key.Status.State),
         key.Status.Reason,
         key.Info.MaxKey,
-        key.Info.Constant ? true : null);
+        key.Info.Constant ? true : null,
+        key.Status.Steps);
 }
 
 /// <summary>
@@ -67,7 +69,8 @@ public sealed record CatalogActionDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ActionValueDto? Value,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Confirm,
     string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Steps)
 {
     public static CatalogActionDto From(CatalogAction action) => new(
         action.Info.Id,
@@ -75,7 +78,8 @@ public sealed record CatalogActionDto(
         action.Info.Value is { } v ? new ActionValueDto(ApiNames.Of(v.Type), v.Min, v.Max) : null,
         action.Info.Confirm == ActionConfirm.None ? null : ApiNames.Of(action.Info.Confirm),
         ApiNames.Of(action.Status.State),
-        action.Status.Reason);
+        action.Status.Reason,
+        action.Status.Steps);
 }
 
 public sealed record ActionValueDto(

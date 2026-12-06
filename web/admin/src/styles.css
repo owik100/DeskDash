@@ -457,6 +457,30 @@ button:disabled {
   gap: 4px;
 }
 
+/* A feature that needs setup: its reason and the steps (components.tsx SetupNote). */
+.setup-note {
+  font-size: 13px;
+  padding: 10px 12px;
+}
+
+.setup-note summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.setup-steps {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setup-steps a {
+  word-break: break-all;
+}
+
 .save-bar {
   position: sticky;
   bottom: 0;

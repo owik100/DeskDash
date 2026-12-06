@@ -42,6 +42,22 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task AStateChange_TellsTheClientsThatTheCatalogChanged()
+        {
+            var changed = Channel.CreateUnbounded<bool>();
+            _hub.On("CatalogChanged", () => changed.Writer.TryWrite(true));
+            await HelloAsync();
+
+            _server.Capabilities.Set(
+                Core.Platform.PlatformFeature.CpuTemperature,
+                Core.Platform.CapabilityStatus.NeedsSetup("Start the sensors app", ["Start it", "Turn on its web server"]));
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            timeout.CancelAfter(Wait);
+            (await changed.Reader.ReadAsync(timeout.Token)).Should().BeTrue();
+        }
+
+        [Fact]
         public async Task Hello_AnswersWithTheProtocolAndServerVersion()
         {
             var welcome = await _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "test-phone" }, Ct);

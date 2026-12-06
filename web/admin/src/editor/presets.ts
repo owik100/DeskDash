@@ -19,6 +19,8 @@ export interface Preset {
   /** The worst state of the data and actions it uses: a widget that needs setup still can be added. */
   state: CapabilityState;
   reason?: string;
+  /** With needsSetup: what the user does to make it work (from the catalog). */
+  steps?: string[];
   widget: NewWidget;
 }
 
@@ -53,6 +55,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
       description: main.description,
       state: worst.state,
       reason: worst.reason,
+      ...(worst.steps ? { steps: worst.steps } : {}),
       widget,
     });
   };

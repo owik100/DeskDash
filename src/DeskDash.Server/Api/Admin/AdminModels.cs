@@ -22,11 +22,12 @@ public sealed record ConnectedDeviceDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address,
     DateTimeOffset ConnectedAt);
 
-/// <summary>A platform feature: { "feature": "cpuTemperature", "state": "needsSetup", "reason": "..." }.</summary>
+/// <summary>A platform feature: { "feature": "cpuTemperature", "state": "needsSetup", "reason": "...", "steps": [ "..." ] }.</summary>
 public sealed record FeatureStatusDto(
     string Feature,
     string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Steps);
 
 public sealed record DashboardsStatusDto(int Count, IReadOnlyList<DashboardProblemDto> Problems);
 

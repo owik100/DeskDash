@@ -8,6 +8,7 @@ import { KindPicture } from './icons';
 import { dataRange } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf } from './live';
 import { LEVEL_OPTIONS, kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
+import { SetupNote } from '../components';
 import { DataPicker } from './DataPicker';
 import { groupedKeys, startLevels } from './presets';
 
@@ -258,6 +259,8 @@ function BindField({
   const known = choices.some(c => c.id === current);
   const chosen = choices.find(c => c.id === current);
 
+  const setup = catalog?.keys.find(k => k.key === current && k.state === 'needsSetup');
+
   if (slot.target === 'key') {
     // Under their headings, with a search on top; extra data starts with the area of the main data.
     const groups = groupedKeys(
@@ -266,20 +269,25 @@ function BindField({
       isMain ? undefined : main,
     );
     return (
-      <Field label={slot.label} hint={chosen?.description ?? slot.help}>
-        <DataPicker
-          value={current}
-          groups={groups}
-          // "Choose…" only while required data is missing; optional extra data can be "None".
-          empty={!slot.required ? 'None' : current ? undefined : 'Choose…'}
-          unknown={!known && current ? `${current} (not in the catalog)` : undefined}
-          invalid={slot.required && !current}
-          onPick={target => {
-            if (isMain && target) onData(target);
-            else onChange(setBind(widget, slot.name, target || undefined));
-          }}
-        />
-      </Field>
+      <>
+        <Field label={slot.label} hint={chosen?.description ?? slot.help}>
+          <DataPicker
+            value={current}
+            groups={groups}
+            // "Choose…" only while required data is missing; optional extra data can be "None".
+            empty={!slot.required ? 'None' : current ? undefined : 'Choose…'}
+            unknown={!known && current ? `${current} (not in the catalog)` : undefined}
+            invalid={slot.required && !current}
+            onPick={target => {
+              if (isMain && target) onData(target);
+              else onChange(setBind(widget, slot.name, target || undefined));
+            }}
+          />
+        </Field>
+        {/* After the field, not in its <label>: a click here must not open the list. The catalog is read again when the
+            server says it changed, so the note goes once the data works. */}
+        {setup && <SetupNote reason={setup.reason} steps={setup.steps} />}
+      </>
     );
   }
 

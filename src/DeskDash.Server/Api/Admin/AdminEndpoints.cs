@@ -75,7 +75,7 @@ public static class AdminEndpoints
     {
         var features = Enum.GetValues<PlatformFeature>()
             .Select(f => (Feature: f, Status: capabilities.GetStatus(f)))
-            .Select(f => new FeatureStatusDto(ApiNames.Of(f.Feature), ApiNames.Of(f.Status.State), f.Status.Reason))
+            .Select(f => new FeatureStatusDto(ApiNames.Of(f.Feature), ApiNames.Of(f.Status.State), f.Status.Reason, f.Status.Steps))
             .ToList();
 
         return new AdminStatusDto(
