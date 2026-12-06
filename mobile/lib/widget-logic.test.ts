@@ -5,6 +5,8 @@ import { describe, test } from 'node:test';
 import {
   detailLabel,
   detailText,
+  numberParts,
+  numberText,
   widgetDetails,
   autoRange,
   chartAutoRange,
@@ -45,6 +47,16 @@ describe('extra data on a widget', () => {
     assert.equal(detailLabel('ram.usage', 'ram.used'), 'USED');
     assert.equal(detailLabel(undefined, 'cpu.temp'), 'CPU TEMP');
     assert.equal(detailLabel('cpu.temp', 'cpu.temp'), 'TEMP', 'never empty');
+  });
+
+  test('bytes are shown as KB…TB, other numbers with their own unit', () => {
+    assert.deepEqual(numberParts(13_314_398_617, 'B'), { text: '12.4', unit: 'GB' });
+    assert.deepEqual(numberParts(34_359_738_368, 'B'), { text: '32', unit: 'GB' });
+    assert.deepEqual(numberParts(1536, 'B'), { text: '1.5', unit: 'KB' });
+    assert.deepEqual(numberParts(54.27, '%', 0), { text: '54', unit: '%' });
+    assert.equal(numberText(13_314_398_617, 'B'), '12.4 GB');
+    assert.equal(numberText(54.27, '°C', 0), '54°C');
+    assert.equal(numberText(7, ''), '7');
   });
 
   test('the value as short text with its unit', () => {
@@ -224,6 +236,13 @@ describe('dataRange', () => {
     assert.equal(dataRange({ unit: 'rpm' }), undefined);
     assert.equal(dataRange({ unit: 'B' }), undefined);
     assert.equal(dataRange(undefined), undefined);
+  });
+
+  test('up to the value of its upper bound when the catalog names one (ram.used up to ram.total)', () => {
+    const used = { unit: 'B', maxKey: 'ram.total' };
+    assert.deepEqual(dataRange(used, { v: 34_359_738_368 }), { min: 0, max: 34_359_738_368 });
+    assert.equal(dataRange(used, undefined), undefined, 'not until the total is known');
+    assert.equal(dataRange(used, { v: 0 }), undefined);
   });
 });
 

@@ -39,6 +39,10 @@ interface OptionBase {
   help?: string;
   /** What the widget uses when the option has no default and is not set, e.g. "The data's unit". */
   otherwise?: string;
+  /** Only for number data (levels, chart, sound): the editor hides it when the widget shows text or on/off. */
+  numbersOnly?: boolean;
+  /** Short text in the editor's empty field, e.g. "none"; "auto" when left out. */
+  empty?: string;
 }
 
 /** A palette name ("jade", fits both themes) or a #hex color. */
@@ -94,6 +98,8 @@ export interface WidgetKind {
   /** The size a new widget of this kind gets. */
   defaultSize: CellSize;
   options: readonly WidgetOption[];
+  /** It shows how a number changes (a ring, a chart): not offered for data that does not change (ram.total). */
+  showsChange?: boolean;
 }
 
 /**
@@ -127,16 +133,26 @@ const accent: ColorOption = {
 const warning: NumberOption = {
   type: 'number',
   name: 'warning',
+  numbersOnly: true,
+  empty: 'none',
   label: 'Warning from',
   help: 'The card turns to the warning color from the first value and to the critical color from the second; leave one empty to skip it.',
   otherwise: 'No warning',
 };
 
-const critical: NumberOption = { type: 'number', name: 'critical', label: 'Critical from', otherwise: 'No critical level' };
+const critical: NumberOption = {
+  type: 'number',
+  name: 'critical',
+  label: 'Critical from',
+  otherwise: 'No critical level',
+  numbersOnly: true,
+  empty: 'none',
+};
 
 const blink: BooleanOption = {
   type: 'boolean',
   name: 'blink',
+  numbersOnly: true,
   label: 'Blink at critical',
   help: 'At warning the card only changes color. Phones set to reduce motion only show the frame.',
   default: true,
@@ -145,6 +161,7 @@ const blink: BooleanOption = {
 const sound: BooleanOption = {
   type: 'boolean',
   name: 'sound',
+  numbersOnly: true,
   label: 'Sound at critical',
   help: 'The phone plays a sound when the value stays critical for the time below, and again every few seconds until it is not critical any more; the app has to be open.',
   default: false,
@@ -153,6 +170,7 @@ const sound: BooleanOption = {
 const soundAfter: NumberOption = {
   type: 'number',
   name: 'soundAfter',
+  numbersOnly: true,
   label: 'Sound after (seconds)',
   help: 'How long the value has to stay critical before the first sound; 0: at once.',
   default: 15,
@@ -173,6 +191,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
   {
     kind: 'gauge',
     name: 'Gauge',
+    showsChange: true,
     description: 'A number on a ring, e.g. CPU usage, with a chart of the last minute.',
     binds: [{ name: 'value', label: 'Value', target: 'key', types: ['number'], required: true }, ...details],
     minSize: { columns: 1, rows: 2 },
@@ -183,7 +202,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'number',
         name: 'min',
         label: 'Empty at',
-        help: 'The ring is empty at the first value and full at the second; the chart under it uses the same range.',
+        help: 'The ring is empty at the first value and full at the second; the chart under it uses the same range. Left empty, data with a total fills up to it (memory in use up to all memory).',
         default: 0,
       },
       { type: 'number', name: 'max', label: 'Full at', default: 100 },
@@ -199,6 +218,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
   {
     kind: 'chart',
     name: 'Chart',
+    showsChange: true,
     description: 'The course of a number over the last minute on the whole card, with the newest reading over it.',
     binds: [{ name: 'value', label: 'Value', target: 'key', types: ['number'], required: true }, ...details],
     minSize: { columns: 2, rows: 1 },
@@ -206,8 +226,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
     options: [
       accent,
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
-      { type: 'number', name: 'min', label: 'Chart from', otherwise: '0–100 for percentages and temperatures, else around the readings' },
-      { type: 'number', name: 'max', label: 'Chart to', otherwise: '0–100 for percentages and temperatures, else around the readings' },
+      { type: 'number', name: 'min', label: 'Chart from', otherwise: '0–100 for percentages and temperatures, 0 up to the total for memory, else around the readings' },
+      { type: 'number', name: 'max', label: 'Chart to', otherwise: '0–100 for percentages and temperatures, 0 up to the total for memory, else around the readings' },
       {
         type: 'boolean',
         name: 'current',
@@ -244,7 +264,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
       {
         ...chart,
-        help: 'Under the number, for numbers, when the card has room: 0–100 for percentages and temperatures, else around the readings.',
+        numbersOnly: true,
+        help: 'Under the number, when the card has room: 0–100 for percentages and temperatures, else around the readings.',
       },
       warning,
       critical,

@@ -26,6 +26,8 @@ public enum DataCost
 /// <param name="Unit">Display unit: "%", "°C", "B"...</param>
 /// <param name="Precision">Decimal places used to round numbers before comparing and sending; null keeps them as they are.</param>
 /// <param name="Feature">Platform feature the key depends on; its state decides whether the key is available.</param>
+/// <param name="MaxKey">Key whose value is this number's upper bound, e.g. "ram.total" for "ram.used": a gauge fills up to it.</param>
+/// <param name="Constant">The value does not change while the server runs (ram.total): shown as a number, without a chart or levels.</param>
 public sealed record DataKeyInfo(
     string Key,
     DataValueType Type,
@@ -33,4 +35,6 @@ public sealed record DataKeyInfo(
     string? Unit = null,
     int? Precision = null,
     DataCost Cost = DataCost.Cheap,
-    PlatformFeature? Feature = null);
+    PlatformFeature? Feature = null,
+    string? MaxKey = null,
+    bool Constant = false);

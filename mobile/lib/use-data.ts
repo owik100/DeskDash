@@ -10,12 +10,15 @@ const noop = () => {};
 /**
  * The current value of a data key, e.g. useData('cpu.usage') → { v: 34.2 }; undefined until the
  * first value arrives. Subscribes the key on the server while the component is mounted, and re-renders the
- * component only when this key changes.
+ * component only when this key changes. Without a key: undefined, nothing subscribed.
  */
-export function useData(key: string): DataValue | undefined {
+export function useData(key: string | undefined): DataValue | undefined {
   const client = useDeskClient();
-  const subscribe = useCallback((onChange: () => void) => client?.watch(key, onChange) ?? noop, [client, key]);
-  const get = useCallback(() => client?.get(key), [client, key]);
+  const subscribe = useCallback(
+    (onChange: () => void) => (key ? client?.watch(key, onChange) : undefined) ?? noop,
+    [client, key],
+  );
+  const get = useCallback(() => (key ? client?.get(key) : undefined), [client, key]);
   return useSyncExternalStore(subscribe, get);
 }
 

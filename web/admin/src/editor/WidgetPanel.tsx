@@ -1,13 +1,14 @@
 import { useState } from 'react';
 
-import type { Catalog, DashboardWidget, JsonValue } from '@protocol/types';
+import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
 import { findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField } from './fields';
 import { KindPicture } from './icons';
 import { dataRange } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf } from './live';
-import { kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, type NewWidget } from './model';
+import { LEVEL_OPTIONS, kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
+import { startLevels } from './presets';
 
 /**
  * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
@@ -36,11 +37,60 @@ export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove
   const kind = findWidgetKind(widget.kind);
   const problems = widgetProblems(widget);
   const p = widget.position;
-  const kinds = kindChoices(widget, key => catalog?.keys.find(k => k.key === key)?.type);
+  const kinds = kindChoices(widget, key => catalog?.keys.find(k => k.key === key));
   const [kindError, setKindError] = useState<{ id: string; text: string }>();
   const info = catalog?.keys.find(k => k.key === widget.bind.value);
-  const shownDefault = (option: WidgetOption) => rangeDefault(widget, option, dataRange(info));
+  const shownDefault = (option: WidgetOption) => rangeDefault(widget, option, info);
   const reset = resetWidget(widget, start);
+
+  // Options in two parts: the widget's look, then the optional warning levels section (a checkbox first).
+  const visible = kind ? kind.options.filter(o => shown(o, widget, info)) : [];
+  const general = visible.filter(o => !LEVEL_OPTIONS.includes(o.name));
+  const levelOptions = visible.filter(o => LEVEL_OPTIONS.includes(o.name));
+  const hasLevels = widget.config?.warning !== undefined || widget.config?.critical !== undefined;
+  // Ticked with no level yet (fields still empty): open until the user leaves this widget.
+  const [levelsOpenFor, setLevelsOpenFor] = useState<string>();
+  const levelsOn = hasLevels || levelsOpenFor === widget.id;
+
+  function toggleLevels(on: boolean) {
+    if (!on) {
+      setLevelsOpenFor(undefined);
+      onChange(withoutLevels(widget));
+      return;
+    }
+    setLevelsOpenFor(widget.id);
+    const levels = widget.bind.value ? startLevels(widget.bind.value) : undefined;
+    if (levels && !hasLevels) onChange(setOption(setOption(widget, 'warning', levels.warning), 'critical', levels.critical));
+  }
+
+  const rows = (options: readonly WidgetOption[]) =>
+    optionRows(options).map(row =>
+      row.length === 1 ? (
+        <OptionField
+          key={row[0].name}
+          option={row[0]}
+          widget={widget}
+          fallback={shownDefault(row[0])}
+          onChange={value => onChange(setOption(widget, row[0].name, value))}
+        />
+      ) : (
+        <div key={row[0].name} className="field-pair">
+          <div className="field-pair-inputs">
+            {row.map(option => (
+              <OptionField
+                key={option.name}
+                option={option}
+                widget={widget}
+                fallback={shownDefault(option)}
+                hideHint
+                onChange={value => onChange(setOption(widget, option.name, value))}
+              />
+            ))}
+          </div>
+          {pairHint(row) && <span className="muted small">{pairHint(row)}</span>}
+        </div>
+      ),
+    );
 
   return (
     <>
@@ -75,32 +125,22 @@ export function WidgetPanel({ widget, catalog, start, onChange, onKind, onRemove
           <BindField key={slot.name} slot={slot} widget={widget} catalog={catalog} onChange={onChange} />
         ))}
 
-        {kind && optionRows(kind.options.filter(o => shown(o, widget))).map(row =>
-          row.length === 1 ? (
-            <OptionField
-              key={row[0].name}
-              option={row[0]}
-              widget={widget}
-              fallback={shownDefault(row[0])}
-              onChange={value => onChange(setOption(widget, row[0].name, value))}
-            />
-          ) : (
-            <div key={row[0].name} className="field-pair">
-              <div className="field-pair-inputs">
-                {row.map(option => (
-                  <OptionField
-                    key={option.name}
-                    option={option}
-                    widget={widget}
-                    fallback={shownDefault(option)}
-                    hideHint
-                    onChange={value => onChange(setOption(widget, option.name, value))}
-                  />
-                ))}
-              </div>
-              {pairHint(row) && <span className="muted small">{pairHint(row)}</span>}
-            </div>
-          ),
+        {rows(general)}
+
+        {levelOptions.length > 0 && (
+          <div className="option-group">
+            <label className="check">
+              <input type="checkbox" checked={levelsOn} onChange={event => toggleLevels(event.target.checked)} />
+              <span>
+                Warning levels
+                <span className="muted small block">
+                  The card turns to the warning or critical color (the server works it out); at critical it can blink and
+                  play a sound on the phone. Off: the levels are removed.
+                </span>
+              </span>
+            </label>
+            {levelsOn && <div className="option-group-body">{rows(levelOptions)}</div>}
+          </div>
         )}
 
         {p && kind && (
@@ -213,13 +253,13 @@ function BindField({
  * What an empty chart range field means for the widget's data, shown in the field: a chart of percentages and
  * temperatures starts at 0–100 (lib/widget-logic.ts dataRange), as on the phone.
  */
-function rangeDefault(
-  widget: DashboardWidget,
-  option: WidgetOption,
-  range: { min: number; max: number } | undefined,
-): number | undefined {
+function rangeDefault(widget: DashboardWidget, option: WidgetOption, info: CatalogKey | undefined): number | string | undefined {
+  if (option.name !== 'min' && option.name !== 'max') return undefined;
+  // Up to another value (ram.used up to ram.total): the gauge and the chart say which.
+  if (info?.maxKey && (widget.kind === 'gauge' || widget.kind === 'chart')) return option.name === 'min' ? 0 : info.maxKey;
+  const range = dataRange(info);
   if (!range || widget.kind !== 'chart') return undefined;
-  return option.name === 'min' ? range.min : option.name === 'max' ? range.max : undefined;
+  return option.name === 'min' ? range.min : range.max;
 }
 
 /** cpu.temp and cpu.usage, gpu.0.temp and gpu.0.usage: the same area (gpu.0 and gpu.1 are not). */
@@ -230,10 +270,14 @@ function sameArea(a: string, b: string): boolean {
 
 /**
  * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
- * sound's time only when the sound is on, a chart's warning lines only with a level.
+ * sound's time only when the sound is on, a chart's warning lines only with a level; options for numbers only
+ * when the data is a number.
  */
-function shown(option: WidgetOption, widget: DashboardWidget): boolean {
+function shown(option: WidgetOption, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
   if (HIDDEN_OPTIONS.has(option.name)) return false;
+  // Levels, chart and sound mean nothing for text or on/off (e.g. a GPU's name) or for a number that does not change
+  // (ram.total); unknown data keeps them.
+  if (option.numbersOnly && info !== undefined && (info.type !== 'number' || info.constant)) return false;
   const c = widget.config;
   if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
   if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
@@ -286,7 +330,7 @@ function OptionField({
   /** In a range row the hint is shown once under both fields. */
   hideHint?: boolean;
   /** For a number without its own default: what an empty field means for this widget, shown as the placeholder. */
-  fallback?: number;
+  fallback?: number | string;
   onChange: (value: JsonValue | undefined) => void;
 }) {
   const raw = widget.config?.[option.name];
@@ -309,7 +353,7 @@ function OptionField({
         <Field label={option.label} hint={hideHint ? undefined : (option.help ?? otherwise)}>
           <NumberField
             value={typeof raw === 'number' ? raw : undefined}
-            placeholder={String(option.default ?? fallback ?? 'auto')}
+            placeholder={String(fallback ?? option.default ?? option.empty ?? 'auto')}
             onChange={onChange}
           />
         </Field>

@@ -43,6 +43,28 @@ export function detailLabel(mainKey: string | undefined, key: string): string {
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
+/**
+ * A number and the unit to show it with: bytes (unit "B", e.g. ram.used) scaled to KB…TB with one decimal
+ * (13314398617 → 12.4 GB), anything else at the data's precision with its own unit.
+ */
+export function numberParts(value: number, unit: string, precision?: number): { text: string; unit: string } {
+  if (unit !== 'B') return { text: formatNumber(value, precision), unit };
+  let n = value;
+  let i = 0;
+  while (Math.abs(n) >= 1024 && i < BYTE_UNITS.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return { text: formatNumber(Math.round(n * 10) / 10, 1), unit: BYTE_UNITS[i] };
+}
+
+/** A number with its unit as one text: "54°C", "54%", but "1200 rpm" and "12.4 GB" (a unit in letters gets a space). */
+export function numberText(value: number, unit: string, precision?: number): string {
+  const parts = numberParts(value, unit, precision);
+  if (!parts.unit) return parts.text;
+  return /^[A-Za-z]/.test(parts.unit) ? `${parts.text} ${parts.unit}` : `${parts.text}${parts.unit}`;
+}
+
 /** A detail's value as short text: a number with its unit (bytes as KB…TB), text as is, On/Off, — without one. */
 export function detailText(value: DataValue | undefined, info: Pick<CatalogKey, 'unit' | 'precision'> | undefined): string {
   const v = value?.v;
@@ -50,19 +72,7 @@ export function detailText(value: DataValue | undefined, info: Pick<CatalogKey, 
   if (typeof v === 'boolean') return v ? 'On' : 'Off';
   if (typeof v === 'string') return v;
   if (typeof v !== 'number') return '—';
-  const unit = info?.unit ?? '';
-  if (unit === 'B') {
-    let n = v;
-    let i = 0;
-    while (Math.abs(n) >= 1024 && i < BYTE_UNITS.length - 1) {
-      n /= 1024;
-      i++;
-    }
-    return `${formatNumber(Math.round(n * 10) / 10, 1)} ${BYTE_UNITS[i]}`;
-  }
-  const text = formatNumber(v, info?.precision);
-  if (!unit) return text;
-  return /^[A-Za-z]/.test(unit) ? `${text} ${unit}` : `${text}${unit}`;
+  return numberText(v, info?.unit ?? '', info?.precision);
 }
 
 /** An item of a list a "select" widget offers: { id, name } from the server, or a plain string or number. */
@@ -114,10 +124,15 @@ export function autoRange(values: readonly number[], minSpan = 4): { min: number
 }
 
 /**
- * The range a chart of the data has when none is set: 0–100 for percentages and temperatures (as a gauge), else none,
- * and the chart follows its readings.
+ * The range of the data when the widget sets none: 0 up to its upper bound's value when the catalog names one (ram.used
+ * up to ram.total, given as total), 0–100 for percentages and temperatures, else none and the chart follows its
+ * readings. Undefined too while the upper bound has no value yet.
  */
-export function dataRange(info: Pick<CatalogKey, 'unit'> | undefined): { min: number; max: number } | undefined {
+export function dataRange(
+  info: Pick<CatalogKey, 'unit' | 'maxKey'> | undefined,
+  total?: DataValue,
+): { min: number; max: number } | undefined {
+  if (info?.maxKey) return typeof total?.v === 'number' && total.v > 0 ? { min: 0, max: total.v } : undefined;
   return info?.unit === '%' || info?.unit === '°C' ? { min: 0, max: 100 } : undefined;
 }
 

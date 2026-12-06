@@ -5,7 +5,7 @@ import 'react-grid-layout/css/styles.css';
 import type { CatalogKey, Dashboard, DashboardWidget, DataValue } from '@protocol/types';
 import { findWidgetKind, optionString, widgetProblems } from '@protocol/widget-kinds';
 
-import { formatNumber, toOption, widgetTitle } from '../../../../mobile/lib/widget-logic.ts';
+import { numberText, toOption, widgetTitle } from '../../../../mobile/lib/widget-logic.ts';
 import { gridOf } from './model';
 import { accentOf, statusOf, useLiveValue } from './live';
 
@@ -166,7 +166,7 @@ const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; inf
 function show(widget: DashboardWidget, value: DataValue | undefined, info: CatalogKey | undefined, unit: string): string {
   const v = value?.v;
   if (v === undefined || v === null) return '—';
-  if (typeof v === 'number') return `${formatNumber(v, info?.precision)}${unit ? ` ${unit}` : ''}`;
+  if (typeof v === 'number') return numberText(v, unit, info?.precision);
   if (typeof v === 'boolean') return v ? (optionString(widget, 'onLabel') ?? 'On') : (optionString(widget, 'offLabel') ?? 'Off');
   if (typeof v === 'string') return v;
   return toOption(v)?.label ?? '…';

@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
 import type { DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
-import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, formatNumber, setupNote, widgetDetails, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, numberParts, setupNote, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
@@ -34,22 +34,27 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const value = useData(dataKey);
   const history = useHistory(dataKey);
   const info = useCatalogKey(dataKey);
+  // The value of the data's upper bound (ram.total for ram.used), when the catalog names one.
+  const total = useData(info?.maxKey);
 
   const accent = widgetAccent(widget, theme);
   const look = useStatusLook(value, widget, accent);
   const color = look.color;
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const number = typeof value?.v === 'number' ? value.v : null;
+  // Bytes as KB…TB (ram.used), anything else at the data's precision.
+  const parts = number === null ? null : numberParts(number, unit, info?.precision);
   const note = setupNote(value, info);
 
   // The data's own range (0–100 %), else around the readings.
-  const range = useMemo(() => dataRange(info) ?? autoRange(history.map(p => p.v)), [history, info]);
+  const range = useMemo(() => dataRange(info, total) ?? autoRange(history.map(p => p.v)), [history, info, total]);
 
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);
   // Room under the number for the chart, or for the note on why there is no value.
   const withChart = inner.height - SPARK_HEIGHT >= NUMBER_WITH_CHART;
-  const showChart = withChart && (optionBoolean(widget, 'chart') ?? true);
+  // Data that does not change (ram.total) would only draw a flat line.
+  const showChart = withChart && !info?.constant && (optionBoolean(widget, 'chart') ?? true);
   // The extra data at the bottom, when the number keeps its least height above the chart (or the note) and it.
   const details = widgetDetails(widget);
   const below = showChart || (withChart && note) ? SPARK_HEIGHT : 0;
@@ -70,12 +75,12 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
       badgeColor={look.badgeColor}
       alert={look.alert}>
       <View style={[styles.body, value?.stale && styles.stale]}>
-        {number !== null ? (
+        {parts ? (
           <View style={styles.reading}>
             <Text style={[styles.number, { color: theme.text, fontSize: big }]} numberOfLines={1}>
-              {formatNumber(number, info?.precision)}
+              {parts.text}
             </Text>
-            {unit !== '' && <Text style={[styles.unit, { color: theme.muted, fontSize: unitSize }]}>{unit}</Text>}
+            {parts.unit !== '' && <Text style={[styles.unit, { color: theme.muted, fontSize: unitSize }]}>{parts.unit}</Text>}
           </View>
         ) : (
           <Text style={[styles.text, { color: theme.text }]} numberOfLines={2}>

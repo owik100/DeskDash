@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
-import { presetsFrom, shortCardName } from './presets.ts';
+import { presetsFrom, shortCardName, startLevels } from './presets.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
   key: k,
@@ -42,7 +42,7 @@ describe('presetsFrom', () => {
         'CPU › Temperature',
         'GPU 0 · RTX 4060 › Usage',
         'GPU 0 · RTX 4060 › Temperature',
-        'GPU 0 · RTX 4060 › name',
+        'GPU 0 · RTX 4060 › Name',
         'Audio › Volume',
         'Audio › Output',
         'Other › disk.free',
@@ -70,6 +70,14 @@ describe('presetsFrom', () => {
     assert.equal(byId.get('gpu.0.name')!.widget.kind, 'value');
     const fans = presetsFrom({ keys: [key('fan.speed', 'number', { unit: 'rpm' })], actions: [] });
     assert.equal(fans[0].widget.kind, 'value', 'a number without a known range has no ring');
+    const used = presetsFrom({ keys: [key('ram.used', 'number', { unit: 'B', maxKey: 'ram.total' })], actions: [] });
+    assert.equal(used[0].widget.kind, 'gauge', 'memory in use fills a ring up to the total');
+  });
+
+  it('knows the starting levels of CPU, RAM and GPU data', () => {
+    assert.deepEqual(startLevels('cpu.usage'), { warning: 80, critical: 95 });
+    assert.deepEqual(startLevels('gpu.1.temp'), { warning: 80, critical: 90 });
+    assert.equal(startLevels('disk.free'), undefined);
   });
 
   it('leaves out what needs a missing action, and lists that are used by another widget', () => {

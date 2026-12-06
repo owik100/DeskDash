@@ -40,6 +40,10 @@ namespace DeskDash.Server.Tests.Integration
             cpu["cost"]!.GetValue<string>().Should().Be("cheap");
             cpu["state"]!.GetValue<string>().Should().Be("available");
             cpu.ContainsKey("reason").Should().BeFalse();
+            cpu.ContainsKey("maxKey").Should().BeFalse();
+            keys["ram.used"]["maxKey"]!.GetValue<string>().Should().Be("ram.total");
+            keys["ram.total"]["constant"]!.GetValue<bool>().Should().BeTrue();
+            cpu.ContainsKey("constant").Should().BeFalse();
 
             keys["audio.devices"]["type"]!.GetValue<string>().Should().Be("list");
         }

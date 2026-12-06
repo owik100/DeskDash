@@ -5,7 +5,7 @@
  * Runtime imports from the phone app use relative paths, not the @protocol alias: node --test does not know the
  * aliases of Vite and TypeScript. The files are the same ones.
  */
-import type { Dashboard, DashboardPage, DashboardWidget, JsonValue } from '@protocol/types';
+import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, JsonValue } from '@protocol/types';
 
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
 import {
@@ -261,6 +261,16 @@ export function resetWidget(widget: DashboardWidget, start?: NewWidget): Dashboa
   };
 }
 
+/** The options of the warning levels section: the levels and what happens at them. */
+export const LEVEL_OPTIONS: readonly string[] = ['warning', 'critical', 'blink', 'sound', 'soundAfter'];
+
+/** The widget without warning levels: the levels and their blinking and sound leave its config. */
+export function withoutLevels(widget: DashboardWidget): DashboardWidget {
+  const config = Object.fromEntries(Object.entries(widget.config ?? {}).filter(([name]) => !LEVEL_OPTIONS.includes(name)));
+  const { config: _old, ...rest } = widget;
+  return Object.keys(config).length > 0 ? { ...rest, config } : rest;
+}
+
 /** Sets or clears one slot of the widget's bind. */
 export function setBind(widget: DashboardWidget, slot: string, target: string | undefined): DashboardWidget {
   const bind = { ...widget.bind };
@@ -271,17 +281,22 @@ export function setBind(widget: DashboardWidget, slot: string, target: string | 
 
 /**
  * The kinds the widget can turn into and keep its data: every required slot of the kind is filled by a slot of the
- * same name, with data of a type the slot takes (unknown types are let through). Its own kind is always one.
+ * same name, with data of a type the slot takes (unknown data is let through); no ring or chart for data that does not
+ * change (ram.total). Its own kind is always one.
  */
-export function kindChoices(widget: DashboardWidget, typeOf: (key: string) => string | undefined): WidgetKind[] {
+export function kindChoices(
+  widget: DashboardWidget,
+  infoOf: (key: string) => Pick<CatalogKey, 'type' | 'constant'> | undefined,
+): WidgetKind[] {
   return WidgetKinds.filter(kind => {
     if (kind.kind === widget.kind) return true;
     if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
+    if (kind.showsChange && widget.bind.value && infoOf(widget.bind.value)?.constant) return false;
     return kind.binds.every(slot => {
       const target = widget.bind[slot.name];
       if (!target) return !slot.required;
       if (slot.target === 'action') return true;
-      const type = typeOf(target);
+      const type = infoOf(target)?.type;
       return type === undefined || (slot.types as readonly string[]).includes(type);
     });
   });

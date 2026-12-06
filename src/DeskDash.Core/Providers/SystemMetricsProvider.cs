@@ -23,8 +23,8 @@ public sealed class SystemMetricsProvider : IDataProvider
             new("cpu.usage", DataValueType.Number, "Total CPU usage", "%", 1, Feature: PlatformFeature.CpuUsage),
             new("cpu.temp", DataValueType.Number, "CPU temperature", "°C", 1, Feature: PlatformFeature.CpuTemperature),
             new("ram.usage", DataValueType.Number, "Physical memory in use", "%", 0, Feature: PlatformFeature.RamUsage),
-            new("ram.used", DataValueType.Number, "Physical memory in use", "B", 0, Feature: PlatformFeature.RamUsage),
-            new("ram.total", DataValueType.Number, "Total physical memory", "B", 0, Feature: PlatformFeature.RamUsage),
+            new("ram.used", DataValueType.Number, "Physical memory in use", "B", 0, Feature: PlatformFeature.RamUsage, MaxKey: "ram.total"),
+            new("ram.total", DataValueType.Number, "Total physical memory", "B", 0, Feature: PlatformFeature.RamUsage, Constant: true),
         ];
         foreach (var gpu in gpus)
         {

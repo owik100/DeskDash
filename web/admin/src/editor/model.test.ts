@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { Dashboard, DashboardWidget } from '@protocol/types';
+import type { CatalogKey, Dashboard, DashboardWidget } from '@protocol/types';
 
 import {
   addPage,
@@ -20,6 +20,7 @@ import {
   setTitle,
   slug,
   uniqueId,
+  withoutLevels,
 } from './model.ts';
 
 const at = (row: number, column: number, rowSpan = 1, columnSpan = 1) => ({ row, column, rowSpan, columnSpan });
@@ -167,6 +168,12 @@ describe('editing', () => {
     assert.equal(resetWidget(w, toggle).config, undefined, "options this kind does not have are left out");
   });
 
+  it('turning the warning levels off removes them with their blinking and sound, and nothing else', () => {
+    const w: DashboardWidget = { ...gauge('a'), config: { accent: 'jade', warning: 80, critical: 95, blink: false, sound: true, soundAfter: 5 } };
+    assert.deepEqual(withoutLevels(w).config, { accent: 'jade' });
+    assert.equal(withoutLevels({ ...gauge('a'), config: { warning: 80 } }).config, undefined);
+  });
+
   it('pages: added with a free name, moved, removed but never the last one', () => {
     let d = dashboard([]);
     const added = addPage(d);
@@ -193,9 +200,13 @@ describe('problems', () => {
 });
 
 describe('changing the kind', () => {
-  const types: Record<string, string> = { 'cpu.usage': 'number', 'audio.muted': 'bool', 'host.name': 'string' };
-  const typeOf = (key: string) => types[key];
-  const kinds = (w: DashboardWidget) => kindChoices(w, typeOf).map(k => k.kind);
+  const info: Record<string, Pick<CatalogKey, 'type' | 'constant'>> = {
+    'cpu.usage': { type: 'number' },
+    'audio.muted': { type: 'bool' },
+    'host.name': { type: 'string' },
+    'ram.total': { type: 'number', constant: true },
+  };
+  const kinds = (w: DashboardWidget) => kindChoices(w, key => info[key]).map(k => k.kind);
 
   it('offers the kinds that take the same data', () => {
     assert.deepEqual(kinds(gauge('a')), ['gauge', 'chart', 'value']);
@@ -203,6 +214,11 @@ describe('changing the kind', () => {
     assert.deepEqual(kinds({ id: 's', kind: 'value', bind: { value: 'host.name' } }), ['value']);
     // A slider needs an action to set the value: a gauge cannot become one.
     assert.ok(!kinds(gauge('a')).includes('slider'));
+  });
+
+  it('offers no ring or chart for data that does not change, but keeps the kind a widget already has', () => {
+    assert.deepEqual(kinds({ id: 'r', kind: 'value', bind: { value: 'ram.total' } }), ['value']);
+    assert.deepEqual(kinds({ id: 'r', kind: 'gauge', bind: { value: 'ram.total' } }), ['gauge', 'value']);
   });
 
   it('keeps id, title and data, and the options both kinds have that were set', () => {

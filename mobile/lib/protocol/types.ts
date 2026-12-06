@@ -71,6 +71,10 @@ export interface CatalogKey {
   description: string;
   unit?: string;
   precision?: number;
+  /** The key whose value is this number's upper bound, e.g. "ram.total" for "ram.used": a gauge fills up to it. */
+  maxKey?: string;
+  /** True when the value does not change while the server runs (ram.total): shown as a number, without a chart or levels. */
+  constant?: boolean;
   cost: 'cheap' | 'onDemand';
   state: CapabilityState;
   reason?: string;

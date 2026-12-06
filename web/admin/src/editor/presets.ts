@@ -110,7 +110,9 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   for (const info of catalog.keys) {
     if (used.has(info.key) || info.type === 'list') continue;
     const group = groupOf(info.key);
-    const label = group === 'Other' ? info.key : info.key.replace(/^(gpu\.\d+|cpu|ram|audio)\./, '');
+    // Under its area by the rest of the key, starting with a capital ("name" → "Name"); under Other by the key.
+    const rest = info.key.replace(/^(gpu\.\d+|cpu|ram|audio)\./, '');
+    const label = group === 'Other' ? info.key : rest.charAt(0).toUpperCase() + rest.slice(1);
     add(info.key, label, readingWidget(info));
   }
 
@@ -142,16 +144,23 @@ const LEVELS: { match: RegExp; warning: number; critical: number }[] = [
   { match: /^(cpu|gpu\.\d+)\.temp$/, warning: 80, critical: 90 },
 ];
 
+/** The warning and critical levels a widget of the key starts with (e.g. 80/95 for cpu.usage); none for other keys. */
+export function startLevels(key: string): { warning: number; critical: number } | undefined {
+  const levels = LEVELS.find(l => l.match.test(key));
+  return levels && { warning: levels.warning, critical: levels.critical };
+}
+
 /**
- * A reading in the form that suits it: a number with a known range (a percentage, a temperature) on a gauge,
- * anything else as a value; with starting levels when the key has them.
+ * A reading in the form that suits it: a number with a known range (a percentage, a temperature, memory in use up to
+ * its total) on a gauge, anything else as a value; with starting levels when the key has them.
  */
 function readingWidget(info: CatalogKey, title?: string): NewWidget {
   const bind = { value: info.key };
   const titled = title ? { title } : {};
-  const levels = info.type === 'number' ? LEVELS.find(l => l.match.test(info.key)) : undefined;
-  const config = levels ? { config: { warning: levels.warning, critical: levels.critical } } : {};
-  if (info.type === 'number' && (info.unit === '%' || info.unit === '°C')) return { kind: 'gauge', ...titled, bind, ...config };
+  const levels = info.type === 'number' ? startLevels(info.key) : undefined;
+  const config = levels ? { config: levels } : {};
+  const ranged = info.unit === '%' || info.unit === '°C' || info.maxKey !== undefined;
+  if (info.type === 'number' && ranged) return { kind: 'gauge', ...titled, bind, ...config };
   return { kind: 'value', ...titled, bind, ...config };
 }
 

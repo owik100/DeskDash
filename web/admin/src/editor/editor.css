@@ -102,6 +102,16 @@
   margin-top: 3px;
 }
 
+/* An optional part of the options (warning levels): a checkbox, then its fields indented under it. */
+.option-group {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.option-group-body {
+  padding-left: 22px;
+}
+
 .problem-list {
   margin: 6px 0 0;
   padding-left: 18px;

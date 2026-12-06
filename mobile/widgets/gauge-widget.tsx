@@ -8,7 +8,7 @@ import { useCatalogKey } from '@/lib/catalog';
 import { CHART_BESIDE_GAP, CHART_UNDER_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { widgetDetails, widgetTitle } from '@/lib/widget-logic';
+import { dataRange, numberParts, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
@@ -30,9 +30,15 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const value = useData(dataKey);
   const history = useHistory(dataKey);
   const info = useCatalogKey(dataKey);
+  // The value of the data's upper bound (ram.total for ram.used), when the catalog names one.
+  const total = useData(info?.maxKey);
 
-  const min = optionNumber(widget, 'min') ?? 0;
-  const max = optionNumber(widget, 'max') ?? 100;
+  // Set by the user, else the data's own range (0 up to ram.total), else 0–100. With an upper bound that has no value
+  // yet the ring stays empty rather than measuring against 100.
+  const own = (name: 'min' | 'max') => (widget.config?.[name] !== undefined ? optionNumber(widget, name) : undefined);
+  const range = dataRange(info, total);
+  const min = own('min') ?? range?.min ?? 0;
+  const max = own('max') ?? range?.max ?? (info?.maxKey ? undefined : 100);
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const showChart = optionBoolean(widget, 'chart') ?? true;
   const accent = widgetAccent(widget, theme);
@@ -40,7 +46,8 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const color = look.color;
 
   const number = typeof value?.v === 'number' ? value.v : null;
-  const fraction = number === null || max <= min ? null : Math.min(1, Math.max(0, (number - min) / (max - min)));
+  const fraction =
+    number === null || max === undefined || max <= min ? null : Math.min(1, Math.max(0, (number - min) / (max - min)));
 
   const title = widgetTitle(widget.title);
   const { width: innerWidth, height: innerHeight } = cardInner(width, height, title !== undefined);
@@ -50,13 +57,14 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const layout = gaugeLayout(innerWidth, innerHeight, showChart, details.length > 0);
   const ringSize = layout.ring;
 
+  const reading = number === null ? null : gaugeNumber(number, unit);
   const center = (
     <View style={styles.reading}>
       <Text style={[styles.number, { color: theme.text, fontSize: Math.round(ringSize * 0.27) }]}>
-        {number === null ? '—' : Math.round(number)}
+        {reading === null ? '—' : reading.text}
       </Text>
-      {number !== null && unit !== '' && (
-        <Text style={[styles.unit, { color: theme.muted, fontSize: Math.round(ringSize * 0.13) }]}>{unit}</Text>
+      {reading !== null && reading.unit !== '' && (
+        <Text style={[styles.unit, { color: theme.muted, fontSize: Math.round(ringSize * 0.13) }]}>{reading.unit}</Text>
       )}
     </View>
   );
@@ -123,7 +131,8 @@ function ChartBlock({
   footer: boolean;
   color: string;
   min: number;
-  max: number;
+  /** Undefined while the data's upper bound has no value yet: the chart's default range meanwhile. */
+  max: number | undefined;
   unit: string;
   children?: ReactNode;
 }) {
@@ -136,13 +145,26 @@ function ChartBlock({
       {footer && (
         <Text style={[styles.footer, { color: theme.muted }]} numberOfLines={1}>
           {values.length > 1
-            ? `min ${Math.round(Math.min(...values))}${unit} · max ${Math.round(Math.max(...values))}${unit}`
+            ? `min ${gaugeText(Math.min(...values), unit)} · max ${gaugeText(Math.max(...values), unit)}`
             : 'last minute'}
         </Text>
       )}
       {children}
     </View>
   );
+}
+
+/**
+ * A number as the gauge shows it: whole, with its unit; bytes as KB…TB (ram.used as 12.4 GB). The same rounding as the
+ * other widgets comes with the rounding step in docs (one rule from the catalog's precision).
+ */
+function gaugeNumber(value: number, unit: string): { text: string; unit: string } {
+  return unit === 'B' ? numberParts(value, unit) : { text: String(Math.round(value)), unit };
+}
+
+function gaugeText(value: number, unit: string): string {
+  const parts = gaugeNumber(value, unit);
+  return /^[A-Za-z]/.test(parts.unit) ? `${parts.text} ${parts.unit}` : `${parts.text}${parts.unit}`;
 }
 
 const styles = StyleSheet.create({

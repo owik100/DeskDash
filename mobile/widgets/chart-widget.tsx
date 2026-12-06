@@ -11,7 +11,8 @@ import {
   DETAILS_HEIGHT,
   chartAutoRange,
   dataRange,
-  formatNumber,
+  numberParts,
+  numberText,
   setupNote,
   thresholdGuides,
   widgetDetails,
@@ -48,6 +49,8 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const value = useData(dataKey);
   const history = useHistory(dataKey);
   const info = useCatalogKey(dataKey);
+  // The value of the data's upper bound (ram.total for ram.used), when the catalog names one.
+  const total = useData(info?.maxKey);
 
   const accent = widgetAccent(widget, theme);
   const look = useStatusLook(value, widget, accent);
@@ -59,15 +62,15 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
 
   const values = useMemo(() => history.map(p => p.v), [history]);
   const range = useMemo(() => {
-    // Set by the user, else the data's own (0–100 %), else around the readings; with warning lines that automatic
-    // range also covers the levels, so the lines are always in view.
-    const fixed = dataRange(info);
+    // Set by the user, else the data's own (0–100 %, 0 up to ram.total), else around the readings; with warning lines
+    // that automatic range also covers the levels, so the lines are always in view.
+    const fixed = dataRange(info, total);
     const auto = chartAutoRange(values, widgetLevels(widget), showGuides);
     return {
       min: optionNumber(widget, 'min') ?? fixed?.min ?? auto.min,
       max: optionNumber(widget, 'max') ?? fixed?.max ?? auto.max,
     };
-  }, [values, widget, showGuides, info]);
+  }, [values, widget, showGuides, info, total]);
   const guides = useMemo(
     () => (showGuides ? thresholdGuides(widgetLevels(widget), range, theme) : []),
     [showGuides, widget, range, theme],
@@ -81,7 +84,9 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const showDetails =
     details.length > 0 && inner.width >= DETAILS_FROM && inner.height - readingHeight - DETAILS_HEIGHT >= CHART_WITH_DETAILS;
   const chartHeight = Math.max(0, inner.height - readingHeight - (showDetails ? DETAILS_HEIGHT : 0));
-  const show = (v: number) => `${formatNumber(v, info?.precision)}${unit}`;
+  // Bytes as KB…TB (ram.used), anything else at the data's precision.
+  const show = (v: number) => numberText(v, unit, info?.precision);
+  const reading = number === null ? null : numberParts(number, unit, info?.precision);
   const spread =
     inner.width >= SPREAD_FROM && values.length > 1
       ? `min ${show(Math.min(...values))} · max ${show(Math.max(...values))}`
@@ -101,11 +106,11 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
           <View style={[styles.top, { height: readingHeight }]}>
             <View style={styles.reading}>
               <Text style={[styles.number, { color: theme.text, fontSize: readingSize }]} numberOfLines={1}>
-                {number === null ? '—' : formatNumber(number, info?.precision)}
+                {reading === null ? '—' : reading.text}
               </Text>
-              {number !== null && unit !== '' && (
+              {reading !== null && reading.unit !== '' && (
                 <Text style={[styles.unit, { color: theme.muted, fontSize: Math.max(10, Math.round(readingSize * 0.5)) }]}>
-                  {unit}
+                  {reading.unit}
                 </Text>
               )}
             </View>

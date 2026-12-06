@@ -39,7 +39,9 @@ public sealed record CatalogKeyDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Precision,
     string Cost,
     string State,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MaxKey,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Constant)
 {
     public static CatalogKeyDto From(CatalogKey key) => new(
         key.Info.Key,
@@ -49,7 +51,9 @@ public sealed record CatalogKeyDto(
         key.Info.Precision,
         ApiNames.Of(key.Info.Cost),
         ApiNames.Of(key.Status.State),
-        key.Status.Reason);
+        key.Status.Reason,
+        key.Info.MaxKey,
+        key.Info.Constant ? true : null);
 }
 
 /// <summary>
