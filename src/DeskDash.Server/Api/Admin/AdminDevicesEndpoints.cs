@@ -5,6 +5,7 @@ using DeskDash.Server.Hosting;
 using DeskDash.Server.Transports.SignalR;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.SignalR;
 
 namespace DeskDash.Server.Api.Admin;
 
@@ -37,7 +38,7 @@ public static class AdminDevicesEndpoints
 
         group.MapPut("/devices/{id}", PutDeviceAsync)
             .WithName("PutDevice")
-            .WithSummary("Rename a device and set its dashboard")
+            .WithSummary("Rename a device and set its dashboard; a connected device is told DashboardsChanged when its dashboard changes")
             .Produces<AdminDeviceDto>()
             .Produces<ErrorDto>(StatusCodes.Status400BadRequest)
             .Produces<ErrorDto>(StatusCodes.Status404NotFound)
@@ -81,6 +82,7 @@ public static class AdminDevicesEndpoints
         DeviceRegistry devices,
         DashboardFolder dashboards,
         ConnectedClients clients,
+        IHubContext<DeskHub, IDeskClient> hub,
         CancellationToken cancellationToken)
     {
         var (body, refusal) = await RequestBody.ReadJsonAsync<DeviceChangeDto>(request, MaxBodyBytes, "{ \"name\": \"Pixel 7\", \"dashboardId\": \"pc-monitoring\" }", cancellationToken);
@@ -101,9 +103,19 @@ public static class AdminDevicesEndpoints
 
         try
         {
-            return devices.Update(id, body.Name, body.DashboardId) is { } updated
-                ? Results.Ok(AdminDeviceDto.From(updated, clients.All().FirstOrDefault(c => c.DeviceId == id)))
-                : NotFound(id);
+            var before = devices.Find(id);
+            if (devices.Update(id, body.Name, body.DashboardId) is not { } updated)
+            {
+                return NotFound(id);
+            }
+
+            // The phone reads GET /api/devices/me again and shows the dashboard set here.
+            if (before?.DashboardId != updated.DashboardId && clients.ConnectionsOf(id) is { Count: > 0 } connections)
+            {
+                await hub.Clients.Clients(connections).DashboardsChanged();
+            }
+
+            return Results.Ok(AdminDeviceDto.From(updated, clients.All().FirstOrDefault(c => c.DeviceId == id)));
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {

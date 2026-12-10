@@ -7,6 +7,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ServerUrlProvider } from '@/hooks/use-server-url';
 import { ThemePreferenceProvider } from '@/hooks/use-theme-preference';
 import { DashboardChoiceProvider } from '@/hooks/use-dashboard-choice';
+import { PairingProvider } from '@/hooks/use-pairing';
 import { CatalogProvider } from '@/lib/catalog';
 import { DeskProvider } from '@/lib/desk-provider';
 
@@ -26,13 +27,15 @@ export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
       <ServerUrlProvider>
-        <DashboardChoiceProvider>
-          <DeskProvider>
-            <CatalogProvider>
-              <Shell />
-            </CatalogProvider>
-          </DeskProvider>
-        </DashboardChoiceProvider>
+        <PairingProvider>
+          <DashboardChoiceProvider>
+            <DeskProvider>
+              <CatalogProvider>
+                <Shell />
+              </CatalogProvider>
+            </DeskProvider>
+          </DashboardChoiceProvider>
+        </PairingProvider>
       </ServerUrlProvider>
     </ThemePreferenceProvider>
   );
@@ -48,6 +51,7 @@ function Shell() {
         {/* The dashboard fills the screen; settings open from the gear in its corner. */}
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="pair" options={{ title: 'Pair with the computer' }} />
         {/* The editor's full preview in the browser (app/embed.tsx). */}
         <Stack.Screen name="embed" options={{ headerShown: false }} />
       </Stack>

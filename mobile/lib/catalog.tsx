@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { useConnection, useDeskClient } from '@/lib/desk-provider';
+import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
 import type { Catalog, CatalogAction, CatalogKey } from '@/lib/protocol/types';
 
 interface CatalogIndex {
@@ -19,6 +19,7 @@ const CatalogContext = createContext<CatalogIndex | null>(null);
  */
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const client = useDeskClient();
+  const authHeaders = useAuthHeaders();
   const connected = useConnection().status === 'connected';
   const [index, setIndex] = useState<CatalogIndex | null>(null);
   const [version, setVersion] = useState(0);
@@ -28,7 +29,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!client || !connected) return;
     const controller = new AbortController();
-    fetch(`${client.url}/api/catalog`, { signal: controller.signal, headers: client.authHeaders() })
+    fetch(`${client.url}/api/catalog`, { signal: controller.signal, headers: authHeaders() })
       .then(response => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
       .then((catalog: Catalog) =>
         setIndex({
@@ -41,7 +42,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) console.log(`DeskDash: catalog not loaded: ${error.message}`);
       });
     return () => controller.abort();
-  }, [client, connected, version]);
+  }, [client, connected, version, authHeaders]);
 
   const current = index && client && index.url === client.url ? index : null;
   return <CatalogContext.Provider value={current}>{children}</CatalogContext.Provider>;

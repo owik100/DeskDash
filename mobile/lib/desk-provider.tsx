@@ -1,22 +1,28 @@
 import Constants from 'expo-constants';
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { DeskClient, type ConnectionState } from '@/lib/protocol/client';
+import { isNotPaired } from '@/lib/protocol/pair';
 
 const DeskContext = createContext<DeskClient | null>(null);
 
 /**
- * Keeps one {@link DeskClient} for the server address from the settings: connected while the app is in the
- * foreground, closed in the background, and connected again at once when the app comes back.
+ * Keeps one {@link DeskClient} for the server address from the settings and the phone's token from pairing:
+ * connected while the app is in the foreground, closed in the background, and connected again at once when the app
+ * comes back. A phone that is not paired gets no client: the server would refuse it.
  */
 export function DeskProvider({ children }: { children: ReactNode }) {
   const { serverUrl } = useServerUrl();
-  const client = useMemo(
-    () => (serverUrl ? new DeskClient({ url: serverUrl, device: deviceName(), token: tokenSource(serverUrl) }) : null),
-    [serverUrl],
-  );
+  const { pairing, loaded } = usePairing();
+  const token = pairing?.token ?? null;
+  const client = useMemo(() => {
+    if (!serverUrl || !loaded) return null;
+    const source = tokenSource(serverUrl, token);
+    return source ? new DeskClient({ url: serverUrl, device: deviceName(), token: source }) : null;
+  }, [serverUrl, loaded, token]);
 
   useEffect(() => {
     if (!client) return;
@@ -36,29 +42,55 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   return <DeskContext.Provider value={client}>{children}</DeskContext.Provider>;
 }
 
-/** The client of the current server, or null while no server address is set. */
+/** The client of the current server, or null while no server address is set or the phone is not paired. */
 export function useDeskClient(): DeskClient | null {
   return useContext(DeskContext);
 }
 
-export type DeskConnection = ConnectionState | { status: 'noServer' };
+export type DeskConnection = ConnectionState | { status: 'noServer' } | { status: 'notPaired' };
 
 const NO_SERVER: DeskConnection = { status: 'noServer' };
+const NOT_PAIRED: DeskConnection = { status: 'notPaired' };
 const noop = () => () => {};
 
 /** State of the connection to the server, for a status line or a banner. */
 export function useConnection(): DeskConnection {
   const client = useDeskClient();
-  return useSyncExternalStore(client?.onStateChange ?? noop, client?.getState ?? (() => NO_SERVER));
+  const { pairing, loaded } = usePairing();
+  const none = loaded && !pairing && Platform.OS !== 'web' ? NOT_PAIRED : NO_SERVER;
+  return useSyncExternalStore(client?.onStateChange ?? noop, client?.getState ?? (() => none));
 }
 
 /**
- * Where Hello's token comes from. In the browser the app is the admin panel's "Real" preview, served from the server on
- * this computer only (/preview): it asks the admin API for the viewer token, which reads data and runs no action.
- * On the phone: nothing yet, so the server refuses it until the phone can pair (phase 4, step 4).
+ * True when the phone has to pair before anything works: it never paired, or the server refused its token (it was
+ * removed in the admin panel, or this is another computer).
  */
-function tokenSource(serverUrl: string): (() => Promise<string | null>) | undefined {
-  if (Platform.OS !== 'web') return undefined;
+export function useNeedsPairing(): boolean {
+  const connection = useConnection();
+  return connection.status === 'notPaired' || (connection.status === 'refused' && isNotPaired(connection.error));
+}
+
+/**
+ * Headers for HTTP requests to the server: the phone's token from pairing, or in the browser the viewer token of
+ * the current connection.
+ */
+export function useAuthHeaders(): () => Record<string, string> {
+  const client = useDeskClient();
+  const { pairing } = usePairing();
+  const token = pairing?.token;
+  return useCallback(
+    () => (token ? { Authorization: `Bearer ${token}` } : (client?.authHeaders() ?? {})),
+    [token, client],
+  );
+}
+
+/**
+ * Where Hello's token comes from. On the phone: its token from pairing (none: no connection). In the browser the
+ * app is the admin panel's "Real" preview, served from the server on this computer only (/preview): it asks the
+ * admin API for the viewer token, which reads data and runs no action.
+ */
+function tokenSource(serverUrl: string, token: string | null): (() => Promise<string | null>) | undefined {
+  if (Platform.OS !== 'web') return token ? async () => token : undefined;
   return async () => {
     const response = await fetch(`${serverUrl}/api/admin/viewer-token`, { method: 'POST', headers: { 'X-DeskDash-Admin': '1' } });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -66,6 +98,7 @@ function tokenSource(serverUrl: string): (() => Promise<string | null>) | undefi
   };
 }
 
-function deviceName(): string {
+/** The phone's name for pairing and the server's log, e.g. "Pixel 7". */
+export function deviceName(): string {
   return Constants.deviceName?.trim() || `${Platform.OS} phone`;
 }

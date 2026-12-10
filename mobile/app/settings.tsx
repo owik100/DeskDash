@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,7 +9,10 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
+import { usePairing } from '@/hooks/use-pairing';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
+import { useAuthHeaders } from '@/lib/desk-provider';
+import { unpairSelf } from '@/lib/protocol/pair';
 import { useDashboardList } from '@/lib/use-dashboard';
 
 const TEST_TIMEOUT_MS = 5000;
@@ -40,6 +44,7 @@ function SettingsForm() {
   const [input, setInput] = useState(serverUrl);
   const [test, setTest] = useState<TestState>({ kind: 'idle' });
   const [saved, setSaved] = useState(false);
+  const authHeaders = useAuthHeaders();
 
   const normalized = normalizeServerUrl(input);
   const invalid = input.trim() !== '' && normalized === null;
@@ -60,8 +65,14 @@ function SettingsForm() {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TEST_TIMEOUT_MS);
     try {
-      const res = await fetch(`${normalized}/api/catalog`, { signal: controller.signal });
-      setTest(res.ok ? { kind: 'ok' } : { kind: 'error', message: `Server responded with HTTP ${res.status}` });
+      const res = await fetch(`${normalized}/api/catalog`, { signal: controller.signal, headers: authHeaders() });
+      setTest(
+        res.ok
+          ? { kind: 'ok' }
+          : res.status === 401
+            ? { kind: 'error', message: 'the server is there, but this phone is not paired with it. Pair it above.' }
+            : { kind: 'error', message: `Server responded with HTTP ${res.status}` },
+      );
     } catch (err) {
       const message = controller.signal.aborted
         ? `No response within ${TEST_TIMEOUT_MS / 1000} s`
@@ -76,6 +87,8 @@ function SettingsForm() {
     <ThemedView style={styles.fill}>
       {/* The header (with the way back) covers the top. */}
       <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
+        <PairingSection colors={colors} />
+
         <ThemedText type="defaultSemiBold" style={styles.label}>Server address</ThemedText>
         <TextInput
           value={input}
@@ -137,18 +150,79 @@ function ThemeChooser() {
   return <Segments choices={THEME_CHOICES} selected={preference} onSelect={setPreference} />;
 }
 
-/** Which of the server's dashboards the phone shows; hidden while the server has only one (or none). */
+/** Whether the phone is paired, and the way to pair (again) or forget the pairing. */
+function PairingSection({ colors }: { colors: (typeof Colors)['light'] }) {
+  const theme = useTheme();
+  const { pairing, forgetPairing } = usePairing();
+  const { serverUrl } = useServerUrl();
+  const [busy, setBusy] = useState(false);
+
+  /** Asks the computer to remove this phone, then forgets the token here, also when the computer can't be asked. */
+  async function unpair() {
+    if (!pairing) return;
+    setBusy(true);
+    const outcome = await unpairSelf(serverUrl || pairing.server, pairing.token);
+    await forgetPairing();
+    setBusy(false);
+    if (outcome === 'unreachable') {
+      Alert.alert(
+        'Unpaired on this phone only',
+        'The computer could not be reached, so it still lists this phone under Devices. Remove it there in the admin panel.',
+      );
+    }
+  }
+
+  function confirmUnpair() {
+    Alert.alert('Unpair this phone?', 'It stops getting data from the computer until it pairs again.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Unpair', style: 'destructive', onPress: () => void unpair() },
+    ]);
+  }
+
+  return (
+    <>
+      <ThemedText type="defaultSemiBold" style={styles.label}>Pairing</ThemedText>
+      <ThemedText style={[styles.hint, { color: theme.muted }]}>
+        {pairing
+          ? `Paired as ${pairing.name || 'this phone'}. The key is kept in the phone's secure storage.`
+          : 'Not paired. Pair with the computer to see its dashboards.'}
+      </ThemedText>
+      <View style={styles.buttons}>
+        <Button title={pairing ? 'Pair again' : 'Pair'} onPress={() => router.push('/pair')} colors={colors} outline={!!pairing} />
+        {pairing && <Button title="Unpair" onPress={confirmUnpair} disabled={busy} colors={colors} outline />}
+      </View>
+    </>
+  );
+}
+
+/**
+ * Which of the server's dashboards the phone shows: the one set in the admin panel when there is one, else a choice
+ * here (hidden while the server has only one, or none).
+ */
 function DashboardChooser() {
+  const theme = useTheme();
   const list = useDashboardList();
   const { dashboardId, setDashboardId } = useDashboardChoice();
-  if (!list || list.length < 2) return null;
+  if (!list) return null;
 
-  const selected = list.some(d => d.id === dashboardId) ? dashboardId : list[0].id;
+  const assigned = list.assigned ? list.items.find(d => d.id === list.assigned) : undefined;
+  if (assigned) {
+    return (
+      <>
+        <ThemedText type="defaultSemiBold" style={styles.label}>Dashboard</ThemedText>
+        <ThemedText>{assigned.name}</ThemedText>
+        <ThemedText style={[styles.hint, { color: theme.muted }]}>Set for this phone in the admin panel, under Devices.</ThemedText>
+      </>
+    );
+  }
+
+  if (list.items.length < 2) return null;
+  const selected = list.items.some(d => d.id === dashboardId) ? dashboardId : list.items[0].id;
   return (
     <>
       <ThemedText type="defaultSemiBold" style={styles.label}>Dashboard</ThemedText>
       <Segments
-        choices={list.map(d => ({ value: d.id, label: d.name }))}
+        choices={list.items.map(d => ({ value: d.id, label: d.name }))}
         selected={selected}
         onSelect={setDashboardId}
         wrap

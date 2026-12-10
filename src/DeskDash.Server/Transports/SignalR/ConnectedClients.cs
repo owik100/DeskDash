@@ -15,6 +15,10 @@ public sealed class ConnectedClients
     /// <summary>Oldest connection first.</summary>
     public IReadOnlyList<ConnectedClient> All() => _clients.Values.Select(c => c.Client).OrderBy(c => c.ConnectedAt).ToList();
 
+    /// <summary>The ids of the device's open connections.</summary>
+    public IReadOnlyList<string> ConnectionsOf(string deviceId) =>
+        _clients.Where(c => c.Value.Client.DeviceId == deviceId).Select(c => c.Key).ToList();
+
     /// <summary>Closes every connection of the device; returns how many there were.</summary>
     public int Disconnect(string deviceId)
     {

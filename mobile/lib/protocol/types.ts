@@ -175,3 +175,20 @@ export interface WidgetPosition {
 export interface ErrorBody {
   error: string;
 }
+
+// POST /api/pair, GET /api/devices/me
+
+/** Answer of POST /api/pair { code, name }: the token is given only here; the server keeps its hash. */
+export interface PairResult {
+  deviceId: string;
+  name: string;
+  token: string;
+}
+
+/** GET /api/devices/me: the paired device asking. */
+export interface DeviceInfo {
+  id: string;
+  name: string;
+  /** The dashboard set in the admin panel; left out when the device chooses. */
+  dashboardId?: string;
+}

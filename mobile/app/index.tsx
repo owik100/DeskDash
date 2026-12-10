@@ -19,7 +19,7 @@ import { PageGrid } from '@/components/page-grid';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardIdContext } from '@/lib/dashboard-context';
-import { useConnection } from '@/lib/desk-provider';
+import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
 import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
@@ -32,6 +32,7 @@ const SWIPE = 60;
 export default function DashboardScreen() {
   const theme = useTheme();
   const { state, reload } = useDashboard();
+  const needsPairing = useNeedsPairing();
   const [refreshing, setRefreshing] = useState(false);
 
   useDashboardOrientation(state.status === 'ready' && dashboardGrid(state.dashboard).landscape);
@@ -48,7 +49,12 @@ export default function DashboardScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}>
-        {state.status === 'ready' ? (
+        {needsPairing ? (
+          <>
+            <TopBar />
+            <PairPrompt />
+          </>
+        ) : state.status === 'ready' ? (
           // A new dashboard starts on its first page.
           <DashboardView key={state.dashboard.id} dashboard={state.dashboard} />
         ) : (
@@ -239,6 +245,30 @@ function PageBar({ pages, index, onSelect }: { pages: DashboardPage[]; index: nu
   );
 }
 
+/** The phone is not paired (or was removed in the admin panel): nothing works until it pairs. */
+function PairPrompt() {
+  const theme = useTheme();
+  const connection = useConnection();
+  const removed = connection.status === 'refused';
+  return (
+    <View style={styles.prompt}>
+      <Message
+        text={
+          removed
+            ? 'The computer does not know this phone any more: it was removed in the admin panel, or this is another computer. Pair it again.'
+            : 'Pair this phone with your computer to see its dashboards.'
+        }
+      />
+      <Pressable
+        onPress={() => router.push('/pair')}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.pairButton, { backgroundColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}>
+        <Text style={[styles.pairText, { color: theme.bg }]}>Pair</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function Message({ text }: { text: string }) {
   const theme = useTheme();
   return <Text style={[styles.message, { color: theme.muted }]}>{text}</Text>;
@@ -258,4 +288,7 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   chipText: { fontSize: 14, fontWeight: '600' },
   message: { marginTop: 24, fontSize: 15, lineHeight: 21 },
+  prompt: { gap: 16, alignItems: 'flex-start' },
+  pairButton: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 8 },
+  pairText: { fontSize: 15, fontWeight: '600' },
 });

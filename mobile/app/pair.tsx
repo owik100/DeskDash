@@ -1,0 +1,181 @@
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { usePairing } from '@/hooks/use-pairing';
+import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
+import { useTheme } from '@/hooks/use-theme-preference';
+import { deviceName } from '@/lib/desk-provider';
+import { pair } from '@/lib/protocol/pair';
+import { parsePairingLink } from '@/lib/protocol/pairing-link';
+
+type Status = { kind: 'idle' } | { kind: 'pairing' } | { kind: 'error'; message: string };
+
+/** After a code that is not ours, the camera waits this long before reading again, so the message can be read. */
+const SCAN_PAUSE_MS = 2500;
+
+/**
+ * Pairing with the computer: scan the QR code from the admin panel (Devices → Pair a device), or type its six digits
+ * with the server's address. The code goes to POST /api/pair; the token that comes back is kept in secure storage
+ * and the address becomes the server address.
+ */
+export default function PairScreen() {
+  const theme = useTheme();
+  const { serverUrl, setServerUrl } = useServerUrl();
+  const { savePairing } = usePairing();
+  const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const [address, setAddress] = useState(serverUrl);
+  const [code, setCode] = useState('');
+  const pausedUntil = useRef(0);
+
+  async function run(servers: string[], pairingCode: string) {
+    setStatus({ kind: 'pairing' });
+    const outcome = await pair(servers, pairingCode, deviceName());
+    if (!outcome.ok) {
+      setStatus({ kind: 'error', message: outcome.error });
+      pausedUntil.current = Date.now() + SCAN_PAUSE_MS;
+      return;
+    }
+    await savePairing({ token: outcome.token, deviceId: outcome.deviceId, name: outcome.name, server: outcome.server });
+    await setServerUrl(outcome.server);
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }
+
+  function scanned(result: BarcodeScanningResult) {
+    if (status.kind === 'pairing' || Date.now() < pausedUntil.current) return;
+    const link = parsePairingLink(result.data);
+    if (!link) {
+      setStatus({ kind: 'error', message: 'This is not a DeskDash pairing code. Scan the one in the admin panel under Devices.' });
+      pausedUntil.current = Date.now() + SCAN_PAUSE_MS;
+      return;
+    }
+    void run(link.servers, link.code);
+  }
+
+  const server = normalizeServerUrl(address);
+  const digits = code.replace(/\D/g, '');
+  const canType = server !== null && digits.length === 6 && status.kind !== 'pairing';
+
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[styles.fill, styles.padded, { backgroundColor: theme.bg }]}>
+        <Text style={{ color: theme.muted }}>Pairing is done in the DeskDash app on the phone.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['bottom', 'left', 'right']}>
+      <ScrollView contentContainerStyle={styles.padded} keyboardShouldPersistTaps="handled">
+        <Text style={[styles.lead, { color: theme.text }]}>
+          On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Then scan its code.
+        </Text>
+
+        <Scanner onScanned={scanned} />
+
+        {status.kind === 'pairing' && (
+          <View style={styles.row}>
+            <ActivityIndicator color={theme.accent} />
+            <Text style={{ color: theme.muted }}>Pairing…</Text>
+          </View>
+        )}
+        {status.kind === 'error' && <Text style={[styles.error, { color: theme.critical }]}>{status.message}</Text>}
+
+        <Text style={[styles.label, { color: theme.text }]}>Or type the code</Text>
+        <TextInput
+          value={address}
+          onChangeText={setAddress}
+          placeholder="http://192.168.0.102:5267"
+          placeholderTextColor={theme.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          accessibilityLabel="Server address"
+          style={[styles.input, { color: theme.text, borderColor: theme.line, backgroundColor: theme.card }]}
+        />
+        <Text style={[styles.hint, { color: theme.muted }]}>
+          The address shown under the code in the panel, or in the server&apos;s window.
+        </Text>
+        <TextInput
+          value={code}
+          onChangeText={setCode}
+          placeholder="123 456"
+          placeholderTextColor={theme.muted}
+          keyboardType="number-pad"
+          maxLength={7}
+          accessibilityLabel="Pairing code"
+          style={[styles.input, styles.code, { color: theme.text, borderColor: theme.line, backgroundColor: theme.card }]}
+        />
+        <Pressable
+          onPress={() => {
+            Keyboard.dismiss();
+            if (server) void run([server], digits);
+          }}
+          disabled={!canType}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: theme.accent, opacity: !canType ? 0.4 : pressed ? 0.7 : 1 },
+          ]}>
+          <Text style={[styles.buttonText, { color: theme.bg }]}>Pair</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+/** The camera reading QR codes, once the phone allows it; how to allow it otherwise. */
+function Scanner({ onScanned }: { onScanned: (result: BarcodeScanningResult) => void }) {
+  const theme = useTheme();
+  const [permission, requestPermission] = useCameraPermissions();
+
+  if (!permission) {
+    return <View style={[styles.camera, { backgroundColor: theme.card }]} />;
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={[styles.camera, styles.cameraOff, { backgroundColor: theme.card, borderColor: theme.line }]}>
+        <Text style={[styles.center, { color: theme.muted }]}>
+          {permission.canAskAgain
+            ? 'The camera reads the QR code; nothing is recorded.'
+            : "The camera is not allowed. Allow it in the phone's settings, or type the code below."}
+        </Text>
+        {permission.canAskAgain && (
+          <Pressable
+            onPress={() => void requestPermission()}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.button, { borderWidth: 1, borderColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}>
+            <Text style={[styles.buttonText, { color: theme.accent }]}>Allow the camera</Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.camera, { borderColor: theme.line }]}>
+      <CameraView style={styles.fill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={onScanned} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  padded: { padding: 16, gap: 10 },
+  lead: { fontSize: 15, lineHeight: 21 },
+  camera: { width: '100%', aspectRatio: 1, maxHeight: 360, borderRadius: 14, overflow: 'hidden', borderWidth: 1 },
+  cameraOff: { justifyContent: 'center', alignItems: 'center', gap: 14, padding: 20 },
+  center: { textAlign: 'center', fontSize: 14, lineHeight: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  error: { fontSize: 14, lineHeight: 20 },
+  label: { marginTop: 14, fontSize: 15, fontWeight: '600' },
+  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  code: { fontSize: 22, letterSpacing: 4 },
+  hint: { fontSize: 13, lineHeight: 18 },
+  button: { alignSelf: 'flex-start', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, marginTop: 4 },
+  buttonText: { fontSize: 15, fontWeight: '600' },
+});

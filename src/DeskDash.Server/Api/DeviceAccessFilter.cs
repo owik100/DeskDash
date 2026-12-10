@@ -35,12 +35,21 @@ public sealed class DeviceAccessFilter : IEndpointFilter
         services.GetRequiredService<ILogger<DeviceAccessFilter>>(),
         runsActions);
 
+    /// <summary>Key in HttpContext.Items of the <see cref="ClientIdentity"/> of a request that came with a token.</summary>
+    public const string IdentityItem = "deskdash.identity";
+
+    /// <summary>Who sent the request: set for a token, null for the admin panel passing as it does for the admin API.</summary>
+    public static ClientIdentity? IdentityOf(HttpContext context) =>
+        context.Items.TryGetValue(IdentityItem, out var identity) ? identity as ClientIdentity : null;
+
     public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
         if (BearerToken(http.Request) is { } token)
         {
-            switch (_access.Identify(token))
+            var identity = _access.Identify(token);
+            http.Items[IdentityItem] = identity;
+            switch (identity)
             {
                 case { CanRunActions: true }:
                     return next(context);

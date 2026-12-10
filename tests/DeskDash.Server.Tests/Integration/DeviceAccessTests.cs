@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Devices;
@@ -205,6 +206,81 @@ namespace DeskDash.Server.Tests.Integration
 
             await closed.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
             (await StatusDevicesAsync()).Should().BeEmpty();
+        }
+
+        // The device's own information
+
+        [Fact]
+        public async Task DevicesMe_TellsThePairedDeviceItsDashboard()
+        {
+            var paired = _server.Services.GetRequiredService<DeviceRegistry>().Add("Pixel 7");
+
+            var before = await Json(await SendAsync("GET", "/api/devices/me", paired.Token));
+            await AdminPutAsync(paired.Device.Id, "Pixel 7", "pc-monitoring");
+            var after = await Json(await SendAsync("GET", "/api/devices/me", paired.Token));
+
+            before["id"]!.GetValue<string>().Should().Be(paired.Device.Id);
+            before["name"]!.GetValue<string>().Should().Be("Pixel 7");
+            before.ContainsKey("dashboardId").Should().BeFalse("none is set in the panel");
+            after["dashboardId"]!.GetValue<string>().Should().Be("pc-monitoring");
+        }
+
+        [Fact]
+        public async Task DevicesMe_IsForPairedDevicesOnly()
+        {
+            (await SendAsync("GET", "/api/devices/me", token: null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await SendAsync("GET", "/api/devices/me", _server.ViewerToken())).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
+        public async Task ADevice_UnpairsItself_AndOnlyItself()
+        {
+            var registry = _server.Services.GetRequiredService<DeviceRegistry>();
+            var phone = registry.Add("Pixel 7");
+            var other = registry.Add("Tablet");
+            await using var hub = await StartHubAsync();
+            var closed = new TaskCompletionSource();
+            hub.Closed += _ =>
+            {
+                closed.TrySetResult();
+                return Task.CompletedTask;
+            };
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Pixel 7", token = phone.Token }, Ct);
+
+            (await SendAsync("DELETE", "/api/devices/me", phone.Token)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+            registry.All().Select(d => d.Id).Should().Equal(other.Device.Id);
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            (await SendAsync("DELETE", "/api/devices/me", phone.Token)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "already unpaired");
+            (await SendAsync("DELETE", "/api/devices/me", _server.ViewerToken())).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            registry.All().Should().HaveCount(1);
+        }
+
+        [Fact]
+        public async Task ChangingTheDashboardInThePanel_TellsTheDevice()
+        {
+            var paired = _server.Services.GetRequiredService<DeviceRegistry>().Add("Pixel 7");
+            await using var hub = await StartHubAsync();
+            var changed = System.Threading.Channels.Channel.CreateUnbounded<bool>();
+            hub.On("DashboardsChanged", () => changed.Writer.TryWrite(true));
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Pixel 7", token = paired.Token }, Ct);
+
+            await AdminPutAsync(paired.Device.Id, "Desk phone", null);
+            await Task.Delay(300, Ct);
+            changed.Reader.TryRead(out _).Should().BeFalse("only the name changed");
+
+            await AdminPutAsync(paired.Device.Id, "Desk phone", "pc-monitoring");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            (await changed.Reader.ReadAsync(timeout.Token)).Should().BeTrue();
+        }
+
+        private async Task AdminPutAsync(string id, string name, string? dashboardId)
+        {
+            using var admin = _server.CreateClient();
+            admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            var response = await admin.PutAsJsonAsync($"/api/admin/devices/{id}", new { name, dashboardId }, Ct);
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
         private async Task<HttpResponseMessage> SendAsync(string method, string path, string? token)

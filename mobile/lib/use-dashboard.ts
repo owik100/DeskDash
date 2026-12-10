@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
+import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
-import { useConnection, useDeskClient } from '@/lib/desk-provider';
-import type { Dashboard, DashboardSummary, ErrorBody } from '@/lib/protocol/types';
+import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
+import type { Dashboard, DashboardSummary, DeviceInfo, ErrorBody } from '@/lib/protocol/types';
 
 const TIMEOUT_MS = 8000;
 
@@ -15,15 +16,19 @@ export type DashboardState =
   | { status: 'error'; error: string };
 
 /**
- * The dashboard to show, from GET /api/dashboards/{id}: the one chosen in Settings, or the server's first one
- * when none is chosen or the chosen one is gone. Fetched again when the server says DashboardsChanged (saved in the
- * admin panel or edited by hand) and after a reconnect; reload() fetches it on demand (pull to refresh).
+ * The dashboard to show, from GET /api/dashboards/{id}: the one set for this phone in the admin panel, else the one
+ * chosen in Settings, else the server's first one (also when the chosen one is gone). Fetched again when the server
+ * says DashboardsChanged (saved in the admin panel, edited by hand, or another one set for this phone) and after a
+ * reconnect; reload() fetches it on demand (pull to refresh).
  */
 export function useDashboard(): { state: DashboardState; reload: () => Promise<void> } {
   const { serverUrl, loaded } = useServerUrl();
   const { dashboardId } = useDashboardChoice();
+  const { pairing } = usePairing();
   const [state, setState] = useState<DashboardState>({ status: 'loading' });
   const client = useDeskClient();
+  const authHeaders = useAuthHeaders();
+  const paired = pairing !== null;
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -32,9 +37,12 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
         return;
       }
       try {
-        const headers = client?.authHeaders() ?? {};
-        const list = await getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, headers, signal);
-        const chosen = list.find(d => d.id === dashboardId) ?? list[0];
+        const headers = authHeaders();
+        const [list, assigned] = await Promise.all([
+          getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, headers, signal),
+          paired ? assignedDashboard(serverUrl, headers, signal) : Promise.resolve(undefined),
+        ]);
+        const chosen = list.find(d => d.id === assigned) ?? list.find(d => d.id === dashboardId) ?? list[0];
         if (!chosen) {
           setState({ status: 'none' });
           return;
@@ -46,7 +54,7 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
         setState({ status: 'error', error: error instanceof Error ? error.message : String(error) });
       }
     },
-    [serverUrl, loaded, dashboardId, client],
+    [serverUrl, loaded, dashboardId, authHeaders, paired],
   );
 
   useEffect(() => {
@@ -58,7 +66,8 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
 
   useEffect(() => client?.onDashboardsChanged(() => void load()), [client, load]);
 
-  // The token comes with the connection: fetched again once connected, so a refusal before that doesn't stay.
+  // In the browser the token comes with the connection: fetched again once connected, so a refusal before that
+  // doesn't stay.
   const connected = useConnection().status === 'connected';
   useEffect(() => {
     if (connected) void load();
@@ -69,26 +78,43 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
 }
 
 /**
- * The server's dashboards (GET /api/dashboards), for the choice in Settings; null while loading or unreachable.
- * Fetched again when the server says DashboardsChanged.
+ * The server's dashboards (GET /api/dashboards) and the one set for this phone in the admin panel, for the choice
+ * in Settings; null while loading or unreachable. Fetched again when the server says DashboardsChanged.
  */
-export function useDashboardList(): DashboardSummary[] | null {
+export function useDashboardList(): { items: DashboardSummary[]; assigned?: string } | null {
   const { serverUrl } = useServerUrl();
-  const [list, setList] = useState<{ url: string; items: DashboardSummary[] } | null>(null);
+  const { pairing } = usePairing();
+  const authHeaders = useAuthHeaders();
+  const [list, setList] = useState<{ url: string; items: DashboardSummary[]; assigned?: string } | null>(null);
   const [version, setVersion] = useState(0);
   const client = useDeskClient();
+  const paired = pairing !== null;
   useEffect(() => client?.onDashboardsChanged(() => setVersion(v => v + 1)), [client]);
 
   useEffect(() => {
     if (!serverUrl) return;
     const controller = new AbortController();
-    getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, client?.authHeaders() ?? {}, controller.signal)
-      .then(items => setList({ url: serverUrl, items }))
+    const headers = authHeaders();
+    Promise.all([
+      getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, headers, controller.signal),
+      paired ? assignedDashboard(serverUrl, headers, controller.signal) : Promise.resolve(undefined),
+    ])
+      .then(([items, assigned]) => setList({ url: serverUrl, items, assigned }))
       .catch(() => {});
     return () => controller.abort();
-  }, [serverUrl, version, client]);
+  }, [serverUrl, version, authHeaders, paired]);
 
-  return list && list.url === serverUrl ? list.items : null;
+  return list && list.url === serverUrl ? { items: list.items, assigned: list.assigned } : null;
+}
+
+/** The dashboard set for this phone in the admin panel (GET /api/devices/me); undefined when none or not known. */
+async function assignedDashboard(serverUrl: string, headers: Record<string, string>, signal?: AbortSignal): Promise<string | undefined> {
+  try {
+    return (await getJson<DeviceInfo>(`${serverUrl}/api/devices/me`, headers, signal)).dashboardId;
+  } catch {
+    // An older server without this, or a passing problem: the phone's own choice applies.
+    return undefined;
+  }
 }
 
 async function getJson<T>(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<T> {
