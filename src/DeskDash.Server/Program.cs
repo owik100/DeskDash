@@ -21,6 +21,19 @@ var paths = builder.AddUserData(args);
 var logSwitch = new LogSwitch(DeskSettings.Read(builder.Configuration, DeskSettings.Defaults, out _).LogsToFile);
 builder.Services.AddSingleton(logSwitch);
 builder.Services.AddSingleton<LogBuffer>();
+
+// Started by the tray: it ends when the tray does.
+if (builder.Configuration[ParentWatch.Setting] is { Length: > 0 } parentText)
+{
+    if (int.TryParse(parentText, out var parentId) && parentId > 0)
+    {
+        builder.Services.AddHostedService(sp => ActivatorUtilities.CreateInstance<ParentWatch>(sp, parentId));
+    }
+    else
+    {
+        Console.Error.WriteLine($"{ParentWatch.Setting} must be a process id, not '{parentText}'; ignored.");
+    }
+}
 builder.Services.AddSingleton<ILoggerProvider>(_ => new FileLoggerProvider(paths.LogsDirectory, TimeProvider.System, logSwitch));
 builder.Services.AddSingleton<ILoggerProvider>(sp => new MemoryLoggerProvider(sp.GetRequiredService<LogBuffer>(), TimeProvider.System));
 

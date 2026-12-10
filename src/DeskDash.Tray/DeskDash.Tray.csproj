@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The tray icon: starts the server in the background, shows whether it runs, opens the admin panel.
+    Avalonia, so the same app works on Linux and macOS later (phase 9).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ApplicationIcon>..\DeskDash.Server\app.ico</ApplicationIcon>
+    <AssemblyName>DeskDash.Tray</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <!-- Windows draws the tray menu with Avalonia's own controls: without a theme they have no look. -->
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DeskDash.Core\DeskDash.Core.csproj" />
+    <!--
+      Built first, not referenced: the tray starts the server's build while developing, so starting the tray from
+      Visual Studio must not leave an old server behind.
+    -->
+    <ProjectReference Include="..\DeskDash.Server\DeskDash.Server.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The app icon with a status dot; made by docs/icon-drafts/scripts/build-assets.js (... tray). -->
+    <AvaloniaResource Include="Assets\tray-*.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeskDash.Tray.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -10,9 +10,11 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `src/DeskDash.Platform.Fake` | Fałszywa platforma: wymyślone dane, bez sprzętu i bez administratora |
 | `src/DeskDash.Platform.Windows` | Implementacje dla Windows (NAudio, LibreHardwareMonitor, liczniki wydajności) |
 | `src/DeskDash.Server` | Serwer ASP.NET Core (.NET 10): `/api/catalog`, `/api/data`, `/api/actions/{id}`, `/api/dashboards`, SignalR `/hubs/desk` |
+| `src/DeskDash.Tray` | Ikona w zasobniku (Avalonia): uruchamia serwer w tle, pokazuje jego stan, otwiera panel |
 | `tests/DeskDash.Core.Tests` | Testy rdzenia (działają też na Linuksie) |
 | `tests/DeskDash.Platform.Windows.Tests` | Testy implementacji Windows, w tym testy na prawdziwym sprzęcie |
 | `tests/DeskDash.Server.Tests` | Testy serwera, w tym integracyjne HTTP na fałszywej platformie |
+| `tests/DeskDash.Tray.Tests` | Testy logiki traya na zamiennikach (bez okien, procesów i rejestru) |
 | `mobile/` | Aplikacja Expo (SDK 58, React Native) |
 | `web/admin` | Panel admina (React + Vite + TypeScript), serwowany pod `/admin` |
 
@@ -33,6 +35,25 @@ dotnet run --project src/DeskDash.Server --launch-profile http -- --platform fak
 ```
 
 API urządzeń odpowiada tylko sparowanym urządzeniom (nagłówek `Authorization: Bearer <token>`, inaczej 401 `notPaired`) i panelowi admina; token daje parowanie (niżej). Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=cpu.usage,audio.*`. Akcje: `POST /api/actions/audio.setVolume` z treścią `{ "value": 30 }`. Dashboardy: `GET /api/dashboards` i `GET /api/dashboards/pc-monitoring`. Wartość liczbowa, która przekracza poziom ustawiony w widgecie, ma pole `w` ze stanem każdego takiego widgetu, np. `{ "v": 91, "w": { "pc-monitoring/cpu": "critical" } }` (klucz to `dashboard/widget`); serwer liczy go z dashboardów, telefon tylko pokazuje. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
+
+**Tray** (ikona w zasobniku, serwer w tle):
+
+```
+dotnet run --project src/DeskDash.Tray
+```
+
+Po starcie uruchamia serwer bez okna konsoli, chyba że jakiś już działa (wie to z `running.json` w folderze danych). Kropka na ikonie: zielona, gdy serwer działa i odpowiada; żółta, gdy startuje, zatrzymuje się albo nie odpowiada; czerwona, gdy jest zatrzymany. Menu:
+
+- pierwsza linia: stan, np. `DeskDash: running on port 5267 · 1 device`; pod nią powód, gdy serwer się zatrzymał albo nie odpowiada (szczegóły w logu);
+- **Open admin panel** (też kliknięcie ikony): przeglądarka z linkiem z kluczem admina;
+- **Open logs folder**;
+- **Start / Stop / Restart server**: Stop i Restart tylko dla serwera, który tray sam uruchomił. Serwer z Visual Studio jest tylko pokazywany (`(started elsewhere)`), tray go nie zatrzymuje. Stop prosi serwer przez `POST /api/admin/server/stop`, po 10 s go kończy;
+- **Run at login** (Windows): wpis `DeskDash` w `HKCUSoftwareMicrosoftWindowsCurrentVersionRun`, bez uprawnień administratora;
+- **Quit**: zamyka tray i serwer, który uruchomił.
+
+Tray przekazuje serwerowi swój numer procesu (`--ParentProcessId`): serwer sam się zatrzymuje, gdy traya nie ma, także po zabiciu go albo zatrzymaniu debugowania w Visual Studio.
+
+Serwer szuka obok siebie (`DeskDash.Server.exe`), a przy uruchomieniu z repozytorium bierze build serwera z `src/DeskDash.Server/bin/<Debug|Release>` (zbuduj go wcześniej) i uruchamia go z folderu projektu, jak Visual Studio. Inny: `--server C:olderDeskDash.Server.exe`; inny folder danych: `--datadir` (przekazywany serwerowi). Serwer z traya bierze port z `settings.json` (`Server:Port`), nie z `launchSettings.json`. Jeden tray na folder danych: drugie uruchomienie od razu się kończy.
 
 **Folder danych** użytkownika: `%APPDATA%\DeskDash` (Linux: `~/.config/deskdash`, macOS: `~/Library/Application Support/DeskDash`; inny: `--datadir C:\folder`). W nim:
 
