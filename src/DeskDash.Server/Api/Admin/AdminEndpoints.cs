@@ -63,6 +63,11 @@ public static class AdminEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ErrorDto>(StatusCodes.Status404NotFound);
 
+        group.MapPost("/server/stop", StopServer)
+            .WithName("StopServer")
+            .WithSummary("Stop the server once this answer is sent (the tray's Stop and Restart)")
+            .Produces(StatusCodes.Status202Accepted);
+
         group.MapDevices();
         return app;
     }
@@ -103,6 +108,18 @@ public static class AdminEndpoints
         status.Message,
         status.Devices.Select(d => new UsbDeviceDto(d.Serial, d.State, d.Forwarded, d.Error)).ToList(),
         $"adb reverse tcp:{port} tcp:{port}");
+
+    private static IResult StopServer(HttpContext context, IHostApplicationLifetime lifetime, ILoggerFactory loggers)
+    {
+        loggers.CreateLogger("DeskDash.Server").LogInformation("Stopping: asked through the admin API");
+        // After the answer, so the caller learns that it was accepted.
+        context.Response.OnCompleted(() =>
+        {
+            lifetime.StopApplication();
+            return Task.CompletedTask;
+        });
+        return Results.Accepted();
+    }
 
     private static AdminSettingsDto GetSettings(IConfiguration configuration, LiveSettings live, ListenSettings running, SettingsFile file) =>
         SettingsOf(configuration, live, running, file);

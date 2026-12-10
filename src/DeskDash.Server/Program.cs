@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Devices;
 using DeskDash.Core.Platform;
+using DeskDash.Core.Runtime;
 using DeskDash.Server.Api;
 using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Hosting;
@@ -13,6 +14,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // The data folder (%APPDATA%\DeskDash; --datadir), its settings.json and the address to listen on.
 var paths = builder.AddUserData(args);
+
+// The log also goes to logs in the data folder: in the background there is no console to read it from.
+builder.Services.AddSingleton<ILoggerProvider>(_ => new FileLoggerProvider(paths.LogsDirectory, TimeProvider.System));
 
 // Enums as text ("needsSetup"), the same in HTTP responses and SignalR messages.
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -33,6 +37,7 @@ var app = builder.Build();
 var capabilities = app.Services.GetRequiredService<IPlatformCapabilities>();
 app.Logger.LogInformation("Platform: {Platform}, elevated: {Elevated}", capabilities.Platform, capabilities.IsElevated);
 app.Logger.LogInformation("Data folder: {Path}", paths.DataDirectory);
+app.Logger.LogInformation("Log: {Path}", paths.LogsDirectory);
 if (capabilities.Platform == "fake")
 {
     app.Logger.LogWarning(
@@ -58,6 +63,18 @@ app.Lifetime.ApplicationStarted.Register(() =>
     var devices = app.Services.GetRequiredService<DeviceRegistry>();
     app.Logger.LogInformation("Paired devices: {Count} in {Path}", devices.All().Count, devices.Path);
 
+    // For the tray: this server runs, with its process and port. Deleted when it stops.
+    try
+    {
+        new RunningServer(Environment.ProcessId, ServerPort.Of(app.Services.GetRequiredService<IServer>()),
+                listeningNow(), ServerInfo.Version, ServerInfo.StartedAt)
+            .Write(paths.RunningFile);
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+        app.Logger.LogWarning("Can't write {Path}: {Error}; the tray won't see this server", paths.RunningFile, ex.Message);
+    }
+
     // Last, so it is what the console shows: where to connect, with this computer's LAN address for the phone, and
     // the admin panel's link with the key (this computer only; see AdminKey).
     var listening = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
@@ -69,6 +86,11 @@ app.Lifetime.ApplicationStarted.Register(() =>
             ListenAddresses.Describe(listening, ListenAddresses.Lan(), adminKey.Required ? adminKey.Value : null));
     }
 });
+
+app.Lifetime.ApplicationStopping.Register(() => RunningServer.Delete(paths.RunningFile, Environment.ProcessId));
+
+IReadOnlyList<string> listeningNow() =>
+    app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? [];
 
 if (app.Environment.IsDevelopment())
 {

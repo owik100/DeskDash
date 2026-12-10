@@ -182,6 +182,41 @@ namespace DeskDash.Server.Tests.Integration
         /// <summary>The test server's key, needed as while phones on USB are set up.</summary>
         private AdminKey KeyNeeded() => new(_server.AdminKey().Path, () => true, NullLogger<AdminKey>.Instance);
 
+        // Server
+
+        [Fact]
+        public async Task TheServer_SaysItRuns_InRunningJson_AndWritesItsLog()
+        {
+            var running = DeskDash.Core.Runtime.RunningServer.Read(Path.Combine(_server.DataDirectory, "running.json"));
+
+            running.Should().NotBeNull();
+            running!.ProcessId.Should().Be(Environment.ProcessId);
+            running.IsAlive().Should().BeTrue();
+            await WaitUntil(() => Directory.Exists(Path.Combine(_server.DataDirectory, "logs")) &&
+                                  Directory.EnumerateFiles(Path.Combine(_server.DataDirectory, "logs"), "deskdash-*.log").Any());
+        }
+
+        [Fact]
+        public async Task Stop_StopsTheServer_AfterAnswering()
+        {
+            var lifetime = _server.Services.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>();
+
+            var response = await _admin.PostAsync("/api/admin/server/stop", null, Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+            await WaitUntil(() => lifetime.ApplicationStopping.IsCancellationRequested);
+        }
+
+        [Fact]
+        public async Task Stop_IsAnAdminCall()
+        {
+            using var phone = _server.CreateDeviceClient();
+
+            (await phone.PostAsync("/api/admin/server/stop", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            _server.Services.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>()
+                .ApplicationStopping.IsCancellationRequested.Should().BeFalse();
+        }
+
         // Status
 
         [Fact]
