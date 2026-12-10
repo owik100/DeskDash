@@ -2,5 +2,7 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The release number: shown by the server (admin status, the phone's welcome) and in the published .zip name. -->
+    <Version>0.1.0</Version>
   </PropertyGroup>
 </Project>

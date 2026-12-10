@@ -17,6 +17,55 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `tests/DeskDash.Tray.Tests` | Testy logiki traya na zamiennikach (bez okien, procesów i rejestru) |
 | `mobile/` | Aplikacja Expo (SDK 58, React Native) |
 | `web/admin` | Panel admina (React + Vite + TypeScript), serwowany pod `/admin` |
+| `scripts/` | `publish.ps1` (paczka dla Windows) i `install.ps1` (instalacja jedną komendą) |
+
+## Instalacja (Windows)
+
+Jedna komenda w PowerShellu, bez uprawnień administratora i bez instalowania .NET:
+
+```powershell
+irm https://raw.githubusercontent.com/owik100/DeskDash/master/scripts/install.ps1 | iex
+```
+
+Komenda:
+
+- pobiera najnowsze wydanie z GitHuba (`DeskDash-<wersja>-win-x64.zip`) i sprawdza jego SHA-256;
+- kopiuje program do `%LOCALAPPDATA%\Programs\DeskDash`;
+- dodaje go do menu Start i do autostartu (startuje tray, a tray uruchamia serwer);
+- uruchamia go. Ikona pojawia się obok zegara.
+
+Ta sama komenda aktualizuje program. Najpierw zamyka zainstalowaną kopię, czyli tray i jego serwer; serwer z Visual Studio działa dalej. Ustawienia, sparowane telefony, dashboardy i logi zostają w `%APPDATA%\DeskDash`.
+
+Opcje podaje się tak: `& ([scriptblock]::Create((irm <ten sam adres>))) -Opcja` albo `.\install.ps1 -Opcja`.
+
+- `-Source <plik.zip albo link>`: inna paczka, np. zbudowana lokalnie;
+- `-Destination <folder>`, `-NoAutostart`, `-NoShortcut`, `-NoStart`;
+- `-Uninstall`: usuwa program oraz jego wpisy w menu Start i w autostarcie, ale tylko te, które wskazują tę instalację;
+- `-RemoveData` (razem z `-Uninstall`): usuwa też `%APPDATA%\DeskDash`.
+
+Program nie jest podpisany. Antywirus (np. Avast) może go sprawdzać przy pierwszym uruchomieniu, a dla pobranej paczki Windows może pokazać ostrzeżenie SmartScreen.
+
+**Budowanie paczki** (potrzebne .NET 10 SDK i Node.js):
+
+```powershell
+.\scripts\publish.ps1
+```
+
+Skrypt:
+
+- buduje panel admina i podgląd;
+- publikuje serwer i tray jako pojedyncze pliki `.exe` z .NET w środku (`win-x64`, skompresowane, bez plików debugowania) do folderu `artifacts\publish\DeskDash`;
+- pakuje ten folder do `DeskDash-<wersja>-win-x64.zip` z plikiem `.sha256`;
+- kopiuje obok `install.ps1`.
+
+Wersja pochodzi z `<Version>` w `Directory.Build.props`. Instalacja z lokalnej paczki: `.\artifacts\publish\install.ps1 -Source .\artifacts\publish\DeskDash-<wersja>-win-x64.zip`.
+
+**Wydanie na GitHubie**, z którego korzysta komenda instalacyjna:
+
+1. Releases → Draft a new release, tag `v<wersja>`.
+2. Załącz `.zip` i `.zip.sha256` z `artifacts\publish`.
+
+Repozytorium musi być publiczne, a `scripts/install.ps1` wypchnięty na `master`.
 
 ## Uruchomienie
 
