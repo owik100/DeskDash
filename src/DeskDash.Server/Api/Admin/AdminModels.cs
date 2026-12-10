@@ -85,7 +85,11 @@ public sealed record SettingsValuesDto(
     ServerSettingsDto Server,
     LhmSettingsDto LibreHardwareMonitor,
     DemandSettingsDto Demand,
-    UsbSettingsDto Usb);
+    UsbSettingsDto Usb,
+    LogsSettingsDto Logs);
+
+/// <summary>Whether the log also goes to logs\ in the data folder.</summary>
+public sealed record LogsSettingsDto(bool WriteToFile);
 
 /// <summary>Phones on a USB cable set up automatically (adb reverse); AdbPath "" finds adb.</summary>
 public sealed record UsbSettingsDto(bool AutoForward, string AdbPath);

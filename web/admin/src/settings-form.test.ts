@@ -9,6 +9,7 @@ const SAVED: SettingsValues = {
   libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json' },
   demand: { httpLeaseSeconds: 30 },
   usb: { autoForward: false, adbPath: '' },
+  logs: { writeToFile: true },
 };
 
 describe('validate', () => {

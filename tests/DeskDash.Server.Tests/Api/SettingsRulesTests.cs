@@ -16,6 +16,7 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "demand": { "httpLeaseSeconds": 2.5 } }""")]
         [InlineData("""{ "usb": { "autoForward": true, "adbPath": "" } }""")]
         [InlineData("""{ "Usb": { "AdbPath": "D:/Android/platform-tools" } }""")]
+        [InlineData("""{ "logs": { "writeToFile": false } }""")]
         public void Valid(string json)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().BeEmpty();
@@ -37,6 +38,7 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "usb": { "autoForward": "yes" } }""", "Usb.AutoForward must be true or false")]
         [InlineData("""{ "usb": { "adbPath": null } }""", "Usb.AdbPath must be text")]
         [InlineData("""{ "usb": { "serial": "R1" } }""", "Unknown setting 'Usb.serial'")]
+        [InlineData("""{ "logs": { "writeToFile": "no" } }""", "Logs.WriteToFile must be true or false")]
         public void Invalid(string json, string error)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().ContainSingle().Which.Should().Contain(error);

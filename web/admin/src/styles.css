@@ -652,3 +652,66 @@ button:disabled {
   border: 1px solid var(--warning);
   line-height: 1.5;
 }
+
+/* Logs tab: the server's log, live. */
+.logs-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.logs-spacer {
+  flex: 1;
+}
+
+.log-list {
+  height: calc(100vh - 340px);
+  min-height: 240px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.log-line {
+  display: grid;
+  grid-template-columns: 96px 40px 150px 1fr;
+  gap: 10px;
+}
+
+.log-time,
+.log-line.dbug,
+.log-line.trce {
+  color: var(--muted);
+}
+
+.log-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.log-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.log-line.warn .log-level {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.log-line.fail .log-level,
+.log-line.crit .log-level {
+  color: var(--critical);
+  font-weight: 600;
+}
+
+.log-line pre {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}

@@ -6,6 +6,7 @@ import { mayLeave } from './leave-guard';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { DevicesPage } from './pages/DevicesPage';
 import { EditorPage } from './pages/EditorPage';
+import { LogsPage } from './pages/LogsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StatusPage } from './pages/StatusPage';
 import { setThemePreference, useThemePreference, type ThemePreference } from './theme';
@@ -22,6 +23,7 @@ const SECTIONS: Section[] = [
   { id: 'dashboards', label: 'Dashboards', page: () => <DashboardsPage /> },
   { id: 'editor', label: 'Editor', page: () => <EditorPage /> },
   { id: 'settings', label: 'Settings', page: () => <SettingsPage /> },
+  { id: 'logs', label: 'Logs', page: () => <LogsPage /> },
 ];
 
 /** The section in the address (#/dashboards), so a reload stays on the same page. */

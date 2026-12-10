@@ -69,6 +69,7 @@ public static class AdminEndpoints
             .Produces(StatusCodes.Status202Accepted);
 
         group.MapDevices();
+        group.MapLogs();
         return app;
     }
 
@@ -186,7 +187,8 @@ public static class AdminEndpoints
             new ServerSettingsDto(current.Port),
             new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? ""),
             new DemandSettingsDto(current.HttpLeaseSeconds),
-            new UsbSettingsDto(current.UsbAutoForward, current.AdbPath));
+            new UsbSettingsDto(current.UsbAutoForward, current.AdbPath),
+            new LogsSettingsDto(current.LogsToFile));
 
         var restart = running.Override is null && current.Port != running.Port;
         return new AdminSettingsDto(

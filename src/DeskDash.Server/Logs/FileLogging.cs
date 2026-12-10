@@ -1,11 +1,12 @@
 using System.Text;
 using System.Threading.Channels;
 
-namespace DeskDash.Server.Hosting;
+namespace DeskDash.Server.Logs;
 
 /// <summary>
 /// The log in the data folder (logs\deskdash-2026-12-10.log), so a server running in the background, without a
-/// console, still tells what happened. One file a day, kept <see cref="KeepDays"/> days. Lines go through a queue and
+/// console, still tells what happened. One file a day, kept <see cref="KeepDays"/> days; nothing is written while
+/// "Logs:WriteToFile" is false (<see cref="LogSwitch"/>). Lines go through a queue and
 /// are appended in batches; the file is opened only to append, so it can be read (and deleted) any time.
 /// The levels come from "Logging:LogLevel", as for the console.
 /// </summary>
@@ -16,14 +17,16 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     private readonly string _folder;
     private readonly TimeProvider _time;
+    private readonly LogSwitch _switch;
     private readonly Channel<string> _lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
     private readonly Task _writer;
     private DateOnly _cleanedOn;
 
-    public FileLoggerProvider(string folder, TimeProvider time)
+    public FileLoggerProvider(string folder, TimeProvider time, LogSwitch logSwitch)
     {
         _folder = folder;
         _time = time;
+        _switch = logSwitch;
         _writer = Task.Run(WriteAsync);
     }
 
@@ -38,6 +41,8 @@ public sealed class FileLoggerProvider : ILoggerProvider
         // What is still queued, but never long: the server is stopping.
         _writer.Wait(TimeSpan.FromSeconds(2));
     }
+
+    internal bool Writing => _switch.WriteToFile;
 
     internal void Add(string line) => _lines.Writer.TryWrite(line);
 
@@ -97,14 +102,14 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (!IsEnabled(logLevel))
+            if (!IsEnabled(logLevel) || !provider.Writing)
             {
                 return;
             }
 
             var line = new StringBuilder()
                 .Append(provider.Now().ToString("yyyy-MM-dd HH:mm:ss.fff "))
-                .Append(Level(logLevel)).Append(' ')
+                .Append(LogLevels.Short(logLevel)).Append(' ')
                 .Append(category).Append(": ")
                 .Append(formatter(state, exception));
             if (exception is not null)
@@ -114,15 +119,5 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
             provider.Add(line.AppendLine().ToString());
         }
-
-        private static string Level(LogLevel level) => level switch
-        {
-            LogLevel.Trace => "trce",
-            LogLevel.Debug => "dbug",
-            LogLevel.Information => "info",
-            LogLevel.Warning => "warn",
-            LogLevel.Error => "fail",
-            _ => "crit",
-        };
     }
 }

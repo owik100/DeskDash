@@ -6,6 +6,7 @@ using DeskDash.Core.Runtime;
 using DeskDash.Server.Api;
 using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Hosting;
+using DeskDash.Server.Logs;
 using DeskDash.Server.Transports.SignalR;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -15,8 +16,13 @@ var builder = WebApplication.CreateBuilder(args);
 // The data folder (%APPDATA%\DeskDash; --datadir), its settings.json and the address to listen on.
 var paths = builder.AddUserData(args);
 
-// The log also goes to logs in the data folder: in the background there is no console to read it from.
-builder.Services.AddSingleton<ILoggerProvider>(_ => new FileLoggerProvider(paths.LogsDirectory, TimeProvider.System));
+// The log also goes to logs\ in the data folder ("Logs:WriteToFile"): in the background there is no console to read
+// it from. The last lines stay in memory for the admin panel's Logs tab.
+var logSwitch = new LogSwitch(DeskSettings.Read(builder.Configuration, DeskSettings.Defaults, out _).LogsToFile);
+builder.Services.AddSingleton(logSwitch);
+builder.Services.AddSingleton<LogBuffer>();
+builder.Services.AddSingleton<ILoggerProvider>(_ => new FileLoggerProvider(paths.LogsDirectory, TimeProvider.System, logSwitch));
+builder.Services.AddSingleton<ILoggerProvider>(sp => new MemoryLoggerProvider(sp.GetRequiredService<LogBuffer>(), TimeProvider.System));
 
 // Enums as text ("needsSetup"), the same in HTTP responses and SignalR messages.
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

@@ -10,7 +10,7 @@ public sealed record AppPaths(string DataDirectory)
     /// <summary>The paired devices, with their token hashes.</summary>
     public string DevicesFile => Path.Combine(DataDirectory, "devices.json");
 
-    /// <summary>The server's log files, one a day (see FileLoggerProvider).</summary>
+    /// <summary>The server's log files, one a day (see Logs.FileLoggerProvider).</summary>
     public string LogsDirectory => Path.Combine(DataDirectory, "logs");
 
     /// <summary>Written while the server runs: its process and port, for the tray (see RunningServer).</summary>

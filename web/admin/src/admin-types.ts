@@ -137,13 +137,43 @@ export interface SettingsValues {
   demand: { httpLeaseSeconds: number };
   /** Phones on a USB cable set up automatically (adb reverse); adbPath "" finds adb. */
   usb: { autoForward: boolean; adbPath: string };
+  /** The log also goes to logs\ in the data folder (the Logs tab switches it). */
+  logs: { writeToFile: boolean };
+}
+
+/** One log line (GET /api/admin/logs). */
+export interface LogEntry {
+  /** Grows by one with every line; starts again at 1 when the server restarts. */
+  id: number;
+  /** The server's local ISO time. */
+  time: string;
+  /** "trce", "dbug", "info", "warn", "fail" or "crit". */
+  level: string;
+  /** Where it comes from, e.g. "DeskDash.Server.Usb.UsbForwarder". */
+  category: string;
+  message: string;
+  exception: string | null;
+}
+
+/** GET /api/admin/logs?after=<id>. */
+export interface AdminLogs {
+  /** Oldest first. */
+  entries: LogEntry[];
+  /** The newest line's id: the next ?after=. */
+  last: number;
+  /** Lines after ?after= that the server no longer has in memory. */
+  missed: boolean;
+  writeToFile: boolean;
+  folder: string;
+  /** Today's log file, or null when there is none yet. */
+  file: string | null;
 }
 
 /**
  * Body of PUT /api/admin/settings from the Settings tab: every section is optional on the server. Demand (hidden for
  * now) is left out, so its saved value stays.
  */
-export type SettingsChange = Omit<SettingsValues, 'demand'>;
+export type SettingsChange = Omit<SettingsValues, 'demand' | 'logs'>;
 
 
 export interface RunningServer {

@@ -197,6 +197,34 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task Logs_GivesTheNewLines_AndWriteToFileCanBeTurnedOff()
+        {
+            var first = await Json(await _admin.GetAsync("/api/admin/logs", Ct));
+            var last = first["last"]!.GetValue<long>();
+            first["writeToFile"]!.GetValue<bool>().Should().BeTrue();
+            first["folder"]!.GetValue<string>().Should().Be(Path.Combine(_server.DataDirectory, "logs"));
+
+            var off = await _admin.PutAsync("/api/admin/settings", JsonBody("""{ "logs": { "writeToFile": false } }"""), Ct);
+            off.StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var next = await Json(await _admin.GetAsync($"/api/admin/logs?after={last}", Ct));
+            var entries = next["entries"]!.AsArray();
+            entries.Should().Contain(e => e!["message"]!.GetValue<string>().Contains("no longer written"));
+            entries.Select(e => e!["id"]!.GetValue<long>()).Should().OnlyContain(id => id > last);
+            entries[0]!["level"]!.GetValue<string>().Should().Be("info");
+            next["writeToFile"]!.GetValue<bool>().Should().BeFalse();
+            _server.Services.GetRequiredService<DeskDash.Server.Logs.LogSwitch>().WriteToFile.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task Logs_AreForTheAdminOnly()
+        {
+            using var phone = _server.CreateDeviceClient();
+
+            (await phone.GetAsync("/api/admin/logs", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
         public async Task Stop_StopsTheServer_AfterAnswering()
         {
             var lifetime = _server.Services.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>();
@@ -274,7 +302,8 @@ namespace DeskDash.Server.Tests.Integration
 
             settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
-            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb");
+            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb", "logs");
+            settings["settings"]!["logs"]!.ToJsonString().Should().Be("""{"writeToFile":true}""");
             settings["settings"]!["usb"]!.ToJsonString().Should().Be("""{"autoForward":false,"adbPath":""}""");
             settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["restartRequired"]!.GetValue<bool>().Should().BeFalse();

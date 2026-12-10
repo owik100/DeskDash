@@ -1,5 +1,6 @@
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Windows.Hardware;
+using DeskDash.Server.Logs;
 using DeskDash.Server.Usb;
 using Microsoft.Extensions.Primitives;
 
@@ -19,6 +20,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
     private readonly DemandTracker _demand;
     private readonly LhmWebSensors? _lhm;
     private readonly UsbForwarder? _usb;
+    private readonly LogSwitch? _logs;
     private readonly ILogger<LiveSettings> _logger;
     private readonly Lock _gate = new();
     private IDisposable? _watch;
@@ -39,6 +41,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _demand = demand;
         _lhm = services.GetService<LhmWebSensors>(); // Windows only
         _usb = services.GetService<UsbForwarder>();
+        _logs = services.GetService<LogSwitch>();
         _logger = logger;
         _fileError = file.Check();
         _current = DeskSettings.Read(configuration, DeskSettings.Defaults, out _problems);
@@ -132,6 +135,10 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _demand.LeaseDuration = TimeSpan.FromSeconds(settings.HttpLeaseSeconds);
         _lhm?.SetDataUrl(settings.LibreHardwareMonitorDataUrl);
         _usb?.Configure(settings.UsbAutoForward, settings.AdbPath);
+        if (_logs is not null)
+        {
+            _logs.WriteToFile = settings.LogsToFile;
+        }
     }
 
     private void LogProblems(IReadOnlyList<string> problems)
@@ -147,6 +154,11 @@ public sealed class LiveSettings : IHostedService, IDisposable
         if (after.HttpLeaseSeconds != before.HttpLeaseSeconds)
         {
             _logger.LogInformation("Settings: HTTP lease is now {Seconds} s", after.HttpLeaseSeconds);
+        }
+
+        if (after.LogsToFile != before.LogsToFile)
+        {
+            _logger.LogInformation("Settings: the log is {State} written to logs\\ in the data folder", after.LogsToFile ? "now" : "no longer");
         }
 
         if (after.Port != before.Port)

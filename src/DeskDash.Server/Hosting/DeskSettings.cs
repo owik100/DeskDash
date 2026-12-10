@@ -11,12 +11,14 @@ namespace DeskDash.Server.Hosting;
 /// <param name="LibreHardwareMonitorDataUrl">Null: the LibreHardwareMonitor web server is turned off ("DataUrl": "").</param>
 /// <param name="UsbAutoForward">Phones on a USB cable are set up automatically (adb reverse); see UsbForwarder.</param>
 /// <param name="AdbPath">The adb program or its folder; "" finds it (PATH, Android SDK).</param>
+/// <param name="LogsToFile">The log goes to logs\ in the data folder too (see FileLoggerProvider).</param>
 public sealed record DeskSettings(
     int Port,
     Uri? LibreHardwareMonitorDataUrl,
     double HttpLeaseSeconds,
     bool UsbAutoForward,
-    string AdbPath)
+    string AdbPath,
+    bool LogsToFile)
 {
     /// <summary>What the server uses when nothing is set.</summary>
     public static DeskSettings Defaults { get; } = new(
@@ -24,13 +26,14 @@ public sealed record DeskSettings(
         LhmWebSensors.DefaultDataUrl,
         DemandSeconds,
         UsbAutoForward: false,
-        AdbPath: "");
+        AdbPath: "",
+        LogsToFile: true);
 
     private const double DemandSeconds = 30;
 
     /// <summary>
     /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl" }, "Demand": { "HttpLeaseSeconds" },
-    /// "Usb": { "AutoForward", "AdbPath" }. Other sections
+    /// "Usb": { "AutoForward", "AdbPath" }, "Logs": { "WriteToFile" }. Other sections
     /// are not read here; an old settings.json with "Thresholds" (now set per widget in the dashboards) still works,
     /// the section is simply not used.
     /// </summary>
@@ -97,8 +100,21 @@ public sealed record DeskSettings(
 
         var adbPath = configuration["Usb:AdbPath"] ?? fallback.AdbPath;
 
+        var logsToFile = fallback.LogsToFile;
+        if (configuration["Logs:WriteToFile"] is { } logsText)
+        {
+            if (bool.TryParse(logsText, out var on))
+            {
+                logsToFile = on;
+            }
+            else
+            {
+                errors.Add($"Logs.WriteToFile must be true or false, not '{logsText}'; using {(logsToFile ? "true" : "false")}.");
+            }
+        }
+
         problems = errors;
-        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim());
+        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile);
     }
 
     public static bool IsHttpUrl(string text, out Uri url) =>

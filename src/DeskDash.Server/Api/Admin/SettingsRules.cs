@@ -10,7 +10,7 @@ namespace DeskDash.Server.Api.Admin;
 /// ignoring case, as the server reads them; a name the server doesn't know is refused, so a typo isn't lost silently.
 /// <code>
 /// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 },
-///   "usb": { "autoForward": false, "adbPath": "" } }
+///   "usb": { "autoForward": false, "adbPath": "" }, "logs": { "writeToFile": true } }
 /// </code>
 /// </summary>
 public static class SettingsRules
@@ -24,6 +24,8 @@ public static class SettingsRules
     public const string Usb = "Usb";
     public const string AutoForward = "AutoForward";
     public const string AdbPath = "AdbPath";
+    public const string Logs = "Logs";
+    public const string WriteToFile = "WriteToFile";
 
     private static readonly Dictionary<string, string[]> Sections = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -31,6 +33,7 @@ public static class SettingsRules
         [LibreHardwareMonitor] = [DataUrl],
         [Demand] = [HttpLeaseSeconds],
         [Usb] = [AutoForward, AdbPath],
+        [Logs] = [WriteToFile],
     };
 
     public static IReadOnlyList<string> Validate(JsonObject settings)
@@ -88,6 +91,12 @@ public static class SettingsRules
             {
                 errors.Add("Usb.AdbPath must be text: the adb program or its folder, or empty to find it.");
             }
+        }
+
+        if (Section(settings, Logs) is { } logs && Has(logs, WriteToFile) &&
+            Get(logs, WriteToFile)?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            errors.Add("Logs.WriteToFile must be true or false.");
         }
 
         return errors;
