@@ -104,7 +104,7 @@ Krok po kroku (sprawdzone 2026-12-10 z wyłączonym Wi-Fi w telefonie):
 
 1. W telefonie: Opcje programisty → Debugowanie USB, podłącz kabel i zezwól temu komputerowi na ekranie telefonu. Panel pokaże telefon jako „Connected”.
 2. W aplikacji (zębatka) adres serwera: `localhost:5267`. Tylko ten adres idzie kablem; adres Wi-Fi (`192.168…`) bez Wi-Fi nie działa. Token parowania nie zależy od adresu, więc zmiana adresu nie wymaga ponownego parowania.
-3. Parowanie przez kabel: w ekranie Pair wpisz ręcznie `localhost:5267` i sześć cyfr z panelu. Kod QR ma adresy Wi-Fi przed `localhost` (ostatni), więc skan przy włączonym Wi-Fi paruje przez Wi-Fi i zapisuje adres Wi-Fi: zmień go potem na `localhost:5267`.
+3. Parowanie przez kabel: skan kodu QR z panelu, gdy telefon jest na kablu. Przy włączonym USB kod ma też adres `localhost`, a aplikacja próbuje go jako pierwszego (bez kabla telefon odmawia od razu, więc to nie opóźnia parowania przez Wi-Fi), więc paruje kablem i zapisuje `localhost:5267`. Uwaga: telefon sparowany na kablu, ale z włączonym Wi-Fi, i tak zapisze `localhost`; po odłączeniu kabla wpisz adres Wi-Fi. Można też wpisać ręcznie `localhost:5267` i sześć cyfr.
 4. Sprawdzenie: `http://localhost:5267/app` w przeglądarce telefonu pokazuje stronę DeskDash; `adb reverse --list` na komputerze pokazuje `tcp:5267 tcp:5267`.
 5. Expo Go bez Wi-Fi pobiera samą aplikację też kablem: `npx expo start --localhost` w `mobile`, potem klawisz `a` (Expo ustawia `adb reverse` dla portu 8081 i otwiera aplikację). Bez tej opcji panel pokazuje polecenie do wpisania ręcznie po każdym podłączeniu. iPhone: tylko udostępnianie internetu przez USB (sieć z telefonu), bez osobnej obsługi.
 

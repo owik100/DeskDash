@@ -278,9 +278,9 @@ function UsbSection(props: {
             through the cable; with Wi-Fi off, a Wi-Fi address (192.168…) can&apos;t connect.
           </li>
           <li>
-            To pair through the cable, type <span className="mono">localhost:{port}</span> and the code in the
-            app&apos;s Pair screen. Scanning the QR code with Wi-Fi on pairs over Wi-Fi and keeps the Wi-Fi address:
-            change it to localhost afterwards.
+            Pair as usual: scanning the QR code with the phone on the cable pairs through the cable and keeps{' '}
+            <span className="mono">localhost:{port}</span>. Or type that address and the code in the app&apos;s Pair
+            screen.
           </li>
           <li>
             Check: <span className="mono">http://localhost:{port}/app</span> in the phone&apos;s browser opens a

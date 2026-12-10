@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { isNotPaired, pair, unpairSelf, type FetchLike } from './pair.ts';
+import { isNotPaired, localFirst, pair, unpairSelf, type FetchLike } from './pair.ts';
 
 type Reply = { status: number; body: unknown } | Error | 'hang';
 
@@ -40,6 +40,25 @@ describe('pair', () => {
 
     assert.equal(outcome.ok && outcome.server, 'http://c:1');
     assert.equal(asked.length, 3);
+  });
+
+  test('localhost goes first: on a USB cable it pairs there and keeps that address', async () => {
+    const { fetchImpl, asked } = fakeFetch({ 'http://192.168.0.102:5267': PAIRED, 'http://localhost:5267': PAIRED });
+
+    const outcome = await pair(['http://192.168.0.102:5267', 'http://localhost:5267'], '123456', 'Pixel 7', fetchImpl);
+
+    assert.equal(outcome.ok && outcome.server, 'http://localhost:5267');
+    assert.deepEqual(asked.map(a => a.url), ['http://localhost:5267/api/pair']);
+  });
+
+  test('without the cable localhost is refused, and Wi-Fi pairs', async () => {
+    const { fetchImpl, asked } = fakeFetch({ 'http://192.168.0.102:5267': PAIRED });
+
+    const outcome = await pair(['http://192.168.0.102:5267', 'http://localhost:5267'], '123456', 'Pixel 7', fetchImpl);
+
+    assert.equal(outcome.ok && outcome.server, 'http://192.168.0.102:5267');
+    assert.deepEqual(asked.map(a => new URL(a.url).hostname), ['localhost', '192.168.0.102']);
+    assert.deepEqual(localFirst(['http://a:1', 'http://127.0.0.1:1', 'http://b:1', 'nonsense']), ['http://127.0.0.1:1', 'http://a:1', 'http://b:1', 'nonsense']);
   });
 
   test('the first server that answers decides, also with a no', async () => {

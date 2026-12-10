@@ -19,9 +19,10 @@ export type FetchLike = (url: string, init: { method: string; headers: Record<st
 }>;
 
 /**
- * Tries the server's addresses in order (the QR code may carry several: Wi-Fi, Ethernet). The first one that
- * answers decides: it pairs, or it says why not (a wrong or expired code is the same on every address). Only an
- * address that doesn't answer at all is skipped.
+ * Tries the server's addresses in order (the QR code may carry several: Wi-Fi, Ethernet), localhost first: on a USB
+ * cable (adb reverse) it is the way to the computer, and without the cable the phone refuses it at once, so it costs
+ * no wait. The first one that answers decides: it pairs, or it says why not (a wrong or expired code is the same on
+ * every address). Only an address that doesn't answer at all is skipped.
  */
 export async function pair(
   servers: readonly string[],
@@ -31,7 +32,7 @@ export async function pair(
   timeoutMs = PAIR_TIMEOUT_MS,
 ): Promise<PairOutcome> {
   const failures: string[] = [];
-  for (const server of servers) {
+  for (const server of localFirst(servers)) {
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), timeoutMs);
     try {
@@ -62,6 +63,18 @@ export async function pair(
     error: servers.length === 0 ? 'No server address.' : `The computer could not be reached (${failures.join('; ')}). Is the phone on the same network?`,
     code: 'unreachable',
   };
+}
+
+/** localhost and 127.0.0.1 first, the rest in their order. */
+export function localFirst(servers: readonly string[]): string[] {
+  const isLocal = (server: string) => {
+    try {
+      return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(server).hostname);
+    } catch {
+      return false;
+    }
+  };
+  return [...servers.filter(isLocal), ...servers.filter(s => !isLocal(s))];
 }
 
 /**

@@ -59,7 +59,8 @@ public static class AdminDevicesEndpoints
         var code = codes.Create();
         var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
         IReadOnlyList<string> addresses = ListenAddresses.Network(listening, ListenAddresses.Lan());
-        // A phone on a USB cable reaches the server at localhost (adb reverse); last, as the Wi-Fi address is tried first.
+        // A phone on a USB cable reaches the server at localhost (adb reverse). Last here, so the QR code's link opens
+        // the Wi-Fi address in a browser; the app tries localhost first (lib/protocol/pair.ts).
         if (live.Current.UsbAutoForward && ServerPort.Of(server) is { } port)
         {
             addresses = [.. addresses, $"http://localhost:{port}"];
