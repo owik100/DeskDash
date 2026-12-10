@@ -132,7 +132,7 @@ export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onS
                   event.stopPropagation();
                   onSelect(w.id);
                 }}>
-                {full ? <div className="tile-frame" /> : <Tile widget={w} info={keys.get(w.bind.value ?? '')} />}
+                {full ? <TileFrame widget={w} /> : <Tile widget={w} info={keys.get(w.bind.value ?? '')} />}
               </div>
             ))}
           </ReactGridLayout>
@@ -178,6 +178,21 @@ function AppFrame({ dashboard, pageIndex, width, height }: { dashboard: Dashboar
   );
 }
 
+/** The handle over a widget of the real preview: only a frame, and the same "!" as a simple tile when something is wrong. */
+function TileFrame({ widget }: { widget: DashboardWidget }) {
+  const problems = widgetProblems(widget);
+  return <div className="tile-frame">{problems.length > 0 && <ProblemMark problems={problems} />}</div>;
+}
+
+/** A yellow "!" with what is wrong in its tooltip. */
+function ProblemMark({ problems }: { problems: readonly string[] }) {
+  return (
+    <span className="tile-problem" title={problems.join('\n')}>
+      !
+    </span>
+  );
+}
+
 /** A widget as a simple card: title, live value, kind; the status color and blinking (critical only) as on the phone. */
 const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; info: CatalogKey | undefined }) {
   const value = useLiveValue(widget.bind.value);
@@ -197,11 +212,7 @@ const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; inf
       <div className="tile-head">
         <span className="tile-dot" style={{ background: accent }} />
         <span className="tile-title">{title?.toUpperCase()}</span>
-        {problems.length > 0 && (
-          <span className="tile-problem" title={problems.join('\n')}>
-            !
-          </span>
-        )}
+        {problems.length > 0 && <ProblemMark problems={problems} />}
       </div>
       <div className="tile-value" style={{ color: status.color }}>
         {show(widget, value, info, unit)}

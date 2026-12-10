@@ -312,9 +312,17 @@
 }
 
 .tile-frame {
+  position: relative;
   height: 100%;
   border-radius: 14px;
   border: 1px solid transparent;
+}
+
+/* Over the widget's top right corner, clear of its title. */
+.tile-frame .tile-problem {
+  position: absolute;
+  top: 6px;
+  right: 6px;
 }
 
 .tile-slot:hover .tile-frame {
