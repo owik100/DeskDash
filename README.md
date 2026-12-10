@@ -204,3 +204,7 @@ Test na prawdziwym serwerze (np. z `--platform fake`) włącza zmienna `DESKDASH
 ## Pakiety
 
 Wersje pakietów NuGet są w jednym miejscu: `Directory.Packages.props`. `nuget.config` ogranicza źródła do nuget.org.
+
+## Licencja
+
+[MIT](LICENSE). Paczka dla Windows zawiera też biblioteki innych autorów, każdą na jej licencji: LibreHardwareMonitorLib (MPL-2.0, [źródła](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)), Avalonia, SkiaSharp, HarfBuzzSharp, NAudio i .NET (MIT).

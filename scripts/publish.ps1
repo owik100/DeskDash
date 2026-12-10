@@ -64,6 +64,7 @@ Invoke-Step 'Tray' { dotnet publish $tray @options }
 Get-ChildItem $folder -Recurse -Include *.pdb | Remove-Item -Force
 Remove-Item (Join-Path $folder 'web.config'), (Join-Path $folder 'appsettings.Development.json') -ErrorAction SilentlyContinue
 Set-Content -Path (Join-Path $folder 'version.txt') -Value $version -Encoding ascii
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $folder 'LICENSE.txt')
 
 $zip = Join-Path $out "DeskDash-$version-$Runtime.zip"
 Remove-Item $zip, "$zip.sha256" -ErrorAction SilentlyContinue
