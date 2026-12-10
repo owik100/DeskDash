@@ -191,6 +191,53 @@ function NameField({ device, onSave }: { device: AdminDevice; onSave: (name: str
   );
 }
 
+/** The Windows firewall rule that lets phones reach the server's port; netsh works in cmd and PowerShell. */
+function firewallCommand(port: string): string {
+  return `netsh advfirewall firewall add rule name="DeskDash" dir=in action=allow protocol=TCP localport=${port} profile=private`;
+}
+
+/** What to check when the phone can't reach the computer: the network, then the firewall rule (once, as admin). */
+function ConnectHelp({ address }: { address: string }) {
+  const url = new URL(address);
+  const port = url.port || (url.protocol === 'https:' ? '443' : '80');
+  const command = firewallCommand(port);
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <details className="connect-help">
+      <summary>The phone can't connect?</summary>
+      <ol className="setup-steps">
+        <li>The phone and this computer must be on the same network (not a guest network).</li>
+        <li>
+          In the phone's browser open <span className="mono">{address}/app</span>. If a DeskDash page opens, the network
+          is fine: scan the code in the app.
+        </li>
+        <li>
+          If it doesn't open, Windows Firewall blocks the port. Allow it once: open a terminal as administrator and run
+          <div className="command">
+            <code className="mono">{command}</code>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() =>
+                void navigator.clipboard.writeText(command).then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                )
+              }>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </li>
+        <li>
+          The rule is for private networks: in Windows Settings → Network &amp; internet → Wi-Fi or Ethernet, set this
+          network's profile type to Private.
+        </li>
+      </ol>
+    </details>
+  );
+}
+
 /**
  * The pairing window: a new one-time code as a QR code and as digits, valid for 5 minutes. Closing the window
  * cancels the code on the server; the page closes it when the new device shows up in the list.
@@ -269,6 +316,7 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       )}
+      {code && code.addresses.length > 0 && <ConnectHelp address={code.addresses[0]} />}
       <div className="save-actions">
         <button type="button" className="ghost" onClick={() => setVersion(v => v + 1)}>
           New code

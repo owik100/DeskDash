@@ -618,3 +618,29 @@ button:disabled {
   font-weight: 600;
   letter-spacing: 0.08em;
 }
+
+/* Help under the pairing code: network and firewall. */
+.connect-help {
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.connect-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--track);
+}
+
+.command code {
+  flex: 1;
+  font-size: 12px;
+}

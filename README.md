@@ -32,14 +32,15 @@ Bez sprzętu (np. do pracy nad aplikacją mobilną):
 dotnet run --project src/DeskDash.Server --launch-profile http -- --platform fake
 ```
 
-Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=cpu.usage,audio.*`. Akcje: `POST /api/actions/audio.setVolume` z treścią `{ "value": 30 }`. Dashboardy: `GET /api/dashboards` i `GET /api/dashboards/pc-monitoring`. Wartość liczbowa, która przekracza poziom ustawiony w widgecie, ma pole `w` ze stanem każdego takiego widgetu, np. `{ "v": 91, "w": { "pc-monitoring/cpu": "critical" } }` (klucz to `dashboard/widget`); serwer liczy go z dashboardów, telefon tylko pokazuje. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
+API urządzeń odpowiada tylko sparowanym urządzeniom (nagłówek `Authorization: Bearer <token>`, inaczej 401 `notPaired`) i panelowi admina; token daje parowanie (niżej). Co jest dostępne: `GET /api/catalog`. Bieżące wartości: `GET /api/data?keys=cpu.usage,audio.*`. Akcje: `POST /api/actions/audio.setVolume` z treścią `{ "value": 30 }`. Dashboardy: `GET /api/dashboards` i `GET /api/dashboards/pc-monitoring`. Wartość liczbowa, która przekracza poziom ustawiony w widgecie, ma pole `w` ze stanem każdego takiego widgetu, np. `{ "v": 91, "w": { "pc-monitoring/cpu": "critical" } }` (klucz to `dashboard/widget`); serwer liczy go z dashboardów, telefon tylko pokazuje. Przykładowe zapytania: `src/DeskDash.Server/DeskDash.Server.http`.
 
 **Folder danych** użytkownika: `%APPDATA%\DeskDash` (Linux: `~/.config/deskdash`, macOS: `~/Library/Application Support/DeskDash`; inny: `--datadir C:\folder`). W nim:
 
 - `settings.json`: ustawienia użytkownika. Nadpisują pole po polu domyślne z `appsettings.json`; zmienne środowiskowe i argumenty wygrywają z obydwoma. Np. port: `{ "Server": { "Port": 5267 } }`. Adres LibreHardwareMonitor i `Demand:HttpLeaseSeconds` działają od razu po zapisaniu pliku (także ręcznym); port po restarcie. Plik z błędem składni nie zatrzymuje serwera: zostają dotychczasowe ustawienia, a błąd jest w logu i w panelu. `--urls` i `ASPNETCORE_URLS` mają pierwszeństwo przed `Server`. Uwaga: `dotnet run` i Visual Studio ustawiają `ASPNETCORE_URLS` z `applicationUrl` w `Properties/launchSettings.json` (`http://0.0.0.0:5267`), więc przy pracy nad kodem adres jest stamtąd, a `settings.json` decyduje przy uruchomieniu samego programu.
+- `devices.json`: sparowane urządzenia (id, nazwa, przypisany dashboard i skrót SHA-256 tokenu, nie sam token). Serwer czyta go przy starcie; zepsuty plik oznacza, że żadne urządzenie nie jest sparowane, i nigdy nie jest nadpisywany.
 - `dashboards/`: dashboardy. Przy pierwszym uruchomieniu, gdy folderu nie ma, serwer kopiuje do niego domyślne z `src/DeskDash.Server/Dashboards`. Potem już niczego nie nadpisuje, więc zmiany w repo nie trafiają do działającego serwera (usuń folder, żeby skopiował je od nowa).
 
-**Admin API** (`/api/admin/*`) jest dla panelu admina i działa tylko na komputerze z serwerem: połączenie z `localhost`, nagłówek `Host` równy `localhost`/`127.0.0.1`/`[::1]` i nagłówek `X-DeskDash-Admin` (dowolna wartość); inaczej 403. `GET /api/admin/status` (wersja, adresy, podłączone urządzenia, stan funkcji, pliki dashboardów z błędami), `GET`/`PUT /api/admin/settings` (ustawienia w użyciu, adres, pod którym serwer działa, `restartRequired`, błąd pliku i wartości, których serwer nie może użyć; `PUT` przyjmuje `{ server, libreHardwareMonitor, demand }`, każda sekcja opcjonalna, sprawdza je, wpisuje do `settings.json` z zachowaniem innych pól i stosuje od razu), `GET /api/admin/dashboards`, `PUT`/`DELETE /api/admin/dashboards/{id}`. Po zmianie dashboardu (przez API albo ręcznie w pliku) serwer wysyła klientom SignalR `DashboardsChanged`, a telefon sam pobiera nowy układ.
+**Admin API** (`/api/admin/*`) jest dla panelu admina i działa tylko na komputerze z serwerem: połączenie z `localhost`, nagłówek `Host` równy `localhost`/`127.0.0.1`/`[::1]` i nagłówek `X-DeskDash-Admin` (dowolna wartość); inaczej 403. `GET /api/admin/status` (wersja, adresy, podłączone urządzenia, stan funkcji, pliki dashboardów z błędami), `GET`/`PUT /api/admin/settings` (ustawienia w użyciu, adres, pod którym serwer działa, `restartRequired`, błąd pliku i wartości, których serwer nie może użyć; `PUT` przyjmuje `{ server, libreHardwareMonitor, demand }`, każda sekcja opcjonalna, sprawdza je, wpisuje do `settings.json` z zachowaniem innych pól i stosuje od razu), `GET /api/admin/dashboards`, `PUT`/`DELETE /api/admin/dashboards/{id}`, parowanie: `POST`/`DELETE /api/admin/pairing` (jednorazowy kod na 5 minut i adresy dla kodu QR), `GET /api/admin/devices`, `PUT`/`DELETE /api/admin/devices/{id}` (nazwa, dashboard, odparowanie), `POST /api/admin/viewer-token` (token tylko do odczytu dla panelu i podglądu). Po zmianie dashboardu (przez API albo ręcznie w pliku) serwer wysyła klientom SignalR `DashboardsChanged`, a telefon sam pobiera nowy układ.
 
 **Dashboardy** to pliki JSON w `dashboards/` folderu danych (inny katalog: ustawienie `Dashboards:Path`, względem folderu danych). Dashboard ma do 15 kart po 10 widgetów; widget wskazuje dane i akcję, np. `"kind": "slider", "bind": { "value": "audio.volume", "set": "audio.setVolume" }`. `profile` mówi, w jakiej orientacji telefon pokazuje dashboard: `phone-portrait` (siatka 4 kolumny × 8 wierszy) albo `phone-landscape` (8 × 4). Każda karta to dokładnie jeden ekran, bez przewijania: siatka dzieli cały ekran, a `position` (`row`, `column`, `rowSpan`, `columnSpan`) wskazuje komórki widgetu; `columns` i `rows` w pliku zastępują siatkę profilu. Widget bez `position` zajmuje pierwszą wolną komórkę, a gdy żadnej nie ma, plik jest odrzucony. Zmieniony plik serwer widzi bez restartu; plik z błędami pomija i opisuje w logu, co jest nie tak.
 
@@ -90,7 +91,21 @@ npm install
 npx expo start
 ```
 
-Aplikacja to sam dashboard na cały ekran: w lewym górnym rogu zębatka (ustawienia) i kropka stanu połączenia, obok nazwy kart. Adres serwera (np. `192.168.0.102:5267`) wpisz w ustawieniach (zębatka).
+Aplikacja to sam dashboard na cały ekran: w lewym górnym rogu zębatka (ustawienia) i kropka stanu połączenia, obok nazwy kart.
+
+**Parowanie.** Telefon dostaje dane dopiero po sparowaniu. W panelu admina: Devices → Pair a device (kod QR i sześć cyfr, ważne 5 minut, jednorazowe). W aplikacji: Pair (na ekranie głównym albo w ustawieniach) i skan kodu, albo adres serwera i sześć cyfr. Token zostaje w bezpiecznym magazynie telefonu, adres w ustawieniach. Odparowanie: Unpair w ustawieniach telefonu albo w panelu (urządzenie od razu traci dostęp). Dashboard przypisany telefonowi w panelu wygrywa z wyborem w telefonie.
+
+**Telefon nie łączy się z komputerem?**
+
+1. Telefon i komputer muszą być w tej samej sieci (nie w sieci dla gości).
+2. Otwórz w przeglądarce telefonu `http://<adres komputera>:5267/app`. Strona „Scan this code in the DeskDash app” oznacza, że sieć działa.
+3. Jeśli strona się nie otwiera, zapora Windows blokuje port. Dodaj regułę raz, w terminalu uruchomionym jako administrator (port z `settings.json`, domyślnie 5267):
+
+   ```
+   netsh advfirewall firewall add rule name="DeskDash" dir=in action=allow protocol=TCP localport=5267 profile=private
+   ```
+
+   Reguła działa w sieci prywatnej: w Windows ustaw sieć domową jako prywatną (Ustawienia → Sieć i Internet → Wi-Fi albo Ethernet → Typ profilu sieci → Prywatna). Gdy Windows przy pierwszym starcie serwera zapytał o dostęp do sieci, wystarczy też zgoda dla sieci prywatnych.
 
 Testy klienta protokołu (`mobile/lib/protocol`, wbudowany `node --test`, potrzebny Node 24):
 
