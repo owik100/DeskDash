@@ -100,9 +100,9 @@ namespace DeskDash.Server.Tests.Integration
         public async Task TheAdminPanel_ReadsWithItsHeader_OnThisComputerOnly()
         {
             using var local = new HttpRequestMessage(HttpMethod.Get, "/api/catalog");
-            local.Headers.Add(AdminGuard.HeaderName, "1");
+            local.Headers.AddAdmin(_server);
             using var remote = new HttpRequestMessage(HttpMethod.Get, "/api/catalog");
-            remote.Headers.Add(AdminGuard.HeaderName, "1");
+            remote.Headers.AddAdmin(_server);
             remote.Headers.Add(FakeServerFactory.RemoteAddressHeader, Lan);
             using var client = _server.CreateClient();
 
@@ -126,9 +126,9 @@ namespace DeskDash.Server.Tests.Integration
         public async Task TheViewerToken_IsGivenToTheAdminPanelOnly()
         {
             using var admin = _server.CreateClient();
-            admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            admin.DefaultRequestHeaders.AddAdmin(_server);
             using var remote = new HttpRequestMessage(HttpMethod.Post, "/api/admin/viewer-token");
-            remote.Headers.Add(AdminGuard.HeaderName, "1");
+            remote.Headers.AddAdmin(_server);
             remote.Headers.Add(FakeServerFactory.RemoteAddressHeader, Lan);
 
             var token = (await Json(await admin.PostAsync("/api/admin/viewer-token", null, Ct)))["token"]!.GetValue<string>();
@@ -167,7 +167,7 @@ namespace DeskDash.Server.Tests.Integration
             device["deviceId"]!.GetValue<string>().Should().Be(paired.Device.Id);
 
             using var admin = _server.CreateClient();
-            admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            admin.DefaultRequestHeaders.AddAdmin(_server);
             var listed = (await Json(await admin.GetAsync("/api/admin/devices", Ct)))["devices"]!.AsArray().Single()!;
             listed["connected"]!.GetValue<bool>().Should().BeTrue();
             listed["address"]!.GetValue<string>().Should().Be("127.0.0.1");
@@ -200,7 +200,7 @@ namespace DeskDash.Server.Tests.Integration
             };
             await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Pixel 7", token = paired.Token }, Ct);
             using var admin = _server.CreateClient();
-            admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            admin.DefaultRequestHeaders.AddAdmin(_server);
 
             (await admin.DeleteAsync($"/api/admin/devices/{paired.Device.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
@@ -278,7 +278,7 @@ namespace DeskDash.Server.Tests.Integration
         private async Task AdminPutAsync(string id, string name, string? dashboardId)
         {
             using var admin = _server.CreateClient();
-            admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            admin.DefaultRequestHeaders.AddAdmin(_server);
             var response = await admin.PutAsJsonAsync($"/api/admin/devices/{id}", new { name, dashboardId }, Ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
         }
@@ -312,7 +312,7 @@ namespace DeskDash.Server.Tests.Integration
         private async Task<JsonArray> StatusDevicesAsync()
         {
             using var admin = _server.CreateClient();
-            admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            admin.DefaultRequestHeaders.AddAdmin(_server);
             return (await Json(await admin.GetAsync("/api/admin/status", Ct)))["devices"]!.AsArray();
         }
 

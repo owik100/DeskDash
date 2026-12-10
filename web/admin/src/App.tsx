@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { useMissingAdminKey } from './api';
 import { useConnection } from './desk';
 import { mayLeave } from './leave-guard';
 import { DashboardsPage } from './pages/DashboardsPage';
@@ -64,7 +65,23 @@ export function App() {
           <ThemeSwitch />
         </div>
       </nav>
-      <main className="content">{section.page()}</main>
+      <main className="content">
+        <MissingKeyBanner />
+        {section.page()}
+      </main>
+    </div>
+  );
+}
+
+/** Shown while the server refuses this browser for want of the admin key (needed while phones on USB are set up). */
+function MissingKeyBanner() {
+  const missing = useMissingAdminKey();
+  if (!missing) return null;
+  return (
+    <div className="key-banner" role="alert">
+      <strong>This browser has no admin key</strong>, which the panel needs while phones on USB are set up. Open the
+      panel once from the link the DeskDash server shows in its console when it starts (<span className="mono">http://localhost:5267/admin/?key=…</span>), then reload this
+      page. The key is also in <span className="mono">admin.key</span> in the server's data folder.
     </div>
   );
 }

@@ -8,6 +8,7 @@ using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
 using DeskDash.Platform.Windows;
 using DeskDash.Platform.Windows.Hardware;
+using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Transports.SignalR;
 using DeskDash.Server.Workers;
 
@@ -113,6 +114,14 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<ILogger<DeviceRegistry>>()));
         services.AddSingleton<PairingCodes>();
         services.AddSingleton<ClientAccess>();
+        services.AddSingleton(sp =>
+        {
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            return new AdminKey(
+                sp.GetRequiredService<AppPaths>().AdminKeyFile,
+                () => AdminKey.RequiredBy(configuration),
+                sp.GetRequiredService<ILogger<AdminKey>>());
+        });
         return services;
     }
 

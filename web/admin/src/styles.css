@@ -644,3 +644,11 @@ button:disabled {
   flex: 1;
   font-size: 12px;
 }
+
+/* The server refused the panel for want of the admin key. */
+.key-banner {
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--warning);
+  line-height: 1.5;
+}

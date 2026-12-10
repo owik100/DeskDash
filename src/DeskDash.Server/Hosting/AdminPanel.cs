@@ -5,7 +5,9 @@ using Microsoft.Extensions.FileProviders;
 namespace DeskDash.Server.Hosting;
 
 /// <summary>
-/// Pages served on this computer only:
+/// Pages served on this computer only; while phones on USB are set up, to a browser with the admin key only (see
+/// <see cref="AdminKey"/>). The link with the key (?key=...) gives the browser the key's cookie and goes on to the
+/// same page without the key; while the key is not needed, the browser gets the cookie with the page.
 /// - the admin panel (web/admin, built with npm run build) at /admin, from "Admin:PanelPath" (default wwwroot/admin);
 /// - the phone app built for the browser (mobile, npm run build:preview) at /preview, from "Admin:PreviewPath"
 ///   (default wwwroot/preview): the dashboards as the phone shows them, for a look on the PC.
@@ -51,6 +53,33 @@ public static class AdminPanel
                     return;
                 }
 
+                var key = context.RequestServices.GetRequiredService<AdminKey>();
+                if (context.Request.Query.ContainsKey(AdminKey.QueryName))
+                {
+                    if (!key.Matches(context.Request.Query[AdminKey.QueryName]))
+                    {
+                        await NoKeyPage(context, key, "The key in this link is not the server's key (it changes when admin.key is deleted).");
+                        return;
+                    }
+
+                    // The key leaves the address bar: the cookie carries it from now on.
+                    key.SetCookie(context.Response);
+                    context.Response.Headers.CacheControl = "no-store";
+                    context.Response.Redirect(context.Request.PathBase + context.Request.Path + QueryWithout(context.Request.Query, AdminKey.QueryName));
+                    return;
+                }
+
+                if (!key.IsIn(context.Request))
+                {
+                    if (key.Required)
+                    {
+                        await NoKeyPage(context, key, "This browser has no admin key yet.");
+                        return;
+                    }
+
+                    key.SetCookie(context.Response);
+                }
+
                 // Relative links need the trailing slash.
                 if (context.Request.Path.Equals(route, StringComparison.OrdinalIgnoreCase))
                 {
@@ -92,6 +121,30 @@ public static class AdminPanel
                 });
             }
         });
+    }
+
+    private static QueryString QueryWithout(IQueryCollection query, string name) =>
+        QueryString.Create(query.Where(p => p.Key != name).SelectMany(p => p.Value.Select(v => KeyValuePair.Create(p.Key, v))));
+
+    /// <summary>403 with where to find the link with the key; the key itself is never in the page.</summary>
+    private static Task NoKeyPage(HttpContext context, AdminKey key, string why)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        context.Response.ContentType = "text/html; charset=utf-8";
+        context.Response.Headers.CacheControl = "no-store";
+        var link = $"http://localhost:{context.Request.Host.Port ?? 80}{Route}/?{AdminKey.QueryName}=...";
+        return context.Response.WriteAsync($"""
+            <!DOCTYPE html>
+            <html lang="en"><head><meta charset="utf-8"><title>DeskDash admin</title></head>
+            <body style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; line-height: 1.5">
+            <h1>Open the panel from the server's link</h1>
+            <p>{WebUtility.HtmlEncode(why)} The admin panel needs it while phones on USB are set up: through the cable
+            a phone reaches the server as this computer, so the key shows it is you.</p>
+            <p>The server shows the link in its console when it starts: <code>{WebUtility.HtmlEncode(link)}</code>. Open it once in
+            this browser; after that the panel opens at <code>{Route}</code> as usual.</p>
+            <p>The key is also in <code>{WebUtility.HtmlEncode(key.Path)}</code>: put it after <code>?{AdminKey.QueryName}=</code>.</p>
+            </body></html>
+            """);
     }
 
     private static string PanelNotBuilt(string folder) => NotBuiltPage(

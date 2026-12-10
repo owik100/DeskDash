@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Devices;
 using DeskDash.Platform.Fake;
+using DeskDash.Server.Api.Admin;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -27,6 +28,9 @@ namespace DeskDash.Server.Tests.Integration
         /// <summary>The server's data folder: its own temporary one, never the user's %APPDATA%\DeskDash. Deleted on dispose.</summary>
         public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "deskdash-tests", Guid.NewGuid().ToString("N"));
 
+        /// <summary>Phones on USB set up by the server ("Usb:AutoForward"): the admin panel then needs the admin key.</summary>
+        public bool UsbAutoForward { get; init; }
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Testing");
@@ -34,6 +38,10 @@ namespace DeskDash.Server.Tests.Integration
             builder.UseSetting("DataDir", DataDirectory);
             builder.UseSetting("Admin:PanelPath", Path.Combine(DataDirectory, "admin-panel"));
             builder.UseSetting("Admin:PreviewPath", Path.Combine(DataDirectory, "preview"));
+            if (UsbAutoForward)
+            {
+                builder.UseSetting(DeskDash.Server.Api.Admin.AdminKey.RequiredSetting, "true");
+            }
 
             // In case the setting is read before UseSetting applies: the last registration wins.
             builder.ConfigureTestServices(services =>
@@ -130,5 +138,24 @@ namespace DeskDash.Server.Tests.Integration
         /// <summary>The viewer token the admin panel and its preview connect with.</summary>
         public static string ViewerToken(this WebApplicationFactory<Program> server) =>
             server.Services.GetRequiredService<ClientAccess>().ViewerToken;
+    }
+
+    /// <summary>What the admin panel sends: its header and the admin key's cookie.</summary>
+    public static class AdminClients
+    {
+        /// <summary>The test server's admin key (admin.key in its own data folder).</summary>
+        public static AdminKey AdminKey(this WebApplicationFactory<Program> server) =>
+            server.Services.GetRequiredService<AdminKey>();
+
+        /// <summary>The Cookie header of a browser that opened the panel's link with the key.</summary>
+        public static string AdminCookie(this WebApplicationFactory<Program> server) =>
+            $"{DeskDash.Server.Api.Admin.AdminKey.CookieName}={server.AdminKey().Value}";
+
+        /// <summary>Adds the admin panel's header and cookie.</summary>
+        public static void AddAdmin(this HttpRequestHeaders headers, WebApplicationFactory<Program> server)
+        {
+            headers.Add(AdminGuard.HeaderName, "1");
+            headers.Add("Cookie", server.AdminCookie());
+        }
     }
 }

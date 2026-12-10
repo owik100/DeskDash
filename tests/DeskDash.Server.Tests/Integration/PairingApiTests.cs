@@ -31,7 +31,7 @@ namespace DeskDash.Server.Tests.Integration
                 if (_adminClient is null)
                 {
                     _adminClient = _server.CreateClient();
-                    _adminClient.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+                    _adminClient.DefaultRequestHeaders.AddAdmin(_server);
                 }
 
                 return _adminClient;
@@ -247,7 +247,7 @@ namespace DeskDash.Server.Tests.Integration
         public async Task TheAdminPart_IsRefusedFromAnotherComputer(string method, string path)
         {
             using var request = new HttpRequestMessage(new HttpMethod(method), path);
-            request.Headers.Add(AdminGuard.HeaderName, "1");
+            request.Headers.AddAdmin(_server);
 
             var response = await PhoneHttp.SendAsync(request, Ct);
 

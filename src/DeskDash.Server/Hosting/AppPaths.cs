@@ -10,6 +10,9 @@ public sealed record AppPaths(string DataDirectory)
     /// <summary>The paired devices, with their token hashes.</summary>
     public string DevicesFile => Path.Combine(DataDirectory, "devices.json");
 
+    /// <summary>The admin key the panel opens with (see AdminKey).</summary>
+    public string AdminKeyFile => Path.Combine(DataDirectory, "admin.key");
+
     /// <summary>
     /// Windows: %APPDATA%\DeskDash; macOS: ~/Library/Application Support/DeskDash;
     /// Linux: $XDG_CONFIG_HOME/deskdash, or ~/.config/deskdash.

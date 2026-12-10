@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using DeskDash.Server.Api.Admin;
 
 namespace DeskDash.Server.Hosting;
 
@@ -13,15 +14,19 @@ public static class ListenAddresses
     /// <summary>
     /// The text for the log: one line for this computer, one per LAN address.
     /// <paramref name="listening"/>: as the server reports them ("http://0.0.0.0:5267", "http://localhost:5267", "http://[::]:5267").
+    /// <paramref name="adminKey"/>: goes into the admin panel's link, which gives the browser the key (see AdminKey).
     /// </summary>
-    public static string Describe(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan)
+    public static string Describe(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan, string? adminKey = null)
     {
         var (local, network) = Split(listening, lan);
         var lines = new List<string> { "DeskDash server is running." };
         lines.AddRange(local.Select(a => $"  This computer:          {a}"));
         if (local.Count > 0)
         {
-            lines.Add($"  Admin panel:            {local[0]}{AdminPanel.Route}");
+            var panel = $"{local[0]}{AdminPanel.Route}/";
+            lines.Add(adminKey is null
+                ? $"  Admin panel:            {panel}"
+                : $"  Admin panel:            {panel}?{AdminKey.QueryName}={adminKey}  (open once in your browser, then {panel} works)");
         }
 
         if (network.Count > 0)

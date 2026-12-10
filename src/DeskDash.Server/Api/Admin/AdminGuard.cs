@@ -3,16 +3,18 @@ using System.Net;
 namespace DeskDash.Server.Api.Admin;
 
 /// <summary>
-/// Lets through only requests made on this computer by the admin panel; the rest get 403 { error }:
+/// Lets through only requests made on this computer by the admin panel; the rest get 403 { error, code }:
 /// <list type="bullet">
-/// <item>the connection comes from a loopback address (127.0.0.1, ::1): other computers in the LAN are refused;</item>
-/// <item>the Host header is localhost, 127.0.0.1 or [::1]: a web page using DNS rebinding sends its own host name;</item>
+/// <item>the connection comes from a loopback address (127.0.0.1, ::1): other computers in the LAN are refused
+/// (code "notLocal");</item>
+/// <item>the Host header is localhost, 127.0.0.1 or [::1]: a web page using DNS rebinding sends its own host name
+/// ("notLocal");</item>
 /// <item>the <see cref="HeaderName"/> header is present: a page from another site cannot add it without a CORS
-/// preflight, which the server never allows, so it cannot send changes in the user's name (CSRF).</item>
+/// preflight, which the server never allows, so it cannot send changes in the user's name (CSRF) ("noHeader");</item>
+/// <item>while phones on USB are set up, the browser has the <see cref="AdminKey"/> cookie ("adminKey"): through adb
+/// reverse a request also comes from a loopback address with Host localhost, so the address alone does not show it
+/// is the user. Otherwise a request let through gets the cookie, so the panel keeps working when USB is turned on.</item>
 /// </list>
-/// Remote access with an admin password comes in phase 4. Behind a tunnel to this computer (adb reverse for a phone
-/// on USB, ngrok, a port proxy) a request also comes from a loopback address with Host localhost: before actions can
-/// start programs (phase 7) the admin API also needs a key only the panel has (see docs, phase 4).
 /// </summary>
 public sealed class AdminGuard : IEndpointFilter
 {
@@ -28,35 +30,56 @@ public sealed class AdminGuard : IEndpointFilter
     public ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
-        if (Refusal(http) is { } refusal)
+        var key = http.RequestServices.GetRequiredService<AdminKey>();
+        if (Refusal(http, key) is { } refusal)
         {
             _logger.LogWarning("Admin API refused {Method} {Path} from {Address} (Host {Host}): {Refusal}",
-                http.Request.Method, http.Request.Path, http.Connection.RemoteIpAddress, http.Request.Host.Value, refusal);
-            return ValueTask.FromResult<object?>(Results.Json(new ErrorDto(refusal), statusCode: StatusCodes.Status403Forbidden));
+                http.Request.Method, http.Request.Path, http.Connection.RemoteIpAddress, http.Request.Host.Value, refusal.Error);
+            return ValueTask.FromResult<object?>(Results.Json(refusal, statusCode: StatusCodes.Status403Forbidden));
+        }
+
+        if (!key.IsIn(http.Request))
+        {
+            key.SetCookie(http.Response);
         }
 
         return next(context);
     }
 
     /// <summary>Why the request is refused, or null when it may go on.</summary>
-    public static string? Refusal(HttpContext context)
+    public static AccessRefusedDto? Refusal(HttpContext context) =>
+        Refusal(context, context.RequestServices.GetRequiredService<AdminKey>());
+
+    /// <inheritdoc cref="Refusal(HttpContext)"/>
+    public static AccessRefusedDto? Refusal(HttpContext context, AdminKey key)
     {
         if (PageRefusal(context) is { } refusal)
         {
-            return refusal;
+            return new AccessRefusedDto(refusal, "notLocal");
         }
 
         if (string.IsNullOrEmpty(context.Request.Headers[HeaderName]))
         {
-            return $"The admin API needs the header {HeaderName}.";
+            return new AccessRefusedDto($"The admin API needs the header {HeaderName}.", "noHeader");
+        }
+
+        if (key.Required && !key.IsIn(context.Request))
+        {
+            return new AccessRefusedDto(NoKey, "adminKey");
         }
 
         return null;
     }
 
+    /// <summary>Why a request without the admin key's cookie is refused.</summary>
+    public const string NoKey =
+        "This browser has no admin key, which the admin panel needs while phones on USB are set up. Open the panel " +
+        "from the link the server shows in its console when it starts (http://localhost:<port>/admin/?key=...); " +
+        "after that the panel opens as usual.";
+
     /// <summary>
-    /// For the panel's own files under /admin: this computer and host name only, without the header, which a
-    /// browser opening the address does not send. The files hold nothing secret; the API behind them needs the header.
+    /// Where a request comes from: this computer and host name only. For the panel's pages, which also need the admin
+    /// key (see AdminPanel) but not the header, which a browser opening the address does not send.
     /// </summary>
     public static string? PageRefusal(HttpContext context)
     {

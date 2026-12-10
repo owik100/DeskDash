@@ -58,11 +58,15 @@ app.Lifetime.ApplicationStarted.Register(() =>
     var devices = app.Services.GetRequiredService<DeviceRegistry>();
     app.Logger.LogInformation("Paired devices: {Count} in {Path}", devices.All().Count, devices.Path);
 
-    // Last, so it is what the console shows: where to connect, with this computer's LAN address for the phone.
+    // Last, so it is what the console shows: where to connect, with this computer's LAN address for the phone, and
+    // the admin panel's link with the key (this computer only; see AdminKey).
     var listening = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
     if (listening.Count > 0)
     {
-        app.Logger.LogInformation("{Addresses}", ListenAddresses.Describe(listening, ListenAddresses.Lan()));
+        // The link with the admin key only while the panel needs it (phones on USB); see AdminKey.
+        var adminKey = app.Services.GetRequiredService<AdminKey>();
+        app.Logger.LogInformation("{Addresses}",
+            ListenAddresses.Describe(listening, ListenAddresses.Lan(), adminKey.Required ? adminKey.Value : null));
     }
 });
 

@@ -7,25 +7,30 @@ import { DeskClient } from './client.ts';
 // The real client against a running server, over real SignalR. Skipped unless DESKDASH_URL is set:
 //   dotnet run --project src/DeskDash.Server --launch-profile http -- --platform fake
 //   DESKDASH_URL=http://localhost:5267 npm test
-// Connects with the viewer token from the admin API (a server on this computer), which reads only. The action test
-// needs a paired device's token (POST /api/admin/pairing, then POST /api/pair): DESKDASH_TOKEN=<token>.
+// Connects with the viewer token from the admin API (a server on this computer), which reads only; while phones on
+// USB are set up the admin API also needs the admin key (the server's admin.key file): DESKDASH_ADMIN_KEY=<key>.
+// The action test needs a paired device's token (POST /api/admin/pairing, then POST /api/pair): DESKDASH_TOKEN=<token>.
 // Changes nothing on the PC: only reads and actions the server must refuse.
 
 const url = process.env.DESKDASH_URL;
 const deviceToken = process.env.DESKDASH_TOKEN;
+const adminKey = process.env.DESKDASH_ADMIN_KEY;
 const skip = url ? false : 'DESKDASH_URL is not set';
 const skipActions = url && deviceToken ? false : 'DESKDASH_URL or DESKDASH_TOKEN is not set';
 
 let client: DeskClient;
 
 async function viewerToken(): Promise<string> {
-  const response = await fetch(`${url}/api/admin/viewer-token`, { method: 'POST', headers: { 'X-DeskDash-Admin': '1' } });
+  const response = await fetch(`${url}/api/admin/viewer-token`, {
+    method: 'POST',
+    headers: { 'X-DeskDash-Admin': '1', ...(adminKey ? { Cookie: `deskdash-admin=${adminKey}` } : {}) },
+  });
   if (!response.ok) throw new Error(`viewer token: HTTP ${response.status}`);
   return ((await response.json()) as { token: string }).token;
 }
 
 before(() => {
-  if (!url) return;
+  if (skip || !url) return;
   client = new DeskClient({ url, device: 'client.live.test', token: () => deviceToken ?? viewerToken() });
 });
 

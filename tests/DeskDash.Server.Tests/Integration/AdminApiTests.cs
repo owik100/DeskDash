@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace DeskDash.Server.Tests.Integration
@@ -33,7 +34,7 @@ namespace DeskDash.Server.Tests.Integration
         public ValueTask InitializeAsync()
         {
             _admin = _server.CreateClient();
-            _admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            _admin.DefaultRequestHeaders.AddAdmin(_server);
             return ValueTask.CompletedTask;
         }
 
@@ -54,6 +55,74 @@ namespace DeskDash.Server.Tests.Integration
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await Json(response))["error"]!.GetValue<string>().Should().Contain(AdminGuard.HeaderName);
+        }
+
+        [Fact]
+        public async Task WithUsbPhones_WithoutTheAdminKey_IsRefused_AndChangesNothing()
+        {
+            // What an app on a phone reaching the server through adb reverse can send: this computer's address and
+            // host name, and the header, but not the key only the user's browser has.
+            await using var server = new FakeServerFactory { UsbAutoForward = true };
+            using var noKey = server.CreateClient();
+            noKey.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            using var wrongKey = server.CreateClient();
+            wrongKey.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            wrongKey.DefaultRequestHeaders.Add("Cookie", $"{AdminKey.CookieName}=guess");
+
+            foreach (var client in new[] { noKey, wrongKey })
+            {
+                var response = await client.PutAsync("/api/admin/dashboards/x", DashboardBody("x", "X"), Ct);
+
+                response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+                (await Json(response))["code"]!.GetValue<string>().Should().Be("adminKey");
+            }
+
+            File.Exists(Path.Combine(server.DataDirectory, "dashboards", "x.json")).Should().BeFalse();
+            (await noKey.PostAsync("/api/admin/viewer-token", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            using var withKey = server.CreateClient();
+            withKey.DefaultRequestHeaders.AddAdmin(server);
+            (await withKey.GetAsync("/api/admin/status", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        [Fact]
+        public async Task WithoutUsbPhones_TheHeaderIsEnough_AndTheBrowserGetsTheKey()
+        {
+            // So that turning USB on later does not lock the panel's browser out.
+            using var client = _server.CreateClient();
+            client.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+
+            var response = await client.GetAsync("/api/admin/status", Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            response.Headers.GetValues("Set-Cookie").Single().Should().StartWith($"{AdminKey.CookieName}={_server.AdminKey().Value};");
+            (await _admin.GetAsync("/api/admin/status", Ct)).Headers.Contains("Set-Cookie").Should().BeFalse("it has the key already");
+        }
+
+        [Fact]
+        public void TheAdminKey_IsKept_AcrossStarts()
+        {
+            var key = _server.AdminKey();
+
+            key.Value.Length.Should().BeGreaterThanOrEqualTo(AdminKey.MinLength);
+            File.ReadAllText(key.Path).Trim().Should().Be(key.Value);
+            new AdminKey(key.Path, () => false, NullLogger<AdminKey>.Instance).Value.Should().Be(key.Value, "the next start reads the same file");
+        }
+
+        [Fact]
+        public void ABadKeyFile_IsReplaced()
+        {
+            var file = Path.Combine(_server.DataDirectory, "other", "admin.key");
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "short");
+
+            var key = new AdminKey(file, () => false, NullLogger<AdminKey>.Instance);
+
+            key.Value.Length.Should().BeGreaterThanOrEqualTo(AdminKey.MinLength);
+            File.ReadAllText(file).Trim().Should().Be(key.Value);
+            key.Matches(key.Value).Should().BeTrue();
+            key.Matches("short").Should().BeFalse();
+            key.Matches(null).Should().BeFalse();
         }
 
         [Fact]
@@ -86,20 +155,30 @@ namespace DeskDash.Server.Tests.Integration
         [InlineData("127.0.0.1", "LOCALHOST")]
         public void Guard_LetsThroughThisComputer(string address, string host)
         {
-            var context = Context(address, host, withHeader: true);
+            var context = Context(address, host, withHeader: true, withKey: true);
 
-            AdminGuard.Refusal(context).Should().BeNull();
+            AdminGuard.Refusal(context, KeyNeeded()).Should().BeNull();
+        }
+
+        [Fact]
+        public void Guard_WithoutUsbPhones_NeedsNoKey()
+        {
+            AdminGuard.Refusal(Context("127.0.0.1", "localhost", withHeader: true, withKey: false), _server.AdminKey()).Should().BeNull();
         }
 
         [Theory]
-        [InlineData(null, "localhost", true)]
-        [InlineData("192.168.0.50", "localhost", true)]
-        [InlineData("127.0.0.1", "192.168.0.102:5267", true)]
-        [InlineData("127.0.0.1", "localhost", false)]
-        public void Guard_RefusesTheRest(string? address, string host, bool withHeader)
+        [InlineData(null, "localhost", true, true)]
+        [InlineData("192.168.0.50", "localhost", true, true)]
+        [InlineData("127.0.0.1", "192.168.0.102:5267", true, true)]
+        [InlineData("127.0.0.1", "localhost", false, true)]
+        [InlineData("127.0.0.1", "localhost", true, false)]
+        public void Guard_RefusesTheRest(string? address, string host, bool withHeader, bool withKey)
         {
-            AdminGuard.Refusal(Context(address, host, withHeader)).Should().NotBeNull();
+            AdminGuard.Refusal(Context(address, host, withHeader, withKey), KeyNeeded()).Should().NotBeNull();
         }
+
+        /// <summary>The test server's key, needed as while phones on USB are set up.</summary>
+        private AdminKey KeyNeeded() => new(_server.AdminKey().Path, () => true, NullLogger<AdminKey>.Instance);
 
         // Status
 
@@ -435,7 +514,7 @@ namespace DeskDash.Server.Tests.Integration
             return true;
         }
 
-        private static DefaultHttpContext Context(string? address, string host, bool withHeader)
+        private DefaultHttpContext Context(string? address, string host, bool withHeader, bool withKey)
         {
             var context = new DefaultHttpContext();
             context.Connection.RemoteIpAddress = address is null ? null : IPAddress.Parse(address);
@@ -443,6 +522,11 @@ namespace DeskDash.Server.Tests.Integration
             if (withHeader)
             {
                 context.Request.Headers[AdminGuard.HeaderName] = "1";
+            }
+
+            if (withKey)
+            {
+                context.Request.Headers.Cookie = _server.AdminCookie();
             }
 
             return context;

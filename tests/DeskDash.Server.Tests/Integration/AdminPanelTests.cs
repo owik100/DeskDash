@@ -1,5 +1,6 @@
 using System.Net;
 using FluentAssertions;
+using DeskDash.Server.Api.Admin;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -11,7 +12,8 @@ namespace DeskDash.Server.Tests.Integration
     /// </summary>
     public sealed class AdminPanelTests : IAsyncLifetime
     {
-        private readonly FakeServerFactory _server = new();
+        // Phones on USB set up: the pages need the admin key.
+        private readonly FakeServerFactory _server = new() { UsbAutoForward = true };
         private HttpClient _client = null!;
 
         private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -22,7 +24,9 @@ namespace DeskDash.Server.Tests.Integration
 
         public ValueTask InitializeAsync()
         {
+            // A browser that has opened the panel's link with the key.
             _client = _server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            _client.DefaultRequestHeaders.Add("Cookie", _server.AdminCookie());
             return ValueTask.CompletedTask;
         }
 
@@ -44,9 +48,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task Built_ServesIndexAndAssets()
         {
-            Directory.CreateDirectory(Path.Combine(PanelFolder, "assets"));
-            File.WriteAllText(Path.Combine(PanelFolder, "index.html"), "<!DOCTYPE html><title>panel</title>");
-            File.WriteAllText(Path.Combine(PanelFolder, "assets", "index-abc123.js"), "console.log('panel')");
+            BuildPanel();
 
             var index = await _client.GetAsync("/admin/", Ct);
             var script = await _client.GetAsync("/admin/assets/index-abc123.js", Ct);
@@ -105,6 +107,66 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task WithoutTheKey_SaysWhereTheLinkIs_WithoutTheKey()
+        {
+            BuildPanel();
+            using var browser = _server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+            foreach (var path in new[] { "/admin/", "/admin/assets/index-abc123.js", "/preview/" })
+            {
+                var response = await browser.GetAsync(path, Ct);
+
+                response.StatusCode.Should().Be(HttpStatusCode.Forbidden, path);
+                var page = await response.Content.ReadAsStringAsync(Ct);
+                page.Should().Contain("?key=...").And.Contain("admin.key").And.NotContain(_server.AdminKey().Value);
+            }
+        }
+
+        [Fact]
+        public async Task WithoutUsbPhones_ThePanelOpensWithoutTheKey_AndGivesIt()
+        {
+            await using var server = new FakeServerFactory();
+            var panel = Path.Combine(server.DataDirectory, "admin-panel");
+            Directory.CreateDirectory(panel);
+            File.WriteAllText(Path.Combine(panel, "index.html"), "<!DOCTYPE html><title>panel</title>");
+            using var browser = server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+            var response = await browser.GetAsync("/admin/", Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            response.Headers.GetValues("Set-Cookie").Single().Should().StartWith($"{AdminKey.CookieName}={server.AdminKey().Value};");
+        }
+
+        [Fact]
+        public async Task TheLinkWithTheKey_GivesTheCookie_AndDropsTheKeyFromTheAddress()
+        {
+            BuildPanel();
+            // The client keeps cookies, as a browser does.
+            using var browser = _server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+            var link = await browser.GetAsync($"/admin/?key={_server.AdminKey().Value}", Ct);
+
+            link.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            link.Headers.Location!.ToString().Should().Be("/admin/");
+            var cookie = link.Headers.GetValues("Set-Cookie").Single();
+            cookie.Should().StartWith(AdminKey.CookieName + "=").And.Contain("httponly").And.Contain("samesite=strict").And.Contain("path=/");
+            (await browser.GetAsync("/admin/", Ct)).StatusCode.Should().Be(HttpStatusCode.OK, "the cookie opens the panel from now on");
+        }
+
+        [Fact]
+        public async Task ALinkWithAnotherKey_IsRefused()
+        {
+            BuildPanel();
+            using var browser = _server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+            var response = await browser.GetAsync("/admin/?key=old-key-from-before", Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            response.Headers.Contains("Set-Cookie").Should().BeFalse();
+            (await browser.GetAsync("/admin/", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
         public async Task FromAnotherComputer_IsRefused()
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "/admin/");
@@ -114,6 +176,13 @@ namespace DeskDash.Server.Tests.Integration
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("only on the computer running the server");
+        }
+
+        private void BuildPanel()
+        {
+            Directory.CreateDirectory(Path.Combine(PanelFolder, "assets"));
+            File.WriteAllText(Path.Combine(PanelFolder, "index.html"), "<!DOCTYPE html><title>panel</title>");
+            File.WriteAllText(Path.Combine(PanelFolder, "assets", "index-abc123.js"), "console.log('panel')");
         }
     }
 }

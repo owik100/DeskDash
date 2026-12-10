@@ -1,6 +1,8 @@
 @host = http://localhost:5267
 # A paired device's token (POST /api/admin/pairing, then POST /api/pair, both below); the device API refuses requests without it.
 @token = <token from POST /api/pair>
+# The admin key the admin API needs besides the header while phones on USB are set up ("Usb": { "AutoForward": true }): admin.key in the data folder.
+@adminKey = <key from admin.key>
 
 ### Catalog: data keys and actions with their state on this machine
 GET {{host}}/api/catalog
@@ -47,17 +49,20 @@ Authorization: Bearer {{token}}
 GET {{host}}/api/dashboards/pc-monitoring
 Authorization: Bearer {{token}}
 
-### Admin: status (only from this computer, with the X-DeskDash-Admin header)
+### Admin: status (only from this computer, with the X-DeskDash-Admin header and the admin key's cookie)
 GET {{host}}/api/admin/status
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Admin: settings in use, how the server runs, restartRequired, file problems
 GET {{host}}/api/admin/settings
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Admin: change settings (each section optional; the port after a restart)
 PUT {{host}}/api/admin/settings
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 Content-Type: application/json
 
 {
@@ -68,10 +73,12 @@ Content-Type: application/json
 ### Admin: dashboards with their files, and skipped files with their problems
 GET {{host}}/api/admin/dashboards
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Admin: create or replace a dashboard (phones get DashboardsChanged)
 PUT {{host}}/api/admin/dashboards/test
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 Content-Type: application/json
 
 { "id": "test", "name": "Test", "pages": [ { "id": "p", "name": "Page", "widgets": [ { "id": "cpu", "kind": "gauge", "title": "CPU", "bind": { "value": "cpu.usage" }, "config": { "warning": 80, "critical": 95 } } ] } ] }
@@ -79,14 +86,17 @@ Content-Type: application/json
 ### Admin: delete a dashboard
 DELETE {{host}}/api/admin/dashboards/test
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Admin: new one-time pairing code (5 minutes, replaces the previous one) and the addresses for the QR code
 POST {{host}}/api/admin/pairing
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Admin: forget the pairing code
 DELETE {{host}}/api/admin/pairing
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Pair: exchange the code for the device's token (open to the LAN; the code works once)
 POST {{host}}/api/pair
@@ -97,10 +107,12 @@ Content-Type: application/json
 ### Admin: paired devices (no tokens)
 GET {{host}}/api/admin/devices
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Admin: rename a device and set its dashboard (dashboardId null for none)
 PUT {{host}}/api/admin/devices/<device id>
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 Content-Type: application/json
 
 { "name": "Desk phone", "dashboardId": "pc-monitoring" }
@@ -108,7 +120,9 @@ Content-Type: application/json
 ### Admin: unpair a device (its token stops working)
 DELETE {{host}}/api/admin/devices/<device id>
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
 
 ### Admin: the viewer token the panel and its preview connect with (reads data, runs no action; new at every start)
 POST {{host}}/api/admin/viewer-token
 X-DeskDash-Admin: 1
+Cookie: deskdash-admin={{adminKey}}
