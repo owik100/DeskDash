@@ -136,6 +136,36 @@ describe('connection', () => {
     assert.deepEqual(seen, ['connecting', 'connected']);
   });
 
+  test('only the first attempt is a plain "connecting"; the next ones are retries', async () => {
+    hub.startErrors.push(new Error('Failed to fetch'));
+    const seen: unknown[] = [];
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, retryDelays: [20] });
+    client.onStateChange(() => {
+      const state = client.getState();
+      seen.push(state.status === 'connecting' ? `connecting${state.retry ? ' (retry)' : ''}` : state.status);
+    });
+
+    client.start();
+    await settle(50);
+    hub.drop();
+    await settle(50);
+
+    assert.deepEqual(seen, ['connecting', 'waiting', 'connecting (retry)', 'connected', 'waiting', 'connecting (retry)', 'connected']);
+  });
+
+  test('after a pause the first attempt is plain again', async () => {
+    hub.startErrors.push(new Error('Failed to fetch'));
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, retryDelays: [1000] });
+    client.start();
+    await settle();
+    assert.equal(client.getState().status, 'waiting');
+
+    client.pause();
+    client.start();
+
+    assert.deepEqual(client.getState(), { status: 'connecting', retry: false });
+  });
+
   test('a server that cannot be reached is tried again with growing waits', async () => {
     hub.startErrors.push(new Error('Failed to fetch'), new Error('Failed to fetch'));
     client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, retryDelays: [20, 200] });

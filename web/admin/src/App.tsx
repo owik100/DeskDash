@@ -90,16 +90,18 @@ function MissingKeyBanner() {
 
 function ConnectionBadge() {
   const state = useConnection();
+  // Further attempts after a failure mean the server is gone: shown as such, like the phone's red dot.
+  const shown = state.status === 'connecting' && state.retry ? 'waiting' : state.status;
   const text =
     state.status === 'connected'
       ? `Live · server ${state.server}`
-      : state.status === 'waiting'
+      : shown === 'waiting'
         ? 'No connection, retrying'
         : state.status === 'refused'
           ? 'Refused by the server'
           : 'Connecting…';
   return (
-    <div className={`connection ${state.status}`} title={'error' in state ? state.error : undefined}>
+    <div className={`connection ${shown}`} title={'error' in state ? state.error : undefined}>
       <span className="dot" aria-hidden />
       {text}
     </div>

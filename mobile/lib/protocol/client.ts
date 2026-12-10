@@ -45,7 +45,8 @@ export function isDataKey(key: string): boolean {
 export type ConnectionState =
   /** Not started yet, or paused (app in the background). */
   | { status: 'paused' }
-  | { status: 'connecting' }
+  /** Trying to connect; retry: an attempt after a failed one or a lost connection (the server is likely gone). */
+  | { status: 'connecting'; retry: boolean }
   | { status: 'connected'; server: string }
   /** Lost or could not connect; tries again at retryAt (ms since epoch). */
   | { status: 'waiting'; error: string; retryAt: number }
@@ -200,6 +201,7 @@ export class DeskClient {
   pause(): void {
     this.running = false;
     this.attempt++;
+    this.failures = 0; // back in the app later: a fresh first attempt, with the short wait
     this.clearRetry();
     this.setState({ status: 'paused' }); // before stop(), so closed() knows the stop was ours
     this.stopHub();
@@ -208,7 +210,7 @@ export class DeskClient {
   private async connect(): Promise<void> {
     const attempt = ++this.attempt;
     this.clearRetry();
-    this.setState({ status: 'connecting' });
+    this.setState({ status: 'connecting', retry: this.failures > 0 });
     await this.stopping;
     if (attempt !== this.attempt) return;
 

@@ -23,6 +23,7 @@ import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
 import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
+import { connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
 
 const PADDING = 12;
@@ -180,12 +181,13 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
 function TopBar({ children }: { children?: ReactNode }) {
   const theme = useTheme();
   const connection = useConnection();
+  const light = connectionLight(connection);
   const dot =
-    connection.status === 'connected'
+    light === 'connected'
       ? theme.scheme === 'dark'
         ? '#07a366'
         : '#00814f'
-      : connection.status === 'connecting'
+      : light === 'connecting'
         ? theme.warning
         : theme.critical;
 
@@ -199,7 +201,7 @@ function TopBar({ children }: { children?: ReactNode }) {
         style={({ pressed }) => [styles.gear, pressed && styles.pressed]}>
         <IconSymbol name="gearshape.fill" size={22} color={theme.muted} />
       </Pressable>
-      <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connection.status}`} />
+      <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connectionLightText(light)}`} />
       {children}
     </View>
   );
