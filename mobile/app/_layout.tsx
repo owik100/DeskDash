@@ -1,8 +1,13 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import 'react-native-reanimated';
 
+import { Intro } from '@/components/intro';
 import { Themes } from '@/constants/theme';
+import { AppStartProvider, useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ServerUrlProvider } from '@/hooks/use-server-url';
 import { ThemePreferenceProvider } from '@/hooks/use-theme-preference';
@@ -10,6 +15,9 @@ import { DashboardChoiceProvider } from '@/hooks/use-dashboard-choice';
 import { PairingProvider } from '@/hooks/use-pairing';
 import { CatalogProvider } from '@/lib/catalog';
 import { DeskProvider } from '@/lib/desk-provider';
+
+// The splash screen stays until the opening (components/intro.tsx) is on screen in the same color.
+if (Platform.OS !== 'web') SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Navigation (the settings header, screen background) in the colors of our themes.
 const navigationThemes: Record<'light' | 'dark', Theme> = {
@@ -28,13 +36,15 @@ export default function RootLayout() {
     <ThemePreferenceProvider>
       <ServerUrlProvider>
         <PairingProvider>
-          <DashboardChoiceProvider>
-            <DeskProvider>
-              <CatalogProvider>
-                <Shell />
-              </CatalogProvider>
-            </DeskProvider>
-          </DashboardChoiceProvider>
+          <AppStartProvider>
+            <DashboardChoiceProvider>
+              <DeskProvider>
+                <CatalogProvider>
+                  <Shell />
+                </CatalogProvider>
+              </DeskProvider>
+            </DashboardChoiceProvider>
+          </AppStartProvider>
         </PairingProvider>
       </ServerUrlProvider>
     </ThemePreferenceProvider>
@@ -44,6 +54,14 @@ export default function RootLayout() {
 /** Inside the providers, so the theme chosen in Settings applies. */
 function Shell() {
   const colorScheme = useColorScheme();
+  const { loaded } = useAppStart();
+  // The opening at every start of the app on the phone; not in the browser preview.
+  const [intro, setIntro] = useState(Platform.OS !== 'web');
+  const introDone = useCallback(() => setIntro(false), []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   return (
     <ThemeProvider value={navigationThemes[colorScheme]}>
@@ -52,10 +70,16 @@ function Shell() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="pair" options={{ title: 'Pair with the computer' }} />
+        {/* The introduction on the first start (app/welcome.tsx), and the start screen's "Set up your PC". */}
+        <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="setup" options={{ title: 'Set up your PC' }} />
+        {/* The start screen opened from the settings (app/start.tsx). */}
+        <Stack.Screen name="start" options={{ title: '' }} />
         {/* The editor's full preview in the browser (app/embed.tsx). */}
         <Stack.Screen name="embed" options={{ headerShown: false }} />
       </Stack>
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style={intro || colorScheme === 'dark' ? 'light' : 'dark'} />
+      {intro && <Intro ready={loaded} onDone={introDone} />}
     </ThemeProvider>
   );
 }

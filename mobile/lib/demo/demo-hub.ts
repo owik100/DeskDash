@@ -1,0 +1,152 @@
+import { PROTOCOL_VERSION, type HubLike } from '../protocol/client.ts';
+import type { ActionResult, DataMessage, DataValue, HistoryMessage, JsonValue, WelcomeMessage } from '../protocol/types';
+import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_SERVER, demoDataValue, demoValues, initialAudio, type DemoAudio } from './demo-data.ts';
+
+export interface DemoHubOptions {
+  /** The time in ms; Date.now by default (the tests pass their own). */
+  now?: () => number;
+  /** How often values change, in ms. */
+  tickMs?: number;
+}
+
+/** Seconds of history sent after a Subscribe, as the server keeps. */
+const HISTORY_SECONDS = 60;
+
+/**
+ * Plays the server for the demo, in place of a SignalR connection: answers Hello, sends the subscribed keys (all of
+ * them at first, then only what changed, once a second), their last minute, and runs the audio actions on a
+ * made-up sound card. Messages come a moment after the call, as from a server.
+ */
+export class DemoHub implements HubLike {
+  private readonly now: () => number;
+  private readonly tickMs: number;
+  private readonly handlers = new Map<string, (...args: any[]) => void>();
+  private readonly closeCallbacks: ((error?: Error) => void)[] = [];
+  private readonly subscribed = new Set<string>();
+  /** What each subscribed key last got, as JSON, so a tick sends only changes. */
+  private readonly sent = new Map<string, string>();
+  private audio: DemoAudio = initialAudio();
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private running = false;
+
+  constructor(options: DemoHubOptions = {}) {
+    this.now = options.now ?? Date.now;
+    this.tickMs = options.tickMs ?? 1000;
+  }
+
+  async start(): Promise<void> {
+    this.running = true;
+    this.timer = setInterval(() => this.send([...this.subscribed], false), this.tickMs);
+  }
+
+  async stop(): Promise<void> {
+    if (!this.running) return;
+    this.running = false;
+    clearInterval(this.timer);
+    this.timer = undefined;
+    this.subscribed.clear();
+    this.sent.clear();
+    this.closeCallbacks.forEach(callback => callback());
+  }
+
+  async invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
+    switch (method) {
+      case 'Hello':
+        return { protocol: PROTOCOL_VERSION, server: DEMO_SERVER } satisfies WelcomeMessage as T;
+      case 'Subscribe': {
+        const keys = (args[0] as string[]).filter(key => !this.subscribed.has(key));
+        keys.forEach(key => this.subscribed.add(key));
+        this.later(() => {
+          this.send(keys, true);
+          this.sendHistory(keys);
+        });
+        return undefined as T;
+      }
+      case 'Unsubscribe':
+        for (const key of args[0] as string[]) {
+          this.subscribed.delete(key);
+          this.sent.delete(key);
+        }
+        return undefined as T;
+      case 'Action': {
+        const body = args[1] as { value?: JsonValue } | null;
+        const result = this.act(args[0] as string, body?.value);
+        if (result.ok) this.later(() => this.send([...this.subscribed], false));
+        return result as T;
+      }
+      default:
+        throw new Error(`Method does not exist: ${method}`);
+    }
+  }
+
+  on(method: string, handler: (...args: any[]) => void): void {
+    this.handlers.set(method.toLowerCase(), handler);
+  }
+
+  onclose(callback: (error?: Error) => void): void {
+    this.closeCallbacks.push(callback);
+  }
+
+  private act(id: string, value: JsonValue | undefined): ActionResult {
+    switch (id) {
+      case 'audio.setVolume':
+        if (typeof value !== 'number' || !Number.isFinite(value)) return invalid('a number from 0 to 100');
+        this.audio = { ...this.audio, volume: Math.round(Math.min(100, Math.max(0, value))) };
+        return { ok: true };
+      case 'audio.setMute':
+        if (typeof value !== 'boolean') return invalid('true or false');
+        this.audio = { ...this.audio, muted: value };
+        return { ok: true };
+      case 'audio.toggleMute':
+        this.audio = { ...this.audio, muted: !this.audio.muted };
+        return { ok: true };
+      case 'audio.setDefaultDevice':
+        if (!DEMO_DEVICES.some(device => device.id === value)) return invalid('the id of an output device');
+        this.audio = { ...this.audio, device: value as string };
+        return { ok: true };
+      default:
+        return { ok: false, code: 'unknownAction', error: `Unknown action: ${id}` };
+    }
+  }
+
+  /** Sends the keys' values: all of them, or only those that changed since they were last sent. */
+  private send(keys: string[], all: boolean): void {
+    if (!this.running || keys.length === 0) return;
+    const ms = this.now();
+    const now = demoValues(Math.floor(ms / 1000), this.audio);
+    const values: Record<string, DataValue> = {};
+    for (const key of keys) {
+      if (!this.subscribed.has(key)) continue;
+      const value = demoDataValue(key, key in now ? now[key] : null);
+      const json = JSON.stringify(value);
+      if (!all && this.sent.get(key) === json) continue;
+      this.sent.set(key, json);
+      values[key] = value;
+    }
+    if (Object.keys(values).length > 0) this.emit('data', { ts: ms / 1000, values } satisfies DataMessage);
+  }
+
+  private sendHistory(keys: string[]): void {
+    const wanted = keys.filter(key => DEMO_HISTORY_KEYS.includes(key) && this.subscribed.has(key));
+    if (!this.running || wanted.length === 0) return;
+    const ms = this.now();
+    const from = Math.floor(ms / 1000) - HISTORY_SECONDS;
+    const series: HistoryMessage['keys'] = {};
+    for (const key of wanted) series[key] = { from, v: [] };
+    for (let t = from; t < from + HISTORY_SECONDS; t++) {
+      const values = demoValues(t, this.audio);
+      for (const key of wanted) series[key].v.push(values[key] as number);
+    }
+    this.emit('history', { ts: ms / 1000, keys: series } satisfies HistoryMessage);
+  }
+
+  private emit(method: string, message: unknown): void {
+    this.handlers.get(method)?.(message);
+  }
+
+  private later(work: () => void): void {
+    setTimeout(work, 0);
+  }
+}
+
+const invalid = (expected: string): ActionResult => ({ ok: false, code: 'invalidArguments', error: `Expected ${expected}.` });

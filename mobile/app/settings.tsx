@@ -3,15 +3,17 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppFooter } from '@/components/app-footer';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
+import { useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { usePairing } from '@/hooks/use-pairing';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
-import { useAuthHeaders } from '@/lib/desk-provider';
+import { useAuthHeaders, useNeedsPairing } from '@/lib/desk-provider';
 import { unpairSelf } from '@/lib/protocol/pair';
 import { useDashboardList } from '@/lib/use-dashboard';
 
@@ -39,101 +41,20 @@ export default function SettingsScreen() {
 }
 
 function SettingsForm() {
-  const colors = Colors[useColorScheme()];
-  const { serverUrl, setServerUrl } = useServerUrl();
-  const [input, setInput] = useState(serverUrl);
-  const [test, setTest] = useState<TestState>({ kind: 'idle' });
-  const [saved, setSaved] = useState(false);
-  const authHeaders = useAuthHeaders();
-
-  const normalized = normalizeServerUrl(input);
-  const invalid = input.trim() !== '' && normalized === null;
-  const dirty = normalized !== null && normalized !== serverUrl;
-
-  async function save() {
-    if (!normalized) return;
-    Keyboard.dismiss();
-    await setServerUrl(normalized);
-    setInput(normalized);
-    setSaved(true);
-  }
-
-  async function testConnection() {
-    if (!normalized) return;
-    Keyboard.dismiss();
-    setTest({ kind: 'testing' });
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TEST_TIMEOUT_MS);
-    try {
-      const res = await fetch(`${normalized}/api/catalog`, { signal: controller.signal, headers: authHeaders() });
-      setTest(
-        res.ok
-          ? { kind: 'ok' }
-          : res.status === 401
-            ? { kind: 'error', message: 'the server is there, but this phone is not paired with it. Pair it above.' }
-            : { kind: 'error', message: `Server responded with HTTP ${res.status}` },
-      );
-    } catch (err) {
-      const message = controller.signal.aborted
-        ? `No response within ${TEST_TIMEOUT_MS / 1000} s`
-        : err instanceof Error ? err.message : String(err);
-      setTest({ kind: 'error', message });
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   return (
     <ThemedView style={styles.fill}>
       {/* The header (with the way back) covers the top. */}
       <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
-        <PairingSection colors={colors} />
-
-        <ThemedText type="defaultSemiBold" style={styles.label}>Server address</ThemedText>
-        <TextInput
-          value={input}
-          onChangeText={text => {
-            setInput(text);
-            setSaved(false);
-            setTest({ kind: 'idle' });
-          }}
-          onSubmitEditing={save}
-          placeholder="http://192.168.0.102:5267"
-          placeholderTextColor={colors.icon}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          returnKeyType="done"
-          style={[styles.input, { color: colors.text, borderColor: invalid ? '#d33' : colors.icon }]}
-        />
-        <ThemedText style={[styles.hint, { color: invalid ? '#d33' : colors.icon }]}>
-          {invalid
-            ? 'Enter an address like 192.168.0.102:5267 or http://my-pc:5267'
-            : 'IP address of the PC running DeskDash, with port. The phone must be on the same network. On a USB cable (Android, set up in the admin panel): localhost:5267.'}
-        </ThemedText>
-
-        <View style={styles.buttons}>
-          <Button title="Save" onPress={save} disabled={!dirty} colors={colors} />
-          <Button
-            title="Test connection"
-            onPress={testConnection}
-            disabled={!normalized || test.kind === 'testing'}
-            colors={colors}
-            outline
-          />
-        </View>
-
-        {saved && !dirty && <ThemedText style={styles.ok}>Saved.</ThemedText>}
-        {test.kind === 'testing' && <ActivityIndicator style={styles.status} color={colors.tint} />}
-        {test.kind === 'ok' && <ThemedText style={styles.ok}>● Server is reachable.</ThemedText>}
-        {test.kind === 'error' && (
-          <ThemedText style={styles.error}>○ Cannot reach server: {test.message}</ThemedText>
-        )}
+        <ConnectionSection />
 
         <DashboardChooser />
 
         <ThemedText type="defaultSemiBold" style={styles.label}>Theme</ThemedText>
         <ThemeChooser />
+
+        <View style={styles.footer}>
+          <AppFooter />
+        </View>
       </SafeAreaView>
     </ThemedView>
   );
@@ -150,30 +71,40 @@ function ThemeChooser() {
   return <Segments choices={THEME_CHOICES} selected={preference} onSelect={setPreference} />;
 }
 
-/** Whether the phone is paired, and the way to pair (again) or forget the pairing. */
-function PairingSection({ colors }: { colors: (typeof Colors)['light'] }) {
+/**
+ * The computer this device talks to: the pairing, its address (Change, for a PC with a new IP or a switch to the
+ * USB cable, without pairing again), Unpair, and the start screen (pair with another PC, set one up, the demo).
+ * Pairing itself is on the start screen only; when that is already under the settings (not paired, or removed by the
+ * computer), Back leads there and the button is left out.
+ */
+function ConnectionSection() {
+  const colors = Colors[useColorScheme()];
   const theme = useTheme();
   const { pairing, forgetPairing } = usePairing();
   const { serverUrl } = useServerUrl();
+  const { demo } = useAppStart();
+  const startShown = useNeedsPairing() && !demo;
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
 
-  /** Asks the computer to remove this phone, then forgets the token here, also when the computer can't be asked. */
+  /** Asks the computer to remove this device, then forgets the token here, also when the computer can't be asked. */
   async function unpair() {
     if (!pairing) return;
     setBusy(true);
     const outcome = await unpairSelf(serverUrl || pairing.server, pairing.token);
     await forgetPairing();
     setBusy(false);
+    setChanging(false);
     if (outcome === 'unreachable') {
       Alert.alert(
-        'Unpaired on this phone only',
-        'The computer could not be reached, so it still lists this phone under Devices. Remove it there in the admin panel.',
+        'Unpaired on this device only',
+        'The computer could not be reached, so it still lists this device under Devices. Remove it there in the admin panel.',
       );
     }
   }
 
   function confirmUnpair() {
-    Alert.alert('Unpair this phone?', 'It stops getting data from the computer until it pairs again.', [
+    Alert.alert('Unpair this device?', 'It stops getting data from the computer until it pairs again.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Unpair', style: 'destructive', onPress: () => void unpair() },
     ]);
@@ -181,16 +112,122 @@ function PairingSection({ colors }: { colors: (typeof Colors)['light'] }) {
 
   return (
     <>
-      <ThemedText type="defaultSemiBold" style={styles.label}>Pairing</ThemedText>
-      <ThemedText style={[styles.hint, { color: theme.muted }]}>
-        {pairing
-          ? `Paired as ${pairing.name || 'this phone'}. The key is kept in the phone's secure storage.`
-          : 'Not paired. Pair with the computer to see its dashboards.'}
+      <ThemedText type="defaultSemiBold" style={styles.label}>Connection</ThemedText>
+      {pairing ? (
+        <View style={styles.connection}>
+          <View style={styles.connectionText}>
+            <ThemedText>Paired as {pairing.name || 'this device'}</ThemedText>
+            <ThemedText style={[styles.hint, { color: theme.muted }]}>{displayAddress(serverUrl || pairing.server)}</ThemedText>
+          </View>
+          {!changing && <Button title="Change" onPress={() => setChanging(true)} colors={colors} outline />}
+        </View>
+      ) : (
+        <ThemedText style={[styles.hint, { color: theme.muted }]}>
+          Not paired. Go back to the start screen to pair with your PC.
+        </ThemedText>
+      )}
+
+      {pairing && changing && <AddressForm onDone={() => setChanging(false)} />}
+
+      {(pairing || !startShown) && (
+        <View style={styles.buttons}>
+          {pairing && <Button title="Unpair" onPress={confirmUnpair} disabled={busy} colors={colors} outline />}
+          {!startShown && <Button title="Open start screen" onPress={() => router.push('/start')} colors={colors} outline />}
+        </View>
+      )}
+    </>
+  );
+}
+
+/** "http://192.168.0.102:5267" as people say it: 192.168.0.102:5267. */
+function displayAddress(url: string): string {
+  return url.replace(/^http:\/\//i, '');
+}
+
+/** The server's address, to fix by hand: the PC got a new IP, or the device moved to the USB cable and back. */
+function AddressForm({ onDone }: { onDone: () => void }) {
+  const colors = Colors[useColorScheme()];
+  const { serverUrl, setServerUrl } = useServerUrl();
+  const [input, setInput] = useState(serverUrl);
+  const [test, setTest] = useState<TestState>({ kind: 'idle' });
+  const authHeaders = useAuthHeaders();
+
+  const normalized = normalizeServerUrl(input);
+  const invalid = input.trim() !== '' && normalized === null;
+  const dirty = normalized !== null && normalized !== serverUrl;
+
+  async function save() {
+    if (!normalized) return;
+    Keyboard.dismiss();
+    await setServerUrl(normalized);
+    onDone();
+  }
+
+  async function testConnection() {
+    if (!normalized) return;
+    Keyboard.dismiss();
+    setTest({ kind: 'testing' });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TEST_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${normalized}/api/catalog`, { signal: controller.signal, headers: authHeaders() });
+      setTest(
+        res.ok
+          ? { kind: 'ok' }
+          : res.status === 401
+            ? { kind: 'error', message: 'a DeskDash server is there, but it does not know this device: it is another PC, or the device was removed. Pair on the start screen.' }
+            : { kind: 'error', message: `Server responded with HTTP ${res.status}` },
+      );
+    } catch (err) {
+      const message = controller.signal.aborted
+        ? `No response within ${TEST_TIMEOUT_MS / 1000} s`
+        : err instanceof Error ? err.message : String(err);
+      setTest({ kind: 'error', message });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return (
+    <>
+      <TextInput
+        value={input}
+        onChangeText={text => {
+          setInput(text);
+          setTest({ kind: 'idle' });
+        }}
+        onSubmitEditing={save}
+        placeholder="192.168.0.102:5267"
+        placeholderTextColor={colors.icon}
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoFocus
+        keyboardType="url"
+        returnKeyType="done"
+        accessibilityLabel="Server address"
+        style={[styles.input, { color: colors.text, borderColor: invalid ? '#d33' : colors.icon }]}
+      />
+      <ThemedText style={[styles.hint, { color: invalid ? '#d33' : colors.icon }]}>
+        {invalid
+          ? 'Enter an address like 192.168.0.102:5267 or http://my-pc:5267'
+          : 'The PC running DeskDash, with port: the address the admin panel shows under Devices → Pair a device. On a USB cable (Android, set up in the admin panel): localhost:5267.'}
       </ThemedText>
+
       <View style={styles.buttons}>
-        <Button title={pairing ? 'Pair again' : 'Pair'} onPress={() => router.push('/pair')} colors={colors} outline={!!pairing} />
-        {pairing && <Button title="Unpair" onPress={confirmUnpair} disabled={busy} colors={colors} outline />}
+        <Button title="Save" onPress={save} disabled={!dirty} colors={colors} />
+        <Button
+          title="Test connection"
+          onPress={testConnection}
+          disabled={!normalized || test.kind === 'testing'}
+          colors={colors}
+          outline
+        />
+        <Button title="Cancel" onPress={onDone} colors={colors} outline />
       </View>
+
+      {test.kind === 'testing' && <ActivityIndicator style={styles.status} color={colors.tint} />}
+      {test.kind === 'ok' && <ThemedText style={styles.ok}>● Server is reachable.</ThemedText>}
+      {test.kind === 'error' && <ThemedText style={styles.error}>○ Cannot reach server: {test.message}</ThemedText>}
     </>
   );
 }
@@ -211,7 +248,7 @@ function DashboardChooser() {
       <>
         <ThemedText type="defaultSemiBold" style={styles.label}>Dashboard</ThemedText>
         <ThemedText>{assigned.name}</ThemedText>
-        <ThemedText style={[styles.hint, { color: theme.muted }]}>Set for this phone in the admin panel, under Devices.</ThemedText>
+        <ThemedText style={[styles.hint, { color: theme.muted }]}>Set for this device in the admin panel, under Devices.</ThemedText>
       </>
     );
   }
@@ -309,7 +346,11 @@ const styles = StyleSheet.create({
   label: { marginTop: 16 },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   hint: { fontSize: 13, lineHeight: 18 },
-  buttons: { flexDirection: 'row', gap: 12, marginTop: 8 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
+  connection: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  /** At the bottom of the screen. */
+  footer: { marginTop: 'auto' },
+  connectionText: { flex: 1, gap: 2 },
   button: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
   status: { marginTop: 8, alignSelf: 'flex-start' },
   ok: { color: '#2a2', marginTop: 4 },

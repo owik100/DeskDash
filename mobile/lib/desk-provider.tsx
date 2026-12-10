@@ -2,7 +2,10 @@ import Constants from 'expo-constants';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { useDemo } from '@/hooks/use-app-start';
 import { usePairing } from '@/hooks/use-pairing';
+import { DEMO_URL } from '@/lib/demo/demo-data';
+import { DemoHub } from '@/lib/demo/demo-hub';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { DeskClient, type ConnectionState } from '@/lib/protocol/client';
 import { isNotPaired } from '@/lib/protocol/pair';
@@ -12,17 +15,20 @@ const DeskContext = createContext<DeskClient | null>(null);
 /**
  * Keeps one {@link DeskClient} for the server address from the settings and the phone's token from pairing:
  * connected while the app is in the foreground, closed in the background, and connected again at once when the app
- * comes back. A phone that is not paired gets no client: the server would refuse it.
+ * comes back. A phone that is not paired gets no client: the server would refuse it. In the demo the client talks
+ * to a made-up server in the app (lib/demo).
  */
 export function DeskProvider({ children }: { children: ReactNode }) {
   const { serverUrl } = useServerUrl();
   const { pairing, loaded } = usePairing();
   const token = pairing?.token ?? null;
+  const demo = useDemo();
   const client = useMemo(() => {
+    if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), token: () => 'demo', createHub: () => new DemoHub() });
     if (!serverUrl || !loaded) return null;
     const source = tokenSource(serverUrl, token);
     return source ? new DeskClient({ url: serverUrl, device: deviceName(), token: source }) : null;
-  }, [serverUrl, loaded, token]);
+  }, [demo, serverUrl, loaded, token]);
 
   useEffect(() => {
     if (!client) return;

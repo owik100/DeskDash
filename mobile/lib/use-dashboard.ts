@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { useDemo } from '@/hooks/use-app-start';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
+import { DEMO_DASHBOARD, DEMO_SUMMARY } from '@/lib/demo/demo-data';
 import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
 import type { Dashboard, DashboardSummary, DeviceInfo, ErrorBody } from '@/lib/protocol/types';
 
@@ -19,7 +21,7 @@ export type DashboardState =
  * The dashboard to show, from GET /api/dashboards/{id}: the one set for this phone in the admin panel, else the one
  * chosen in Settings, else the server's first one (also when the chosen one is gone). Fetched again when the server
  * says DashboardsChanged (saved in the admin panel, edited by hand, or another one set for this phone) and after a
- * reconnect; reload() fetches it on demand (pull to refresh).
+ * reconnect; reload() fetches it on demand (pull to refresh). In the demo: the demo dashboard.
  */
 export function useDashboard(): { state: DashboardState; reload: () => Promise<void> } {
   const { serverUrl, loaded } = useServerUrl();
@@ -29,9 +31,14 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
   const client = useDeskClient();
   const authHeaders = useAuthHeaders();
   const paired = pairing !== null;
+  const demo = useDemo();
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      if (demo) {
+        setState({ status: 'ready', dashboard: DEMO_DASHBOARD });
+        return;
+      }
       if (!serverUrl) {
         setState({ status: loaded ? 'noServer' : 'loading' });
         return;
@@ -54,7 +61,7 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
         setState({ status: 'error', error: error instanceof Error ? error.message : String(error) });
       }
     },
-    [serverUrl, loaded, dashboardId, authHeaders, paired],
+    [demo, serverUrl, loaded, dashboardId, authHeaders, paired],
   );
 
   useEffect(() => {
@@ -89,10 +96,11 @@ export function useDashboardList(): { items: DashboardSummary[]; assigned?: stri
   const [version, setVersion] = useState(0);
   const client = useDeskClient();
   const paired = pairing !== null;
+  const demo = useDemo();
   useEffect(() => client?.onDashboardsChanged(() => setVersion(v => v + 1)), [client]);
 
   useEffect(() => {
-    if (!serverUrl) return;
+    if (!serverUrl || demo) return;
     const controller = new AbortController();
     const headers = authHeaders();
     Promise.all([
@@ -102,8 +110,9 @@ export function useDashboardList(): { items: DashboardSummary[]; assigned?: stri
       .then(([items, assigned]) => setList({ url: serverUrl, items, assigned }))
       .catch(() => {});
     return () => controller.abort();
-  }, [serverUrl, version, authHeaders, paired]);
+  }, [serverUrl, version, authHeaders, paired, demo]);
 
+  if (demo) return { items: [DEMO_SUMMARY] };
   return list && list.url === serverUrl ? { items: list.items, assigned: list.assigned } : null;
 }
 

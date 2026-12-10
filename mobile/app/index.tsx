@@ -1,8 +1,10 @@
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  BackHandler,
   PanResponder,
   Pressable,
   RefreshControl,
@@ -16,7 +18,9 @@ import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PageGrid } from '@/components/page-grid';
+import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { useAppStart } from '@/hooks/use-app-start';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardIdContext } from '@/lib/dashboard-context';
 import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
@@ -34,9 +38,22 @@ export default function DashboardScreen() {
   const theme = useTheme();
   const { state, reload } = useDashboard();
   const needsPairing = useNeedsPairing();
+  const { loaded, onboarded, demo, setDemo } = useAppStart();
   const [refreshing, setRefreshing] = useState(false);
 
   useDashboardOrientation(state.status === 'ready' && dashboardGrid(state.dashboard).landscape);
+
+  // In the demo, Back leaves the demo (to the start screen, or the own dashboards) instead of closing the app.
+  useFocusEffect(
+    useCallback(() => {
+      if (!demo) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setDemo(false);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [demo, setDemo]),
+  );
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -44,18 +61,24 @@ export default function DashboardScreen() {
     setRefreshing(false);
   }, [reload]);
 
+  // Under the opening until the saved state is read; then the introduction on the first start.
+  if (!loaded) return <View style={[styles.fill, { backgroundColor: theme.bg }]} />;
+  if (!onboarded) return <Redirect href="/welcome" />;
+  if (needsPairing) {
+    return (
+      <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top', 'bottom', 'left', 'right']}>
+        <StartScreen />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top', 'bottom', 'left', 'right']}>
       {/* A page fills the screen and does not scroll; the scroll view is there for pull-to-refresh. */}
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}>
-        {needsPairing ? (
-          <>
-            <TopBar />
-            <PairPrompt />
-          </>
-        ) : state.status === 'ready' ? (
+        {state.status === 'ready' ? (
           // A new dashboard starts on its first page.
           <DashboardView key={state.dashboard.id} dashboard={state.dashboard} />
         ) : (
@@ -176,11 +199,13 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
 
 /**
  * The only line above the grid: the gear to the settings, the connection dot, and the pages. No dashboard name and
- * no tab bar, so the widgets get the screen.
+ * no tab bar, so the widgets get the screen. In the demo the DEMO badge stands in for the gear: the settings are
+ * about a real PC, and the badge (or Back) is the way out.
  */
 function TopBar({ children }: { children?: ReactNode }) {
   const theme = useTheme();
   const connection = useConnection();
+  const { demo } = useAppStart();
   const light = connectionLight(connection);
   const dot =
     light === 'connected'
@@ -193,17 +218,45 @@ function TopBar({ children }: { children?: ReactNode }) {
 
   return (
     <View style={styles.topBar}>
-      <Pressable
-        onPress={() => router.push('/settings')}
-        hitSlop={12}
-        accessibilityRole="button"
-        accessibilityLabel="Settings"
-        style={({ pressed }) => [styles.gear, pressed && styles.pressed]}>
-        <IconSymbol name="gearshape.fill" size={22} color={theme.muted} />
-      </Pressable>
+      {!demo && (
+        <Pressable
+          onPress={() => router.push('/settings')}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          style={({ pressed }) => [styles.gear, pressed && styles.pressed]}>
+          <IconSymbol name="gearshape.fill" size={22} color={theme.muted} />
+        </Pressable>
+      )}
       <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connectionLightText(light)}`} />
+      {demo && <DemoBadge />}
       {children}
     </View>
+  );
+}
+
+/** "Demo" next to the dot while the demo runs; a tap explains it and offers the way out. */
+function DemoBadge() {
+  const theme = useTheme();
+  const { setDemo } = useAppStart();
+
+  function explain() {
+    Alert.alert('Demo', 'The readings here are made up. Pair the app with DeskDash on your PC to see its own.', [
+      { text: 'Leave demo', style: 'destructive', onPress: () => setDemo(false) },
+      { text: 'Keep looking', style: 'cancel' },
+      { text: 'Pair', onPress: () => router.push('/pair') },
+    ]);
+  }
+
+  return (
+    <Pressable
+      onPress={explain}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Demo mode"
+      style={({ pressed }) => [styles.demo, { borderColor: theme.accent }, pressed && styles.pressed]}>
+      <Text style={[styles.demoText, { color: theme.accent }]}>DEMO</Text>
+    </Pressable>
   );
 }
 
@@ -247,30 +300,6 @@ function PageBar({ pages, index, onSelect }: { pages: DashboardPage[]; index: nu
   );
 }
 
-/** The phone is not paired (or was removed in the admin panel): nothing works until it pairs. */
-function PairPrompt() {
-  const theme = useTheme();
-  const connection = useConnection();
-  const removed = connection.status === 'refused';
-  return (
-    <View style={styles.prompt}>
-      <Message
-        text={
-          removed
-            ? 'The computer does not know this phone any more: it was removed in the admin panel, or this is another computer. Pair it again.'
-            : 'Pair this phone with your computer to see its dashboards.'
-        }
-      />
-      <Pressable
-        onPress={() => router.push('/pair')}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.pairButton, { backgroundColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}>
-        <Text style={[styles.pairText, { color: theme.bg }]}>Pair</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 function Message({ text }: { text: string }) {
   const theme = useTheme();
   return <Text style={[styles.message, { color: theme.muted }]}>{text}</Text>;
@@ -290,7 +319,6 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   chipText: { fontSize: 14, fontWeight: '600' },
   message: { marginTop: 24, fontSize: 15, lineHeight: 21 },
-  prompt: { gap: 16, alignItems: 'flex-start' },
-  pairButton: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 8 },
-  pairText: { fontSize: 15, fontWeight: '600' },
+  demo: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginRight: 4 },
+  demoText: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
 });

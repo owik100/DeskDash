@@ -15,6 +15,14 @@ type IconSymbolName = keyof typeof MAPPING;
  */
 const MAPPING = {
   'gearshape.fill': 'settings',
+  'qrcode.viewfinder': 'qr-code-scanner',
+  keyboard: 'keyboard',
+  desktopcomputer: 'computer',
+  'play.circle': 'play-circle-outline',
+  'chevron.right': 'chevron-right',
+  'square.and.arrow.up': 'share',
+  'arrow.up.right.square': 'open-in-new',
+  'square.grid.2x2': 'dashboard',
 } as const satisfies IconMapping;
 
 /**

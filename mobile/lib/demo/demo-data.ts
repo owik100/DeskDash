@@ -1,0 +1,254 @@
+import type { Catalog, CatalogKey, Dashboard, DashboardSummary, DataValue, JsonValue, WidgetStatus } from '../protocol/types';
+
+/**
+ * The demo: a dashboard on made-up readings, without a computer, to see the app before installing anything (and
+ * for app store reviewers). Everything here stands in for what the server sends; DemoHub plays the server.
+ */
+
+/** The client's "server address" in the demo; nothing is fetched from it. */
+export const DEMO_URL = 'demo://deskdash';
+/** The server version Hello answers with. */
+export const DEMO_SERVER = 'demo';
+
+export const DEMO_DASHBOARD: Dashboard = {
+  id: 'demo',
+  name: 'Demo',
+  profile: 'phone-portrait',
+  columns: 4,
+  rows: 8,
+  pages: [
+    {
+      id: 'pc',
+      name: 'PC',
+      widgets: [
+        {
+          id: 'cpu',
+          kind: 'gauge',
+          title: 'CPU',
+          bind: { value: 'cpu.usage' },
+          position: { row: 0, column: 0, rowSpan: 2, columnSpan: 2 },
+          config: { warning: 80, critical: 95 },
+        },
+        {
+          id: 'cpu-temp',
+          kind: 'value',
+          title: 'CPU Temp',
+          bind: { value: 'cpu.temp' },
+          position: { row: 0, column: 2, rowSpan: 2, columnSpan: 2 },
+          config: { warning: 80, critical: 90 },
+        },
+        {
+          id: 'gpu',
+          kind: 'gauge',
+          title: 'GPU',
+          bind: { value: 'gpu.0.usage' },
+          position: { row: 2, column: 0, rowSpan: 2, columnSpan: 2 },
+          config: { warning: 90, critical: 98 },
+        },
+        {
+          id: 'gpu-temp',
+          kind: 'value',
+          title: 'GPU Temp',
+          bind: { value: 'gpu.0.temp' },
+          position: { row: 2, column: 2, rowSpan: 2, columnSpan: 2 },
+          config: { warning: 80, critical: 90 },
+        },
+        {
+          id: 'cpu-chart',
+          kind: 'chart',
+          title: 'CPU, last minute',
+          bind: { value: 'cpu.usage' },
+          position: { row: 4, column: 0, rowSpan: 2, columnSpan: 4 },
+          config: { warning: 80, critical: 95, thresholds: true },
+        },
+        {
+          id: 'ram',
+          kind: 'gauge',
+          title: 'RAM',
+          bind: { value: 'ram.usage', detail1: 'ram.used' },
+          position: { row: 6, column: 0, rowSpan: 2, columnSpan: 4 },
+          config: { warning: 85, critical: 95 },
+        },
+      ],
+    },
+    {
+      id: 'audio',
+      name: 'Audio',
+      widgets: [
+        {
+          id: 'volume',
+          kind: 'slider',
+          title: 'Volume',
+          bind: { value: 'audio.volume', set: 'audio.setVolume' },
+          position: { row: 0, column: 0, rowSpan: 2, columnSpan: 4 },
+          config: { step: 2 },
+        },
+        {
+          id: 'mute',
+          kind: 'toggle',
+          title: 'Sound',
+          bind: { value: 'audio.muted', set: 'audio.setMute' },
+          position: { row: 2, column: 0, rowSpan: 2, columnSpan: 2 },
+          config: { onLabel: 'Muted', offLabel: 'On' },
+        },
+        {
+          id: 'output',
+          kind: 'select',
+          title: 'Output',
+          bind: { options: 'audio.devices', value: 'audio.device', set: 'audio.setDefaultDevice' },
+          position: { row: 2, column: 2, rowSpan: 2, columnSpan: 2 },
+        },
+      ],
+    },
+  ],
+};
+
+export const DEMO_SUMMARY: DashboardSummary = {
+  id: DEMO_DASHBOARD.id,
+  name: DEMO_DASHBOARD.name,
+  profile: DEMO_DASHBOARD.profile,
+  pages: DEMO_DASHBOARD.pages.length,
+};
+
+const reading = (key: string, description: string, unit: string, precision = 0): CatalogKey => ({
+  key,
+  type: 'number',
+  description,
+  unit,
+  precision,
+  cost: 'cheap',
+  state: 'available',
+});
+
+export const DEMO_CATALOG: Catalog = {
+  platform: 'demo',
+  keys: [
+    reading('cpu.usage', 'Total CPU usage', '%'),
+    reading('cpu.temp', 'CPU temperature', '°C'),
+    reading('ram.usage', 'Memory in use', '%'),
+    { ...reading('ram.used', 'Memory in use', 'B'), maxKey: 'ram.total' },
+    { ...reading('ram.total', 'All memory', 'B'), constant: true },
+    { key: 'gpu.0.name', type: 'string', description: 'Name of the first GPU', cost: 'cheap', state: 'available' },
+    reading('gpu.0.usage', 'First GPU usage', '%'),
+    reading('gpu.0.temp', 'First GPU temperature', '°C'),
+    { ...reading('audio.volume', 'Volume of the default output device', '%'), setBy: 'audio.setVolume' },
+    { key: 'audio.muted', type: 'bool', description: 'Whether the default output device is muted', setBy: 'audio.setMute', cost: 'cheap', state: 'available' },
+    {
+      key: 'audio.device',
+      type: 'object',
+      description: 'Default output device: { id, name }',
+      setBy: 'audio.setDefaultDevice',
+      choicesKey: 'audio.devices',
+      cost: 'cheap',
+      state: 'available',
+    },
+    { key: 'audio.devices', type: 'list', description: 'Output devices: [{ id, name }]', cost: 'cheap', state: 'available' },
+  ],
+  actions: [
+    { id: 'audio.setVolume', description: 'Set the volume of the default output device', value: { type: 'number', min: 0, max: 100 }, state: 'available' },
+    { id: 'audio.setMute', description: 'Mute or unmute the default output device', value: { type: 'bool' }, state: 'available' },
+    { id: 'audio.toggleMute', description: 'Mute or unmute the default output device', state: 'available' },
+    { id: 'audio.setDefaultDevice', description: 'Make a device the default output', value: { type: 'string' }, state: 'available' },
+  ],
+};
+
+export interface DemoAudio {
+  volume: number;
+  muted: boolean;
+  /** Id of the default output, one of DEMO_DEVICES. */
+  device: string;
+}
+
+export const DEMO_DEVICES = [
+  { id: 'speakers', name: 'Speakers' },
+  { id: 'headphones', name: 'Headphones' },
+  { id: 'monitor', name: 'Monitor (HDMI)' },
+] as const;
+
+export const initialAudio = (): DemoAudio => ({ volume: 40, muted: false, device: 'speakers' });
+
+const RAM_TOTAL = 32 * 1024 ** 3;
+
+/** Keys with a reading every second: the ones with a last minute of history. */
+export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'ram.usage', 'ram.used'];
+
+/**
+ * Every demo value at second `t` (Unix seconds). A function of the time only, so the last minute (History) and the
+ * readings that follow it are one line. CPU climbs above its warning level for a few seconds every 45 s, so the
+ * colors of the levels show too.
+ */
+export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValue> {
+  const cpu = cpuUsage(t);
+  const gpu = clamp(38 + 22 * Math.sin(t / 13) + 6 * Math.sin(t / 2.9), 1, 100);
+  const ram = 47 + 4 * Math.sin(t / 40) + 1.5 * Math.sin(t / 7);
+  const device = DEMO_DEVICES.find(d => d.id === audio.device) ?? DEMO_DEVICES[0];
+  return {
+    'cpu.usage': Math.round(cpu),
+    // The temperature follows the load a little later.
+    'cpu.temp': Math.round(46 + 0.42 * cpuUsage(t - 2)),
+    'ram.usage': Math.round(ram),
+    'ram.used': Math.round((RAM_TOTAL * ram) / 100),
+    'ram.total': RAM_TOTAL,
+    'gpu.0.name': 'Demo GPU',
+    'gpu.0.usage': Math.round(gpu),
+    'gpu.0.temp': Math.round(48 + 0.3 * gpu),
+    'audio.volume': audio.volume,
+    'audio.muted': audio.muted,
+    'audio.device': { id: device.id, name: device.name },
+    'audio.devices': DEMO_DEVICES.map(d => ({ id: d.id, name: d.name })),
+  };
+}
+
+/** Seconds of every 45 at which CPU is busy (a build, a game loading). */
+const BUSY_FROM = 34;
+const BUSY_FOR = 9;
+
+function cpuUsage(t: number): number {
+  const second = ((t % 45) + 45) % 45;
+  const calm = 22 + 10 * Math.sin(t / 7) + 6 * Math.sin(t / 2.3);
+  if (second < BUSY_FROM || second >= BUSY_FROM + BUSY_FOR) return clamp(calm, 1, 100);
+  // Up to about 90 and back: above the warning level, below the critical one.
+  const busy = Math.sin((Math.PI * (second - BUSY_FROM + 0.5)) / BUSY_FOR);
+  return clamp(calm + (90 - calm) * busy, 1, 100);
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+interface Levels {
+  ref: string;
+  warning?: number;
+  critical?: number;
+}
+
+/** The widgets' levels by key, as the server collects them (WidgetLevelsIndex). */
+const LEVELS: Map<string, Levels[]> = (() => {
+  const map = new Map<string, Levels[]>();
+  for (const page of DEMO_DASHBOARD.pages) {
+    for (const widget of page.widgets) {
+      const key = widget.bind.value;
+      const warning = widget.config?.warning;
+      const critical = widget.config?.critical;
+      if (!key || (typeof warning !== 'number' && typeof critical !== 'number')) continue;
+      const list = map.get(key) ?? [];
+      list.push({
+        ref: `${DEMO_DASHBOARD.id}/${widget.id}`,
+        warning: typeof warning === 'number' ? warning : undefined,
+        critical: typeof critical === 'number' ? critical : undefined,
+      });
+      map.set(key, list);
+    }
+  }
+  return map;
+})();
+
+/** A value as the server sends it: with the widgets at warning or critical (DataValue.Status: at or above a level). */
+export function demoDataValue(key: string, value: JsonValue): DataValue {
+  const levels = LEVELS.get(key);
+  if (!levels || typeof value !== 'number') return { v: value };
+  const w: Record<string, WidgetStatus> = {};
+  for (const level of levels) {
+    if (level.critical !== undefined && value >= level.critical) w[level.ref] = 'critical';
+    else if (level.warning !== undefined && value >= level.warning) w[level.ref] = 'warning';
+  }
+  return Object.keys(w).length > 0 ? { v: value, w } : { v: value };
+}

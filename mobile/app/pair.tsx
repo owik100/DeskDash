@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
-import { router } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,7 +19,9 @@ const SCAN_PAUSE_MS = 2500;
 /**
  * Pairing with the computer: scan the QR code from the admin panel (Devices → Pair a device), or type its six digits
  * with the server's address. The code goes to POST /api/pair; the token that comes back is kept in secure storage
- * and the address becomes the server address.
+ * and the address becomes the server address. Two ways, one at a time: the camera, with a link to typing for when
+ * scanning fails or the camera is not allowed; and with ?mode=manual (that link, or the start screen's "Enter the
+ * code by hand") the typed code, without the camera.
  */
 export default function PairScreen() {
   const theme = useTheme();
@@ -29,6 +31,7 @@ export default function PairScreen() {
   const [address, setAddress] = useState(serverUrl);
   const [code, setCode] = useState('');
   const pausedUntil = useRef(0);
+  const manual = useLocalSearchParams<{ mode?: string }>().mode === 'manual';
 
   async function run(servers: string[], pairingCode: string) {
     setStatus({ kind: 'pairing' });
@@ -62,19 +65,22 @@ export default function PairScreen() {
   if (Platform.OS === 'web') {
     return (
       <View style={[styles.fill, styles.padded, { backgroundColor: theme.bg }]}>
-        <Text style={{ color: theme.muted }}>Pairing is done in the DeskDash app on the phone.</Text>
+        <Text style={{ color: theme.muted }}>Pairing is done in the DeskDash app on the phone or tablet.</Text>
       </View>
     );
   }
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['bottom', 'left', 'right']}>
+      <Stack.Screen options={{ title: manual ? 'Type the pairing code' : 'Pair with the computer' }} />
       <ScrollView contentContainerStyle={styles.padded} keyboardShouldPersistTaps="handled">
         <Text style={[styles.lead, { color: theme.text }]}>
-          On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Then scan its code.
+          {manual
+            ? 'On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Type the address and the six digits it shows.'
+            : 'On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Then scan its code.'}
         </Text>
 
-        <Scanner onScanned={scanned} />
+        {!manual && <Scanner onScanned={scanned} />}
 
         {status.kind === 'pairing' && (
           <View style={styles.row}>
@@ -84,7 +90,28 @@ export default function PairScreen() {
         )}
         {status.kind === 'error' && <Text style={[styles.error, { color: theme.critical }]}>{status.message}</Text>}
 
-        <Text style={[styles.label, { color: theme.text }]}>Or type the code</Text>
+        {!manual ? (
+          <Pressable
+            onPress={() => {
+              setStatus({ kind: 'idle' });
+              router.setParams({ mode: 'manual' });
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.link, pressed && { opacity: 0.6 }]}>
+            <Text style={[styles.linkText, { color: theme.accent }]}>Can&apos;t scan? Type the code</Text>
+          </Pressable>
+        ) : (
+          manualForm()
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+
+  // A plain call, not a component: a component made here would be new on every render and drop the keyboard.
+  function manualForm() {
+    return (
+      <>
         <TextInput
           value={address}
           onChangeText={setAddress}
@@ -102,11 +129,11 @@ export default function PairScreen() {
         </Text>
         <TextInput
           value={code}
-          onChangeText={setCode}
-          placeholder="123 456"
+          // Digits only, six at most; a pasted "123 456" keeps all six (a maxLength would cut it before this).
+          onChangeText={text => setCode(text.replace(/\D/g, '').slice(0, 6))}
+          placeholder="123456"
           placeholderTextColor={theme.muted}
           keyboardType="number-pad"
-          maxLength={7}
           accessibilityLabel="Pairing code"
           style={[styles.input, styles.code, { color: theme.text, borderColor: theme.line, backgroundColor: theme.card }]}
         />
@@ -123,9 +150,9 @@ export default function PairScreen() {
           ]}>
           <Text style={[styles.buttonText, { color: theme.bg }]}>Pair</Text>
         </Pressable>
-      </ScrollView>
-    </SafeAreaView>
-  );
+      </>
+    );
+  }
 }
 
 /** The camera reading QR codes, once the phone allows it; how to allow it otherwise. */
@@ -143,7 +170,7 @@ function Scanner({ onScanned }: { onScanned: (result: BarcodeScanningResult) => 
         <Text style={[styles.center, { color: theme.muted }]}>
           {permission.canAskAgain
             ? 'The camera reads the QR code; nothing is recorded.'
-            : "The camera is not allowed. Allow it in the phone's settings, or type the code below."}
+            : "The camera is not allowed. Allow it in the device's settings, or type the code (the link below)."}
         </Text>
         {permission.canAskAgain && (
           <Pressable
@@ -174,6 +201,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   error: { fontSize: 14, lineHeight: 20 },
   label: { marginTop: 14, fontSize: 15, fontWeight: '600' },
+  link: { alignSelf: 'center', paddingVertical: 10 },
+  linkText: { fontSize: 15, fontWeight: '600' },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   code: { fontSize: 22, letterSpacing: 4 },
   hint: { fontSize: 13, lineHeight: 18 },

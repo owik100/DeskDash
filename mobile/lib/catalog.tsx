@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
+import { DEMO_CATALOG, DEMO_URL } from '@/lib/demo/demo-data';
 import type { Catalog, CatalogAction, CatalogKey } from '@/lib/protocol/types';
 
 interface CatalogIndex {
@@ -27,17 +28,15 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => client?.onCatalogChanged(() => setVersion(v => v + 1)), [client]);
 
   useEffect(() => {
+    if (client?.url === DEMO_URL) {
+      setIndex(indexOf(DEMO_URL, DEMO_CATALOG));
+      return;
+    }
     if (!client || !connected) return;
     const controller = new AbortController();
     fetch(`${client.url}/api/catalog`, { signal: controller.signal, headers: authHeaders() })
       .then(response => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
-      .then((catalog: Catalog) =>
-        setIndex({
-          url: client.url,
-          keys: new Map(catalog.keys.map(key => [key.key, key])),
-          actions: new Map(catalog.actions.map(action => [action.id, action])),
-        }),
-      )
+      .then((catalog: Catalog) => setIndex(indexOf(client.url, catalog)))
       .catch(error => {
         if (!controller.signal.aborted) console.log(`DeskDash: catalog not loaded: ${error.message}`);
       });
@@ -46,6 +45,14 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   const current = index && client && index.url === client.url ? index : null;
   return <CatalogContext.Provider value={current}>{children}</CatalogContext.Provider>;
+}
+
+function indexOf(url: string, catalog: Catalog): CatalogIndex {
+  return {
+    url,
+    keys: new Map(catalog.keys.map(key => [key.key, key])),
+    actions: new Map(catalog.actions.map(action => [action.id, action])),
+  };
 }
 
 /** What the catalog says about a data key; undefined until the catalog is loaded or when it does not know the key. */
