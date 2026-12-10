@@ -43,6 +43,13 @@ namespace DeskDash.Server.Tests.Platform
         }
 
         [Fact]
+        public void Network_GivesThePhoneAddressesOnly()
+        {
+            ListenAddresses.Network(["http://0.0.0.0:5267", "http://[::]:5267"], Lan).Should().Equal("http://192.168.0.102:5267");
+            ListenAddresses.Network(["http://localhost:5267"], Lan).Should().BeEmpty();
+        }
+
+        [Fact]
         public void Lan_HasNoLoopbackOrSelfAssignedAddresses()
         {
             ListenAddresses.Lan().Should().NotContain(a => IPAddress.IsLoopback(a) || a.ToString().StartsWith("169.254.", StringComparison.Ordinal));

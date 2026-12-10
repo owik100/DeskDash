@@ -68,3 +68,32 @@ Content-Type: application/json
 ### Admin: delete a dashboard
 DELETE {{host}}/api/admin/dashboards/test
 X-DeskDash-Admin: 1
+
+### Admin: new one-time pairing code (5 minutes, replaces the previous one) and the addresses for the QR code
+POST {{host}}/api/admin/pairing
+X-DeskDash-Admin: 1
+
+### Admin: forget the pairing code
+DELETE {{host}}/api/admin/pairing
+X-DeskDash-Admin: 1
+
+### Pair: exchange the code for the device's token (open to the LAN; the code works once)
+POST {{host}}/api/pair
+Content-Type: application/json
+
+{ "code": "123456", "name": "Pixel 7" }
+
+### Admin: paired devices (no tokens)
+GET {{host}}/api/admin/devices
+X-DeskDash-Admin: 1
+
+### Admin: rename a device and set its dashboard (dashboardId null for none)
+PUT {{host}}/api/admin/devices/<device id>
+X-DeskDash-Admin: 1
+Content-Type: application/json
+
+{ "name": "Desk phone", "dashboardId": "pc-monitoring" }
+
+### Admin: unpair a device (its token stops working)
+DELETE {{host}}/api/admin/devices/<device id>
+X-DeskDash-Admin: 1

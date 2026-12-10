@@ -2,6 +2,7 @@ using DeskDash.Core.Actions;
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Data;
+using DeskDash.Core.Devices;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
@@ -100,6 +101,17 @@ public static class ServiceCollectionExtensions
         // Tells the clients when a dashboard file changes, so the phone shows the new layout without a reload.
         services.AddHostedService<DashboardWatcher>();
         services.AddHostedService<CatalogWatcher>();
+        return services;
+    }
+
+    /// <summary>Paired devices (devices.json in the data folder) and the one-time pairing code.</summary>
+    public static IServiceCollection AddDevices(this IServiceCollection services)
+    {
+        services.AddSingleton(sp => new DeviceRegistry(
+            sp.GetRequiredService<AppPaths>().DevicesFile,
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<DeviceRegistry>>()));
+        services.AddSingleton<PairingCodes>();
         return services;
     }
 

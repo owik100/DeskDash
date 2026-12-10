@@ -10,8 +10,8 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 namespace DeskDash.Server.Api.Admin;
 
 /// <summary>
-/// /api/admin: for the admin panel on this computer only (<see cref="AdminGuard"/>). Status, settings.json and
-/// dashboard files. The phone and other devices use the rest of /api.
+/// /api/admin: for the admin panel on this computer only (<see cref="AdminGuard"/>). Status, settings.json,
+/// dashboard files and paired devices (<see cref="AdminDevicesEndpoints"/>). The phone and other devices use the rest of /api.
 /// </summary>
 public static class AdminEndpoints
 {
@@ -62,6 +62,7 @@ public static class AdminEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ErrorDto>(StatusCodes.Status404NotFound);
 
+        group.MapDevices();
         return app;
     }
 
@@ -102,10 +103,10 @@ public static class AdminEndpoints
         SettingsFile file,
         CancellationToken cancellationToken)
     {
-        var body = await ReadBodyAsync(request, MaxSettingsBytes, cancellationToken);
+        var body = await RequestBody.ReadAsync(request, MaxSettingsBytes, cancellationToken);
         if (body is null)
         {
-            return TooLarge(MaxSettingsBytes);
+            return RequestBody.TooLarge(MaxSettingsBytes);
         }
 
         JsonNode? node;
@@ -177,10 +178,10 @@ public static class AdminEndpoints
 
     private static async Task<IResult> PutDashboardAsync(string id, HttpRequest request, DashboardFolder folder, CancellationToken cancellationToken)
     {
-        var body = await ReadBodyAsync(request, (int)DashboardFolder.MaxFileBytes, cancellationToken);
+        var body = await RequestBody.ReadAsync(request, (int)DashboardFolder.MaxFileBytes, cancellationToken);
         if (body is null)
         {
-            return TooLarge(DashboardFolder.MaxFileBytes);
+            return RequestBody.TooLarge(DashboardFolder.MaxFileBytes);
         }
 
         var read = DashboardJson.Read(body);
@@ -210,31 +211,4 @@ public static class AdminEndpoints
 
     private static List<DashboardProblemDto> Problems(DashboardFolder folder) =>
         folder.Problems().Select(p => new DashboardProblemDto(p.File, p.Errors)).ToList();
-
-    /// <summary>The whole body, or null when it is larger than <paramref name="maxBytes"/>.</summary>
-    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, int maxBytes, CancellationToken cancellationToken)
-    {
-        if (request.ContentLength > maxBytes)
-        {
-            return null;
-        }
-
-        using var buffer = new MemoryStream();
-        var chunk = new byte[16 * 1024];
-        int read;
-        while ((read = await request.Body.ReadAsync(chunk, cancellationToken)) > 0)
-        {
-            if (buffer.Length + read > maxBytes)
-            {
-                return null;
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        return buffer.ToArray();
-    }
-
-    private static IResult TooLarge(long maxBytes) =>
-        Results.Json(new ErrorDto($"The body is larger than {maxBytes} bytes."), statusCode: StatusCodes.Status413PayloadTooLarge);
 }

@@ -1,11 +1,14 @@
 namespace DeskDash.Server.Hosting;
 
-/// <summary>Where the server keeps the user's files: settings.json and the dashboards folder.</summary>
+/// <summary>Where the server keeps the user's files: settings.json, devices.json and the dashboards folder.</summary>
 public sealed record AppPaths(string DataDirectory)
 {
     public string SettingsFile => Path.Combine(DataDirectory, "settings.json");
 
     public string DashboardsDirectory => Path.Combine(DataDirectory, "dashboards");
+
+    /// <summary>The paired devices, with their token hashes.</summary>
+    public string DevicesFile => Path.Combine(DataDirectory, "devices.json");
 
     /// <summary>
     /// Windows: %APPDATA%\DeskDash; macOS: ~/Library/Application Support/DeskDash;

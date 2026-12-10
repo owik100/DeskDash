@@ -16,6 +16,35 @@ public static class ListenAddresses
     /// </summary>
     public static string Describe(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan)
     {
+        var (local, network) = Split(listening, lan);
+        var lines = new List<string> { "DeskDash server is running." };
+        lines.AddRange(local.Select(a => $"  This computer:          {a}"));
+        if (local.Count > 0)
+        {
+            lines.Add($"  Admin panel:            {local[0]}{AdminPanel.Route}");
+        }
+
+        if (network.Count > 0)
+        {
+            lines.AddRange(network.Select(a => $"  Phone (same network):   {a}"));
+        }
+        else
+        {
+            lines.Add("  Phones can't connect: the server listens on this computer only (--urls or ASPNETCORE_URLS).");
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>
+    /// The addresses a phone in the same network can connect to ("http://192.168.0.102:5267"), for the pairing QR
+    /// code. Empty when the server listens on this computer only.
+    /// </summary>
+    public static IReadOnlyList<string> Network(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan) =>
+        Split(listening, lan).Network;
+
+    private static (List<string> Local, List<string> Network) Split(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan)
+    {
         var local = new List<string>();
         var network = new List<string>();
         foreach (var address in listening)
@@ -42,23 +71,7 @@ public static class ListenAddresses
             }
         }
 
-        var lines = new List<string> { "DeskDash server is running." };
-        lines.AddRange(local.Distinct().Select(a => $"  This computer:          {a}"));
-        if (local.Count > 0)
-        {
-            lines.Add($"  Admin panel:            {local[0]}{AdminPanel.Route}");
-        }
-
-        if (network.Count > 0)
-        {
-            lines.AddRange(network.Distinct().Select(a => $"  Phone (same network):   {a}"));
-        }
-        else
-        {
-            lines.Add("  Phones can't connect: the server listens on this computer only (--urls or ASPNETCORE_URLS).");
-        }
-
-        return string.Join(Environment.NewLine, lines);
+        return (local.Distinct().ToList(), network.Distinct().ToList());
     }
 
     /// <summary>
