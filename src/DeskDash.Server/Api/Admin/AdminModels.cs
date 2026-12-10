@@ -17,7 +17,9 @@ public sealed record AdminStatusDto(
     IReadOnlyList<FeatureStatusDto> Features,
     DashboardsStatusDto Dashboards);
 
+/// <param name="DeviceId">The paired device's id, as in GET /api/admin/devices.</param>
 public sealed record ConnectedDeviceDto(
+    string DeviceId,
     string Device,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address,
     DateTimeOffset ConnectedAt);

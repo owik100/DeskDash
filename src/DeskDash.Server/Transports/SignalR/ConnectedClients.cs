@@ -2,19 +2,37 @@ using System.Collections.Concurrent;
 
 namespace DeskDash.Server.Transports.SignalR;
 
-/// <summary>Clients connected to /hubs/desk that said Hello, for the admin status.</summary>
+/// <summary>Paired devices connected to /hubs/desk, for the admin status and to close the connections of an unpaired one.</summary>
 public sealed class ConnectedClients
 {
-    private readonly ConcurrentDictionary<string, ConnectedClient> _clients = new();
+    private readonly ConcurrentDictionary<string, (ConnectedClient Client, Action Abort)> _clients = new();
 
-    public void Add(string connectionId, ConnectedClient client) => _clients[connectionId] = client;
+    /// <param name="abort">Closes the connection.</param>
+    public void Add(string connectionId, ConnectedClient client, Action abort) => _clients[connectionId] = (client, abort);
 
     public void Remove(string connectionId) => _clients.TryRemove(connectionId, out _);
 
     /// <summary>Oldest connection first.</summary>
-    public IReadOnlyList<ConnectedClient> All() => _clients.Values.OrderBy(c => c.ConnectedAt).ToList();
+    public IReadOnlyList<ConnectedClient> All() => _clients.Values.Select(c => c.Client).OrderBy(c => c.ConnectedAt).ToList();
+
+    /// <summary>Closes every connection of the device; returns how many there were.</summary>
+    public int Disconnect(string deviceId)
+    {
+        var count = 0;
+        foreach (var (connectionId, entry) in _clients)
+        {
+            if (entry.Client.DeviceId == deviceId && _clients.TryRemove(connectionId, out _))
+            {
+                entry.Abort();
+                count++;
+            }
+        }
+
+        return count;
+    }
 }
 
-/// <param name="Device">The name from Hello, e.g. "Pixel 7".</param>
+/// <param name="DeviceId">The paired device's id in devices.json.</param>
+/// <param name="Device">Its name, e.g. "Pixel 7".</param>
 /// <param name="Address">The client's IP address, when known.</param>
-public sealed record ConnectedClient(string Device, string? Address, DateTimeOffset ConnectedAt);
+public sealed record ConnectedClient(string DeviceId, string Device, string? Address, DateTimeOffset ConnectedAt);

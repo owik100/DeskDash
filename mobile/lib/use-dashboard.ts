@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useServerUrl } from '@/hooks/use-server-url';
-import { useDeskClient } from '@/lib/desk-provider';
+import { useConnection, useDeskClient } from '@/lib/desk-provider';
 import type { Dashboard, DashboardSummary, ErrorBody } from '@/lib/protocol/types';
 
 const TIMEOUT_MS = 8000;
@@ -23,6 +23,7 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
   const { serverUrl, loaded } = useServerUrl();
   const { dashboardId } = useDashboardChoice();
   const [state, setState] = useState<DashboardState>({ status: 'loading' });
+  const client = useDeskClient();
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -31,20 +32,21 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
         return;
       }
       try {
-        const list = await getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, signal);
+        const headers = client?.authHeaders() ?? {};
+        const list = await getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, headers, signal);
         const chosen = list.find(d => d.id === dashboardId) ?? list[0];
         if (!chosen) {
           setState({ status: 'none' });
           return;
         }
-        const dashboard = await getJson<Dashboard>(`${serverUrl}/api/dashboards/${encodeURIComponent(chosen.id)}`, signal);
+        const dashboard = await getJson<Dashboard>(`${serverUrl}/api/dashboards/${encodeURIComponent(chosen.id)}`, headers, signal);
         setState({ status: 'ready', dashboard });
       } catch (error) {
         if (signal?.aborted) return;
         setState({ status: 'error', error: error instanceof Error ? error.message : String(error) });
       }
     },
-    [serverUrl, loaded, dashboardId],
+    [serverUrl, loaded, dashboardId, client],
   );
 
   useEffect(() => {
@@ -54,8 +56,13 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
     return () => controller.abort();
   }, [load]);
 
-  const client = useDeskClient();
   useEffect(() => client?.onDashboardsChanged(() => void load()), [client, load]);
+
+  // The token comes with the connection: fetched again once connected, so a refusal before that doesn't stay.
+  const connected = useConnection().status === 'connected';
+  useEffect(() => {
+    if (connected) void load();
+  }, [connected, load]);
 
   const reload = useCallback(() => load(), [load]);
   return { state, reload };
@@ -75,22 +82,22 @@ export function useDashboardList(): DashboardSummary[] | null {
   useEffect(() => {
     if (!serverUrl) return;
     const controller = new AbortController();
-    getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, controller.signal)
+    getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, client?.authHeaders() ?? {}, controller.signal)
       .then(items => setList({ url: serverUrl, items }))
       .catch(() => {});
     return () => controller.abort();
-  }, [serverUrl, version]);
+  }, [serverUrl, version, client]);
 
   return list && list.url === serverUrl ? list.items : null;
 }
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
   const onAbort = () => timeout.abort();
   signal?.addEventListener('abort', onAbort);
   try {
-    const response = await fetch(url, { signal: timeout.signal });
+    const response = await fetch(url, { signal: timeout.signal, headers });
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as ErrorBody | null;
       throw new Error(body?.error ?? `HTTP ${response.status}`);

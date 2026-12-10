@@ -22,6 +22,9 @@ export interface AdminStatus {
 }
 
 export interface ConnectedDevice {
+  /** The paired device's id (GET /api/admin/devices). */
+  deviceId: string;
+  /** Its name from pairing. */
   device: string;
   address?: string;
   /** ISO time. */

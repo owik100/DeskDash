@@ -14,7 +14,7 @@ namespace DeskDash.Server.Tests.Integration
         public DashboardsApiTests(FakeServerFactory server)
         {
             _server = server;
-            _client = server.CreateClient();
+            _client = server.CreateDeviceClient();
         }
 
         private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -85,7 +85,7 @@ namespace DeskDash.Server.Tests.Integration
                 File.WriteAllText(Path.Combine(path, "good.json"), """{ "id": "good", "name": "Good", "pages": [ { "id": "p", "name": "P" } ] }""");
                 File.WriteAllText(Path.Combine(path, "bad.json"), """{ "id": "bad", "name": "Bad", "pages": [ { "id": "p" } ] }""");
                 await using var server = _server.WithWebHostBuilder(b => b.UseSetting("Dashboards:Path", path));
-                using var client = server.CreateClient();
+                using var client = server.CreateDeviceClient();
 
                 (await IdsAsync(client)).Should().Equal("good");
 

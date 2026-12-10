@@ -2,18 +2,17 @@ using DeskDash.Server.Api;
 
 namespace DeskDash.Server.Transports.SignalR;
 
-/// <summary>First call of every client: { "protocol": 1, "device": "phone-owik", "token": null }.</summary>
-/// <param name="Token">Pairing token; not checked until phase 4.</param>
-/// <param name="Kind">
-/// Who connects: left out (or "device") for devices that show dashboards (phone, ESP32 screen), "admin" for the
-/// admin panel, which is not listed among connected devices.
+/// <summary>First call of every client: { "protocol": 1, "device": "Pixel 7", "token": "..." }.</summary>
+/// <param name="Device">A name for the log; a paired device is shown under the name it has in devices.json.</param>
+/// <param name="Token">
+/// The device's token from pairing, or the viewer token of the admin panel and its preview. Required: without a
+/// valid one Hello is refused.
 /// </param>
-public sealed record HelloMessage(int Protocol, string? Device, string? Token, string? Kind = null)
-{
-    public const string AdminKind = "admin";
-
-    public bool IsAdmin => string.Equals(Kind, AdminKind, StringComparison.OrdinalIgnoreCase);
-}
+/// <param name="Kind">
+/// "admin" for the admin panel, "device" or left out otherwise. Only for the log: what a client may do comes from
+/// its token, and only paired devices are listed among connected devices.
+/// </param>
+public sealed record HelloMessage(int Protocol, string? Device, string? Token, string? Kind = null);
 
 /// <summary>Answer to <see cref="HelloMessage"/>: { "protocol": 1, "server": "1.0.0" }.</summary>
 public sealed record WelcomeMessage(int Protocol, string Server);

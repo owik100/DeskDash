@@ -69,7 +69,7 @@ namespace DeskDash.Server.Tests.Integration
             _server.Expensive.Collections.Should().Be(0);
             _server.Store.Get("test.expensive")!.Value.Should().BeNull();
 
-            var catalog = JsonNode.Parse(await _server.CreateClient().GetStringAsync("/api/catalog", TestContext.Current.CancellationToken))!;
+            var catalog = JsonNode.Parse(await _server.CreateDeviceClient().GetStringAsync("/api/catalog", TestContext.Current.CancellationToken))!;
             var key = catalog["keys"]!.AsArray().Single(k => k!["key"]!.GetValue<string>() == "test.expensive")!;
             key["cost"]!.GetValue<string>().Should().Be("onDemand");
         }
@@ -90,7 +90,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task PollingKeepsTheSourceRunning()
         {
-            using var client = _server.CreateClient();
+            using var client = _server.CreateDeviceClient();
             for (var i = 0; i < 15; i++) // 1.5 s of polling, longer than the 1 s lease
             {
                 (await client.GetAsync("/api/data?keys=test.*", TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.OK);

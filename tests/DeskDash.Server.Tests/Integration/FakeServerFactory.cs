@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
+using DeskDash.Core.Devices;
 using DeskDash.Platform.Fake;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -91,7 +93,7 @@ namespace DeskDash.Server.Tests.Integration
         /// <summary>Polls GET /api/data until <paramref name="until"/> holds for the "values" object, or fails after 5 s.</summary>
         public async Task<JsonObject> WaitForDataAsync(string keys, Func<JsonObject, bool> until)
         {
-            using var client = CreateClient();
+            using var client = this.CreateDeviceClient();
             var deadline = DateTime.UtcNow.AddSeconds(5);
             JsonObject? last = null;
             while (DateTime.UtcNow < deadline)
@@ -108,5 +110,25 @@ namespace DeskDash.Server.Tests.Integration
 
             throw new TimeoutException($"Condition not met within 5 s. Last values: {last?.ToJsonString()}");
         }
+    }
+
+    /// <summary>Clients of the device API, which answers paired devices only.</summary>
+    public static class DeviceClients
+    {
+        /// <summary>Pairs a device straight in the server's registry and returns its token.</summary>
+        public static string PairDevice(this WebApplicationFactory<Program> server, string name = "test-phone") =>
+            server.Services.GetRequiredService<DeviceRegistry>().Add(name).Token;
+
+        /// <summary>An HTTP client of a newly paired device: sends "Authorization: Bearer &lt;token&gt;".</summary>
+        public static HttpClient CreateDeviceClient(this WebApplicationFactory<Program> server, string name = "test-phone")
+        {
+            var client = server.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", server.PairDevice(name));
+            return client;
+        }
+
+        /// <summary>The viewer token the admin panel and its preview connect with.</summary>
+        public static string ViewerToken(this WebApplicationFactory<Program> server) =>
+            server.Services.GetRequiredService<ClientAccess>().ViewerToken;
     }
 }

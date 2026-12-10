@@ -10,7 +10,9 @@ namespace DeskDash.Server.Api.Admin;
 /// <item>the <see cref="HeaderName"/> header is present: a page from another site cannot add it without a CORS
 /// preflight, which the server never allows, so it cannot send changes in the user's name (CSRF).</item>
 /// </list>
-/// Remote access with an admin password comes in phase 4.
+/// Remote access with an admin password comes in phase 4. Behind a tunnel to this computer (adb reverse for a phone
+/// on USB, ngrok, a port proxy) a request also comes from a loopback address with Host localhost: before actions can
+/// start programs (phase 7) the admin API also needs a key only the panel has (see docs, phase 4).
 /// </summary>
 public sealed class AdminGuard : IEndpointFilter
 {

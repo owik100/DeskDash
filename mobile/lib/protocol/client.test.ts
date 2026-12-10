@@ -459,6 +459,64 @@ describe('kind', () => {
   });
 });
 
+describe('token', () => {
+  test('is asked before every connection and sent in Hello', async () => {
+    const tokens = ['first', 'second'];
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, retryDelays: [20], token: async () => tokens.shift() ?? null });
+
+    await connected();
+    hub.drop();
+    await settle(50);
+
+    assert.deepEqual(
+      hub.argsOf('Hello').map(args => (args[0] as { token: string }).token),
+      ['first', 'second'],
+    );
+  });
+
+  test('goes into the HTTP headers once connected', async () => {
+    client = new DeskClient({ url: 'http://pc', device: 'd', createHub: () => hub, token: () => 'abc' });
+    assert.deepEqual(client.authHeaders(), {});
+
+    await connected();
+
+    assert.deepEqual(client.authHeaders(), { Authorization: 'Bearer abc' });
+  });
+
+  test('a token that cannot be had is a failed attempt, tried again', async () => {
+    let calls = 0;
+    client = new DeskClient({
+      url: 'http://pc',
+      device: 'd',
+      createHub: () => hub,
+      retryDelays: [20],
+      token: async () => {
+        if (calls++ === 0) throw new Error('HTTP 500');
+        return 'abc';
+      },
+    });
+
+    client.start();
+    await settle();
+    const waiting = client.getState();
+    assert.equal(waiting.status === 'waiting' && waiting.error, 'No token: HTTP 500');
+    assert.equal(hub.count('start'), 0, 'no connection without a token');
+
+    await settle(50);
+    assert.equal(client.getState().status, 'connected');
+  });
+
+  test('a server that says "not paired" is not asked again', async () => {
+    hub.hello = new Error("An unexpected error occurred invoking 'Hello' on the server. HubException: This device is not paired with the server.");
+
+    client.start();
+    await settle(50);
+
+    assert.deepEqual(client.getState(), { status: 'refused', error: 'This device is not paired with the server.' });
+    assert.equal(hub.count('Hello'), 1);
+  });
+});
+
 describe('catalog', () => {
   test('CatalogChanged from the server reaches the listeners until they stop listening', async () => {
     await connected();

@@ -10,7 +10,10 @@ public static class DashboardsEndpoints
 {
     public static IEndpointRouteBuilder MapDashboards(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/dashboards").WithTags("Dashboards");
+        // Paired devices and the admin panel only (DeviceAccessFilter); 401 { error, code: "notPaired" } otherwise.
+        var group = app.MapGroup("/api/dashboards")
+            .WithTags("Dashboards")
+            .AddEndpointFilter(DeviceAccessFilter.Reading(app.ServiceProvider));
 
         group.MapGet("/", (DashboardFolder folder) => folder.All().Select(DashboardSummaryDto.From).ToList())
             .WithName("GetDashboards")

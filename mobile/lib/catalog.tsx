@@ -28,7 +28,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!client || !connected) return;
     const controller = new AbortController();
-    fetch(`${client.url}/api/catalog`, { signal: controller.signal })
+    fetch(`${client.url}/api/catalog`, { signal: controller.signal, headers: client.authHeaders() })
       .then(response => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
       .then((catalog: Catalog) =>
         setIndex({

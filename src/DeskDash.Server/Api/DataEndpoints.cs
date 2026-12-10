@@ -13,7 +13,10 @@ public static class DataEndpoints
 {
     public static IEndpointRouteBuilder MapDataApi(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api").WithTags("Data");
+        // Paired devices and the admin panel only (DeviceAccessFilter); 401 { error, code: "notPaired" } otherwise.
+        var group = app.MapGroup("/api")
+            .WithTags("Data")
+            .AddEndpointFilter(DeviceAccessFilter.Reading(app.ServiceProvider));
 
         group.MapGet("/catalog", GetCatalog)
             .WithName("GetCatalog")

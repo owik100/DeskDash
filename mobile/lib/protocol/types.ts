@@ -45,9 +45,12 @@ export interface HistoryMessage {
 export interface HelloMessage {
   protocol: number;
   device: string;
-  /** Pairing token; not checked until pairing exists. */
+  /**
+   * The token from pairing, or the admin panel's viewer token (reads data, runs no action). Required: the server
+   * refuses Hello without a valid one.
+   */
   token: string | null;
-  /** Left out for devices showing dashboards (phone, ESP32); "admin" for the admin panel, not listed as a device. */
+  /** Left out for devices showing dashboards (phone, ESP32); "admin" for the admin panel (only for the server's log). */
   kind?: ClientKind;
 }
 

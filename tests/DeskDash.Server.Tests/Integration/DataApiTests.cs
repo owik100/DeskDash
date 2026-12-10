@@ -14,7 +14,7 @@ namespace DeskDash.Server.Tests.Integration
         public DataApiTests(FakeServerFactory server)
         {
             _server = server;
-            _client = server.CreateClient();
+            _client = server.CreateDeviceClient();
             _server.Metrics.Fixed = null;
             _server.Metrics.Failure = null;
             _server.Audio.SetDefaultOutputDevice("fake-speakers");

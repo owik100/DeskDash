@@ -18,7 +18,7 @@ namespace DeskDash.Server.Tests.Integration
         public async Task FirstRun_UsesTheDataFolderFromSettings_AndCopiesTheDefaultDashboards()
         {
             await using var server = new FakeServerFactory();
-            using var client = server.CreateClient();
+            using var client = server.CreateDeviceClient();
 
             var list = JsonNode.Parse(await client.GetStringAsync("/api/dashboards", Ct))!.AsArray();
 
@@ -35,7 +35,7 @@ namespace DeskDash.Server.Tests.Integration
             var folder = Path.Combine(server.DataDirectory, "dashboards");
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, "mine.json"), """{ "id": "mine", "name": "Mine", "pages": [ { "id": "p", "name": "P" } ] }""");
-            using var client = server.CreateClient();
+            using var client = server.CreateDeviceClient();
 
             var list = JsonNode.Parse(await client.GetStringAsync("/api/dashboards", Ct))!.AsArray();
 

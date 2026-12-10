@@ -104,7 +104,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Paired devices (devices.json in the data folder) and the one-time pairing code.</summary>
+    /// <summary>Paired devices (devices.json in the data folder), the one-time pairing code and who a token belongs to.</summary>
     public static IServiceCollection AddDevices(this IServiceCollection services)
     {
         services.AddSingleton(sp => new DeviceRegistry(
@@ -112,6 +112,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<DeviceRegistry>>()));
         services.AddSingleton<PairingCodes>();
+        services.AddSingleton<ClientAccess>();
         return services;
     }
 

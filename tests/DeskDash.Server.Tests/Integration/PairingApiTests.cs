@@ -78,6 +78,10 @@ namespace DeskDash.Server.Tests.Integration
             var registry = _server.Services.GetRequiredService<DeviceRegistry>();
             registry.FindByToken(token)!.Id.Should().Be(paired["deviceId"]!.GetValue<string>());
             File.ReadAllText(DevicesFile).Should().NotContain(token);
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/catalog");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            (await PhoneHttp.SendAsync(request, Ct)).StatusCode.Should().Be(HttpStatusCode.OK, "the token opens the device API");
         }
 
         [Fact]

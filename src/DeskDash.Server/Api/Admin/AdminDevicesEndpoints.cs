@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Devices;
 using DeskDash.Server.Hosting;
+using DeskDash.Server.Transports.SignalR;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 
@@ -26,6 +27,10 @@ public static class AdminDevicesEndpoints
             .WithSummary("Forget the pairing code")
             .Produces(StatusCodes.Status204NoContent);
 
+        group.MapPost("/viewer-token", (ClientAccess access) => new ViewerTokenDto(access.ViewerToken))
+            .WithName("GetViewerToken")
+            .WithSummary("The token the panel and its preview connect with: reads data, runs no action; new at every server start");
+
         group.MapGet("/devices", GetDevices)
             .WithName("GetDevices")
             .WithSummary("Paired devices, and what is wrong with devices.json when it can't be read");
@@ -40,7 +45,7 @@ public static class AdminDevicesEndpoints
 
         group.MapDelete("/devices/{id}", DeleteDevice)
             .WithName("DeleteDevice")
-            .WithSummary("Unpair a device: its token stops working")
+            .WithSummary("Unpair a device: its token stops working and its connections are closed")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ErrorDto>(StatusCodes.Status404NotFound)
             .Produces<ErrorDto>(StatusCodes.Status409Conflict);
@@ -99,11 +104,18 @@ public static class AdminDevicesEndpoints
         }
     }
 
-    private static IResult DeleteDevice(string id, DeviceRegistry devices)
+    private static IResult DeleteDevice(string id, DeviceRegistry devices, ConnectedClients clients)
     {
         try
         {
-            return devices.Remove(id) ? Results.NoContent() : NotFound(id);
+            if (!devices.Remove(id))
+            {
+                return NotFound(id);
+            }
+
+            // Its next request would be refused anyway; this ends what is already open.
+            clients.Disconnect(id);
+            return Results.NoContent();
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -113,6 +125,9 @@ public static class AdminDevicesEndpoints
 
     private static IResult NotFound(string id) => Results.NotFound(new ErrorDto($"No paired device with id '{id}'."));
 }
+
+/// <summary>Response of POST /api/admin/viewer-token.</summary>
+public sealed record ViewerTokenDto(string Token);
 
 /// <summary>Response of POST /api/admin/pairing: what the QR code carries.</summary>
 /// <param name="Addresses">Where a phone in the same network reaches the server ("http://192.168.0.102:5267"); may be empty.</param>

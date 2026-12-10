@@ -399,7 +399,9 @@ namespace DeskDash.Server.Tests.Integration
             }
 
             await hub.StartAsync(Ct);
-            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = 1, device, kind }, Ct);
+            // The panel connects with the viewer token, a phone with its own from pairing.
+            var token = kind == "admin" ? _server.ViewerToken() : _server.PairDevice(device);
+            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = 1, device, kind, token }, Ct);
             return hub;
         }
 

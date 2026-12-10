@@ -72,8 +72,14 @@ export interface DeskClientOptions {
   url: string;
   /** Name shown in the server log, e.g. "Pixel 7". */
   device: string;
-  /** "admin" for the admin panel, so the server doesn't list it as a device; left out for devices. */
+  /** "admin" for the admin panel (for the server's log); left out for devices. */
   kind?: ClientKind;
+  /**
+   * Where the token for Hello comes from: a paired device's own, or the viewer token of the admin panel. Asked before
+   * every connection, so a token that changed (the viewer token is new after a server restart) is picked up.
+   * Without it (or when it gives null) the server refuses the connection. A throw counts as a failed attempt.
+   */
+  token?: () => Promise<string | null> | string | null;
   /** Builds the connection to {url}/hubs/desk; a SignalR HubConnection by default. */
   createHub?: (hubUrl: string) => HubLike;
   retryDelays?: readonly number[];
@@ -101,6 +107,9 @@ export class DeskClient {
   private readonly hub: HubLike;
   private readonly device: string;
   private readonly kind: ClientKind | undefined;
+  private readonly tokenSource: (() => Promise<string | null> | string | null) | undefined;
+  /** The token of the current connection, for HTTP requests to the same server ({@link authHeaders}). */
+  private token: string | null = null;
   private readonly retryDelays: readonly number[];
   private readonly historySize: number;
   private readonly historySeconds: number;
@@ -133,6 +142,7 @@ export class DeskClient {
     this.url = options.url;
     this.device = options.device;
     this.kind = options.kind;
+    this.tokenSource = options.token;
     this.retryDelays = options.retryDelays ?? RETRY_DELAYS;
     this.historySize = options.historySize ?? HISTORY_SIZE;
     this.historySeconds = options.historySeconds ?? HISTORY_SECONDS;
@@ -172,6 +182,12 @@ export class DeskClient {
     return () => this.catalogListeners.delete(listener);
   };
 
+  /**
+   * Headers for HTTP requests to this server (GET /api/catalog, /api/dashboards): "Authorization: Bearer <token>"
+   * with the token of the current connection; empty before the first connection or without a token.
+   */
+  authHeaders = (): Record<string, string> => (this.token ? { Authorization: `Bearer ${this.token}` } : {});
+
   /** Connects, or tries again at once when waiting. Does nothing while connecting or connected. */
   start(): void {
     this.running = true;
@@ -196,6 +212,15 @@ export class DeskClient {
     await this.stopping;
     if (attempt !== this.attempt) return;
 
+    let token: string | null;
+    try {
+      token = this.tokenSource ? await this.tokenSource() : null;
+    } catch (error) {
+      if (attempt === this.attempt) this.retryLater(`No token: ${errorText(error)}`);
+      return;
+    }
+    if (attempt !== this.attempt) return;
+
     try {
       await this.hub.start();
     } catch (error) {
@@ -205,14 +230,14 @@ export class DeskClient {
 
     let welcome: WelcomeMessage;
     try {
-      const hello: HelloMessage = { protocol: PROTOCOL_VERSION, device: this.device, token: null, ...(this.kind ? { kind: this.kind } : {}) };
+      const hello: HelloMessage = { protocol: PROTOCOL_VERSION, device: this.device, token, ...(this.kind ? { kind: this.kind } : {}) };
       welcome = await this.hub.invoke<WelcomeMessage>('Hello', hello);
     } catch (error) {
       if (attempt !== this.attempt) return;
       this.stopHub();
       const refusal = serverError(error);
       if (refusal) {
-        // The server answered and said no (another protocol version): trying again would get the same answer.
+        // The server answered and said no (another protocol version, not paired): trying again would get the same answer.
         this.running = false;
         this.setState({ status: 'refused', error: refusal });
       } else {
@@ -222,6 +247,7 @@ export class DeskClient {
     }
 
     if (attempt !== this.attempt) return;
+    this.token = token;
     this.failures = 0;
     this.subscribed = new Set();
     this.setState({ status: 'connected', server: welcome.server });

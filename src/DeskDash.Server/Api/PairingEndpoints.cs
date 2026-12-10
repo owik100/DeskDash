@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using DeskDash.Core.Devices;
 
 namespace DeskDash.Server.Api;
@@ -19,7 +18,7 @@ public static class PairingEndpoints
             .WithSummary("Exchange the pairing code from the admin panel for the device's token; the code works once")
             .Produces<PairedDto>()
             .Produces<ErrorDto>(StatusCodes.Status400BadRequest)
-            .Produces<PairRefusedDto>(StatusCodes.Status403Forbidden)
+            .Produces<AccessRefusedDto>(StatusCodes.Status403Forbidden)
             .Produces<ErrorDto>(StatusCodes.Status409Conflict);
         return app;
     }
@@ -47,7 +46,7 @@ public static class PairingEndpoints
         if (result != RedeemResult.Ok)
         {
             logger.LogWarning("Pairing refused for {Name} from {Address}: {Result}", body.Name, request.HttpContext.Connection.RemoteIpAddress, result);
-            return Results.Json(new PairRefusedDto(Refusal(result), ApiNames.Of(result)), statusCode: StatusCodes.Status403Forbidden);
+            return Results.Json(new AccessRefusedDto(Refusal(result), ApiNames.Of(result)), statusCode: StatusCodes.Status403Forbidden);
         }
 
         try
@@ -75,8 +74,3 @@ public sealed record PairRequestDto(string? Code, string? Name);
 
 /// <summary>Response of POST /api/pair. The token is shown only here: the device keeps it, the server keeps its hash.</summary>
 public sealed record PairedDto(string DeviceId, string Name, string Token);
-
-/// <summary>A refused pairing: { "error": "The code is wrong.", "code": "wrongCode" } (also noCode, tooManyTries).</summary>
-public sealed record PairRefusedDto(
-    string Error,
-    [property: JsonPropertyName("code")] string Code);

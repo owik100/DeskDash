@@ -86,7 +86,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task Hello_AnswersWithTheProtocolAndServerVersion()
         {
-            var welcome = await _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "test-phone" }, Ct);
+            var welcome = await HelloAsync();
 
             welcome.GetProperty("protocol").GetInt32().Should().Be(1);
             welcome.GetProperty("server").GetString().Should().NotBeNullOrWhiteSpace();
@@ -95,7 +95,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task Hello_WithAnotherProtocol_IsRefused()
         {
-            var hello = () => _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 2, device = "future-phone" }, Ct);
+            var hello = () => _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 2, device = "future-phone", token = _server.PairDevice() }, Ct);
 
             (await hello.Should().ThrowAsync<HubException>()).Which.Message.Should().Contain("Protocol 2 is not supported");
         }
@@ -215,7 +215,7 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         private Task<JsonElement> HelloAsync() =>
-            _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "test-phone" }, Ct);
+            _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "test-phone", token = _server.PairDevice() }, Ct);
 
         private async Task<JsonElement> NextDataAsync()
         {

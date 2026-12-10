@@ -1,40 +1,51 @@
 @host = http://localhost:5267
+# A paired device's token (POST /api/admin/pairing, then POST /api/pair, both below); the device API refuses requests without it.
+@token = <token from POST /api/pair>
 
 ### Catalog: data keys and actions with their state on this machine
 GET {{host}}/api/catalog
+Authorization: Bearer {{token}}
 
 ### Data: current values (keys and patterns, comma-separated)
 GET {{host}}/api/data?keys=cpu.usage,cpu.temp,ram.usage,gpu.*,audio.*
+Authorization: Bearer {{token}}
 
 ### Data: everything
 GET {{host}}/api/data?keys=*
+Authorization: Bearer {{token}}
 
 ### Action: set volume (0-100)
 POST {{host}}/api/actions/audio.setVolume
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "value": 30 }
 
 ### Action: mute (true) / unmute (false)
 POST {{host}}/api/actions/audio.setMute
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "value": true }
 
 ### Action: toggle mute (no body)
 POST {{host}}/api/actions/audio.toggleMute
+Authorization: Bearer {{token}}
 
 ### Action: default output device (id from audio.devices)
 POST {{host}}/api/actions/audio.setDefaultDevice
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "value": "<device id>" }
 
 ### Dashboards: list
 GET {{host}}/api/dashboards
+Authorization: Bearer {{token}}
 
 ### Dashboards: by id (pages, widgets, their keys and actions)
 GET {{host}}/api/dashboards/pc-monitoring
+Authorization: Bearer {{token}}
 
 ### Admin: status (only from this computer, with the X-DeskDash-Admin header)
 GET {{host}}/api/admin/status
@@ -96,4 +107,8 @@ Content-Type: application/json
 
 ### Admin: unpair a device (its token stops working)
 DELETE {{host}}/api/admin/devices/<device id>
+X-DeskDash-Admin: 1
+
+### Admin: the viewer token the panel and its preview connect with (reads data, runs no action; new at every start)
+POST {{host}}/api/admin/viewer-token
 X-DeskDash-Admin: 1

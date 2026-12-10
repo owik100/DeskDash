@@ -1,0 +1,60 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace DeskDash.Core.Devices;
+
+/// <summary>
+/// Who a token belongs to: a paired device (<see cref="DeviceRegistry"/>) or a viewer, the admin panel and its
+/// "Real" preview on this computer. Clients without either get no data and run no actions.
+/// </summary>
+public sealed class ClientAccess
+{
+    private readonly DeviceRegistry _devices;
+    private readonly byte[] _viewerToken;
+
+    public ClientAccess(DeviceRegistry devices)
+    {
+        _devices = devices;
+        _viewerToken = Encoding.UTF8.GetBytes(Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32)));
+    }
+
+    /// <summary>
+    /// The viewer token: new at every start of the server and kept in memory only. The admin panel gets it from the
+    /// admin API, which answers only on this computer; a phone that has it can read data but run no action.
+    /// </summary>
+    public string ViewerToken => Encoding.UTF8.GetString(_viewerToken);
+
+    /// <summary>The client holding <paramref name="token"/>, or null for a missing, wrong or revoked token.</summary>
+    public ClientIdentity? Identify(string? token)
+    {
+        if (string.IsNullOrEmpty(token))
+        {
+            return null;
+        }
+
+        if (CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), _viewerToken))
+        {
+            return ClientIdentity.Viewer;
+        }
+
+        return _devices.FindByToken(token) is { } device ? new ClientIdentity(ClientRole.Device, device) : null;
+    }
+}
+
+public enum ClientRole
+{
+    /// <summary>A paired device: reads data and runs actions.</summary>
+    Device,
+
+    /// <summary>The admin panel or its preview: reads data only.</summary>
+    Viewer,
+}
+
+/// <param name="Device">The paired device; null for a viewer.</param>
+public sealed record ClientIdentity(ClientRole Role, PairedDevice? Device)
+{
+    public static readonly ClientIdentity Viewer = new(ClientRole.Viewer, null);
+
+    public bool CanRunActions => Role == ClientRole.Device;
+}

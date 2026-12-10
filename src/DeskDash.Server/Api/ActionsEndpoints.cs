@@ -20,7 +20,11 @@ public static class ActionsEndpoints
             .WithSummary("Run an action by id")
             .WithDescription(
                 "200 { ok: true }; on failure { ok: false, error, code } with 404 (unknownAction), 400 (invalidArguments " +
-                "or malformed JSON), 409 (unavailable on this machine), 422 (failed, e.g. no audio device) or 500 (internal).");
+                "or malformed JSON), 409 (unavailable on this machine), 422 (failed, e.g. no audio device) or 500 (internal). " +
+                "Paired devices only: 401 { error, code: notPaired } without a device token, 403 (readOnly) with the viewer token.")
+            .AddEndpointFilter(DeviceAccessFilter.Acting(app.ServiceProvider))
+            .Produces<AccessRefusedDto>(StatusCodes.Status401Unauthorized)
+            .Produces<AccessRefusedDto>(StatusCodes.Status403Forbidden);
         return app;
     }
 

@@ -14,7 +14,7 @@ const DeskContext = createContext<DeskClient | null>(null);
 export function DeskProvider({ children }: { children: ReactNode }) {
   const { serverUrl } = useServerUrl();
   const client = useMemo(
-    () => (serverUrl ? new DeskClient({ url: serverUrl, device: deviceName() }) : null),
+    () => (serverUrl ? new DeskClient({ url: serverUrl, device: deviceName(), token: tokenSource(serverUrl) }) : null),
     [serverUrl],
   );
 
@@ -50,6 +50,20 @@ const noop = () => () => {};
 export function useConnection(): DeskConnection {
   const client = useDeskClient();
   return useSyncExternalStore(client?.onStateChange ?? noop, client?.getState ?? (() => NO_SERVER));
+}
+
+/**
+ * Where Hello's token comes from. In the browser the app is the admin panel's "Real" preview, served from the server on
+ * this computer only (/preview): it asks the admin API for the viewer token, which reads data and runs no action.
+ * On the phone: nothing yet, so the server refuses it until the phone can pair (phase 4, step 4).
+ */
+function tokenSource(serverUrl: string): (() => Promise<string | null>) | undefined {
+  if (Platform.OS !== 'web') return undefined;
+  return async () => {
+    const response = await fetch(`${serverUrl}/api/admin/viewer-token`, { method: 'POST', headers: { 'X-DeskDash-Admin': '1' } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return ((await response.json()) as { token: string }).token;
+  };
 }
 
 function deviceName(): string {

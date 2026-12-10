@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DeskDash.Core.Actions;
+using DeskDash.Core.Devices;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Server.Api;
 using DeskDash.Server.Hosting;
@@ -8,18 +9,21 @@ using Microsoft.AspNetCore.SignalR;
 namespace DeskDash.Server.Transports.SignalR;
 
 /// <summary>
-/// SignalR hub at /hubs/desk for the phone and the admin panel. A client calls <see cref="Hello"/> first, then
+/// SignalR hub at /hubs/desk for the phone and the admin panel. A client calls <see cref="Hello"/> first, with its
+/// token (a paired device's, or the viewer token of the admin panel), then
 /// <see cref="Subscribe"/> to the keys of its visible widgets: it gets their current values at once and then
 /// only changes, through the client method "Data". <see cref="Action"/> runs an action and returns its result.
 /// </summary>
 public sealed class DeskHub : Hub<IDeskClient>
 {
     private const string DeviceItem = "device";
+    private const string IdentityItem = "identity";
 
     private readonly DemandTracker _demand;
     private readonly SignalRBroadcaster _broadcaster;
     private readonly ActionDispatcher _actions;
     private readonly ConnectedClients _clients;
+    private readonly ClientAccess _access;
     private readonly TimeProvider _time;
     private readonly ILogger<DeskHub> _logger;
 
@@ -28,9 +32,11 @@ public sealed class DeskHub : Hub<IDeskClient>
         SignalRBroadcaster broadcaster,
         ActionDispatcher actions,
         ConnectedClients clients,
+        ClientAccess access,
         TimeProvider time,
         ILogger<DeskHub> logger)
     {
+        _access = access;
         _demand = demand;
         _broadcaster = broadcaster;
         _actions = actions;
@@ -44,7 +50,7 @@ public sealed class DeskHub : Hub<IDeskClient>
     /// <summary>The name the client gave in Hello, for the log.</summary>
     private string Device => Context.Items.TryGetValue(DeviceItem, out var device) ? (string)device! : "unnamed";
 
-    /// <summary>Checks the protocol version and introduces the device. Must come before anything else.</summary>
+    /// <summary>Checks the protocol version and the token, and introduces the device. Must come before anything else.</summary>
     public WelcomeMessage Hello(HelloMessage hello)
     {
         if (hello is null)
@@ -58,17 +64,27 @@ public sealed class DeskHub : Hub<IDeskClient>
                 $"Protocol {hello.Protocol} is not supported; this server speaks protocol {DeskProtocol.Version}. Update the app or the server.");
         }
 
-        var device = string.IsNullOrWhiteSpace(hello.Device) ? "unnamed" : hello.Device.Trim();
-        Context.Items[DeviceItem] = device;
-        // Only devices that show dashboards are listed in the admin status, not the admin panel itself.
-        if (!hello.IsAdmin)
+        var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
+        var given = string.IsNullOrWhiteSpace(hello.Device) ? "unnamed" : hello.Device.Trim();
+        if (_access.Identify(hello.Token) is not { } identity)
         {
-            var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
-            _clients.Add(Context.ConnectionId, new ConnectedClient(
-                device, address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString(), _time.GetUtcNow()));
+            _logger.LogWarning("{Device} from {Address} refused: not paired ({ConnectionId})", given, address, Context.ConnectionId);
+            throw new HubException(Api.DeviceAccessFilter.NotPaired);
         }
 
-        _logger.LogInformation("{Device} connected ({ConnectionId})", device, Context.ConnectionId);
+        var device = identity.Device?.Name ?? given;
+        Context.Items[DeviceItem] = device;
+        Context.Items[IdentityItem] = identity;
+        // Only paired devices are listed in the admin status, not the admin panel and its preview.
+        if (identity.Device is { } paired)
+        {
+            var context = Context;
+            _clients.Add(Context.ConnectionId, new ConnectedClient(
+                paired.Id, device, address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString(), _time.GetUtcNow()),
+                () => context.Abort());
+        }
+
+        _logger.LogInformation("{Device} connected as {Role} ({ConnectionId})", device, identity.Role, Context.ConnectionId);
         return new WelcomeMessage(DeskProtocol.Version, ServerInfo.Version);
     }
 
@@ -112,6 +128,11 @@ public sealed class DeskHub : Hub<IDeskClient>
     public async Task<ActionResultDto> Action(string action, JsonElement? args)
     {
         RequireHello();
+        if (Context.Items[IdentityItem] is ClientIdentity { CanRunActions: false })
+        {
+            throw new HubException("This connection can only read data, not run actions.");
+        }
+
         var outcome = await _actions.ExecuteAsync(action ?? "", args, Context.ConnectionAborted);
         return ActionResultDto.From(outcome);
     }

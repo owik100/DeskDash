@@ -87,7 +87,7 @@ public static class AdminEndpoints
             capabilities.IsElevated,
             paths.DataDirectory,
             server.Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? [],
-            clients.All().Select(c => new ConnectedDeviceDto(c.Device, c.Address, c.ConnectedAt)).ToList(),
+            clients.All().Select(c => new ConnectedDeviceDto(c.DeviceId, c.Device, c.Address, c.ConnectedAt)).ToList(),
             features,
             new DashboardsStatusDto(dashboards.All().Count, Problems(dashboards)));
     }
