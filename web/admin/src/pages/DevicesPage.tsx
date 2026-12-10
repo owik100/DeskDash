@@ -116,7 +116,7 @@ export function DevicesPage() {
                       {device.connected ? (
                         <span className="device-state on">
                           <span className="dot" aria-hidden />
-                          Connected{device.address ? ` · ${device.address}` : ''}
+                          Connected{device.address ? ` · ${connectionPlace(device.address)}` : ''}
                         </span>
                       ) : (
                         <span className="device-state">
@@ -189,6 +189,11 @@ function NameField({ device, onSave }: { device: AdminDevice; onSave: (name: str
       }}
     />
   );
+}
+
+/** Where a device connects from: a phone on a USB cable (adb reverse) comes from this computer's own address. */
+function connectionPlace(address: string): string {
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1' ? 'USB cable or this computer' : address;
 }
 
 /** The Windows firewall rule that lets phones reach the server's port; netsh works in cmd and PowerShell. */
@@ -306,7 +311,8 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
             </p>
             {code.addresses.length > 0 ? (
               <p className="muted">
-                The phone connects to {code.addresses.join(' or ')}; it must be on the same network.
+                The phone connects to {code.addresses.join(' or ')}; it must be on the same network
+                {code.addresses.some(a => a.includes('//localhost:')) ? ', or on a USB cable' : ''}.
               </p>
             ) : (
               <p className="warning-text">

@@ -67,7 +67,8 @@ Content-Type: application/json
 
 {
   "libreHardwareMonitor": { "dataUrl": "http://localhost:8085/data.json" },
-  "demand": { "httpLeaseSeconds": 30 }
+  "demand": { "httpLeaseSeconds": 30 },
+  "usb": { "autoForward": false, "adbPath": "" }
 }
 
 ### Admin: dashboards with their files, and skipped files with their problems

@@ -49,9 +49,7 @@ public sealed class AdminKey
     /// <summary>Whether the admin panel and its API need the key now.</summary>
     public bool Required => _required();
 
-    /// <summary>True when <see cref="RequiredSetting"/> is "true"; anything else, or nothing, is false.</summary>
-    public static bool RequiredBy(IConfiguration configuration) =>
-        bool.TryParse(configuration[RequiredSetting], out var on) && on;
+
 
     /// <summary>The key itself; for the link printed at start and for tests.</summary>
     public string Value { get; }

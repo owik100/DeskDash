@@ -1,12 +1,14 @@
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Windows.Hardware;
+using DeskDash.Server.Usb;
 using Microsoft.Extensions.Primitives;
 
 namespace DeskDash.Server.Hosting;
 
 /// <summary>
 /// Applies the settings while the server runs: whenever the configuration reloads (settings.json saved by the admin
-/// panel or by hand) the LibreHardwareMonitor address and the HTTP lease change at once. The port needs a restart.
+/// panel or by hand) the LibreHardwareMonitor address, the HTTP lease and phones on USB change at once. The port
+/// needs a restart.
 /// A file that is not valid JSON (e.g. half-edited) changes nothing: the current settings stay until it is fixed.
 /// Values that can't be used are logged and their previous value kept.
 /// </summary>
@@ -16,6 +18,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
     private readonly SettingsFile _file;
     private readonly DemandTracker _demand;
     private readonly LhmWebSensors? _lhm;
+    private readonly UsbForwarder? _usb;
     private readonly ILogger<LiveSettings> _logger;
     private readonly Lock _gate = new();
     private IDisposable? _watch;
@@ -35,6 +38,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _file = file;
         _demand = demand;
         _lhm = services.GetService<LhmWebSensors>(); // Windows only
+        _usb = services.GetService<UsbForwarder>();
         _logger = logger;
         _fileError = file.Check();
         _current = DeskSettings.Read(configuration, DeskSettings.Defaults, out _problems);
@@ -127,6 +131,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
     {
         _demand.LeaseDuration = TimeSpan.FromSeconds(settings.HttpLeaseSeconds);
         _lhm?.SetDataUrl(settings.LibreHardwareMonitorDataUrl);
+        _usb?.Configure(settings.UsbAutoForward, settings.AdbPath);
     }
 
     private void LogProblems(IReadOnlyList<string> problems)

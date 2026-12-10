@@ -18,15 +18,19 @@ export const DEFAULT_LHM_URL = 'http://localhost:8085/data.json';
 export interface SettingsForm {
   port: string;
   dataUrl: string;
+  usbAutoForward: boolean;
+  adbPath: string;
 }
 
 /** Field name ("port", "dataUrl") to what is wrong with it. */
-export type FormErrors = Partial<Record<keyof SettingsForm, string>>;
+export type FormErrors = Partial<Record<'port' | 'dataUrl', string>>;
 
 export function formFrom(settings: SettingsValues): SettingsForm {
   return {
     port: String(settings.server.port),
     dataUrl: settings.libreHardwareMonitor.dataUrl,
+    usbAutoForward: settings.usb.autoForward,
+    adbPath: settings.usb.adbPath,
   };
 }
 
@@ -69,12 +73,18 @@ export function toSettings(form: SettingsForm): SettingsChange {
   return {
     server: { port: parseNumber(form.port) ?? 0 },
     libreHardwareMonitor: { dataUrl: form.dataUrl.trim() },
+    usb: { autoForward: form.usbAutoForward, adbPath: form.adbPath.trim() },
   };
 }
 
 /** Whether the form differs from what is saved (in what it would save, not in how it is typed: "5267" and " 5267 " match). */
 export function isChanged(form: SettingsForm, saved: SettingsForm): boolean {
-  return form.dataUrl.trim() !== saved.dataUrl.trim() || !sameNumber(form.port, saved.port);
+  return (
+    form.dataUrl.trim() !== saved.dataUrl.trim() ||
+    !sameNumber(form.port, saved.port) ||
+    form.usbAutoForward !== saved.usbAutoForward ||
+    form.adbPath.trim() !== saved.adbPath.trim()
+  );
 }
 
 function sameNumber(a: string, b: string): boolean {

@@ -14,6 +14,8 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "libreHardwareMonitor": { "dataUrl": "" } }""")]
         [InlineData("""{ "libreHardwareMonitor": { "dataUrl": "http://localhost:8085/data.json" } }""")]
         [InlineData("""{ "demand": { "httpLeaseSeconds": 2.5 } }""")]
+        [InlineData("""{ "usb": { "autoForward": true, "adbPath": "" } }""")]
+        [InlineData("""{ "Usb": { "AdbPath": "D:/Android/platform-tools" } }""")]
         public void Valid(string json)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().BeEmpty();
@@ -32,6 +34,9 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "Demand": { "HttpLeaseSeconds": 0 } }""", "above 0")]
         [InlineData("""{ "Demand": { "HttpLeaseSeconds": null } }""", "above 0")]
         [InlineData("""{ "thresholds": { "cpu.usage": { "warning": 80, "critical": 95 } } }""", "Unknown setting 'thresholds'")]
+        [InlineData("""{ "usb": { "autoForward": "yes" } }""", "Usb.AutoForward must be true or false")]
+        [InlineData("""{ "usb": { "adbPath": null } }""", "Usb.AdbPath must be text")]
+        [InlineData("""{ "usb": { "serial": "R1" } }""", "Unknown setting 'Usb.serial'")]
         public void Invalid(string json, string error)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().ContainSingle().Which.Should().Contain(error);

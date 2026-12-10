@@ -15,7 +15,25 @@ public sealed record AdminStatusDto(
     IReadOnlyList<string> Listening,
     IReadOnlyList<ConnectedDeviceDto> Devices,
     IReadOnlyList<FeatureStatusDto> Features,
-    DashboardsStatusDto Dashboards);
+    DashboardsStatusDto Dashboards,
+    UsbStatusDto Usb);
+
+/// <summary>
+/// Phones on a USB cable. State: "off", "noAdb", "starting", "watching" or "error"; Message says why it does not
+/// watch. Port: the port the server listens on, which the phones reach at localhost (not Server.Port while --urls or
+/// ASPNETCORE_URLS set another). ManualCommand: what to type by hand while it is off.
+/// </summary>
+public sealed record UsbStatusDto(
+    string State,
+    int Port,
+    string? Adb,
+    string? Message,
+    IReadOnlyList<UsbDeviceDto> Devices,
+    string ManualCommand);
+
+/// <param name="State">As adb says: "device" (ready), "unauthorized" (allow USB debugging on the phone), "offline"...</param>
+/// <param name="Forwarded">The phone reaches the server at localhost:port.</param>
+public sealed record UsbDeviceDto(string Serial, string State, bool Forwarded, string? Error);
 
 /// <param name="DeviceId">The paired device's id, as in GET /api/admin/devices.</param>
 public sealed record ConnectedDeviceDto(
@@ -66,7 +84,11 @@ public sealed record AdminSettingsDto(
 public sealed record SettingsValuesDto(
     ServerSettingsDto Server,
     LhmSettingsDto LibreHardwareMonitor,
-    DemandSettingsDto Demand);
+    DemandSettingsDto Demand,
+    UsbSettingsDto Usb);
+
+/// <summary>Phones on a USB cable set up automatically (adb reverse); AdbPath "" finds adb.</summary>
+public sealed record UsbSettingsDto(bool AutoForward, string AdbPath);
 
 /// <summary>The port; it applies after a restart. The server listens on every network card.</summary>
 public sealed record ServerSettingsDto(int Port);

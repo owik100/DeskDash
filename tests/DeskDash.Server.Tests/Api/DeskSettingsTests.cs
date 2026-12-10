@@ -20,6 +20,26 @@ namespace DeskDash.Server.Tests.Api
         }
 
         [Fact]
+        public void Usb_IsReadFromItsSection()
+        {
+            var settings = DeskSettings.Read(Layers("""{ "Usb": { "AutoForward": true, "AdbPath": " C:sdk " } }"""), DeskSettings.Defaults, out var problems);
+
+            settings.UsbAutoForward.Should().BeTrue();
+            settings.AdbPath.Should().Be(@"C:sdk");
+            problems.Should().BeEmpty();
+            DeskSettings.Defaults.UsbAutoForward.Should().BeFalse("it starts the adb server, a program of its own");
+        }
+
+        [Fact]
+        public void Usb_NotTrueOrFalse_KeepsTheFallback()
+        {
+            var settings = DeskSettings.Read(Layers("""{ "Usb": { "AutoForward": "yes" } }"""), DeskSettings.Defaults with { UsbAutoForward = true }, out var problems);
+
+            settings.UsbAutoForward.Should().BeTrue();
+            problems.Should().ContainSingle().Which.Should().Contain("Usb.AutoForward");
+        }
+
+        [Fact]
         public void Nothing_GivesTheFallback()
         {
             var settings = DeskSettings.Read(Layers("{}"), DeskSettings.Defaults, out var problems);

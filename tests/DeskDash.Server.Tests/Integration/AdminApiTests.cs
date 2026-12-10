@@ -6,6 +6,8 @@ using System.Threading.Channels;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Server.Api.Admin;
+using DeskDash.Server.Tests.Usb;
+using DeskDash.Server.Usb;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Connections;
@@ -237,7 +239,8 @@ namespace DeskDash.Server.Tests.Integration
 
             settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
-            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand");
+            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb");
+            settings["settings"]!["usb"]!.ToJsonString().Should().Be("""{"autoForward":false,"adbPath":""}""");
             settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["restartRequired"]!.GetValue<bool>().Should().BeFalse();
             settings["file"]!.GetValue<string>().Should().Be(SettingsFile);
@@ -264,6 +267,34 @@ namespace DeskDash.Server.Tests.Integration
             file["Server"]!.ToJsonString().Should().Be("""{"Port":6000}""");
 
             _server.Services.GetRequiredService<DemandTracker>().LeaseDuration.Should().Be(TimeSpan.FromSeconds(12));
+        }
+
+        [Fact]
+        public async Task Settings_Usb_TurnsTheForwarderOn_AndThePanelThenNeedsTheKey()
+        {
+            var adb = _server.Services.GetRequiredService<FakeAdb>();
+            adb.Found = @"C:sdkplatform-toolsadb.exe";
+            using var withoutKey = _server.CreateClient();
+            withoutKey.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            (await Json(await _admin.GetAsync("/api/admin/status", Ct)))["usb"]!["state"]!.GetValue<string>().Should().Be("off");
+
+            var on = await _admin.PutAsync("/api/admin/settings", JsonBody("""{ "usb": { "autoForward": true } }"""), Ct);
+
+            on.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Json(on))["settings"]!["usb"]!["autoForward"]!.GetValue<bool>().Should().BeTrue();
+            JsonNode.Parse(File.ReadAllText(SettingsFile))!["Usb"]!.ToJsonString().Should().Be("""{"AutoForward":true}""");
+            var usb = _server.Services.GetRequiredService<UsbForwarder>();
+            await WaitUntil(() => usb.Status.State != UsbState.Off);
+            var status = await Json(await _admin.GetAsync("/api/admin/status", Ct));
+            status["usb"]!["adb"]!.GetValue<string>().Should().Be(@"C:sdkplatform-toolsadb.exe");
+            var port = status["usb"]!["port"]!.GetValue<int>();
+            status["usb"]!["manualCommand"]!.GetValue<string>().Should().Be($"adb reverse tcp:{port} tcp:{port}");
+            (await withoutKey.GetAsync("/api/admin/status", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden, "a phone on USB comes as this computer");
+
+            await _admin.PutAsync("/api/admin/settings", JsonBody("""{ "usb": { "autoForward": false } }"""), Ct);
+
+            await WaitUntil(() => usb.Status.State == UsbState.Off);
+            (await withoutKey.GetAsync("/api/admin/status", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
         [Fact]

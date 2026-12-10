@@ -4,6 +4,7 @@ using DeskDash.Core.Dashboards;
 using DeskDash.Core.Platform;
 using DeskDash.Server.Hosting;
 using DeskDash.Server.Transports.SignalR;
+using DeskDash.Server.Usb;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 
@@ -72,6 +73,8 @@ public static class AdminEndpoints
         DashboardFolder dashboards,
         AppPaths paths,
         IServer server,
+        UsbForwarder usb,
+        ListenSettings listen,
         TimeProvider time)
     {
         var features = Enum.GetValues<PlatformFeature>()
@@ -89,8 +92,17 @@ public static class AdminEndpoints
             server.Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? [],
             clients.All().Select(c => new ConnectedDeviceDto(c.DeviceId, c.Device, c.Address, c.ConnectedAt)).ToList(),
             features,
-            new DashboardsStatusDto(dashboards.All().Count, Problems(dashboards)));
+            new DashboardsStatusDto(dashboards.All().Count, Problems(dashboards)),
+            UsbStatusOf(usb.Status, ServerPort.Of(server) ?? listen.Port));
     }
+
+    private static UsbStatusDto UsbStatusOf(UsbStatus status, int port) => new(
+        ApiNames.Of(status.State),
+        port,
+        status.Adb,
+        status.Message,
+        status.Devices.Select(d => new UsbDeviceDto(d.Serial, d.State, d.Forwarded, d.Error)).ToList(),
+        $"adb reverse tcp:{port} tcp:{port}");
 
     private static AdminSettingsDto GetSettings(IConfiguration configuration, LiveSettings live, ListenSettings running, SettingsFile file) =>
         SettingsOf(configuration, live, running, file);
@@ -156,7 +168,8 @@ public static class AdminEndpoints
         var values = new SettingsValuesDto(
             new ServerSettingsDto(current.Port),
             new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? ""),
-            new DemandSettingsDto(current.HttpLeaseSeconds));
+            new DemandSettingsDto(current.HttpLeaseSeconds),
+            new UsbSettingsDto(current.UsbAutoForward, current.AdbPath));
 
         var restart = running.Override is null && current.Port != running.Port;
         return new AdminSettingsDto(

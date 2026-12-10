@@ -9,21 +9,28 @@ namespace DeskDash.Server.Hosting;
 /// is used instead, so a typo in settings.json never stops the server.
 /// </summary>
 /// <param name="LibreHardwareMonitorDataUrl">Null: the LibreHardwareMonitor web server is turned off ("DataUrl": "").</param>
+/// <param name="UsbAutoForward">Phones on a USB cable are set up automatically (adb reverse); see UsbForwarder.</param>
+/// <param name="AdbPath">The adb program or its folder; "" finds it (PATH, Android SDK).</param>
 public sealed record DeskSettings(
     int Port,
     Uri? LibreHardwareMonitorDataUrl,
-    double HttpLeaseSeconds)
+    double HttpLeaseSeconds,
+    bool UsbAutoForward,
+    string AdbPath)
 {
     /// <summary>What the server uses when nothing is set.</summary>
     public static DeskSettings Defaults { get; } = new(
         UserData.DefaultPort,
         LhmWebSensors.DefaultDataUrl,
-        DemandSeconds);
+        DemandSeconds,
+        UsbAutoForward: false,
+        AdbPath: "");
 
     private const double DemandSeconds = 30;
 
     /// <summary>
-    /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl" }, "Demand": { "HttpLeaseSeconds" }. Other sections
+    /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl" }, "Demand": { "HttpLeaseSeconds" },
+    /// "Usb": { "AutoForward", "AdbPath" }. Other sections
     /// are not read here; an old settings.json with "Thresholds" (now set per widget in the dashboards) still works,
     /// the section is simply not used.
     /// </summary>
@@ -75,8 +82,23 @@ public sealed record DeskSettings(
             }
         }
 
+        var usb = fallback.UsbAutoForward;
+        if (configuration["Usb:AutoForward"] is { } usbText)
+        {
+            if (bool.TryParse(usbText, out var on))
+            {
+                usb = on;
+            }
+            else
+            {
+                errors.Add($"Usb.AutoForward must be true or false, not '{usbText}'; using {(usb ? "true" : "false")}.");
+            }
+        }
+
+        var adbPath = configuration["Usb:AdbPath"] ?? fallback.AdbPath;
+
         problems = errors;
-        return new DeskSettings(port, dataUrl, lease);
+        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim());
     }
 
     public static bool IsHttpUrl(string text, out Uri url) =>

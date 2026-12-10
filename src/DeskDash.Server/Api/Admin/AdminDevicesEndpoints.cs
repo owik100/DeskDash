@@ -54,11 +54,18 @@ public static class AdminDevicesEndpoints
         return group;
     }
 
-    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server)
+    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, LiveSettings live)
     {
         var code = codes.Create();
         var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
-        return new PairingCodeDto(code.Code, code.ExpiresAt, ListenAddresses.Network(listening, ListenAddresses.Lan()));
+        IReadOnlyList<string> addresses = ListenAddresses.Network(listening, ListenAddresses.Lan());
+        // A phone on a USB cable reaches the server at localhost (adb reverse); last, as the Wi-Fi address is tried first.
+        if (live.Current.UsbAutoForward && ServerPort.Of(server) is { } port)
+        {
+            addresses = [.. addresses, $"http://localhost:{port}"];
+        }
+
+        return new PairingCodeDto(code.Code, code.ExpiresAt, addresses);
     }
 
     private static IResult CancelCode(PairingCodes codes)

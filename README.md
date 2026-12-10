@@ -98,6 +98,16 @@ Aplikacja to sam dashboard na cały ekran: w lewym górnym rogu zębatka (ustawi
 
 **Parowanie.** Telefon dostaje dane dopiero po sparowaniu. W panelu admina: Devices → Pair a device (kod QR i sześć cyfr, ważne 5 minut, jednorazowe). W aplikacji: Pair (na ekranie głównym albo w ustawieniach) i skan kodu, albo adres serwera i sześć cyfr. Token zostaje w bezpiecznym magazynie telefonu, adres w ustawieniach. Odparowanie: Unpair w ustawieniach telefonu albo w panelu (urządzenie od razu traci dostęp). Dashboard przypisany telefonowi w panelu wygrywa z wyborem w telefonie.
 
+**Telefon na kablu USB (Android).** Telefon może łączyć się kablem, także bez Wi-Fi: `adb reverse` sprawia, że `localhost:5267` w telefonie prowadzi do serwera. Potrzebne: debugowanie USB w telefonie (Opcje programisty) i `adb` (Android platform-tools) na komputerze. W panelu: Settings → Phones on USB → „Set up USB phones automatically” (`"Usb": { "AutoForward": true }`, domyślnie wyłączone). Serwer szuka `adb` w PATH, `ANDROID_HOME`, `ANDROID_SDK_ROOT` i folderze SDK Android Studio (inny: `Usb:AdbPath`, plik albo folder), w razie potrzeby uruchamia serwer adb (`adb start-server`; nigdy go nie zatrzymuje, bo dzielą go Android Studio i Expo), śledzi telefony przez jego gniazdo (`host:track-devices`) i po każdym podłączeniu wykonuje `adb reverse tcp:<port> tcp:<port>`. Panel pokazuje telefony i co zrobić (np. zgoda na debugowanie USB na ekranie telefonu). Wyłączenie usuwa przekierowania podłączonych telefonów. Przy włączonym USB panel wymaga klucza admina (niżej).
+
+Krok po kroku (sprawdzone 2026-12-10 z wyłączonym Wi-Fi w telefonie):
+
+1. W telefonie: Opcje programisty → Debugowanie USB, podłącz kabel i zezwól temu komputerowi na ekranie telefonu. Panel pokaże telefon jako „Connected”.
+2. W aplikacji (zębatka) adres serwera: `localhost:5267`. Tylko ten adres idzie kablem; adres Wi-Fi (`192.168…`) bez Wi-Fi nie działa. Token parowania nie zależy od adresu, więc zmiana adresu nie wymaga ponownego parowania.
+3. Parowanie przez kabel: w ekranie Pair wpisz ręcznie `localhost:5267` i sześć cyfr z panelu. Kod QR ma adresy Wi-Fi przed `localhost` (ostatni), więc skan przy włączonym Wi-Fi paruje przez Wi-Fi i zapisuje adres Wi-Fi: zmień go potem na `localhost:5267`.
+4. Sprawdzenie: `http://localhost:5267/app` w przeglądarce telefonu pokazuje stronę DeskDash; `adb reverse --list` na komputerze pokazuje `tcp:5267 tcp:5267`.
+5. Expo Go bez Wi-Fi pobiera samą aplikację też kablem: `npx expo start --localhost` w `mobile`, potem klawisz `a` (Expo ustawia `adb reverse` dla portu 8081 i otwiera aplikację). Bez tej opcji panel pokazuje polecenie do wpisania ręcznie po każdym podłączeniu. iPhone: tylko udostępnianie internetu przez USB (sieć z telefonu), bez osobnej obsługi.
+
 **Telefon nie łączy się z komputerem?**
 
 1. Telefon i komputer muszą być w tej samej sieci (nie w sieci dla gości).

@@ -4,6 +4,8 @@ using System.Text.Json.Nodes;
 using DeskDash.Core.Devices;
 using DeskDash.Platform.Fake;
 using DeskDash.Server.Api.Admin;
+using DeskDash.Server.Tests.Usb;
+using DeskDash.Server.Usb;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -48,6 +50,9 @@ namespace DeskDash.Server.Tests.Integration
             {
                 services.AddFakePlatform();
                 services.AddSingleton<IStartupFilter, RemoteAddressFilter>();
+                // Never the real adb: it would start the adb server on the machine running the tests.
+                services.AddSingleton<FakeAdb>();
+                services.AddSingleton<IAdb>(sp => sp.GetRequiredService<FakeAdb>());
             });
         }
 

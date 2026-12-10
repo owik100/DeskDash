@@ -9,7 +9,8 @@ namespace DeskDash.Server.Api.Admin;
 /// into settings.json that the server can't use. Every section is optional (left out: unchanged); names are compared
 /// ignoring case, as the server reads them; a name the server doesn't know is refused, so a typo isn't lost silently.
 /// <code>
-/// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 } }
+/// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 },
+///   "usb": { "autoForward": false, "adbPath": "" } }
 /// </code>
 /// </summary>
 public static class SettingsRules
@@ -20,12 +21,16 @@ public static class SettingsRules
     public const string DataUrl = "DataUrl";
     public const string Demand = "Demand";
     public const string HttpLeaseSeconds = "HttpLeaseSeconds";
+    public const string Usb = "Usb";
+    public const string AutoForward = "AutoForward";
+    public const string AdbPath = "AdbPath";
 
     private static readonly Dictionary<string, string[]> Sections = new(StringComparer.OrdinalIgnoreCase)
     {
         [Server] = [Port],
         [LibreHardwareMonitor] = [DataUrl],
         [Demand] = [HttpLeaseSeconds],
+        [Usb] = [AutoForward, AdbPath],
     };
 
     public static IReadOnlyList<string> Validate(JsonObject settings)
@@ -70,6 +75,19 @@ public static class SettingsRules
             !(Get(demand, HttpLeaseSeconds) is { } lease && IsNumber(lease, out var seconds) && seconds > 0))
         {
             errors.Add("Demand.HttpLeaseSeconds must be a number above 0.");
+        }
+
+        if (Section(settings, Usb) is { } usb)
+        {
+            if (Has(usb, AutoForward) && Get(usb, AutoForward)?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add("Usb.AutoForward must be true or false.");
+            }
+
+            if (Has(usb, AdbPath) && Get(usb, AdbPath)?.GetValueKind() != JsonValueKind.String)
+            {
+                errors.Add("Usb.AdbPath must be text: the adb program or its folder, or empty to find it.");
+            }
         }
 
         return errors;

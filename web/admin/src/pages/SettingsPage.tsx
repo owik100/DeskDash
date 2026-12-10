@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { AdminSettings, AdminStatus } from '../admin-types';
+import type { AdminSettings, AdminStatus, UsbDevice, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, SetupNote } from '../components';
 import { useAdmin } from '../use-admin';
@@ -186,6 +186,9 @@ export function SettingsPage() {
             )}
           </section>
 
+          {/* The port the server really listens on: Server.Port may differ while Visual Studio sets the address. */}
+          <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
+
           <div className="save-bar">
             {saveError && <ErrorNote error={saveError} />}
             <div className="save-actions">
@@ -210,6 +213,145 @@ export function SettingsPage() {
       )}
     </>
   );
+}
+
+const USB_STATES: Record<UsbStatus['state'], { label: string; badge: string }> = {
+  off: { label: 'Off', badge: 'unsupported' },
+  noAdb: { label: 'adb not found', badge: 'needsSetup' },
+  starting: { label: 'Starting', badge: 'unsupported' },
+  watching: { label: 'Watching', badge: 'available' },
+  error: { label: 'Error', badge: 'needsSetup' },
+};
+
+/** Phones on a USB cable: the switch, adb's path, what the server sees, or the command to type by hand. */
+function UsbSection(props: {
+  form: SettingsForm;
+  update: (change: Partial<SettingsForm>) => void;
+  usb: UsbStatus | undefined;
+  port: number;
+}) {
+  const { form, update, usb, port } = props;
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <section className="card">
+      <h2>Phones on USB (Android)</h2>
+      <p className="muted">
+        With a USB cable the phone reaches this computer also without Wi-Fi: adb reverse makes the phone's{' '}
+        <span className="mono">localhost:{port}</span> lead here. The phone needs USB debugging (Developer options), and
+        this computer needs adb (Android platform-tools). In the app, set the server to{' '}
+        <span className="mono">localhost:{port}</span>.
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={form.usbAutoForward} onChange={e => update({ usbAutoForward: e.target.checked })} />
+        <span>
+          Set up USB phones automatically
+          <span className="muted small block">
+            The server starts the adb server (a program of its own, shared with Android Studio) and runs adb reverse
+            whenever a phone is plugged in. While this is on, the admin panel also needs its key, which this browser
+            already has.
+          </span>
+        </span>
+      </label>
+
+      {form.usbAutoForward && (
+        <Field id="adbPath" label="adb" hint="Empty: found in PATH, ANDROID_HOME or Android Studio's SDK folder. A folder works too.">
+          <input
+            id="adbPath"
+            className="input wide mono"
+            value={form.adbPath}
+            placeholder="found automatically"
+            spellCheck={false}
+            onChange={e => update({ adbPath: e.target.value })}
+          />
+        </Field>
+      )}
+
+      {form.usbAutoForward && (
+        <ol className="setup-steps">
+          <li>
+            On the phone: Developer options → USB debugging on, then plug in the cable and allow this computer on the
+            phone&apos;s screen.
+          </li>
+          <li>
+            In the app, set the server to <span className="mono">localhost:{port}</span>. Only this address goes
+            through the cable; with Wi-Fi off, a Wi-Fi address (192.168…) can&apos;t connect.
+          </li>
+          <li>
+            To pair through the cable, type <span className="mono">localhost:{port}</span> and the code in the
+            app&apos;s Pair screen. Scanning the QR code with Wi-Fi on pairs over Wi-Fi and keeps the Wi-Fi address:
+            change it to localhost afterwards.
+          </li>
+          <li>
+            Check: <span className="mono">http://localhost:{port}/app</span> in the phone&apos;s browser opens a
+            DeskDash page.
+          </li>
+        </ol>
+      )}
+
+      {usb && usb.state !== 'off' && (
+        <>
+          <p className="row-line status-line">
+            <span className="muted">{usb.message ?? (usb.adb ? `adb: ${usb.adb}` : 'Looking for adb…')}</span>
+            <span className={`badge ${USB_STATES[usb.state].badge}`}>{USB_STATES[usb.state].label}</span>
+          </p>
+          {usb.state === 'watching' && (
+            <ul className="rows">
+              {usb.devices.length === 0 ? (
+                <li className="muted">No phone on a cable. Plug one in with USB debugging on.</li>
+              ) : (
+                usb.devices.map(d => (
+                  <li key={d.serial} className="row-line">
+                    <span className="mono">{d.serial}</span>
+                    <span className={d.forwarded ? undefined : 'warning-text'}>{usbDeviceText(d, port)}</span>
+                  </li>
+                ))
+              )}
+            </ul>
+          )}
+        </>
+      )}
+
+      {usb && !form.usbAutoForward && (
+        <div className="hint">
+          <p>Or by hand, after every plug-in:</p>
+          <div className="command">
+            <code className="mono">{usb.manualCommand}</code>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() =>
+                void navigator.clipboard.writeText(usb.manualCommand).then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                )
+              }>
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+          <p className="warning-text">
+            A forward set up by hand is not covered by the admin key: any app on the phone then reaches the admin panel
+            as this computer. Prefer the option above.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function usbDeviceText(device: UsbDevice, port: number): string {
+  if (device.forwarded) return `Connected: the phone reaches the server at localhost:${port}.`;
+  if (device.error) return `adb reverse failed: ${device.error} Unplug and plug in again to retry.`;
+  switch (device.state) {
+    case 'unauthorized':
+      return 'Allow USB debugging on the phone: the prompt on its screen.';
+    case 'offline':
+      return 'Offline: unplug the cable and plug it in again.';
+    case 'device':
+      return 'Setting up…';
+    default:
+      return `adb says "${device.state}".`;
+  }
 }
 
 function Field(props: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {

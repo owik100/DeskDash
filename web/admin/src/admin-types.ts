@@ -19,6 +19,30 @@ export interface AdminStatus {
   devices: ConnectedDevice[];
   features: FeatureStatus[];
   dashboards: { count: number; problems: DashboardProblem[] };
+  usb: UsbStatus;
+}
+
+/** Phones on a USB cable (Settings → Phones on USB). */
+export interface UsbStatus {
+  state: 'off' | 'noAdb' | 'starting' | 'watching' | 'error';
+  /** The port the server listens on, which phones on a cable reach at localhost. */
+  port: number;
+  /** The adb program found, or null. */
+  adb: string | null;
+  /** Why it does not watch (no adb, an error), or null. */
+  message: string | null;
+  devices: UsbDevice[];
+  /** What to type by hand while it is off: "adb reverse tcp:5267 tcp:5267". */
+  manualCommand: string;
+}
+
+export interface UsbDevice {
+  serial: string;
+  /** As adb says: "device" (ready), "unauthorized" (allow USB debugging on the phone), "offline"... */
+  state: string;
+  /** The phone reaches the server at localhost. */
+  forwarded: boolean;
+  error: string | null;
 }
 
 export interface ConnectedDevice {
@@ -111,6 +135,8 @@ export interface SettingsValues {
   /** "" turns the LibreHardwareMonitor web server off. */
   libreHardwareMonitor: { dataUrl: string };
   demand: { httpLeaseSeconds: number };
+  /** Phones on a USB cable set up automatically (adb reverse); adbPath "" finds adb. */
+  usb: { autoForward: boolean; adbPath: string };
 }
 
 /**

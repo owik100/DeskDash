@@ -10,6 +10,8 @@ using DeskDash.Platform.Windows;
 using DeskDash.Platform.Windows.Hardware;
 using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Transports.SignalR;
+using DeskDash.Server.Usb;
+using Microsoft.AspNetCore.Hosting.Server;
 using DeskDash.Server.Workers;
 
 namespace DeskDash.Server.Hosting;
@@ -114,13 +116,18 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<ILogger<DeviceRegistry>>()));
         services.AddSingleton<PairingCodes>();
         services.AddSingleton<ClientAccess>();
+        // Needed while phones on USB are set up; read from the settings in use, so a broken settings.json keeps it.
+        services.AddSingleton(sp => new AdminKey(
+            sp.GetRequiredService<AppPaths>().AdminKeyFile,
+            () => sp.GetRequiredService<LiveSettings>().Current.UsbAutoForward,
+            sp.GetRequiredService<ILogger<AdminKey>>()));
+
+        // Phones on a USB cable (adb reverse), when "Usb": { "AutoForward": true }; LiveSettings turns it on and off.
+        services.AddSingleton<IAdb, Adb>();
         services.AddSingleton(sp =>
         {
-            var configuration = sp.GetRequiredService<IConfiguration>();
-            return new AdminKey(
-                sp.GetRequiredService<AppPaths>().AdminKeyFile,
-                () => AdminKey.RequiredBy(configuration),
-                sp.GetRequiredService<ILogger<AdminKey>>());
+            var server = sp.GetRequiredService<IServer>();
+            return new UsbForwarder(sp.GetRequiredService<IAdb>(), () => ServerPort.Of(server), sp.GetRequiredService<ILogger<UsbForwarder>>());
         });
         return services;
     }

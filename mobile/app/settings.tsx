@@ -109,7 +109,7 @@ function SettingsForm() {
         <ThemedText style={[styles.hint, { color: invalid ? '#d33' : colors.icon }]}>
           {invalid
             ? 'Enter an address like 192.168.0.102:5267 or http://my-pc:5267'
-            : 'IP address of the PC running DeskDash, with port. The phone must be on the same network.'}
+            : 'IP address of the PC running DeskDash, with port. The phone must be on the same network. On a USB cable (Android, set up in the admin panel): localhost:5267.'}
         </ThemedText>
 
         <View style={styles.buttons}>
