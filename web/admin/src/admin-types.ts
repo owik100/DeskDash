@@ -31,6 +31,36 @@ export interface ConnectedDevice {
   connectedAt: string;
 }
 
+/** A paired device (GET /api/admin/devices); the token stays on the device. */
+export interface AdminDevice {
+  id: string;
+  name: string;
+  /** Set in the panel; left out when the device chooses its own dashboard. */
+  dashboardId?: string;
+  /** ISO time. */
+  pairedAt: string;
+  connected: boolean;
+  /** Its IP address while connected. */
+  address?: string;
+}
+
+export interface AdminDevices {
+  devices: AdminDevice[];
+  /** Full path of devices.json. */
+  file: string;
+  /** Why devices.json can't be read; no device is paired while it is set. */
+  fileError?: string;
+}
+
+/** POST /api/admin/pairing: a one-time code and the addresses phones reach the server at. */
+export interface PairingCode {
+  code: string;
+  /** ISO time. */
+  expiresAt: string;
+  /** e.g. ["http://192.168.0.5:5267"]; empty when the server listens on this computer only. */
+  addresses: string[];
+}
+
 export interface FeatureStatus {
   /** e.g. "cpuTemperature". */
   feature: string;

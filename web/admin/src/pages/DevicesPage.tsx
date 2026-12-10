@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { pairingLink } from '@protocol/pairing-link';
+
+import type { AdminDashboards, AdminDevice, AdminDevices, PairingCode } from '../admin-types';
+import { AdminError, adminFetch } from '../api';
+import { ErrorNote } from '../components';
+import { formatAgo } from '../format';
+import { QrCode } from '../QrCode';
+import { useAdmin } from '../use-admin';
+
+/** How often the list is read: often while a phone is pairing, so the window closes as soon as it has. */
+const REFRESH_MS = 5_000;
+const PAIRING_REFRESH_MS = 1_500;
+
+function asAdminError(failure: unknown): AdminError {
+  return failure instanceof AdminError ? failure : new AdminError(String(failure), 0);
+}
+
+export function DevicesPage() {
+  const [pairing, setPairing] = useState(false);
+  const { data, error, reload } = useAdmin<AdminDevices>('/api/admin/devices', pairing ? PAIRING_REFRESH_MS : REFRESH_MS);
+  const dashboards = useAdmin<AdminDashboards>('/api/admin/dashboards').data?.dashboards ?? [];
+  const [actionError, setActionError] = useState<AdminError>();
+  const [paired, setPaired] = useState<AdminDevice>();
+
+  // Ids known when the window opened: a new one in the list is the phone that just paired.
+  const knownIds = useRef<Set<string>>(new Set());
+  function startPairing() {
+    knownIds.current = new Set(data?.devices.map(d => d.id));
+    setPaired(undefined);
+    setPairing(true);
+  }
+
+  useEffect(() => {
+    if (!pairing || !data) return;
+    const added = data.devices.find(d => !knownIds.current.has(d.id));
+    if (added) {
+      setPaired(added);
+      setPairing(false);
+    }
+  }, [pairing, data]);
+
+  async function change(device: AdminDevice, name: string, dashboardId: string | undefined) {
+    setActionError(undefined);
+    try {
+      await adminFetch(`/api/admin/devices/${encodeURIComponent(device.id)}`, { method: 'PUT', json: { name, dashboardId: dashboardId ?? null } });
+    } catch (failure) {
+      setActionError(asAdminError(failure));
+    }
+    reload();
+  }
+
+  async function unpair(device: AdminDevice) {
+    if (!window.confirm(`Unpair "${device.name}"? It stops getting data at once and has to pair again to come back.`)) return;
+    setActionError(undefined);
+    try {
+      await adminFetch(`/api/admin/devices/${encodeURIComponent(device.id)}`, { method: 'DELETE' });
+    } catch (failure) {
+      setActionError(asAdminError(failure));
+    }
+    reload();
+  }
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Devices</h1>
+        <p className="muted">Phones and screens allowed to show data from this computer and run its actions.</p>
+      </header>
+      {error && <ErrorNote error={error} />}
+      {actionError && <ErrorNote error={actionError} />}
+      {data?.fileError && (
+        <div className="error-note" role="alert">
+          <p className="strong">{data.fileError}</p>
+          <p className="muted">No device is paired until the file is fixed or deleted and the server restarted.</p>
+        </div>
+      )}
+      {paired && (
+        <div className="notice success-note" role="status">
+          <span>
+            <span className="strong">{paired.name}</span> is paired.
+          </span>
+        </div>
+      )}
+      {data && !data.fileError && (
+        <div className="inline">
+          <button type="button" className="primary" onClick={startPairing}>
+            Pair a device
+          </button>
+        </div>
+      )}
+      {pairing && <PairingDialog onClose={() => setPairing(false)} />}
+      {data && (
+        <section className="card">
+          {data.devices.length === 0 ? (
+            <p className="muted">No device is paired yet.</p>
+          ) : (
+            <table className="table devices">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Connection</th>
+                  <th>Dashboard</th>
+                  <th>Paired</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {data.devices.map(device => (
+                  <tr key={device.id}>
+                    <td>
+                      <NameField device={device} onSave={name => void change(device, name, device.dashboardId)} />
+                    </td>
+                    <td>
+                      {device.connected ? (
+                        <span className="device-state on">
+                          <span className="dot" aria-hidden />
+                          Connected{device.address ? ` · ${device.address}` : ''}
+                        </span>
+                      ) : (
+                        <span className="device-state">
+                          <span className="dot" aria-hidden />
+                          Not connected
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      <select
+                        className="input"
+                        aria-label={`Dashboard of ${device.name}`}
+                        value={device.dashboardId ?? ''}
+                        onChange={event => void change(device, device.name, event.target.value || undefined)}>
+                        <option value="">Chosen on the device</option>
+                        {dashboards.map(d => (
+                          <option key={d.id} value={d.id}>
+                            {d.name}
+                          </option>
+                        ))}
+                        {device.dashboardId && !dashboards.some(d => d.id === device.dashboardId) && (
+                          <option value={device.dashboardId}>{device.dashboardId} (missing)</option>
+                        )}
+                      </select>
+                    </td>
+                    <td className="muted" title={new Date(device.pairedAt).toLocaleString()}>
+                      {formatAgo(device.pairedAt)}
+                    </td>
+                    <td className="actions">
+                      <button type="button" className="danger" onClick={() => void unpair(device)}>
+                        Unpair
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+/** The device's name, saved when the field loses focus or on Enter; Escape puts the old name back. */
+function NameField({ device, onSave }: { device: AdminDevice; onSave: (name: string) => void }) {
+  const [text, setText] = useState(device.name);
+  useEffect(() => setText(device.name), [device.name]);
+
+  function save() {
+    const name = text.trim();
+    if (name === '' || name === device.name) setText(device.name);
+    else onSave(name);
+  }
+
+  return (
+    <input
+      className="input"
+      aria-label="Device name"
+      value={text}
+      maxLength={64}
+      onChange={event => setText(event.target.value)}
+      onBlur={save}
+      onKeyDown={event => {
+        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Escape') {
+          setText(device.name);
+          event.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
+/**
+ * The pairing window: a new one-time code as a QR code and as digits, valid for 5 minutes. Closing the window
+ * cancels the code on the server; the page closes it when the new device shows up in the list.
+ */
+function PairingDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [code, setCode] = useState<PairingCode>();
+  const [error, setError] = useState<AdminError>();
+  const [now, setNow] = useState(Date.now());
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    // Effects run twice in development (StrictMode): a window that is already open can't open again.
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  /** Closed with the button or Escape: the code is cancelled. (When the device paired, the code is already used.) */
+  function closed() {
+    void adminFetch('/api/admin/pairing', { method: 'DELETE' }).catch(() => {});
+    onClose();
+  }
+
+  useEffect(() => {
+    let current = true;
+    setCode(undefined);
+    setError(undefined);
+    adminFetch<PairingCode>('/api/admin/pairing', { method: 'POST' })
+      .then(answer => {
+        if (current) setCode(answer);
+      })
+      .catch((failure: unknown) => {
+        if (current) setError(asAdminError(failure));
+      });
+    return () => {
+      current = false;
+    };
+  }, [version]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const secondsLeft = code ? Math.max(0, Math.ceil((Date.parse(code.expiresAt) - now) / 1000)) : 0;
+  const expired = code !== undefined && secondsLeft === 0;
+  const link = code ? pairingLink(code.code, code.addresses) : null;
+
+  return (
+    <dialog ref={dialog} className="dialog pairing" onClose={closed} aria-labelledby="pairing-title">
+      <h2 id="pairing-title">Pair a device</h2>
+      {error && <ErrorNote error={error} />}
+      {code && (
+        <div className="pairing-body">
+          <div className={expired ? 'qr-box expired' : 'qr-box'}>
+            {link ? <QrCode text={link} label="Pairing QR code" /> : <p className="muted">No QR code: phones can't reach this server.</p>}
+          </div>
+          <div className="pairing-text">
+            <p>In the DeskDash app on the phone, open Settings → Pair and scan this code, or type it in:</p>
+            <p className="pairing-code" aria-label="Pairing code">
+              {code.code.slice(0, 3)} {code.code.slice(3)}
+            </p>
+            <p className={expired ? 'warning-text' : 'muted'}>
+              {expired
+                ? 'The code expired.'
+                : `Works once, for ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} more.`}
+            </p>
+            {code.addresses.length > 0 ? (
+              <p className="muted">
+                The phone connects to {code.addresses.join(' or ')}; it must be on the same network.
+              </p>
+            ) : (
+              <p className="warning-text">
+                The server listens on this computer only (--urls or ASPNETCORE_URLS), so phones can't connect.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="save-actions">
+        <button type="button" className="ghost" onClick={() => setVersion(v => v + 1)}>
+          New code
+        </button>
+        <button type="button" className="primary" onClick={() => dialog.current?.close()}>
+          Close
+        </button>
+      </div>
+    </dialog>
+  );
+}

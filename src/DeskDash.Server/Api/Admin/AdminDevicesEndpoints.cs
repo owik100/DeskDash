@@ -33,7 +33,7 @@ public static class AdminDevicesEndpoints
 
         group.MapGet("/devices", GetDevices)
             .WithName("GetDevices")
-            .WithSummary("Paired devices, and what is wrong with devices.json when it can't be read");
+            .WithSummary("Paired devices, whether each is connected now, and what is wrong with devices.json when it can't be read");
 
         group.MapPut("/devices/{id}", PutDeviceAsync)
             .WithName("PutDevice")
@@ -66,14 +66,21 @@ public static class AdminDevicesEndpoints
         return Results.NoContent();
     }
 
-    private static AdminDevicesDto GetDevices(DeviceRegistry devices) =>
-        new(devices.All().Select(AdminDeviceDto.From).ToList(), devices.Path, devices.FileError);
+    private static AdminDevicesDto GetDevices(DeviceRegistry devices, ConnectedClients clients)
+    {
+        var connected = clients.All().ToLookup(c => c.DeviceId);
+        return new(
+            devices.All().Select(d => AdminDeviceDto.From(d, connected[d.Id].FirstOrDefault())).ToList(),
+            devices.Path,
+            devices.FileError);
+    }
 
     private static async Task<IResult> PutDeviceAsync(
         string id,
         HttpRequest request,
         DeviceRegistry devices,
         DashboardFolder dashboards,
+        ConnectedClients clients,
         CancellationToken cancellationToken)
     {
         var (body, refusal) = await RequestBody.ReadJsonAsync<DeviceChangeDto>(request, MaxBodyBytes, "{ \"name\": \"Pixel 7\", \"dashboardId\": \"pc-monitoring\" }", cancellationToken);
@@ -95,7 +102,7 @@ public static class AdminDevicesEndpoints
         try
         {
             return devices.Update(id, body.Name, body.DashboardId) is { } updated
-                ? Results.Ok(AdminDeviceDto.From(updated))
+                ? Results.Ok(AdminDeviceDto.From(updated, clients.All().FirstOrDefault(c => c.DeviceId == id)))
                 : NotFound(id);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -142,13 +149,19 @@ public sealed record AdminDevicesDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? FileError);
 
 /// <summary>A paired device, without its token hash.</summary>
+/// <param name="Connected">Connected to /hubs/desk now.</param>
+/// <param name="Address">Its IP address while connected.</param>
 public sealed record AdminDeviceDto(
     string Id,
     string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DashboardId,
-    DateTimeOffset PairedAt)
+    DateTimeOffset PairedAt,
+    bool Connected,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address)
 {
-    public static AdminDeviceDto From(PairedDevice device) => new(device.Id, device.Name, device.DashboardId, device.PairedAt);
+    /// <param name="connection">Its oldest open connection, or null.</param>
+    public static AdminDeviceDto From(PairedDevice device, ConnectedClient? connection) =>
+        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address);
 }
 
 /// <summary>Body of PUT /api/admin/devices/{id}; dashboardId null or "" for none.</summary>

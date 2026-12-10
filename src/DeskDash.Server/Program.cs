@@ -78,6 +78,7 @@ app.MapDataApi();
 app.MapActions();
 app.MapDashboards();
 app.MapPairing();
+app.MapAppPage();
 app.MapAdmin();
 app.MapHub<DeskHub>("/hubs/desk");
 

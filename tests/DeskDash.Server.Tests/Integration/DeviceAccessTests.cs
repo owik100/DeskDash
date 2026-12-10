@@ -164,6 +164,12 @@ namespace DeskDash.Server.Tests.Integration
             var device = (await StatusDevicesAsync()).Should().ContainSingle().Subject!;
             device["device"]!.GetValue<string>().Should().Be("Pixel 7");
             device["deviceId"]!.GetValue<string>().Should().Be(paired.Device.Id);
+
+            using var admin = _server.CreateClient();
+            admin.DefaultRequestHeaders.Add(AdminGuard.HeaderName, "1");
+            var listed = (await Json(await admin.GetAsync("/api/admin/devices", Ct)))["devices"]!.AsArray().Single()!;
+            listed["connected"]!.GetValue<bool>().Should().BeTrue();
+            listed["address"]!.GetValue<string>().Should().Be("127.0.0.1");
         }
 
         [Fact]

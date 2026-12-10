@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useConnection } from './desk';
 import { mayLeave } from './leave-guard';
 import { DashboardsPage } from './pages/DashboardsPage';
+import { DevicesPage } from './pages/DevicesPage';
 import { EditorPage } from './pages/EditorPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StatusPage } from './pages/StatusPage';
@@ -16,6 +17,7 @@ interface Section {
 
 const SECTIONS: Section[] = [
   { id: 'status', label: 'Status', page: () => <StatusPage /> },
+  { id: 'devices', label: 'Devices', page: () => <DevicesPage /> },
   { id: 'dashboards', label: 'Dashboards', page: () => <DashboardsPage /> },
   { id: 'editor', label: 'Editor', page: () => <EditorPage /> },
   { id: 'settings', label: 'Settings', page: () => <SettingsPage /> },

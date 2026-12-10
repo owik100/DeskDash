@@ -192,6 +192,7 @@ namespace DeskDash.Server.Tests.Integration
             var device = (await DevicesAsync()).Single()!;
             device["name"]!.GetValue<string>().Should().Be("Pixel 7");
             device["pairedAt"].Should().NotBeNull();
+            device["connected"]!.GetValue<bool>().Should().BeFalse("it paired over HTTP and has not connected yet");
         }
 
         [Fact]
@@ -252,6 +253,19 @@ namespace DeskDash.Server.Tests.Integration
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             _server.Services.GetRequiredService<PairingCodes>().Current.Should().BeNull();
+        }
+
+        [Theory]
+        [InlineData("/app?pair=123456&a=192.168.1.7:5267")]
+        [InlineData("/app/")]
+        public async Task TheLinkInTheQrCode_OpensAPageThatSaysToUseTheApp(string path)
+        {
+            var response = await PhoneHttp.GetAsync(path, Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+            var html = await response.Content.ReadAsStringAsync(Ct);
+            html.Should().Contain("DeskDash app").And.NotContain("123456", "the page never repeats the code");
         }
 
         private async Task<JsonObject> NewCodeAsync()

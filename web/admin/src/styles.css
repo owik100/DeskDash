@@ -522,3 +522,99 @@ button:disabled {
 .ghost:hover:not(:disabled) {
   border-color: var(--muted);
 }
+
+/* Devices */
+
+.device-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.device-state .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.device-state.on {
+  color: var(--text);
+}
+
+.device-state.on .dot {
+  background: var(--jade);
+}
+
+.table.devices .input {
+  width: 100%;
+  max-width: 260px;
+}
+
+.success-note {
+  border-color: var(--jade);
+  background: color-mix(in srgb, var(--jade) 10%, var(--card));
+}
+
+/* A window over the page (<dialog>), e.g. pairing a device. */
+.dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 22px;
+  background: var(--card);
+  color: var(--text);
+  max-width: min(640px, calc(100vw - 32px));
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.dialog .save-actions {
+  margin-top: 18px;
+}
+
+.pairing-body {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.pairing-text {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qr-box {
+  flex: none;
+  width: 220px;
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* An expired code must not be scanned. */
+.qr-box.expired {
+  opacity: 0.15;
+}
+
+.qr {
+  display: block;
+}
+
+.pairing-code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
