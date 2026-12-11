@@ -3,7 +3,8 @@ import type { ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppFooter } from '@/components/app-footer';
-import { BrandMark, MARK_BG } from '@/components/brand-mark';
+import { BrandMark } from '@/components/brand-mark';
+import { MARK_BG } from '@/constants/brand-mark';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useAppStart } from '@/hooks/use-app-start';
 import { usePairing } from '@/hooks/use-pairing';

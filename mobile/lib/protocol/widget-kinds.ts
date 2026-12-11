@@ -284,7 +284,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
   {
     kind: 'value',
     name: 'Value',
-    description: 'One value in big digits, with a chart of the last minute for numbers.',
+    description: 'One value in big digits; for numbers, a chart of the last minute can go under it.',
     binds: [
       { name: 'value', label: 'Value', target: 'key', types: ['number', 'string', 'bool', 'object'], required: true },
       ...details,
@@ -296,6 +296,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
       {
         ...chart,
+        // Off unless turned on (user's decision 2026-12-11): the big number is what this kind is for.
+        default: false,
         numbersOnly: true,
         help: 'Under the number, when the card has room: 0–100 for percentages and temperatures, else around the readings.',
       },

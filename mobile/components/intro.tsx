@@ -12,16 +12,29 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 
-import { BAR_HEIGHT, BAR_WIDTH, BAR_X, BAR_YS, MARK_BG, MARK_CLIP, MARK_INK, MARK_VIEW_BOX } from '@/components/brand-mark';
+import {
+  BAR_HEIGHT,
+  BAR_WIDTH,
+  BAR_X,
+  BAR_YS,
+  INTRO_BAR_MS,
+  INTRO_FADE_MS,
+  INTRO_HOLD_MS,
+  INTRO_STAGGER_MS,
+  MARK_BG,
+  MARK_CLIP,
+  MARK_INK,
+  MARK_VIEW_BOX,
+} from '@/constants/brand-mark';
 
 const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
-/** Each bar starts this much after the one above it, and takes BAR_MS to reach across. */
-const STAGGER_MS = 70;
-const BAR_MS = 380;
+/** Each bar starts this much after the one above it, and takes BAR_MS to reach across (the same in the admin panel). */
+const STAGGER_MS = INTRO_STAGGER_MS;
+const BAR_MS = INTRO_BAR_MS;
 const ASSEMBLE_MS = STAGGER_MS * (BAR_YS.length - 1) + BAR_MS;
-const HOLD_MS = 250;
-const FADE_MS = 320;
+const HOLD_MS = INTRO_HOLD_MS;
+const FADE_MS = INTRO_FADE_MS;
 /** The mark's size, as on the splash screen before it (app.json, expo-splash-screen imageWidth). */
 const SIZE = 200;
 

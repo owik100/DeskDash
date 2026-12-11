@@ -54,7 +54,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   // Room under the number for the chart, or for the note on why there is no value.
   const withChart = inner.height - SPARK_HEIGHT >= NUMBER_WITH_CHART;
   // Data that does not change (ram.total) would only draw a flat line.
-  const showChart = withChart && !isSteady(info) && (optionBoolean(widget, 'chart') ?? true);
+  const showChart = withChart && !isSteady(info) && (optionBoolean(widget, 'chart') ?? false);
   // The extra data at the bottom, when the number keeps its least height above the chart (or the note) and it.
   const details = widgetDetails(widget);
   const below = showChart || (withChart && note) ? SPARK_HEIGHT : 0;

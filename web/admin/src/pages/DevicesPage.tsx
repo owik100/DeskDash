@@ -312,10 +312,21 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
     };
   }, [version]);
 
+  // Ticks just after each whole second left, not every 1000 ms from whenever the window opened: a timer that runs
+  // near the change of a second shows one number twice and then jumps by two when the browser is a few ms late.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    if (!code) return;
+    const end = Date.parse(code.expiresAt);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      const at = Date.now();
+      setNow(at);
+      const rest = end - at;
+      if (rest > 0) timer = setTimeout(tick, (rest % 1000 || 1000) + 20);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [code]);
 
   const secondsLeft = code ? Math.max(0, Math.ceil((Date.parse(code.expiresAt) - now) / 1000)) : 0;
   const expired = code !== undefined && secondsLeft === 0;

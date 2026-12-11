@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandMark, MARK_BG } from '@/components/brand-mark';
+import { BrandMark } from '@/components/brand-mark';
+import { MARK_BG } from '@/constants/brand-mark';
 import { InstallSteps, PairSteps } from '@/components/setup-steps';
 import { useAppStart } from '@/hooks/use-app-start';
 import { useTheme } from '@/hooks/use-theme-preference';

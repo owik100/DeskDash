@@ -62,8 +62,8 @@ describe('presetsFrom', () => {
       'the unit comes from the data; the levels are a starting point',
     );
     assert.deepEqual(byId.get('cpu.usage')!.widget.config, { warning: 80, critical: 95 });
-    assert.deepEqual(byId.get('cpu.usage')!.widget.bind, { value: 'cpu.usage', detail1: 'cpu.temp' }, 'with its temperature');
-    assert.deepEqual(byId.get('gpu.0.usage')!.widget.bind, { value: 'gpu.0.usage', detail1: 'gpu.0.temp' });
+    assert.deepEqual(byId.get('cpu.usage')!.widget.bind, { value: 'cpu.usage' }, 'without its temperature');
+    assert.deepEqual(byId.get('gpu.0.usage')!.widget.bind, { value: 'gpu.0.usage' });
     assert.deepEqual(byId.get('cpu.temp')!.widget.bind, { value: 'cpu.temp' });
     assert.equal(byId.get('disk.free')!.widget.config, undefined, 'no starting levels for other keys');
     assert.equal(byId.get('disk.free')!.widget.kind, 'gauge', 'a percentage is shown on a ring');

@@ -202,12 +202,12 @@ function matches(text: string, query: string): boolean {
 /** Bind slots of a widget's extra data (lib/protocol/widget-kinds.ts). */
 const DETAIL_SLOTS = ['detail1', 'detail2'];
 
-/** The extra data a new widget of the key starts with: CPU and GPU usage with their temperature, RAM with GBs. */
+/**
+ * The extra data a new widget of the key starts with: only RAM usage, with the GBs that make the percentage clear. A
+ * CPU or GPU starts without its temperature (user's decision 2026-12-11): that is other data, added when wanted.
+ */
 function extraFor(key: string): string[] {
-  if (key === 'cpu.usage') return ['cpu.temp'];
-  if (key === 'ram.usage') return ['ram.used', 'ram.total'];
-  const gpu = /^gpu\.(\d+)\.usage$/.exec(key);
-  return gpu ? [`gpu.${gpu[1]}.temp`] : [];
+  return key === 'ram.usage' ? ['ram.used', 'ram.total'] : [];
 }
 
 /** Warning and critical levels a new widget of the key starts with; everything else starts without. */

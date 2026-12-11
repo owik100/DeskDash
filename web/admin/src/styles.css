@@ -1296,3 +1296,53 @@ button:disabled {
   gap: 12px;
   padding: 10px 14px;
 }
+
+/* The opening (intro.tsx): the mark's bars slide in from the left, as in the phone app, then it all fades out. */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  transition: opacity var(--intro-fade) ease-out;
+}
+
+.intro.fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.intro-mark {
+  transition: transform var(--intro-fade) ease-in;
+}
+
+.intro.fading .intro-mark {
+  transform: scale(1.08);
+}
+
+.intro-bar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(0);
+  /* Ease-out cubic, as the phone's 1 - (1 - p)^3. */
+  animation-name: intro-bar;
+  animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes intro-bar {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-bar {
+    animation: none;
+    transform: none;
+  }
+
+  .intro.fading .intro-mark {
+    transform: none;
+  }
+}

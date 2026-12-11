@@ -1,6 +1,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useMissingAdminKey } from './api';
+import { Intro } from './intro';
 import { useConnection } from './desk';
 import { mayLeave } from './leave-guard';
 import { DashboardsPage } from './pages/DashboardsPage';
@@ -60,6 +61,7 @@ export function App() {
 
   return (
     <div className={section.wide ? 'shell wide' : 'shell'}>
+      <Intro />
       <header className="topbar">
         <div className="topbar-in">
           <a className="brand" href="#/status">
