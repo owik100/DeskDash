@@ -1,0 +1,79 @@
+/**
+ * What the Status page shows, worked out without the browser (tested in status-view.test.ts): the steps of the first
+ * setup, the line under a live value, how a device is connected.
+ */
+
+/** Where the Android app is downloaded: the newest release's .apk. */
+export const DOWNLOAD_URL = 'https://github.com/owik100/DeskDash/releases/latest';
+
+export type SetupStepId = 'server' | 'install' | 'pair' | 'cpuTemperature';
+
+export interface SetupStep {
+  id: SetupStepId;
+  done: boolean;
+  optional?: boolean;
+}
+
+/**
+ * The first setup, each step done by what the server reports, not by a click: the server answers (it is running), a
+ * device is paired (so it has the app, too), the CPU temperature is read or its step was skipped.
+ */
+export function setupSteps(state: { pairedDevices: number; cpuTemperature: 'available' | 'needsSetup' | 'unsupported' | undefined; cpuTemperatureSkipped: boolean }): SetupStep[] {
+  const paired = state.pairedDevices > 0;
+  return [
+    { id: 'server', done: true },
+    { id: 'install', done: paired },
+    { id: 'pair', done: paired },
+    // Nothing to set up where the system can't give it at all.
+    { id: 'cpuTemperature', done: state.cpuTemperature !== 'needsSetup' || state.cpuTemperatureSkipped, optional: true },
+  ];
+}
+
+/** The step to work on now: the first one not done. */
+export function currentStep(steps: readonly SetupStep[]): SetupStep | undefined {
+  return steps.find(step => !step.done);
+}
+
+/** A cable reaches the server through adb reverse, so it comes from this computer's own address. */
+export function connectedBy(address: string | undefined): 'USB cable' | 'Wi-Fi' | undefined {
+  if (!address) return undefined;
+  return address === '127.0.0.1' || address === '::1' || address === 'localhost' ? 'USB cable' : 'Wi-Fi';
+}
+
+/** "19.5 of 32 GB": memory in use and in all, from bytes. */
+export function memoryText(used: unknown, total: unknown): string | undefined {
+  if (typeof used !== 'number' || typeof total !== 'number' || total <= 0) return undefined;
+  const gb = (bytes: number) => {
+    const value = bytes / 1024 ** 3;
+    return value >= 10 ? value.toFixed(0) : value.toFixed(1);
+  };
+  return `${gb(used)} of ${gb(total)} GB`;
+}
+
+/**
+ * The line of a small chart: "x,y" points in a box of the given size, oldest at the left. The scale follows the
+ * readings, but spans at least minSpan, so a steady value is a calm line and not noise blown up to full height.
+ */
+export function sparkline(values: readonly number[], width: number, height: number, minSpan = 20): string {
+  if (values.length === 0) return '';
+  let low = Math.min(...values);
+  let high = Math.max(...values);
+  if (high - low < minSpan) {
+    const middle = (high + low) / 2;
+    low = middle - minSpan / 2;
+    high = middle + minSpan / 2;
+  }
+  const step = values.length > 1 ? width / (values.length - 1) : 0;
+  const pad = 2;
+  return values
+    .map((value, i) => {
+      const x = values.length > 1 ? i * step : width;
+      const y = pad + (1 - (value - low) / (high - low)) * (height - pad * 2);
+      return `${round(x)},${round(y)}`;
+    })
+    .join(' ');
+}
+
+function round(n: number): number {
+  return Math.round(n * 10) / 10;
+}

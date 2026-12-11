@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { AdminSettings, AdminStatus, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote, Loading, SetupNote } from '../components';
+import { ErrorNote, Loading, SetupSteps } from '../components';
 import { setLeaveGuard } from '../leave-guard';
+import { showSetupAgain } from './StatusPage';
 import { useAdmin } from '../use-admin';
 import { usbDeviceText } from '../usb-pairing';
 import { DEFAULT_LHM_URL, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
@@ -81,10 +82,6 @@ export function SettingsPage() {
       <header className="page-head">
         <h1>Settings</h1>
         <p className="muted">
-          The server's own settings. Widget options, such as the warning and critical levels, belong to each widget:
-          they are set in the editor.
-        </p>
-        <p className="muted">
           Saved to <span className="mono">{current?.file ?? 'settings.json'}</span>. Changes apply at once, except the
           port.
         </p>
@@ -133,70 +130,83 @@ export function SettingsPage() {
             void save();
           }}
         >
-          <section className="card">
+          <section>
             <h2>Server</h2>
-            {current.running.addressOverride && (
-              <p className="hint">
-                The address comes from <span className="mono">--urls</span> or <span className="mono">ASPNETCORE_URLS</span>{' '}
-                (<span className="mono">{current.running.addressOverride}</span>; Visual Studio sets it from
-                launchSettings.json). The port below applies when the server runs without it.
-              </p>
-            )}
-            <Field id="port" label="Port" error={errors.port} hint="Applies after a restart.">
-              <input
-                id="port"
-                className="input narrow"
-                inputMode="numeric"
-                value={form.port}
-                aria-invalid={errors.port ? true : undefined}
-                onChange={e => update({ port: e.target.value })}
-              />
-            </Field>
-            {baseline && changesTheAddress(form, baseline) && (
-              <p className="warning-text">
-                After the restart connected phones lose the connection: set the new port in the app.
-              </p>
-            )}
+            <div className="card setting-rows">
+              {current.running.addressOverride && (
+                <p className="setting-note">
+                  The address comes from <span className="mono">--urls</span> or <span className="mono">ASPNETCORE_URLS</span>{' '}
+                  (<span className="mono">{current.running.addressOverride}</span>; Visual Studio sets it from
+                  launchSettings.json). The port below applies when the server runs without it.
+                </p>
+              )}
+              <Setting id="port" label="Port" description="Applies after a restart." error={errors.port}>
+                <input
+                  id="port"
+                  className="input narrow"
+                  inputMode="numeric"
+                  value={form.port}
+                  aria-invalid={errors.port ? true : undefined}
+                  onChange={e => update({ port: e.target.value })}
+                />
+              </Setting>
+              {baseline && changesTheAddress(form, baseline) && (
+                <p className="setting-note warning-text">
+                  After the restart connected devices lose the connection: set the new port in the app.
+                </p>
+              )}
+            </div>
           </section>
 
-          <section className="card">
+          <section>
             <h2>CPU temperature</h2>
-            <p className="muted">
-              Without administrator rights DeskDash reads the CPU temperature from the LibreHardwareMonitor app: start it
-              with Options → Remote Web Server → Run. Empty turns this off.
-            </p>
-            <Field id="dataUrl" label="LibreHardwareMonitor data.json" error={errors.dataUrl}>
-              <div className="inline">
-                <input
-                  id="dataUrl"
-                  className="input wide mono"
-                  value={form.dataUrl}
-                  placeholder="off"
-                  spellCheck={false}
-                  aria-invalid={errors.dataUrl ? true : undefined}
-                  onChange={e => update({ dataUrl: e.target.value })}
-                />
-                <button type="button" className="ghost" onClick={() => update({ dataUrl: DEFAULT_LHM_URL })}>
-                  Default
-                </button>
-                <button type="button" className="ghost" onClick={() => update({ dataUrl: '' })}>
-                  Turn off
-                </button>
-              </div>
-            </Field>
-            {cpuTemperature && (
-              <p className="row-line status-line">
-                <span className="muted">{cpuTemperature.reason ?? 'The CPU temperature is read.'}</span>
-                <span className={`badge ${cpuTemperature.state}`}>{STATE_LABELS[cpuTemperature.state]}</span>
-              </p>
-            )}
-            {cpuTemperature?.state === 'needsSetup' && cpuTemperature.steps && (
-              <SetupNote reason="To read the CPU temperature:" steps={cpuTemperature.steps} open />
-            )}
+            <div className="card setting-rows">
+              <Setting
+                id="dataUrl"
+                label="LibreHardwareMonitor data.json"
+                description="Where the temperature comes from without administrator rights. Empty turns it off."
+                error={errors.dataUrl}
+                below>
+                <div className="inline">
+                  <input
+                    id="dataUrl"
+                    className="input wide mono"
+                    value={form.dataUrl}
+                    placeholder="off"
+                    spellCheck={false}
+                    aria-invalid={errors.dataUrl ? true : undefined}
+                    onChange={e => update({ dataUrl: e.target.value })}
+                  />
+                  <button type="button" className="ghost" onClick={() => update({ dataUrl: DEFAULT_LHM_URL })}>
+                    Default
+                  </button>
+                  <button type="button" className="ghost" onClick={() => update({ dataUrl: '' })}>
+                    Turn off
+                  </button>
+                </div>
+              </Setting>
+              {cpuTemperature && (
+                <div className="setting">
+                  <div className="grow">
+                    <div className="setting-label">State</div>
+                    <div className="setting-description">{cpuTemperature.reason ?? 'The CPU temperature is read.'}</div>
+                    {cpuTemperature.state === 'needsSetup' && cpuTemperature.steps && (
+                      <details className="setting-more">
+                        <summary>How to set it up</summary>
+                        <SetupSteps steps={cpuTemperature.steps} />
+                      </details>
+                    )}
+                  </div>
+                  <span className={`badge ${cpuTemperature.state}`}>{STATE_LABELS[cpuTemperature.state]}</span>
+                </div>
+              )}
+            </div>
           </section>
 
           {/* The port the server really listens on: Server.Port may differ while Visual Studio sets the address. */}
           <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
+
+          <SetupAgainSection />
 
           <div className="save-bar">
             {saveError && <ErrorNote error={saveError} />}
@@ -220,7 +230,34 @@ export function SettingsPage() {
           </div>
         </form>
       )}
+
     </>
+  );
+}
+
+/** The first setup's steps on the Status page, again: after Skip setup, or to go through them once more. */
+function SetupAgainSection() {
+  return (
+    <section>
+      <h2>Getting started</h2>
+      <div className="card setting-rows">
+        <div className="setting">
+          <div className="grow">
+            <div className="setting-label">First setup</div>
+            <div className="setting-description">The steps on the Status page: install the app, pair a device, CPU temperature.</div>
+          </div>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              showSetupAgain();
+              window.location.hash = '#/status';
+            }}>
+            Show the setup again
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -246,115 +283,138 @@ function UsbSection(props: {
   const [copied, setCopied] = useState(false);
 
   return (
-    <section className="card">
-      <h2>Phones on USB (Android)</h2>
-      <p className="muted">
-        With a USB cable the phone reaches this computer also without Wi-Fi: adb reverse makes the phone&apos;s{' '}
-        <span className="mono">localhost:{port}</span> lead here. The phone needs USB debugging (Developer options), and
-        this computer needs adb (Android platform-tools). To pair over the cable, tick &quot;I&apos;m connecting with a USB
-        cable&quot; in Devices → Pair a device: that turns this on.
-      </p>
-      <label className="check">
-        <input type="checkbox" checked={form.usbAutoForward} onChange={e => update({ usbAutoForward: e.target.checked })} />
-        <span>
-          Set up USB phones automatically
-          <span className="muted small block">
-            The server starts the adb server (a program of its own, shared with Android Studio) and runs adb reverse
-            whenever a phone is plugged in. While this is on, the admin panel also needs its key, which this browser
-            already has.
-          </span>
-        </span>
-      </label>
-
-      {form.usbAutoForward && (
-        <Field id="adbPath" label="adb" hint="Empty: found in PATH, ANDROID_HOME or Android Studio's SDK folder. A folder works too.">
-          <input
-            id="adbPath"
-            className="input wide mono"
-            value={form.adbPath}
-            placeholder="found automatically"
-            spellCheck={false}
-            onChange={e => update({ adbPath: e.target.value })}
-          />
-        </Field>
-      )}
-
-      {form.usbAutoForward && (
-        <ol className="setup-steps">
-          <li>
-            On the phone: Developer options → USB debugging on, then plug in the cable and allow this computer on the
-            phone&apos;s screen.
-          </li>
-          <li>
-            Pair in Devices → Pair a device with &quot;I&apos;m connecting with a USB cable&quot; ticked: the code then
-            carries <span className="mono">localhost:{port}</span>, the only address that goes through the cable. Or
-            type that address and the code in the app.
-          </li>
-          <li>
-            Check: <span className="mono">http://localhost:{port}/app</span> in the phone&apos;s browser opens a
-            DeskDash page.
-          </li>
-        </ol>
-      )}
-
-      {usb && usb.state !== 'off' && (
-        <>
-          <p className="row-line status-line">
-            <span className="muted">{usb.message ?? (usb.adb ? `adb: ${usb.adb}` : 'Looking for adb…')}</span>
-            <span className={`badge ${USB_STATES[usb.state].badge}`}>{USB_STATES[usb.state].label}</span>
-          </p>
-          {usb.state === 'watching' && (
-            <ul className="rows">
-              {usb.devices.length === 0 ? (
-                <li className="muted">No phone on a cable. Plug one in with USB debugging on.</li>
-              ) : (
-                usb.devices.map(d => (
-                  <li key={d.serial} className="row-line">
-                    <span className="mono">{d.serial}</span>
-                    <span className={d.forwarded ? undefined : 'warning-text'}>{usbDeviceText(d, port)}</span>
-                  </li>
-                ))
-              )}
-            </ul>
-          )}
-        </>
-      )}
-
-      {usb && !form.usbAutoForward && (
-        <div className="hint">
-          <p>Or by hand, after every plug-in:</p>
-          <div className="command">
-            <code className="mono">{usb.manualCommand}</code>
-            <button
-              type="button"
-              className="ghost"
-              onClick={() =>
-                void navigator.clipboard.writeText(usb.manualCommand).then(
-                  () => setCopied(true),
-                  () => setCopied(false),
-                )
-              }>
-              {copied ? 'Copied' : 'Copy'}
-            </button>
+    <section>
+      <h2>Devices on USB (Android)</h2>
+      <div className="card setting-rows">
+        <div className="setting">
+          <div className="grow">
+            <label className="setting-label" htmlFor="usbAutoForward">
+              Set up USB devices automatically
+            </label>
+            <div className="setting-description">
+              Over a cable the device reaches this computer without Wi-Fi (adb reverse to{' '}
+              <span className="mono">localhost:{port}</span>). Needs USB debugging on the device and adb here.
+            </div>
+            <details className="setting-more">
+              <summary>More about it</summary>
+              <p className="muted">
+                The server starts the adb server (a program of its own, shared with Android Studio) and runs adb reverse
+                whenever a device is plugged in. While this is on, the admin panel also needs its key, which this
+                browser already has. Pairing in Devices with &quot;I&apos;m connecting with a USB cable&quot; ticked turns
+                this on.
+              </p>
+            </details>
           </div>
-          <p className="warning-text">
-            A forward set up by hand is not covered by the admin key: any app on the phone then reaches the admin panel
-            as this computer. Prefer the option above.
-          </p>
+          <input
+            id="usbAutoForward"
+            type="checkbox"
+            className="switch"
+            checked={form.usbAutoForward}
+            onChange={e => update({ usbAutoForward: e.target.checked })}
+          />
         </div>
-      )}
+
+        {form.usbAutoForward && (
+          <Setting id="adbPath" label="adb" description="Empty: found in PATH, ANDROID_HOME or Android Studio's SDK folder. A folder works too.">
+            <input
+              id="adbPath"
+              className="input mono medium"
+              value={form.adbPath}
+              placeholder="found automatically"
+              spellCheck={false}
+              onChange={e => update({ adbPath: e.target.value })}
+            />
+          </Setting>
+        )}
+
+        {usb && usb.state !== 'off' && (
+          <div className="setting">
+            <div className="grow">
+              <div className="setting-label">State</div>
+              <div className="setting-description">{usb.message ?? (usb.adb ? `adb: ${usb.adb}` : 'Looking for adb…')}</div>
+              {usb.state === 'watching' && (
+                <ul className="usb-devices">
+                  {usb.devices.length === 0 ? (
+                    <li className="muted">No device on a cable. Plug one in with USB debugging on.</li>
+                  ) : (
+                    usb.devices.map(d => (
+                      <li key={d.serial}>
+                        <span className="mono">{d.serial}</span>{' '}
+                        <span className={d.forwarded ? 'muted' : 'warning-text'}>{usbDeviceText(d, port)}</span>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
+            </div>
+            <span className={`badge ${USB_STATES[usb.state].badge}`}>{USB_STATES[usb.state].label}</span>
+          </div>
+        )}
+
+        {form.usbAutoForward && (
+          <details className="setting setting-more block-details">
+            <summary>How to connect a device by cable</summary>
+            <ol className="setup-steps">
+              <li>
+                On the device: Developer options → USB debugging on, then plug in the cable and allow this computer on
+                the device&apos;s screen.
+              </li>
+              <li>
+                Pair in Devices → Pair a device with &quot;I&apos;m connecting with a USB cable&quot; ticked: the code then
+                carries <span className="mono">localhost:{port}</span>, the only address that goes through the cable. Or
+                type that address and the code in the app.
+              </li>
+              <li>
+                Check: <span className="mono">http://localhost:{port}/app</span> in the device&apos;s browser opens a
+                DeskDash page.
+              </li>
+            </ol>
+          </details>
+        )}
+
+        {usb && !form.usbAutoForward && (
+          <details className="setting setting-more block-details">
+            <summary>Or set it up by hand, after every plug-in</summary>
+            <div className="command">
+              <code className="mono">{usb.manualCommand}</code>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() =>
+                  void navigator.clipboard.writeText(usb.manualCommand).then(
+                    () => setCopied(true),
+                    () => setCopied(false),
+                  )
+                }>
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <p className="warning-text">
+              A forward set up by hand is not covered by the admin key: any app on the device then reaches the admin
+              panel as this computer. Prefer the switch above.
+            </p>
+          </details>
+        )}
+      </div>
     </section>
   );
 }
 
-function Field(props: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
+/**
+ * One setting as a row: its name and a short description on the left, the control on the right (below them with
+ * below, for a long field), an error under the description.
+ */
+function Setting(props: { id: string; label: string; description?: string; error?: string; below?: boolean; children: ReactNode }) {
   return (
-    <div className="field">
-      <label className="field-label" htmlFor={props.id}>
-        {props.label}
-      </label>
-      {props.children}
-      {props.error ? <span className="field-error">{props.error}</span> : props.hint && <span className="muted">{props.hint}</span>}
+    <div className={props.below ? 'setting below' : 'setting'}>
+      <div className="grow">
+        <label className="setting-label" htmlFor={props.id}>
+          {props.label}
+        </label>
+        {props.description && <div className="setting-description">{props.description}</div>}
+        {props.error && <div className="field-error">{props.error}</div>}
+      </div>
+      <div className="setting-control">{props.children}</div>
     </div>
   );
 }

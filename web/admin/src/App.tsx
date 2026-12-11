@@ -15,15 +15,17 @@ interface Section {
   id: string;
   label: string;
   page: () => ReactNode;
+  /** The editor and the log need the room; other pages stay narrow, so the eyes don't travel across the screen. */
+  wide?: boolean;
 }
 
 const SECTIONS: Section[] = [
   { id: 'status', label: 'Status', page: () => <StatusPage /> },
   { id: 'devices', label: 'Devices', page: () => <DevicesPage /> },
   { id: 'dashboards', label: 'Dashboards', page: () => <DashboardsPage /> },
-  { id: 'editor', label: 'Editor', page: () => <EditorPage /> },
+  { id: 'editor', label: 'Editor', page: () => <EditorPage />, wide: true },
   { id: 'settings', label: 'Settings', page: () => <SettingsPage /> },
-  { id: 'logs', label: 'Logs', page: () => <LogsPage /> },
+  { id: 'logs', label: 'Logs', page: () => <LogsPage />, wide: true },
 ];
 
 /**
@@ -57,28 +59,26 @@ export function App() {
   const section = useSection();
 
   return (
-    <div className="shell">
-      <nav className="sidebar">
-        <div className="brand">
-          <img className="brand-mark" src={import.meta.env.BASE_URL + 'favicon.svg'} alt="" />
-          DeskDash
-        </div>
-        <ul className="nav">
-          {SECTIONS.map(s => (
-            <li key={s.id}>
-              <a
-                href={`#/${s.id}`}
-                className={s === section ? 'active' : undefined} aria-current={s === section ? 'page' : undefined}>
+    <div className={section.wide ? 'shell wide' : 'shell'}>
+      <header className="topbar">
+        <div className="topbar-in">
+          <a className="brand" href="#/status">
+            <img className="brand-mark" src={import.meta.env.BASE_URL + 'favicon.svg'} alt="" />
+            DeskDash
+          </a>
+          <nav className="nav" aria-label="Sections">
+            {SECTIONS.map(s => (
+              <a key={s.id} href={`#/${s.id}`} className={s === section ? 'active' : undefined} aria-current={s === section ? 'page' : undefined}>
                 {s.label}
               </a>
-            </li>
-          ))}
-        </ul>
-        <div className="sidebar-foot">
-          <ConnectionBadge />
-          <ThemeSwitch />
+            ))}
+          </nav>
+          <div className="topbar-end">
+            <ConnectionBadge />
+            <ThemeSwitch />
+          </div>
         </div>
-      </nav>
+      </header>
       <main className="content">
         <MissingKeyBanner />
         {/* A new boundary for every page, so leaving a broken page clears its error. */}
@@ -139,39 +139,62 @@ function ConnectionBadge() {
   const shown = state.status === 'connecting' && state.retry ? 'waiting' : state.status;
   const text =
     state.status === 'connected'
-      ? `Live · server ${state.server}`
+      ? 'Live'
       : shown === 'waiting'
         ? 'No connection, retrying'
         : state.status === 'refused'
           ? 'Refused by the server'
           : 'Connecting…';
+  const title = 'error' in state ? state.error : state.status === 'connected' ? `Connected to the DeskDash server ${state.server}` : undefined;
   return (
-    <div className={`connection ${shown}`} title={'error' in state ? state.error : undefined}>
+    <div className={`connection ${shown}`} title={title}>
       <span className="dot" aria-hidden />
       {text}
     </div>
   );
 }
 
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
+const THEMES: { value: ThemePreference; label: string; icon: ReactNode }[] = [
+  {
+    value: 'system',
+    label: 'Like Windows',
+    icon: (
+      <>
+        <rect x="3" y="4" width="18" height="12" rx="2" />
+        <path d="M8 20h8M12 16v4" />
+      </>
+    ),
+  },
+  {
+    value: 'light',
+    label: 'Light',
+    icon: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </>
+    ),
+  },
+  { value: 'dark', label: 'Dark', icon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /> },
 ];
 
 function ThemeSwitch() {
   const preference = useThemePreference();
   return (
-    <div className="segments" role="radiogroup" aria-label="Theme">
+    <div className="segments icons" role="radiogroup" aria-label="Theme">
       {THEMES.map(t => (
         <button
           key={t.value}
           type="button"
           role="radio"
           aria-checked={preference === t.value}
+          aria-label={t.label}
+          title={t.label}
           className={preference === t.value ? 'on' : undefined}
           onClick={() => setThemePreference(t.value)}>
-          {t.label}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            {t.icon}
+          </svg>
         </button>
       ))}
     </div>

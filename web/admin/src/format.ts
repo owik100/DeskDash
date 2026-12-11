@@ -15,8 +15,3 @@ export function formatAgo(iso: string, now = Date.now()): string {
   return `${formatDuration((now - Date.parse(iso)) / 1000)} ago`;
 }
 
-/** "cpuTemperature" → "CPU temperature". */
-export function featureName(feature: string): string {
-  const words = feature.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(' ');
-  return words.map((word, i) => (['cpu', 'gpu', 'ram'].includes(word) ? word.toUpperCase() : i === 0 ? word[0].toUpperCase() + word.slice(1) : word)).join(' ');
-}

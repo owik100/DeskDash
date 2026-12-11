@@ -61,6 +61,10 @@ public static class ListenAddresses
     public static IReadOnlyList<string> Network(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan) =>
         Split(listening, lan).Network;
 
+    /// <summary>The addresses for a browser on this computer ("http://localhost:5267"), for the admin status.</summary>
+    public static IReadOnlyList<string> Local(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan) =>
+        Split(listening, lan).Local;
+
     private static (List<string> Local, List<string> Network) Split(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan)
     {
         var local = new List<string>();

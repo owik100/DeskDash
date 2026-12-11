@@ -14,8 +14,12 @@ export interface AdminStatus {
   platform: string;
   elevated: boolean;
   dataFolder: string;
-  /** e.g. "http://0.0.0.0:5267". */
+  /** As the server reports them, e.g. "http://0.0.0.0:5267" (every network card). */
   listening: string[];
+  /** For a browser on this computer, e.g. "http://localhost:5267". */
+  local: string[];
+  /** For devices in the same network (Wi-Fi), e.g. "http://192.168.0.102:5267"; empty when this computer only. */
+  network: string[];
   devices: ConnectedDevice[];
   features: FeatureStatus[];
   dashboards: { count: number; problems: DashboardProblem[] };

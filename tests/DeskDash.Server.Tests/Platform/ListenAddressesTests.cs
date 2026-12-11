@@ -58,6 +58,7 @@ namespace DeskDash.Server.Tests.Platform
         {
             ListenAddresses.Network(["http://0.0.0.0:5267", "http://[::]:5267"], Lan).Should().Equal("http://192.168.0.102:5267");
             ListenAddresses.Network(["http://localhost:5267"], Lan).Should().BeEmpty();
+            ListenAddresses.Local(["http://0.0.0.0:5267", "http://[::]:5267"], Lan).Should().Equal("http://localhost:5267");
         }
 
         [Fact]

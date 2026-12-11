@@ -1,5 +1,18 @@
 /* Colors come from the phone app's palette as variables set by theme.ts: --bg, --card, --line, --text, --muted,
-   --track, --accent, --warning, --critical and one per palette color (--jade, --iris, ...). */
+   --track, --accent, --warning, --critical, --ok and one per palette color (--jade, --iris, ...). The rest follow
+   from them, so both themes stay in step. */
+
+:root {
+  --line-soft: color-mix(in srgb, var(--line) 55%, var(--card));
+  --faint: color-mix(in srgb, var(--muted) 62%, var(--card));
+  --mono-font: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, monospace;
+  /* The width of the bar and the page: narrow, so a look covers it; the editor and the log get more (the bar never
+     does, so it stays in place when the section changes). */
+  --page: 980px;
+  --bar: 980px;
+  /* A long page and a short one: the scrollbar's room is kept, so nothing shifts sideways when it comes and goes. */
+  scrollbar-gutter: stable;
+}
 
 *,
 *::before,
@@ -17,7 +30,7 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 14px/1.5 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -33,15 +46,13 @@ h2 {
 
 h1 {
   font-size: 22px;
-  letter-spacing: -0.01em;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin-bottom: 12px;
+  font-size: 14px;
+  margin-bottom: 10px;
 }
 
 p {
@@ -72,91 +83,164 @@ button:disabled {
   font-weight: 600;
 }
 
+.faint {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.small-text {
+  font-size: 12.5px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A button that reads as a link (an action next to a heading). */
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
 .mono {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-family: var(--mono-font);
   font-size: 13px;
   word-break: break-all;
 }
 
-/* Layout */
+/* Layout: a bar at the top, the page under it, both as wide as the page. */
 
 .shell {
-  display: grid;
-  grid-template-columns: 220px 1fr;
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
 }
 
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 20px 14px;
-  border-right: 1px solid var(--line);
+.shell.wide {
+  --page: 1320px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   background: var(--card);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.topbar-in {
+  max-width: var(--bar);
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 8px;
-  font-size: 18px;
-  font-weight: 700;
+  gap: 9px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-decoration: none;
+  flex: none;
 }
 
 /* The app icon (public/favicon.svg). */
 .brand-mark {
-  width: 48px;
-  height: 48px;
+  width: 24px;
+  height: 24px;
   display: block;
 }
 
 .nav {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-self: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .nav a {
-  display: block;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--text);
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
+  color: var(--muted);
   text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
 }
 
 .nav a:hover {
-  background: var(--track);
+  color: var(--text);
 }
 
 .nav a.active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
+  color: var(--text);
   font-weight: 600;
+  border-bottom-color: var(--accent);
 }
 
-.sidebar-foot {
-  margin-top: auto;
+.topbar-end {
+  margin-left: auto;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
+  flex: none;
 }
 
 .content {
-  padding: 28px 32px;
+  width: 100%;
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 26px 24px 48px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  max-width: 1200px;
+  gap: 22px;
 }
 
 .page-head {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* A heading with an action or a note on its right, above a card. */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.section-head h2 {
+  margin: 0;
 }
 
 /* Above a list: what it holds when empty on the left, the button to add one on the right. */
@@ -183,8 +267,19 @@ button:disabled {
 .card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 18px 20px;
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+/* A card with its text on the left and a button on the right. */
+.inline-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.inline-card h2 {
+  margin-bottom: 2px;
 }
 
 /* Content */
@@ -331,10 +426,10 @@ button:disabled {
 .connection {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px;
+  gap: 7px;
   font-size: 13px;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .connection .dot {
@@ -345,8 +440,8 @@ button:disabled {
 }
 
 .connection.connected .dot {
-  background: var(--jade);
-  box-shadow: 0 0 8px var(--jade);
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent);
 }
 
 .connection.waiting .dot,
@@ -377,12 +472,148 @@ button:disabled {
   font-weight: 600;
 }
 
+/* The theme switch in the bar: three icons. */
+.segments.icons button {
+  flex: none;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.segments.icons svg {
+  width: 15px;
+  height: 15px;
+}
+
 /* Settings */
 
 .settings {
   display: flex;
   flex-direction: column;
+  gap: 22px;
+}
+
+/* Settings as rows in one card, like Windows Settings: name and a short description left, the control right. */
+.setting-rows {
+  padding: 0;
+  overflow: hidden;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
   gap: 16px;
+  padding: 12px 16px;
+}
+
+.setting-rows > * + * {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* A long field goes under its name, across the row. */
+.setting.below {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.setting-label {
+  display: block;
+  font-weight: 600;
+}
+
+.setting-description {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.setting-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.setting.below .setting-control {
+  display: block;
+}
+
+.setting-note {
+  padding: 10px 16px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--track) 50%, transparent);
+}
+
+.setting-note.warning-text {
+  margin: 0;
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+}
+
+/* More text for whoever wants it, closed at first. */
+.setting-more {
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.setting-more summary {
+  cursor: pointer;
+  color: var(--accent);
+  width: fit-content;
+}
+
+.setting-more p,
+.setting-more .setup-steps {
+  margin-top: 6px;
+}
+
+.block-details {
+  display: block;
+  margin-top: 0;
+}
+
+.usb-devices {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 13px;
+}
+
+/* A checkbox drawn as an on/off switch. */
+.switch {
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border-radius: 11px;
+  background: var(--track);
+  border: 1px solid var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s, background 0.15s;
+}
+
+.switch:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.switch:checked::after {
+  transform: translateX(16px);
+  background: #fff;
 }
 
 .settings .card > p.muted {
@@ -430,6 +661,10 @@ button:disabled {
 
 .input.narrow {
   width: 120px;
+}
+
+.input.medium {
+  width: 280px;
 }
 
 .input.wide {
@@ -517,9 +752,10 @@ button:disabled {
 
 .primary,
 .ghost {
-  border-radius: 8px;
-  padding: 6px 16px;
+  border-radius: 7px;
+  padding: 6px 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .primary {
@@ -535,6 +771,17 @@ button:disabled {
 
 .ghost:hover:not(:disabled) {
   border-color: var(--muted);
+}
+
+.ghost.quiet {
+  border-color: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.ghost.quiet:hover:not(:disabled) {
+  color: var(--text);
+  border-color: transparent;
 }
 
 /* Devices */
@@ -757,4 +1004,261 @@ button:disabled {
 .log-line pre {
   margin: 4px 0;
   white-space: pre-wrap;
+}
+
+/* Status: rows in a card (devices, server). */
+.rows-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.rows-card > p {
+  padding: 14px 16px;
+}
+
+.rows-card > .error-note {
+  margin: 0 12px 12px;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 16px;
+}
+
+.status-row + .status-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.state-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+  flex: none;
+}
+
+.state-dot.on {
+  background: var(--ok);
+}
+
+/* Devices and server side by side: one look covers both. */
+.status-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .status-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* This PC now: live values in one card, split by thin lines. */
+.meters {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+}
+
+.meter {
+  padding: 14px 14px 10px;
+  border-left: 1px solid var(--line-soft);
+  min-width: 0;
+}
+
+.meter:first-child {
+  border-left: 0;
+}
+
+.meter-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.meter-label i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.meter-value {
+  font: 600 28px/1.15 var(--mono-font);
+  letter-spacing: -0.03em;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter-value small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 2px;
+  letter-spacing: 0;
+}
+
+.meter.quiet .meter-value {
+  color: var(--faint);
+}
+
+.meter-sub {
+  color: var(--faint);
+  font-size: 12px;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meter svg {
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin-top: 8px;
+}
+
+.meter-area {
+  opacity: 0.1;
+}
+
+:root[data-scheme='dark'] .meter-area {
+  opacity: 0.14;
+}
+
+@media (max-width: 760px) {
+  .meters {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .meter:nth-child(3n + 1) {
+    border-left: 0;
+  }
+}
+
+/* The first setup: a progress bar, Skip setup, and the steps. */
+.setup {
+  padding: 0;
+  overflow: hidden;
+}
+
+.setup-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.setup-top h2 {
+  margin-bottom: 2px;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.progress-bar {
+  flex: 1;
+  max-width: 320px;
+  height: 6px;
+  background: var(--track);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+}
+
+.setup-step + .setup-step {
+  border-top: 1px solid var(--line-soft);
+}
+
+.setup-step.current {
+  align-items: flex-start;
+}
+
+.setup-step-title {
+  font-weight: 600;
+}
+
+.setup-step.done .setup-step-title {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.tick {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  flex: none;
+  display: grid;
+  place-items: center;
+  font: 600 12px var(--mono-font);
+  color: var(--muted);
+}
+
+.setup-step.done .tick {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+
+.setup-step.current .tick {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.setup-step .setup-steps {
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.install {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.install .qr {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+
+.install p {
+  max-width: 48ch;
+  margin-bottom: 4px;
+}
+
+.setup-skipped {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
 }

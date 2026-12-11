@@ -10,6 +10,9 @@ import { QrCode } from '../QrCode';
 import { useAdmin } from '../use-admin';
 import { USB_CHOICE_KEY, pairingAddresses, usbSummary } from '../usb-pairing';
 
+/** Set by the Status page's "Pair a device": Devices opens with the pairing window open. */
+export const PAIR_ON_OPEN = 'deskdash.devices.pair';
+
 /** How often the list is read: often while a phone is pairing, so the window closes as soon as it has. */
 const REFRESH_MS = 5_000;
 const PAIRING_REFRESH_MS = 1_500;
@@ -32,6 +35,14 @@ export function DevicesPage() {
     setPaired(undefined);
     setPairing(true);
   }
+
+  // Asked for on the Status page: opened once the list is in (the devices known before pairing).
+  useEffect(() => {
+    if (!data || data.fileError || sessionStorage.getItem(PAIR_ON_OPEN) !== '1') return;
+    sessionStorage.removeItem(PAIR_ON_OPEN);
+    startPairing();
+    // startPairing is a plain function of this render; the list is what this waits for.
+  }, [data]);
 
   useEffect(() => {
     if (!pairing || !data) return;

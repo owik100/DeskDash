@@ -13,6 +13,8 @@ public sealed record AdminStatusDto(
     bool Elevated,
     string DataFolder,
     IReadOnlyList<string> Listening,
+    IReadOnlyList<string> Local,
+    IReadOnlyList<string> Network,
     IReadOnlyList<ConnectedDeviceDto> Devices,
     IReadOnlyList<FeatureStatusDto> Features,
     DashboardsStatusDto Dashboards,

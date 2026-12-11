@@ -50,6 +50,12 @@ public static class AdminEndpoints
             .WithName("GetAdminDashboards")
             .WithSummary("Valid dashboards with their files, and files that are skipped with their problems");
 
+        group.MapPost("/data-folder/open", OpenDataFolder)
+            .WithName("OpenDataFolder")
+            .WithSummary("Show the server's data folder (settings, devices, dashboards, logs) in this computer's file manager")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
+
         group.MapPost("/dashboards/folder/open", OpenDashboardsFolder)
             .WithName("OpenDashboardsFolder")
             .WithSummary("Show the dashboards' folder in this computer's file manager (Explorer)")
@@ -91,6 +97,8 @@ public static class AdminEndpoints
         ListenSettings listen,
         TimeProvider time)
     {
+        var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? [];
+        var lan = ListenAddresses.Lan();
         var features = Enum.GetValues<PlatformFeature>()
             .Select(f => (Feature: f, Status: capabilities.GetStatus(f)))
             .Select(f => new FeatureStatusDto(ApiNames.Of(f.Feature), ApiNames.Of(f.Status.State), f.Status.Reason, f.Status.Steps))
@@ -103,7 +111,9 @@ public static class AdminEndpoints
             capabilities.Platform,
             capabilities.IsElevated,
             paths.DataDirectory,
-            server.Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? [],
+            listening,
+            ListenAddresses.Local(listening, lan),
+            ListenAddresses.Network(listening, lan),
             clients.All().Select(c => new ConnectedDeviceDto(c.DeviceId, c.Device, c.Address, c.ConnectedAt)).ToList(),
             features,
             new DashboardsStatusDto(dashboards.All().Count, Problems(dashboards)),
@@ -221,12 +231,17 @@ public static class AdminEndpoints
     /// Only the dashboards' own folder, never a path from the request; made first when it is missing (no dashboards yet),
     /// so the user can put files there.
     /// </summary>
-    private static IResult OpenDashboardsFolder(DashboardFolder folder, IFolderOpener opener)
+    private static IResult OpenDashboardsFolder(DashboardFolder folder, IFolderOpener opener) => OpenFolder(folder.Path, opener);
+
+    /// <summary>Only the server's own data folder, never a path from the request.</summary>
+    private static IResult OpenDataFolder(AppPaths paths, IFolderOpener opener) => OpenFolder(paths.DataDirectory, opener);
+
+    private static IResult OpenFolder(string path, IFolderOpener opener)
     {
         try
         {
-            Directory.CreateDirectory(folder.Path);
-            opener.Open(folder.Path);
+            Directory.CreateDirectory(path);
+            opener.Open(path);
             return Results.NoContent();
         }
         catch (Exception ex) when (ex is PlatformException or IOException or UnauthorizedAccessException)

@@ -4,7 +4,7 @@ import { Palette, Themes, type PaletteName, type Scheme } from '@theme';
 
 /**
  * The phone app's colors (mobile/constants/theme.ts) as CSS variables: --bg, --card, --line, --text, --muted,
- * --track, --accent, --warning, --critical, and one per palette color (--iris, --jade, ...). The preference
+ * --track, --accent, --warning, --critical, --ok, and one per palette color (--iris, --jade, ...). The preference
  * (system, light or dark) is kept in this browser.
  */
 
@@ -30,7 +30,7 @@ function apply(): void {
   const current = scheme();
   const tokens = Themes[current];
   const style = document.documentElement.style;
-  for (const name of ['bg', 'card', 'line', 'text', 'muted', 'track', 'accent', 'warning', 'critical'] as const) {
+  for (const name of ['bg', 'card', 'line', 'text', 'muted', 'track', 'accent', 'warning', 'critical', 'ok'] as const) {
     style.setProperty(`--${name}`, tokens[name]);
   }
   for (const name of Object.keys(Palette) as PaletteName[]) {

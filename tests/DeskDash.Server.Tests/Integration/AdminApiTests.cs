@@ -258,6 +258,8 @@ namespace DeskDash.Server.Tests.Integration
             status["version"]!.GetValue<string>().Should().NotBeNullOrWhiteSpace();
             status["platform"]!.GetValue<string>().Should().Be("fake");
             status["dataFolder"]!.GetValue<string>().Should().Be(_server.DataDirectory);
+            status["local"]!.AsArray().Should().NotBeNull();
+            status["network"]!.AsArray().Should().NotBeNull();
             status["uptimeSeconds"]!.GetValue<long>().Should().BeGreaterThanOrEqualTo(0);
             var device = status["devices"]!.AsArray().Should().ContainSingle().Subject!;
             device["device"]!.GetValue<string>().Should().Be("test-phone");
@@ -457,16 +459,20 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task DashboardsFolder_OpensInTheFileManager_OnlyFromThisComputer()
+        public async Task DashboardsAndDataFolders_OpenInTheFileManager_OnlyFromThisComputer()
         {
             var opened = await _admin.PostAsync("/api/admin/dashboards/folder/open", null, Ct);
 
             opened.StatusCode.Should().Be(HttpStatusCode.NoContent);
             _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().Equal(DashboardsFolder);
 
+            (await _admin.PostAsync("/api/admin/data-folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().Equal(DashboardsFolder, _server.DataDirectory);
+
             using var phone = _server.CreateClient(); // no admin header: like a page of another site, or a phone
             (await phone.PostAsync("/api/admin/dashboards/folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().HaveCount(1);
+            (await phone.PostAsync("/api/admin/data-folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().HaveCount(2);
         }
 
         [Fact]
