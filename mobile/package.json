@@ -10,7 +10,8 @@
     "web": "expo start --web",
     "build:preview": "expo export --platform web --output-dir ../src/DeskDash.Server/wwwroot/preview",
     "lint": "expo lint",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"lib/**/*.test.ts\""
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"lib/**/*.test.ts\"",
+    "test:live": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"lib/**/*.live.ts\""
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

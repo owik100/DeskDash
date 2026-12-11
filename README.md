@@ -211,7 +211,7 @@ cd mobile
 npm test
 ```
 
-Test na prawdziwym serwerze (np. z `--platform fake`) włącza zmienna `DESKDASH_URL=http://localhost:5267` (przy telefonach na USB także `DESKDASH_ADMIN_KEY`, klucz z `admin.key`; test akcji potrzebuje `DESKDASH_TOKEN`, tokenu sparowanego urządzenia); tylko czyta dane i sprawdza, że serwer odrzuca błędne akcje.
+Test na prawdziwym serwerze (np. z `--platform fake`) nie wchodzi do `npm test`: uruchamia go `npm run test:live` ze zmienną `DESKDASH_URL=http://localhost:5267` (przy telefonach na USB także `DESKDASH_ADMIN_KEY`, klucz z `admin.key`; test akcji potrzebuje `DESKDASH_TOKEN`, tokenu sparowanego urządzenia); tylko czyta dane i sprawdza, że serwer odrzuca błędne akcje.
 
 ## Bezpieczeństwo
 

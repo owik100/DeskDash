@@ -4,9 +4,10 @@ import { after, before, test } from 'node:test';
 
 import { DeskClient } from './client.ts';
 
-// The real client against a running server, over real SignalR. Skipped unless DESKDASH_URL is set:
+// The real client against a running server, over real SignalR. Not part of npm test: run it with npm run test:live
+// (skipped unless DESKDASH_URL is set):
 //   dotnet run --project src/DeskDash.Server --launch-profile http -- --platform fake
-//   DESKDASH_URL=http://localhost:5267 npm test
+//   DESKDASH_URL=http://localhost:5267 npm run test:live
 // Connects with the viewer token from the admin API (a server on this computer), which reads only; while phones on
 // USB are set up the admin API also needs the admin key (the server's admin.key file): DESKDASH_ADMIN_KEY=<key>.
 // The action test needs a paired device's token (POST /api/admin/pairing, then POST /api/pair): DESKDASH_TOKEN=<token>.
