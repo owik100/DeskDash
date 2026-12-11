@@ -619,6 +619,23 @@ button:disabled {
   letter-spacing: 0.08em;
 }
 
+/* Pairing over a USB cable: the choice under the code, and the cable's state while it gets ready. */
+.usb-choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 16px;
+}
+
+.usb-choice input {
+  margin-top: 3px;
+}
+
+.usb-readiness {
+  margin-top: 10px;
+  gap: 12px;
+}
+
 /* Help under the pairing code: network and firewall. */
 .connect-help {
   margin-top: 16px;

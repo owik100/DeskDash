@@ -2,7 +2,7 @@ namespace DeskDash.Server.Hosting;
 
 /// <summary>
 /// /app: where the pairing QR code points (http://&lt;ip&gt;:&lt;port&gt;/app?pair=&lt;code&gt;). The DeskDash app reads the link
-/// itself; a phone's own camera opens it in the browser instead, and lands here: a page that says to scan the code in
+/// itself; a device's own camera opens it in the browser instead, and lands here: a page that says to scan the code in
 /// the app. Open to the network (it holds nothing), never repeats the code. Later the browser client lives here.
 /// </summary>
 public static class AppPage
@@ -29,10 +29,11 @@ public static class AppPage
         <title>DeskDash</title></head>
         <body style="font-family: system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.5">
         <h1 style="font-size: 1.5rem">Scan this code in the DeskDash app</h1>
-        <p>This QR code pairs a phone with DeskDash on your computer. The phone's camera opened it in the browser, which
-        can't pair.</p>
-        <p>Open the DeskDash app, go to <strong>Settings &rarr; Pair</strong> and scan the code again there, or type in
-        the six digits shown under it.</p>
+        <p>This QR code pairs a device with DeskDash on your computer. The device's camera opened it in the browser,
+        which can't pair.</p>
+        <p>Open the DeskDash app and tap <strong>Scan pairing code</strong> on its start screen, or choose
+        <strong>Enter the code by hand</strong> and type the six digits shown under the code. Already paired with
+        another computer? The start screen is in <strong>Settings &rarr; Open start screen</strong>.</p>
         </body></html>
         """;
 }

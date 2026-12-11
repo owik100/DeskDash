@@ -124,8 +124,8 @@ export default function PairScreen() {
           style={[styles.input, { color: theme.text, borderColor: theme.line, backgroundColor: theme.card }]}
         />
         <Text style={[styles.hint, { color: theme.muted }]}>
-          The address shown under the code in the panel, or in the server&apos;s window. On a USB cable (Android, set up
-          in the admin panel): localhost:5267.
+          The address shown under the code in the panel. On a USB cable (Android; tick &quot;I&apos;m connecting with
+          a USB cable&quot; there): localhost with the server&apos;s port, e.g. localhost:5267.
         </Text>
         <TextInput
           value={code}

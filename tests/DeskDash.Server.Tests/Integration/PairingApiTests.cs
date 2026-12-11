@@ -68,6 +68,8 @@ namespace DeskDash.Server.Tests.Integration
             code["code"]!.GetValue<string>().Should().MatchRegex("^[0-9]{6}$");
             code["expiresAt"].Should().NotBeNull();
             code["addresses"].Should().BeOfType<JsonArray>();
+            code["addresses"]!.AsArray().Select(a => a!.GetValue<string>()).Should().NotContain(a => a.Contains("//localhost:"), "the cable has its own address");
+            code["usbAddress"]!.GetValue<string>().Should().MatchRegex(@"^http://localhost:[0-9]+$");
 
             var response = await PairAsync(code["code"]!.GetValue<string>(), "Pixel 7");
 

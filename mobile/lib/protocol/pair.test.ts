@@ -83,6 +83,21 @@ describe('pair', () => {
     assert.match(!outcome.ok ? outcome.error : '', /http:\/\/a:1: Network request failed; http:\/\/b:1: no answer within/);
   });
 
+  test('what to check depends on where it failed: the network, or the USB cable at localhost', async () => {
+    const { fetchImpl } = fakeFetch({});
+
+    const lan = await pair(['http://192.168.0.2:5267'], '1', 'P', fetchImpl);
+    const usb = await pair(['http://localhost:52687'], '1', 'P', fetchImpl);
+    const both = await pair(['http://192.168.0.2:5267', 'http://localhost:5267'], '1', 'P', fetchImpl);
+
+    assert.match(!lan.ok ? lan.error : '', /same network as the computer\?$/);
+    assert.doesNotMatch(!lan.ok ? lan.error : '', /USB/);
+    assert.match(!usb.ok ? usb.error : '', /I'm connecting with a USB cable/);
+    assert.doesNotMatch(!usb.ok ? usb.error : '', /same network/);
+    assert.match(!both.ok ? both.error : '', /same network.*USB/);
+    assert.doesNotMatch(!both.ok ? both.error : '', /phone on/);
+  });
+
   test('an answer that is not JSON still says what happened', async () => {
     const fetchImpl: FetchLike = async () => ({ ok: false, status: 404, json: async () => Promise.reject(new Error('not JSON')) });
 

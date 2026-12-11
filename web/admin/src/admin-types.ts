@@ -83,6 +83,8 @@ export interface PairingCode {
   expiresAt: string;
   /** e.g. ["http://192.168.0.5:5267"]; empty when the server listens on this computer only. */
   addresses: string[];
+  /** Where a device on a USB cable reaches the server, e.g. "http://localhost:5267". */
+  usbAddress: string;
 }
 
 export interface FeatureStatus {

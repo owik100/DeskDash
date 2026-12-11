@@ -168,15 +168,15 @@ npx expo start
 
 Aplikacja to sam dashboard na cały ekran: w lewym górnym rogu zębatka (ustawienia) i kropka stanu połączenia, obok nazwy kart.
 
-**Parowanie.** Telefon dostaje dane dopiero po sparowaniu. W panelu admina: Devices → Pair a device (kod QR i sześć cyfr, ważne 5 minut, jednorazowe). W aplikacji: Pair (na ekranie głównym albo w ustawieniach) i skan kodu, albo adres serwera i sześć cyfr. Token zostaje w bezpiecznym magazynie telefonu, adres w ustawieniach. Odparowanie: Unpair w ustawieniach telefonu albo w panelu (urządzenie od razu traci dostęp). Dashboard przypisany telefonowi w panelu wygrywa z wyborem w telefonie.
+**Parowanie.** Telefon dostaje dane dopiero po sparowaniu. W panelu admina: Devices → Pair a device (kod QR i sześć cyfr, ważne 5 minut, jednorazowe). W aplikacji: na ekranie startowym Scan pairing code, albo Enter the code by hand (adres serwera i sześć cyfr); sparowane urządzenie otwiera ekran startowy w Settings → Open start screen. Token zostaje w bezpiecznym magazynie telefonu, adres w ustawieniach. Odparowanie: Unpair w ustawieniach telefonu albo w panelu (urządzenie od razu traci dostęp). Dashboard przypisany telefonowi w panelu wygrywa z wyborem w telefonie.
 
-**Telefon na kablu USB (Android).** Telefon może łączyć się kablem, także bez Wi-Fi: `adb reverse` sprawia, że `localhost:5267` w telefonie prowadzi do serwera. Potrzebne: debugowanie USB w telefonie (Opcje programisty) i `adb` (Android platform-tools) na komputerze. W panelu: Settings → Phones on USB → „Set up USB phones automatically” (`"Usb": { "AutoForward": true }`, domyślnie wyłączone). Serwer szuka `adb` w PATH, `ANDROID_HOME`, `ANDROID_SDK_ROOT` i folderze SDK Android Studio (inny: `Usb:AdbPath`, plik albo folder), w razie potrzeby uruchamia serwer adb (`adb start-server`; nigdy go nie zatrzymuje, bo dzielą go Android Studio i Expo), śledzi telefony przez jego gniazdo (`host:track-devices`) i po każdym podłączeniu wykonuje `adb reverse tcp:<port> tcp:<port>`. Panel pokazuje telefony i co zrobić (np. zgoda na debugowanie USB na ekranie telefonu). Wyłączenie usuwa przekierowania podłączonych telefonów. Przy włączonym USB panel wymaga klucza admina (niżej).
+**Telefon na kablu USB (Android).** Telefon może łączyć się kablem, także bez Wi-Fi: `adb reverse` sprawia, że `localhost:5267` w telefonie prowadzi do serwera. Potrzebne: debugowanie USB w telefonie (Opcje programisty) i `adb` (Android platform-tools) na komputerze. Włącza się to w oknie parowania (Devices → Pair a device → „I'm connecting with a USB cable”): zaznaczenie ustawia `"Usb": { "AutoForward": true }` (domyślnie wyłączone) i zostaje włączone, bo telefon na kablu potrzebuje przekierowania przy każdym połączeniu; odznaczenie zmienia tylko adres w kodzie. Wyłącza się to w Settings → Phones on USB → „Set up USB phones automatically”. Serwer szuka `adb` w PATH, `ANDROID_HOME`, `ANDROID_SDK_ROOT` i folderze SDK Android Studio (inny: `Usb:AdbPath`, plik albo folder), w razie potrzeby uruchamia serwer adb (`adb start-server`; nigdy go nie zatrzymuje, bo dzielą go Android Studio i Expo), śledzi telefony przez jego gniazdo (`host:track-devices`) i po każdym podłączeniu wykonuje `adb reverse tcp:<port> tcp:<port>`. Okno parowania i Settings pokazują na bieżąco, czego brakuje (brak `adb`, brak telefonu na kablu, zgoda na debugowanie USB na ekranie telefonu) i kiedy telefon jest gotowy. Wyłączenie usuwa przekierowania podłączonych telefonów. Przy włączonym USB panel wymaga klucza admina (niżej).
 
 Krok po kroku (sprawdzone 2026-12-10 z wyłączonym Wi-Fi w telefonie):
 
 1. W telefonie: Opcje programisty → Debugowanie USB, podłącz kabel i zezwól temu komputerowi na ekranie telefonu. Panel pokaże telefon jako „Connected”.
-2. W aplikacji (zębatka) adres serwera: `localhost:5267`. Tylko ten adres idzie kablem; adres Wi-Fi (`192.168…`) bez Wi-Fi nie działa. Token parowania nie zależy od adresu, więc zmiana adresu nie wymaga ponownego parowania.
-3. Parowanie przez kabel: skan kodu QR z panelu, gdy telefon jest na kablu. Przy włączonym USB kod ma też adres `localhost`, a aplikacja próbuje go jako pierwszego (bez kabla telefon odmawia od razu, więc to nie opóźnia parowania przez Wi-Fi), więc paruje kablem i zapisuje `localhost:5267`. Uwaga: telefon sparowany na kablu, ale z włączonym Wi-Fi, i tak zapisze `localhost`; po odłączeniu kabla wpisz adres Wi-Fi. Można też wpisać ręcznie `localhost:5267` i sześć cyfr.
+2. Parowanie: w panelu Devices → Pair a device, zaznacz „I'm connecting with a USB cable” i zaczekaj na „Ready”. Kod QR i adres pod nim mają wtedy tylko `localhost:<port serwera>` (np. `localhost:5267`), jedyny adres, który idzie kablem; adres Wi-Fi (`192.168…`) bez Wi-Fi nie działa. Zeskanuj kod w aplikacji albo wpisz ręcznie ten adres i sześć cyfr. Bez zaznaczenia kod ma tylko adresy sieciowe.
+3. Zmiana adresu bez ponownego parowania: w aplikacji Settings → Connection → Change (token nie zależy od adresu), np. `localhost:<port>` na kablu albo adres Wi-Fi po odłączeniu kabla.
 4. Sprawdzenie: `http://localhost:5267/app` w przeglądarce telefonu pokazuje stronę DeskDash; `adb reverse --list` na komputerze pokazuje `tcp:5267 tcp:5267`.
 5. Expo Go bez Wi-Fi pobiera samą aplikację też kablem: `npx expo start --localhost` w `mobile`, potem klawisz `a` (Expo ustawia `adb reverse` dla portu 8081 i otwiera aplikację). Bez tej opcji panel pokazuje polecenie do wpisania ręcznie po każdym podłączeniu. iPhone: tylko udostępnianie internetu przez USB (sieć z telefonu), bez osobnej obsługi.
 
@@ -200,6 +200,17 @@ npm test
 ```
 
 Test na prawdziwym serwerze (np. z `--platform fake`) włącza zmienna `DESKDASH_URL=http://localhost:5267` (przy telefonach na USB także `DESKDASH_ADMIN_KEY`, klucz z `admin.key`; test akcji potrzebuje `DESKDASH_TOKEN`, tokenu sparowanego urządzenia); tylko czyta dane i sprawdza, że serwer odrzuca błędne akcje.
+
+## Bezpieczeństwo
+
+DeskDash jest pomyślany do domowej sieci. Co chroni:
+
+- **Parowanie:** kod tworzy tylko panel na tym komputerze; jeden kod naraz, ważny 5 minut, jednorazowy, po 5 błędnych próbach przestaje działać.
+- **Urządzenia:** każde ma własny losowy token, który wysyła przy każdym połączeniu (`Hello` w SignalR, `Authorization: Bearer` w HTTP). Serwer trzyma tylko jego skrót SHA-256, telefon trzyma token w szyfrowanym magazynie. Bez tokenu serwer nie daje danych ani akcji; usunięcie urządzenia w panelu od razu odcina mu dostęp.
+- **Panel admina:** tylko z tego komputera (`localhost`, nagłówek `Host` i `X-DeskDash-Admin` przeciw DNS rebinding i obcym stronom), a przy telefonach na USB także klucz admina w ciasteczku (wyżej).
+- Nic nie wychodzi do internetu.
+
+Czego nie chroni: **przez Wi-Fi ruch idzie zwykłym HTTP, bez szyfrowania.** Ktoś, kto podsłuchuje tę samą sieć, może zobaczyć odczyty i przechwycić token urządzenia, a z nim czytać dane i uruchamiać akcje dostępne w aplikacji, dopóki nie usuniesz urządzenia w panelu. W sieci, której nie ufasz (publiczna, firmowa, dla gości), używaj kabla USB: wtedy ruch nie wychodzi do sieci. Szyfrowanie (HTTPS z certyfikatem przypiętym przy parowaniu) jest w planach.
 
 ## Pakiety
 

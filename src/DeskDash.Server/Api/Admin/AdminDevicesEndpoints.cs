@@ -21,7 +21,7 @@ public static class AdminDevicesEndpoints
     {
         group.MapPost("/pairing", CreateCode)
             .WithName("CreatePairingCode")
-            .WithSummary("A new one-time pairing code (replaces the previous one) with the addresses a phone can reach");
+            .WithSummary("A new one-time pairing code (replaces the previous one) with the addresses a phone can reach: in the network, and through a USB cable");
 
         group.MapDelete("/pairing", CancelCode)
             .WithName("CancelPairingCode")
@@ -54,19 +54,15 @@ public static class AdminDevicesEndpoints
         return group;
     }
 
-    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, LiveSettings live)
+    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, ListenSettings listen)
     {
         var code = codes.Create();
         var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
-        IReadOnlyList<string> addresses = ListenAddresses.Network(listening, ListenAddresses.Lan());
-        // A phone on a USB cable reaches the server at localhost (adb reverse). Last here, so the QR code's link opens
-        // the Wi-Fi address in a browser; the app tries localhost first (lib/protocol/pair.ts).
-        if (live.Current.UsbAutoForward && ServerPort.Of(server) is { } port)
-        {
-            addresses = [.. addresses, $"http://localhost:{port}"];
-        }
-
-        return new PairingCodeDto(code.Code, code.ExpiresAt, addresses);
+        var addresses = ListenAddresses.Network(listening, ListenAddresses.Lan());
+        // A phone on a USB cable reaches the server at its own localhost, on the server's port (adb reverse). The panel
+        // puts it in the QR code instead of the network ones when "I'm connecting with a USB cable" is ticked.
+        var usb = $"http://localhost:{ServerPort.Of(server) ?? listen.Port}";
+        return new PairingCodeDto(code.Code, code.ExpiresAt, addresses, usb);
     }
 
     private static IResult CancelCode(PairingCodes codes)
@@ -158,7 +154,8 @@ public sealed record ViewerTokenDto(string Token);
 
 /// <summary>Response of POST /api/admin/pairing: what the QR code carries.</summary>
 /// <param name="Addresses">Where a phone in the same network reaches the server ("http://192.168.0.102:5267"); may be empty.</param>
-public sealed record PairingCodeDto(string Code, DateTimeOffset ExpiresAt, IReadOnlyList<string> Addresses);
+/// <param name="UsbAddress">Where a phone on a USB cable reaches it ("http://localhost:5267"), once the cable is set up.</param>
+public sealed record PairingCodeDto(string Code, DateTimeOffset ExpiresAt, IReadOnlyList<string> Addresses, string UsbAddress);
 
 /// <summary>Response of GET /api/admin/devices.</summary>
 /// <param name="File">Full path of devices.json.</param>

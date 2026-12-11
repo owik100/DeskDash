@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { pairingLink } from '@protocol/pairing-link';
 
-import type { AdminDashboards, AdminDevice, AdminDevices, PairingCode } from '../admin-types';
+import type { AdminDashboards, AdminDevice, AdminDevices, AdminStatus, PairingCode } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote } from '../components';
 import { formatAgo } from '../format';
 import { QrCode } from '../QrCode';
 import { useAdmin } from '../use-admin';
+import { USB_CHOICE_KEY, pairingAddresses, usbSummary } from '../usb-pairing';
 
 /** How often the list is read: often while a phone is pairing, so the window closes as soon as it has. */
 const REFRESH_MS = 5_000;
@@ -243,9 +244,50 @@ function ConnectHelp({ address }: { address: string }) {
   );
 }
 
+/** How often the cable's state is read while the pairing window waits for it. */
+const USB_REFRESH_MS = 1500;
+
+/**
+ * The cable while the pairing window is open over USB: turns the server's USB setup on if it is off (it stays on, so
+ * the device keeps connecting through the cable; Settings → Phones on USB turns it off), then says what is missing
+ * until the device is ready.
+ */
+function UsbReadiness() {
+  const { data } = useAdmin<AdminStatus>('/api/admin/status', USB_REFRESH_MS);
+  const [error, setError] = useState<AdminError>();
+  const requested = useRef(false);
+  const usb = data?.usb;
+
+  useEffect(() => {
+    if (!usb || usb.state !== 'off' || requested.current) return;
+    requested.current = true;
+    adminFetch('/api/admin/settings', { method: 'PUT', json: { usb: { autoForward: true } } }).catch((failure: unknown) =>
+      setError(asAdminError(failure)),
+    );
+  }, [usb]);
+
+  if (error) return <ErrorNote error={error} />;
+  const summary = usbSummary(usb);
+  const badge = summary.tone === 'ready' ? 'available' : summary.tone === 'problem' ? 'needsSetup' : 'unsupported';
+  return (
+    <p className="row-line status-line usb-readiness" role="status">
+      <span>
+        {summary.text}{' '}
+        {summary.link && (
+          <a href={summary.link.href} target="_blank" rel="noreferrer">
+            {summary.link.label}
+          </a>
+        )}
+      </span>
+      <span className={`badge ${badge}`}>{summary.tone === 'ready' ? 'Ready' : summary.tone === 'problem' ? 'Needs you' : 'Waiting'}</span>
+    </p>
+  );
+}
+
 /**
  * The pairing window: a new one-time code as a QR code and as digits, valid for 5 minutes. Closing the window
- * cancels the code on the server; the page closes it when the new device shows up in the list.
+ * cancels the code on the server; the page closes it when the new device shows up in the list. "I'm connecting with
+ * a USB cable" puts the cable's address in the code instead of the network ones and sets the cable up.
  */
 function PairingDialog({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -253,6 +295,12 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<AdminError>();
   const [now, setNow] = useState(Date.now());
   const [version, setVersion] = useState(0);
+  const [overUsb, setOverUsb] = useState(() => localStorage.getItem(USB_CHOICE_KEY) === '1');
+
+  function chooseUsb(on: boolean) {
+    setOverUsb(on);
+    localStorage.setItem(USB_CHOICE_KEY, on ? '1' : '0');
+  }
 
   useEffect(() => {
     // Effects run twice in development (StrictMode): a window that is already open can't open again.
@@ -288,7 +336,8 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
 
   const secondsLeft = code ? Math.max(0, Math.ceil((Date.parse(code.expiresAt) - now) / 1000)) : 0;
   const expired = code !== undefined && secondsLeft === 0;
-  const link = code ? pairingLink(code.code, code.addresses) : null;
+  const addresses = code ? pairingAddresses(code, overUsb) : [];
+  const link = code && addresses.length > 0 ? pairingLink(code.code, addresses) : null;
 
   return (
     <dialog ref={dialog} className="dialog pairing" onClose={closed} aria-labelledby="pairing-title">
@@ -300,7 +349,7 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
             {link ? <QrCode text={link} label="Pairing QR code" /> : <p className="muted">No QR code: phones can't reach this server.</p>}
           </div>
           <div className="pairing-text">
-            <p>In the DeskDash app on the phone, open Settings → Pair and scan this code, or type it in:</p>
+            <p>In the DeskDash app, tap Scan pairing code and scan this code, or choose Enter the code by hand:</p>
             <p className="pairing-code" aria-label="Pairing code">
               {code.code.slice(0, 3)} {code.code.slice(3)}
             </p>
@@ -309,20 +358,30 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
                 ? 'The code expired.'
                 : `Works once, for ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} more.`}
             </p>
-            {code.addresses.length > 0 ? (
-              <p className="muted">
-                The phone connects to {code.addresses.join(' or ')}; it must be on the same network
-                {code.addresses.some(a => a.includes('//localhost:')) ? ', or on a USB cable' : ''}.
-              </p>
+            {overUsb ? (
+              <p className="muted">The device connects to {code.usbAddress} through the cable.</p>
+            ) : code.addresses.length > 0 ? (
+              <p className="muted">The device connects to {code.addresses.join(' or ')}; it must be on the same network.</p>
             ) : (
               <p className="warning-text">
-                The server listens on this computer only (--urls or ASPNETCORE_URLS), so phones can't connect.
+                The server listens on this computer only (--urls or ASPNETCORE_URLS), so devices can&apos;t connect over
+                the network. A USB cable still works.
               </p>
             )}
           </div>
         </div>
       )}
-      {code && code.addresses.length > 0 && <ConnectHelp address={code.addresses[0]} />}
+      {code && (
+        <label className="check usb-choice">
+          <input type="checkbox" checked={overUsb} onChange={e => chooseUsb(e.target.checked)} />
+          <span>
+            I&apos;m connecting with a USB cable (Android)
+            <span className="muted small block">Works without Wi-Fi. The device needs USB debugging on (Developer options).</span>
+          </span>
+        </label>
+      )}
+      {code && overUsb && <UsbReadiness />}
+      {code && !overUsb && code.addresses.length > 0 && <ConnectHelp address={code.addresses[0]} />}
       <div className="save-actions">
         <button type="button" className="ghost" onClick={() => setVersion(v => v + 1)}>
           New code

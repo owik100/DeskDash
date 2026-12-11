@@ -60,20 +60,32 @@ export async function pair(
 
   return {
     ok: false,
-    error: servers.length === 0 ? 'No server address.' : `The computer could not be reached (${failures.join('; ')}). Is the phone on the same network?`,
+    error: servers.length === 0 ? 'No server address.' : `The computer could not be reached (${failures.join('; ')}). ${unreachableHint(servers)}`,
     code: 'unreachable',
   };
 }
 
+/**
+ * What to check when no address answered. localhost means a USB cable (adb reverse): nothing answers there unless the
+ * server sets the cable up, and only on its own port.
+ */
+export function unreachableHint(servers: readonly string[]): string {
+  const usb = 'On a USB cable: tick "I\'m connecting with a USB cable" in the admin panel\'s Pair a device window, allow USB debugging on this device, and use localhost with the server\'s port.';
+  const lan = 'Is this device on the same network as the computer?';
+  if (servers.every(isLocal)) return usb;
+  return servers.some(isLocal) ? `${lan} ${usb}` : lan;
+}
+
+function isLocal(server: string): boolean {
+  try {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(server).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** localhost and 127.0.0.1 first, the rest in their order. */
 export function localFirst(servers: readonly string[]): string[] {
-  const isLocal = (server: string) => {
-    try {
-      return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(server).hostname);
-    } catch {
-      return false;
-    }
-  };
   return [...servers.filter(isLocal), ...servers.filter(s => !isLocal(s))];
 }
 

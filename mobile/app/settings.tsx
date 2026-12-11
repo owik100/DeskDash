@@ -210,7 +210,7 @@ function AddressForm({ onDone }: { onDone: () => void }) {
       <ThemedText style={[styles.hint, { color: invalid ? '#d33' : colors.icon }]}>
         {invalid
           ? 'Enter an address like 192.168.0.102:5267 or http://my-pc:5267'
-          : 'The PC running DeskDash, with port: the address the admin panel shows under Devices → Pair a device. On a USB cable (Android, set up in the admin panel): localhost:5267.'}
+          : 'The PC running DeskDash, with port: the address the admin panel shows under Devices → Pair a device. On a USB cable (Android; tick "I\'m connecting with a USB cable" there): localhost with the server\'s port, e.g. localhost:5267.'}
       </ThemedText>
 
       <View style={styles.buttons}>

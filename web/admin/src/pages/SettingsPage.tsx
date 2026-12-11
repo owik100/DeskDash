@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { AdminSettings, AdminStatus, UsbDevice, UsbStatus } from '../admin-types';
+import type { AdminSettings, AdminStatus, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, SetupNote } from '../components';
 import { useAdmin } from '../use-admin';
+import { usbDeviceText } from '../usb-pairing';
 import { DEFAULT_LHM_URL, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
 
 const STATE_LABELS = { available: 'Available', needsSetup: 'Needs setup', unsupported: 'Unsupported' } as const;
@@ -223,7 +224,10 @@ const USB_STATES: Record<UsbStatus['state'], { label: string; badge: string }> =
   error: { label: 'Error', badge: 'needsSetup' },
 };
 
-/** Phones on a USB cable: the switch, adb's path, what the server sees, or the command to type by hand. */
+/**
+ * Phones on a USB cable: the switch, adb's path, what the server sees, or the command to type by hand. Usually turned
+ * on from the pairing window ("I'm connecting with a USB cable"); here it can be turned off again.
+ */
 function UsbSection(props: {
   form: SettingsForm;
   update: (change: Partial<SettingsForm>) => void;
@@ -237,10 +241,10 @@ function UsbSection(props: {
     <section className="card">
       <h2>Phones on USB (Android)</h2>
       <p className="muted">
-        With a USB cable the phone reaches this computer also without Wi-Fi: adb reverse makes the phone's{' '}
+        With a USB cable the phone reaches this computer also without Wi-Fi: adb reverse makes the phone&apos;s{' '}
         <span className="mono">localhost:{port}</span> lead here. The phone needs USB debugging (Developer options), and
-        this computer needs adb (Android platform-tools). In the app, set the server to{' '}
-        <span className="mono">localhost:{port}</span>.
+        this computer needs adb (Android platform-tools). To pair over the cable, tick &quot;I&apos;m connecting with a USB
+        cable&quot; in Devices → Pair a device: that turns this on.
       </p>
       <label className="check">
         <input type="checkbox" checked={form.usbAutoForward} onChange={e => update({ usbAutoForward: e.target.checked })} />
@@ -274,13 +278,9 @@ function UsbSection(props: {
             phone&apos;s screen.
           </li>
           <li>
-            In the app, set the server to <span className="mono">localhost:{port}</span>. Only this address goes
-            through the cable; with Wi-Fi off, a Wi-Fi address (192.168…) can&apos;t connect.
-          </li>
-          <li>
-            Pair as usual: scanning the QR code with the phone on the cable pairs through the cable and keeps{' '}
-            <span className="mono">localhost:{port}</span>. Or type that address and the code in the app&apos;s Pair
-            screen.
+            Pair in Devices → Pair a device with &quot;I&apos;m connecting with a USB cable&quot; ticked: the code then
+            carries <span className="mono">localhost:{port}</span>, the only address that goes through the cable. Or
+            type that address and the code in the app.
           </li>
           <li>
             Check: <span className="mono">http://localhost:{port}/app</span> in the phone&apos;s browser opens a
@@ -337,21 +337,6 @@ function UsbSection(props: {
       )}
     </section>
   );
-}
-
-function usbDeviceText(device: UsbDevice, port: number): string {
-  if (device.forwarded) return `Connected: the phone reaches the server at localhost:${port}.`;
-  if (device.error) return `adb reverse failed: ${device.error} Unplug and plug in again to retry.`;
-  switch (device.state) {
-    case 'unauthorized':
-      return 'Allow USB debugging on the phone: the prompt on its screen.';
-    case 'offline':
-      return 'Offline: unplug the cable and plug it in again.';
-    case 'device':
-      return 'Setting up…';
-    default:
-      return `adb says "${device.state}".`;
-  }
 }
 
 function Field(props: { id: string; label: string; error?: string; hint?: string; children: ReactNode }) {
