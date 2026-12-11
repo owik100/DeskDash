@@ -18,6 +18,7 @@ Serwer .NET na PC zbiera dane (CPU, RAM, GPU, temperatury, audio) i wykonuje akc
 | `mobile/` | Aplikacja Expo (SDK 58, React Native) |
 | `web/admin` | Panel admina (React + Vite + TypeScript), serwowany pod `/admin` |
 | `scripts/` | `publish.ps1` (paczka dla Windows) i `install.ps1` (instalacja jedną komendą) |
+| `.github/workflows` | `ci.yml` (testy i buildy każdej zmiany) i `release.yml` (szkic wydania po tagu) |
 
 ## Instalacja (Windows)
 
@@ -59,6 +60,8 @@ Skrypt:
 - kopiuje obok `install.ps1`.
 
 Wersja pochodzi z `<Version>` w `Directory.Build.props`. Instalacja z lokalnej paczki: `.\artifacts\publish\install.ps1 -Source .\artifacts\publish\DeskDash-<wersja>-win-x64.zip`.
+
+**CI i wydanie na GitHubie.** `ci.yml` sprawdza każdy push na `master` i każdy pull request: build i testy .NET na Windows (testy prawdziwego sprzętu pomijają się przy `CI=true`), a na Linuksie typy, lint i testy aplikacji oraz testy i build panelu. Tag `v<wersja>` (np. `git tag v0.1.0 && git push origin v0.1.0`) uruchamia `release.yml`: te same sprawdzenia, zgodność taga z `<Version>`, `publish.ps1` i szkic wydania z zipem, `.sha256` i `install.ps1`. Tag z dopiskiem (`v0.1.0-test`) daje szkic oznaczony jako pre-release, na próbę. APK dokłada się do szkicu ręcznie, a szkic publikuje ręcznie.
 
 **Aplikacja na Androida (.apk)** (potrzebne Node.js, Android SDK i Java 17+, np. z Android Studio). W `mobile`:
 

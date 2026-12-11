@@ -1,0 +1,81 @@
+# A tag such as v0.1.0 makes a draft GitHub release with the Windows program: the CI checks first, then
+# scripts/publish.ps1, then the zip, its checksum and install.ps1 attached to a draft. The APK is added by hand (its
+# signing key stays off GitHub), and the draft is published by hand.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  # The tag must name the version in Directory.Build.props: v0.1.0, or v0.1.0-something for a trial (a pre-release).
+  version:
+    name: Tag matches the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        shell: pwsh
+        run: |
+          $version = (Select-Xml -Path Directory.Build.props -XPath '//Version' | Select-Object -First 1).Node.InnerText.Trim()
+          $tag = '${{ github.ref_name }}'
+          if ($tag -ne "v$version" -and -not $tag.StartsWith("v$version-")) {
+            throw "Tag $tag does not match the version $version in Directory.Build.props: tag v$version, or change the version first."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+  release:
+    name: Build and draft the release
+    needs: [checks, version]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            web/admin/package-lock.json
+
+      - name: Install the app's and the panel's packages
+        shell: pwsh
+        run: |
+          npm ci --prefix mobile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --prefix web/admin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The admin panel, the dashboard preview, the server and the tray, zipped with the checksum.
+      - name: Publish
+        shell: pwsh
+        run: ./scripts/publish.ps1
+
+      - name: Draft the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $files = Get-ChildItem artifacts/publish -File | ForEach-Object FullName
+          $options = @('--draft', '--generate-notes', '--title', "DeskDash ${{ needs.version.outputs.version }}")
+          if ($tag.Contains('-')) { $options += '--prerelease' }
+          gh release create $tag @files @options
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

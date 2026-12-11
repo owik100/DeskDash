@@ -1,0 +1,88 @@
+# Checks every change: the .NET build and tests on Windows (the server is Windows-only), the mobile app and the admin
+# panel on Linux. The release workflow runs the same checks before it builds anything.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET build and tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The SDK the project is built with, and the .NET 10 runtime its programs and tests run on.
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build DeskDash.slnx -c Release
+
+      # GitHub sets CI=true: the tests that read this PC's real hardware (audio, GPU) skip themselves.
+      - name: Test
+        run: dotnet test --solution DeskDash.slnx -c Release --no-build
+
+  web:
+    name: Mobile app and admin panel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            web/admin/package-lock.json
+
+      # The app first: the panel takes the protocol types and the palette from it.
+      - name: Mobile app · install
+        working-directory: mobile
+        run: npm ci
+
+      - name: Mobile app · types
+        working-directory: mobile
+        run: npx tsc --noEmit
+
+      - name: Mobile app · lint
+        working-directory: mobile
+        run: npm run lint
+
+      - name: Mobile app · tests
+        working-directory: mobile
+        run: npm test
+
+      - name: Admin panel · install
+        working-directory: web/admin
+        run: npm ci
+
+      - name: Admin panel · tests
+        working-directory: web/admin
+        run: npm test
+
+      - name: Admin panel · build
+        working-directory: web/admin
+        run: npm run build
