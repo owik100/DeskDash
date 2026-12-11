@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppFooter } from '@/components/app-footer';
@@ -11,6 +11,7 @@ import { useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
+import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
 import { usePairing } from '@/hooks/use-pairing';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
 import { useAuthHeaders, useNeedsPairing } from '@/lib/desk-provider';
@@ -43,18 +44,23 @@ export default function SettingsScreen() {
 function SettingsForm() {
   return (
     <ThemedView style={styles.fill}>
-      {/* The header (with the way back) covers the top. */}
-      <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
-        <ConnectionSection />
+      {/* The header (with the way back) covers the top. Scrolls: the address form and the keyboard may not fit. */}
+      <SafeAreaView style={styles.fill} edges={['bottom', 'left', 'right']}>
+        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+          <ConnectionSection />
 
-        <DashboardChooser />
+          <DashboardChooser />
 
-        <ThemedText type="defaultSemiBold" style={styles.label}>Theme</ThemedText>
-        <ThemeChooser />
+          <ThemedText type="defaultSemiBold" style={styles.label}>Screen</ThemedText>
+          <ScreenSetting />
 
-        <View style={styles.footer}>
-          <AppFooter />
-        </View>
+          <ThemedText type="defaultSemiBold" style={styles.label}>Theme</ThemedText>
+          <ThemeChooser />
+
+          <View style={styles.footer}>
+            <AppFooter />
+          </View>
+        </ScrollView>
       </SafeAreaView>
     </ThemedView>
   );
@@ -65,6 +71,29 @@ const THEME_CHOICES: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
+
+/** Whether the screen stays on while a dashboard is shown (app/index.tsx). */
+function ScreenSetting() {
+  const theme = useTheme();
+  const { keepScreenOn, setKeepScreenOn } = useKeepScreenOn();
+  return (
+    <View style={styles.switchRow}>
+      <View style={styles.connectionText}>
+        <ThemedText>Keep the screen on</ThemedText>
+        <ThemedText style={[styles.hint, { color: theme.muted }]}>
+          While a dashboard is shown. Off: the screen turns off as the device&apos;s settings say.
+        </ThemedText>
+      </View>
+      <Switch
+        value={keepScreenOn}
+        onValueChange={setKeepScreenOn}
+        trackColor={{ false: theme.track, true: theme.accent }}
+        thumbColor={theme.card}
+        accessibilityLabel="Keep the screen on while a dashboard is shown"
+      />
+    </View>
+  );
+}
 
 function ThemeChooser() {
   const { preference, setPreference } = useThemePreference();
@@ -85,7 +114,8 @@ function ConnectionSection() {
   const { demo } = useAppStart();
   const startShown = useNeedsPairing() && !demo;
   const [busy, setBusy] = useState(false);
-  const [changing, setChanging] = useState(false);
+  // The dashboard's "Change address" (the PC did not answer) opens the address form at once.
+  const [changing, setChanging] = useState(useLocalSearchParams<{ change?: string }>().change === 'address');
 
   /** Asks the computer to remove this device, then forgets the token here, also when the computer can't be asked. */
   async function unpair() {
@@ -147,6 +177,7 @@ function displayAddress(url: string): string {
 /** The server's address, to fix by hand: the PC got a new IP, or the device moved to the USB cable and back. */
 function AddressForm({ onDone }: { onDone: () => void }) {
   const colors = Colors[useColorScheme()];
+  const theme = useTheme();
   const { serverUrl, setServerUrl } = useServerUrl();
   const [input, setInput] = useState(serverUrl);
   const [test, setTest] = useState<TestState>({ kind: 'idle' });
@@ -205,9 +236,9 @@ function AddressForm({ onDone }: { onDone: () => void }) {
         keyboardType="url"
         returnKeyType="done"
         accessibilityLabel="Server address"
-        style={[styles.input, { color: colors.text, borderColor: invalid ? '#d33' : colors.icon }]}
+        style={[styles.input, { color: colors.text, borderColor: invalid ? theme.critical : colors.icon }]}
       />
-      <ThemedText style={[styles.hint, { color: invalid ? '#d33' : colors.icon }]}>
+      <ThemedText style={[styles.hint, { color: invalid ? theme.critical : colors.icon }]}>
         {invalid
           ? 'Enter an address like 192.168.0.102:5267 or http://my-pc:5267'
           : 'The PC running DeskDash, with port: the address the admin panel shows under Devices → Pair a device. On a USB cable (Android; tick "I\'m connecting with a USB cable" there): localhost with the server\'s port, e.g. localhost:5267.'}
@@ -226,8 +257,10 @@ function AddressForm({ onDone }: { onDone: () => void }) {
       </View>
 
       {test.kind === 'testing' && <ActivityIndicator style={styles.status} color={colors.tint} />}
-      {test.kind === 'ok' && <ThemedText style={styles.ok}>● Server is reachable.</ThemedText>}
-      {test.kind === 'error' && <ThemedText style={styles.error}>○ Cannot reach server: {test.message}</ThemedText>}
+      {test.kind === 'ok' && <ThemedText style={[styles.status, { color: theme.ok }]}>● Server is reachable.</ThemedText>}
+      {test.kind === 'error' && (
+        <ThemedText style={[styles.status, { color: theme.critical }]}>○ Cannot reach server: {test.message}</ThemedText>
+      )}
     </>
   );
 }
@@ -342,19 +375,18 @@ function Button({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { justifyContent: 'center', alignItems: 'center' },
-  container: { flex: 1, padding: 16, gap: 8 },
+  container: { flexGrow: 1, padding: 16, gap: 8 },
   label: { marginTop: 16 },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   hint: { fontSize: 13, lineHeight: 18 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   connection: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  /** At the bottom of the screen. */
-  footer: { marginTop: 'auto' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  /** At the bottom of the screen, or under the rest when it is longer. */
+  footer: { marginTop: 'auto', paddingTop: 24 },
   connectionText: { flex: 1, gap: 2 },
   button: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
   status: { marginTop: 8, alignSelf: 'flex-start' },
-  ok: { color: '#2a2', marginTop: 4 },
-  error: { color: '#d33', marginTop: 4 },
   segments: { flexDirection: 'row', borderWidth: 1, borderRadius: 10, padding: 3, gap: 3 },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 8 },
   wrap: { flexWrap: 'wrap' },

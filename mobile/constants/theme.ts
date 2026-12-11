@@ -61,6 +61,8 @@ export interface ThemeTokens {
   /** Reserved for status; a widget shows them with a label, never by color alone. */
   warning: string;
   critical: string;
+  /** Connected, reachable: the connection dot and "Server is reachable"; not a widget status. */
+  ok: string;
   /** How strong the glow under rings is (0 = none). */
   glow: number;
 }
@@ -77,6 +79,7 @@ export const Themes: Record<Scheme, ThemeTokens> = {
     accent: Palette[BrandAccent].light,
     warning: '#d38406',
     critical: '#d42325',
+    ok: '#00814f',
     glow: 0.6,
   },
   dark: {
@@ -90,6 +93,7 @@ export const Themes: Record<Scheme, ThemeTokens> = {
     accent: Palette[BrandAccent].dark,
     warning: '#f5af20',
     critical: '#fc4540',
+    ok: '#07a366',
     glow: 1,
   },
 };

@@ -15,7 +15,8 @@ export type DashboardState =
   | { status: 'loading' }
   | { status: 'ready'; dashboard: Dashboard }
   | { status: 'none' }
-  | { status: 'error'; error: string };
+  /** unreachable: no answer at all (PC off, DeskDash not running, another network, a new IP); else the server's error. */
+  | { status: 'error'; error: string; unreachable: boolean };
 
 /**
  * The dashboard to show, from GET /api/dashboards/{id}: the one set for this phone in the admin panel, else the one
@@ -58,7 +59,11 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
         setState({ status: 'ready', dashboard });
       } catch (error) {
         if (signal?.aborted) return;
-        setState({ status: 'error', error: error instanceof Error ? error.message : String(error) });
+        setState({
+          status: 'error',
+          error: error instanceof Error ? error.message : String(error),
+          unreachable: !(error instanceof ServerError),
+        });
       }
     },
     [demo, serverUrl, loaded, dashboardId, authHeaders, paired],
@@ -126,6 +131,9 @@ async function assignedDashboard(serverUrl: string, headers: Record<string, stri
   }
 }
 
+/** The server answered, with an error: it is there, so the address and the network are fine. */
+class ServerError extends Error {}
+
 async function getJson<T>(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
@@ -135,7 +143,7 @@ async function getJson<T>(url: string, headers: Record<string, string>, signal?:
     const response = await fetch(url, { signal: timeout.signal, headers });
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as ErrorBody | null;
-      throw new Error(body?.error ?? `HTTP ${response.status}`);
+      throw new ServerError(body?.error ?? `HTTP ${response.status}`);
     }
     return (await response.json()) as T;
   } catch (error) {

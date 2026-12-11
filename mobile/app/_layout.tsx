@@ -9,6 +9,7 @@ import { Intro } from '@/components/intro';
 import { Themes } from '@/constants/theme';
 import { AppStartProvider, useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { KeepScreenOnProvider } from '@/hooks/use-keep-screen-on';
 import { ServerUrlProvider } from '@/hooks/use-server-url';
 import { ThemePreferenceProvider } from '@/hooks/use-theme-preference';
 import { DashboardChoiceProvider } from '@/hooks/use-dashboard-choice';
@@ -34,19 +35,21 @@ const navigationThemes: Record<'light' | 'dark', Theme> = {
 export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
-      <ServerUrlProvider>
-        <PairingProvider>
-          <AppStartProvider>
-            <DashboardChoiceProvider>
-              <DeskProvider>
-                <CatalogProvider>
-                  <Shell />
-                </CatalogProvider>
-              </DeskProvider>
-            </DashboardChoiceProvider>
-          </AppStartProvider>
-        </PairingProvider>
-      </ServerUrlProvider>
+      <KeepScreenOnProvider>
+        <ServerUrlProvider>
+          <PairingProvider>
+            <AppStartProvider>
+              <DashboardChoiceProvider>
+                <DeskProvider>
+                  <CatalogProvider>
+                    <Shell />
+                  </CatalogProvider>
+                </DeskProvider>
+              </DashboardChoiceProvider>
+            </AppStartProvider>
+          </PairingProvider>
+        </ServerUrlProvider>
+      </KeepScreenOnProvider>
     </ThemePreferenceProvider>
   );
 }

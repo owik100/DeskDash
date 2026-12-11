@@ -1,4 +1,5 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -6,6 +7,7 @@ import {
   Alert,
   BackHandler,
   PanResponder,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,10 +23,13 @@ import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useAppStart } from '@/hooks/use-app-start';
+import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
+import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardIdContext } from '@/lib/dashboard-context';
 import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
+import { loadProblem } from '@/lib/load-problem';
 import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
 import { connectionLight, connectionLightText } from '@/lib/connection-light';
@@ -42,6 +47,7 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   useDashboardOrientation(state.status === 'ready' && dashboardGrid(state.dashboard).landscape);
+  useScreenStaysOn(state.status === 'ready' && !needsPairing);
 
   // In the demo, Back leaves the demo (to the start screen, or the own dashboards) instead of closing the app.
   useFocusEffect(
@@ -89,9 +95,7 @@ export default function DashboardScreen() {
             {state.status === 'none' && (
               <Message text="The server has no dashboards. Add a file to its Dashboards folder." />
             )}
-            {state.status === 'error' && (
-              <Message text={`Could not load the dashboard: ${state.error}. Pull down to try again.`} />
-            )}
+            {state.status === 'error' && <Problem error={state.error} unreachable={state.unreachable} onRetry={refresh} />}
           </>
         )}
       </ScrollView>
@@ -111,6 +115,24 @@ function useDashboardOrientation(landscape: boolean) {
     }, [landscape]),
   );
 }
+
+/**
+ * The screen does not turn off while a dashboard is on it (a device on the desk is there to be looked at), unless
+ * that is turned off in Settings. Only on this screen: the settings and the start screen let it sleep as usual.
+ */
+function useScreenStaysOn(shown: boolean) {
+  const { keepScreenOn } = useKeepScreenOn();
+  const on = shown && keepScreenOn && Platform.OS !== 'web';
+  useFocusEffect(
+    useCallback(() => {
+      if (!on) return;
+      activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+      return () => void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    }, [on]),
+  );
+}
+
+const KEEP_AWAKE_TAG = 'deskdash.dashboard';
 
 function lock(orientation: ScreenOrientation.OrientationLock) {
   // Not every platform can lock (e.g. a desktop browser): the dashboard then fits the window as it is.
@@ -209,9 +231,7 @@ function TopBar({ children }: { children?: ReactNode }) {
   const light = connectionLight(connection);
   const dot =
     light === 'connected'
-      ? theme.scheme === 'dark'
-        ? '#07a366'
-        : '#00814f'
+      ? theme.ok
       : light === 'connecting'
         ? theme.warning
         : theme.critical;
@@ -300,6 +320,39 @@ function PageBar({ pages, index, onSelect }: { pages: DashboardPage[]; index: nu
   );
 }
 
+/**
+ * The dashboard could not be loaded: which PC did not answer and what to check, or the server's own error; Try
+ * again, and Change address for a PC with a new IP or a switch between the cable and Wi-Fi.
+ */
+function Problem({ error, unreachable, onRetry }: { error: string; unreachable: boolean; onRetry: () => void }) {
+  const theme = useTheme();
+  const { serverUrl } = useServerUrl();
+  const problem = loadProblem(error, unreachable, serverUrl);
+
+  return (
+    <View style={styles.problem}>
+      <Text style={[styles.problemTitle, { color: theme.text }]}>{problem.title}</Text>
+      <Text style={[styles.problemText, { color: theme.muted }]}>{problem.detail}</Text>
+      <View style={styles.problemButtons}>
+        <Pressable
+          onPress={onRetry}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.problemButton, { backgroundColor: theme.accent }, pressed && styles.pressed]}>
+          <Text style={[styles.problemButtonText, { color: theme.bg }]}>Try again</Text>
+        </Pressable>
+        {unreachable && (
+          <Pressable
+            onPress={() => router.push({ pathname: '/settings', params: { change: 'address' } })}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.problemButton, styles.outline, { borderColor: theme.accent }, pressed && styles.pressed]}>
+            <Text style={[styles.problemButtonText, { color: theme.accent }]}>Change address</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
 function Message({ text }: { text: string }) {
   const theme = useTheme();
   return <Text style={[styles.message, { color: theme.muted }]}>{text}</Text>;
@@ -319,6 +372,13 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   chipText: { fontSize: 14, fontWeight: '600' },
   message: { marginTop: 24, fontSize: 15, lineHeight: 21 },
+  problem: { marginTop: 24, gap: 10 },
+  problemTitle: { fontSize: 18, fontWeight: '700' },
+  problemText: { fontSize: 15, lineHeight: 21 },
+  problemButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 },
+  problemButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
+  outline: { borderWidth: 1 },
+  problemButtonText: { fontSize: 15, fontWeight: '600' },
   demo: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginRight: 4 },
   demoText: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
 });
