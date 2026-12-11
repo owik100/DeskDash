@@ -139,7 +139,7 @@ function ConnectionBadge() {
   const shown = state.status === 'connecting' && state.retry ? 'waiting' : state.status;
   const text =
     state.status === 'connected'
-      ? 'Live'
+      ? `Live · v${state.server}`
       : shown === 'waiting'
         ? 'No connection, retrying'
         : state.status === 'refused'

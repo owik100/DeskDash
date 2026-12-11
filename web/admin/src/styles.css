@@ -243,20 +243,6 @@ button:disabled {
   margin: 0;
 }
 
-/* Above a list: what it holds when empty on the left, the button to add one on the right. */
-.list-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.list-actions p {
-  margin: 0;
-  margin-right: auto;
-}
-
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -283,21 +269,6 @@ button:disabled {
 }
 
 /* Content */
-
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 6px 16px;
-  margin: 0;
-}
-
-.facts dt {
-  color: var(--muted);
-}
-
-.facts dd {
-  margin: 0;
-}
 
 .rows {
   list-style: none;
@@ -348,34 +319,6 @@ button:disabled {
 
 .badge.unsupported {
   color: var(--muted);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.table th {
-  text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-  padding: 0 12px 10px 0;
-}
-
-.table td {
-  padding: 10px 12px 10px 0;
-  border-top: 1px solid var(--line);
-  vertical-align: middle;
-}
-
-.table .num {
-  text-align: right;
-}
-
-.table .actions {
-  text-align: right;
-  padding-right: 0;
 }
 
 .danger {
@@ -786,34 +729,6 @@ button:disabled {
 
 /* Devices */
 
-.device-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.device-state .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.device-state.on {
-  color: var(--text);
-}
-
-.device-state.on .dot {
-  background: var(--jade);
-}
-
-.table.devices .input {
-  width: 100%;
-  max-width: 260px;
-}
-
 .success-note {
   border-color: var(--jade);
   background: color-mix(in srgb, var(--jade) 10%, var(--card));
@@ -943,37 +858,83 @@ button:disabled {
   line-height: 1.5;
 }
 
-/* Logs tab: the server's log, live. */
+/* Logs tab: the server's log, live. The card is the frame: tools on top, the lines under them. */
+.logs {
+  padding: 0;
+  overflow: hidden;
+}
+
 .logs-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.logs-tools .segments button {
+  flex: none;
+  padding: 4px 10px;
+}
+
+.logs-find {
+  width: 220px;
 }
 
 .logs-spacer {
   flex: 1;
 }
 
+.logs-missed {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+}
+
 .log-list {
-  height: calc(100vh - 340px);
-  min-height: 240px;
+  height: calc(100vh - 330px);
+  min-height: 260px;
   overflow: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  padding: 6px 0;
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.6;
+}
+
+.log-empty {
+  padding: 8px 14px;
+  font-family: inherit;
 }
 
 .log-line {
   display: grid;
-  grid-template-columns: 96px 40px 150px 1fr;
-  gap: 10px;
+  grid-template-columns: 92px 40px 150px 1fr;
+  gap: 12px;
+  padding: 1px 14px;
+}
+
+.log-line:hover {
+  background: color-mix(in srgb, var(--track) 55%, transparent);
+}
+
+.log-line.problem {
+  background: color-mix(in srgb, var(--warning) 6%, transparent);
+}
+
+.log-line.fail,
+.log-line.crit {
+  background: color-mix(in srgb, var(--critical) 7%, transparent);
+}
+
+.log-level {
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--faint);
 }
 
 .log-time,
+.log-source,
 .log-line.dbug,
 .log-line.trce {
   color: var(--muted);
@@ -1004,6 +965,79 @@ button:disabled {
 .log-line pre {
   margin: 4px 0;
   white-space: pre-wrap;
+}
+
+/* A page title with its actions on the right (Pair a device, New dashboard). */
+.page-head.with-actions {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+/* Lists in a card: one row each, split by thin lines (Status, Devices, Dashboards). */
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  flex-wrap: wrap;
+}
+
+.rows-card > * + .list-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.row-title {
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+
+.row-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+/* A field in a row with its small label in front (the device's dashboard). */
+.row-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.row-field .input {
+  width: 210px;
+}
+
+/* A name that reads as text and is edited in place: a border only on hover and while typing. */
+.name-input {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 1px 6px;
+  margin-left: -7px;
+  width: min(100%, 280px);
+}
+
+.name-input:hover {
+  border-color: var(--line);
+}
+
+.name-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.problem-row {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 /* Status: rows in a card (devices, server). */

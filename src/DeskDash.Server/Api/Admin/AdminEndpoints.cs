@@ -56,6 +56,12 @@ public static class AdminEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ErrorDto>(StatusCodes.Status409Conflict);
 
+        group.MapPost("/logs/folder/open", OpenLogsFolder)
+            .WithName("OpenLogsFolder")
+            .WithSummary("Show the folder of the log files in this computer's file manager")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
+
         group.MapPost("/dashboards/folder/open", OpenDashboardsFolder)
             .WithName("OpenDashboardsFolder")
             .WithSummary("Show the dashboards' folder in this computer's file manager (Explorer)")
@@ -235,6 +241,9 @@ public static class AdminEndpoints
 
     /// <summary>Only the server's own data folder, never a path from the request.</summary>
     private static IResult OpenDataFolder(AppPaths paths, IFolderOpener opener) => OpenFolder(paths.DataDirectory, opener);
+
+    /// <summary>Made first when missing: the log may not have been written to a file yet.</summary>
+    private static IResult OpenLogsFolder(AppPaths paths, IFolderOpener opener) => OpenFolder(paths.LogsDirectory, opener);
 
     private static IResult OpenFolder(string path, IFolderOpener opener)
     {

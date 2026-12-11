@@ -21,6 +21,7 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AdminError>();
   const [savedAt, setSavedAt] = useState<number>();
+  const [openError, setOpenError] = useState<AdminError>();
 
   const current = saved ?? settings.data;
   const baseline = useMemo(() => (current ? formFrom(current.settings) : undefined), [current]);
@@ -77,17 +78,33 @@ export function SettingsPage() {
   const loadError = settings.error;
   const cpuTemperature = status.data?.features.find(f => f.feature === 'cpuTemperature');
 
+  async function openFolder() {
+    setOpenError(undefined);
+    try {
+      await adminFetch('/api/admin/data-folder/open', { method: 'POST' });
+    } catch (failure) {
+      setOpenError(failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
+    }
+  }
+
   return (
     <>
-      <header className="page-head">
-        <h1>Settings</h1>
-        <p className="muted">
-          Saved to <span className="mono">{current?.file ?? 'settings.json'}</span>. Changes apply at once, except the
-          port.
-        </p>
+      <header className="page-head with-actions">
+        <div className="grow">
+          <h1>Settings</h1>
+          <p className="muted">
+            Saved to <span className="mono">{current?.file ?? 'settings.json'}</span>. Changes apply at once, except the
+            port.
+          </p>
+        </div>
+        {/* settings.json is in the data folder: the server opens that one, never a path from the page. */}
+        <button type="button" className="ghost" onClick={() => void openFolder()}>
+          Open folder
+        </button>
       </header>
 
       {loadError && <ErrorNote error={loadError} />}
+      {openError && <ErrorNote error={openError} />}
       {!current && !loadError && <Loading />}
 
       {current?.fileError && (

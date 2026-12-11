@@ -30,6 +30,7 @@ describe('status details', () => {
   it('tells a cable from Wi-Fi by the address', () => {
     assert.equal(connectedBy('127.0.0.1'), 'USB cable');
     assert.equal(connectedBy('::1'), 'USB cable');
+    assert.equal(connectedBy('::ffff:127.0.0.1'), 'USB cable');
     assert.equal(connectedBy('192.168.0.23'), 'Wi-Fi');
     assert.equal(connectedBy(undefined), undefined);
   });

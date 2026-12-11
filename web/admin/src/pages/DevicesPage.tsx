@@ -7,6 +7,7 @@ import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { formatAgo } from '../format';
 import { QrCode } from '../QrCode';
+import { connectedBy } from '../status-view';
 import { useAdmin } from '../use-admin';
 import { USB_CHOICE_KEY, pairingAddresses, usbSummary } from '../usb-pairing';
 
@@ -76,9 +77,15 @@ export function DevicesPage() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>Devices</h1>
-        <p className="muted">Phones and screens allowed to show data from this computer and run its actions.</p>
+      <header className="page-head with-actions">
+        <div className="grow">
+          <h1>Devices</h1>
+        </div>
+        {data && !data.fileError && (
+          <button type="button" className="primary" onClick={startPairing}>
+            Pair a device
+          </button>
+        )}
       </header>
       {error && <ErrorNote error={error} />}
       {actionError && <ErrorNote error={actionError} />}
@@ -96,77 +103,44 @@ export function DevicesPage() {
           </span>
         </div>
       )}
-      {data && !data.fileError && (
-        <div className="inline">
-          <button type="button" className="primary" onClick={startPairing}>
-            Pair a device
-          </button>
-        </div>
-      )}
       {pairing && <PairingDialog onClose={() => setPairing(false)} />}
       {data && (
-        <section className="card">
+        <section className="card rows-card">
           {data.devices.length === 0 ? (
-            <p className="muted">No device is paired yet.</p>
+            <p className="muted">No device is paired yet. Pair a device adds one.</p>
           ) : (
-            <table className="table devices">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Connection</th>
-                  <th>Dashboard</th>
-                  <th>Paired</th>
-                  <th aria-label="Actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {data.devices.map(device => (
-                  <tr key={device.id}>
-                    <td>
-                      <NameField device={device} onSave={name => void change(device, name, device.dashboardId)} />
-                    </td>
-                    <td>
-                      {device.connected ? (
-                        <span className="device-state on">
-                          <span className="dot" aria-hidden />
-                          Connected{device.address ? ` · ${connectionPlace(device.address)}` : ''}
-                        </span>
-                      ) : (
-                        <span className="device-state">
-                          <span className="dot" aria-hidden />
-                          Not connected
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <select
-                        className="input"
-                        aria-label={`Dashboard of ${device.name}`}
-                        value={device.dashboardId ?? ''}
-                        onChange={event => void change(device, device.name, event.target.value || undefined)}>
-                        <option value="">Chosen on the device</option>
-                        {dashboards.map(d => (
-                          <option key={d.id} value={d.id}>
-                            {d.name}
-                          </option>
-                        ))}
-                        {device.dashboardId && !dashboards.some(d => d.id === device.dashboardId) && (
-                          <option value={device.dashboardId}>{device.dashboardId} (missing)</option>
-                        )}
-                      </select>
-                    </td>
-                    <td className="muted" title={new Date(device.pairedAt).toLocaleString()}>
-                      {formatAgo(device.pairedAt)}
-                    </td>
-                    <td className="actions">
-                      <button type="button" className="danger" onClick={() => void unpair(device)}>
-                        Unpair
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            data.devices.map(device => (
+              <div className="list-row device-row" key={device.id}>
+                <span className={device.connected ? 'state-dot on' : 'state-dot'} aria-hidden />
+                <div className="grow">
+                  <NameField device={device} onSave={name => void change(device, name, device.dashboardId)} />
+                  <div className="muted small-text" title={device.address ? `From ${device.address}` : undefined}>
+                    {device.connected ? ['Connected', connectedBy(device.address)].filter(Boolean).join(' · ') : 'Not connected'}
+                    <span title={new Date(device.pairedAt).toLocaleString()}> · paired {formatAgo(device.pairedAt)}</span>
+                  </div>
+                </div>
+                <label className="row-field">
+                  <span className="muted small-text">Shows</span>
+                  <select
+                    className="input"
+                    value={device.dashboardId ?? ''}
+                    onChange={event => void change(device, device.name, event.target.value || undefined)}>
+                    <option value="">Chosen on the device</option>
+                    {dashboards.map(d => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}
+                      </option>
+                    ))}
+                    {device.dashboardId && !dashboards.some(d => d.id === device.dashboardId) && (
+                      <option value={device.dashboardId}>{device.dashboardId} (missing)</option>
+                    )}
+                  </select>
+                </label>
+                <button type="button" className="danger" onClick={() => void unpair(device)}>
+                  Unpair
+                </button>
+              </div>
+            ))
           )}
         </section>
       )}
@@ -187,8 +161,9 @@ function NameField({ device, onSave }: { device: AdminDevice; onSave: (name: str
 
   return (
     <input
-      className="input"
+      className="name-input"
       aria-label="Device name"
+      title="Click to rename"
       value={text}
       maxLength={64}
       onChange={event => setText(event.target.value)}
@@ -204,10 +179,6 @@ function NameField({ device, onSave }: { device: AdminDevice; onSave: (name: str
   );
 }
 
-/** Where a device connects from: a phone on a USB cable (adb reverse) comes from this computer's own address. */
-function connectionPlace(address: string): string {
-  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1' ? 'USB cable or this computer' : address;
-}
 
 /** The Windows firewall rule that lets phones reach the server's port; netsh works in cmd and PowerShell. */
 function firewallCommand(port: string): string {

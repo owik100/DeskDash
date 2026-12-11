@@ -34,10 +34,13 @@ export function currentStep(steps: readonly SetupStep[]): SetupStep | undefined 
   return steps.find(step => !step.done);
 }
 
-/** A cable reaches the server through adb reverse, so it comes from this computer's own address. */
+/**
+ * How a device is connected, for Status and Devices alike: a cable reaches the server through adb reverse, so it comes
+ * from this computer's own address; any other address is the network (the address itself is in a tooltip).
+ */
 export function connectedBy(address: string | undefined): 'USB cable' | 'Wi-Fi' | undefined {
   if (!address) return undefined;
-  return address === '127.0.0.1' || address === '::1' || address === 'localhost' ? 'USB cable' : 'Wi-Fi';
+  return ['127.0.0.1', '::1', '::ffff:127.0.0.1', 'localhost'].includes(address) ? 'USB cable' : 'Wi-Fi';
 }
 
 /** "19.5 of 32 GB": memory in use and in all, from bytes. */

@@ -503,8 +503,8 @@ export function EditorPage() {
                   ? 'New dashboard, not saved yet.'
                   : 'Unsaved changes.'
                 : savedAt
-                  ? 'Saved. Phones show it at once.'
-                  : 'Phones show the dashboard as it is saved.'}
+                  ? 'Saved. Devices show it at once.'
+                  : ''}
             </span>
             <button type="button" className="ghost" disabled={!dirty || saving} onClick={revert}>
               Revert

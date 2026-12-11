@@ -76,55 +76,84 @@ export function LogsPage() {
     }
   }
 
+  async function openFolder() {
+    setError(undefined);
+    try {
+      await adminFetch('/api/admin/logs/folder/open', { method: 'POST' });
+    } catch (failure) {
+      setError(failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
+    }
+  }
+
   return (
     <>
-      <header className="page-head">
-        <h1>Logs</h1>
-        <p className="muted">
-          What the server reports, live: the last {MAX_LINES} lines it keeps in memory, the same as in its console.
-        </p>
+      <header className="page-head with-actions">
+        <div className="grow">
+          <h1>Logs</h1>
+          <p className="muted">The last {MAX_LINES} lines, live.</p>
+        </div>
+        <button type="button" className="ghost" title={logs?.folder} onClick={() => void openFolder()}>
+          Open folder
+        </button>
       </header>
 
       {error && <ErrorNote error={error} />}
 
-      <section className="card">
-        <label className="check">
+      <section className="card setting-rows">
+        <div className="setting">
+          <div className="grow">
+            <label className="setting-label" htmlFor="writeToFile">
+              Write the log to a file
+            </label>
+            <div className="setting-description">
+              {logs?.writeToFile === false ? (
+                'Off: the log is only here and in the console, and is gone when the server stops.'
+              ) : (
+                <>
+                  One file a day, kept 7 days, in <span className="mono">{logs?.folder ?? 'logs'}</span>
+                  {logs?.file ? (
+                    <>
+                      {' '}
+                      (today: <span className="mono">{logs.file.slice(logs.folder.length + 1)}</span>)
+                    </>
+                  ) : null}
+                  .
+                </>
+              )}
+            </div>
+          </div>
           <input
+            id="writeToFile"
             type="checkbox"
+            className="switch"
             checked={logs?.writeToFile ?? true}
             disabled={!logs || saving}
             onChange={e => void setWriteToFile(e.target.checked)}
           />
-          <span>
-            Write the log to a file
-            <span className="muted small block">
-              {logs?.writeToFile === false
-                ? 'Off: the log is only here and in the console, and is gone when the server stops.'
-                : <>
-                    One file a day, kept 7 days, in <span className="mono">{logs?.folder ?? 'logs'}</span>
-                    {logs?.file ? <> (today: <span className="mono">{logs.file.slice(logs.folder.length + 1)}</span>)</> : null}.
-                  </>}
-            </span>
-          </span>
-        </label>
+        </div>
       </section>
 
       <section className="card logs">
         <div className="logs-tools">
           <input
-            className="input"
+            className="input logs-find"
             type="search"
             placeholder="Find…"
             value={text}
             aria-label="Find in the log"
             onChange={e => setText(e.target.value)}
           />
-          <label className="check">
-            <input type="checkbox" checked={problemsOnly} onChange={e => setProblemsOnly(e.target.checked)} />
-            <span>Warnings and errors only</span>
-          </label>
+          <div className="segments" role="radiogroup" aria-label="Lines">
+            <button type="button" role="radio" aria-checked={!problemsOnly} className={problemsOnly ? undefined : 'on'} onClick={() => setProblemsOnly(false)}>
+              All
+            </button>
+            <button type="button" role="radio" aria-checked={problemsOnly} className={problemsOnly ? 'on' : undefined} onClick={() => setProblemsOnly(true)}>
+              Warnings and errors
+            </button>
+          </div>
           <span className="logs-spacer" />
-          <span className="muted small">
+          <span className="muted small-text">
+            {paused ? 'Paused · ' : ''}
             {shown.length === lines.length ? `${lines.length} lines` : `${shown.length} of ${lines.length} lines`}
           </span>
           <button type="button" className="ghost" onClick={() => setPaused(p => !p)}>
@@ -132,7 +161,7 @@ export function LogsPage() {
           </button>
           <button
             type="button"
-            className="ghost"
+            className="ghost quiet"
             onClick={() => {
               setLines([]);
               setMissed(false);
@@ -141,7 +170,7 @@ export function LogsPage() {
           </button>
         </div>
         {missed && (
-          <p className="warning-text small">
+          <p className="logs-missed warning-text small-text">
             Some lines came and went while this tab was paused or away: the file has them all.
           </p>
         )}
@@ -155,7 +184,7 @@ export function LogsPage() {
             atBottom.current = element.scrollTop + element.clientHeight >= element.scrollHeight - 24;
           }}>
           {shown.length === 0 ? (
-            <p className="muted">{lines.length === 0 ? 'No lines yet.' : 'No line matches.'}</p>
+            <p className="muted log-empty">{lines.length === 0 ? 'No lines yet.' : 'No line matches.'}</p>
           ) : (
             shown.map(line => (
               <div key={line.id} className={`log-line ${line.level}${PROBLEM_LEVELS.has(line.level) ? ' problem' : ''}`}>

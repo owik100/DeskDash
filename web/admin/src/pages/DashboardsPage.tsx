@@ -5,6 +5,7 @@ import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
 import { CREATE_IN_EDITOR, OPEN_IN_EDITOR } from './EditorPage';
+import { PROFILES } from '../editor/model';
 import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useAdmin } from '../use-admin';
 
@@ -41,65 +42,62 @@ export function DashboardsPage() {
     }
   }
 
+  function edit(id: string) {
+    sessionStorage.setItem(OPEN_IN_EDITOR, id);
+    window.location.hash = '#/editor';
+  }
+
   return (
     <>
-      <header className="page-head">
-        <h1>Dashboards</h1>
-        <p className="muted">Your dashboards: the screens your devices show. Saved changes appear on the devices at once.</p>
+      <header className="page-head with-actions">
+        <div className="grow">
+          <h1>Dashboards</h1>
+          <p className="muted">The screens your devices show. Saved changes appear on the devices at once.</p>
+        </div>
+        {data && (
+          <div className="inline">
+            <button type="button" className="ghost" title={data.folder} onClick={() => void openFolder()}>
+              Open folder
+            </button>
+            <button type="button" className="primary" onClick={() => setCreating(true)}>
+              New dashboard
+            </button>
+          </div>
+        )}
       </header>
       {error && <ErrorNote error={error} />}
       {actionError && <ErrorNote error={actionError} />}
       {loading && !data && !error && <Loading />}
       {data && (
         <>
-          <section className="card">
-            <div className="list-actions">
-              {data.dashboards.length === 0 && <p className="muted">No dashboards yet.</p>}
-              <button type="button" className="ghost" title={data.folder} onClick={() => void openFolder()}>
-                Open dashboards folder
-              </button>
-              <button type="button" className="primary" onClick={() => setCreating(true)}>
-                New dashboard
-              </button>
-            </div>
-            {data.dashboards.length > 0 && (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Id</th>
-                    <th>Profile</th>
-                    <th className="num">Pages</th>
-                    <th>File</th>
-                    <th aria-label="Actions" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.dashboards.map(d => (
-                    <tr key={d.id}>
-                      <td className="strong">{d.name}</td>
-                      <td className="mono">{d.id}</td>
-                      <td>{d.profile}</td>
-                      <td className="num">{d.pages}</td>
-                      <td className="mono muted">{d.file}</td>
-                      <td className="actions">
-                        <button
-                          type="button"
-                          className="ghost"
-                          onClick={() => {
-                            sessionStorage.setItem(OPEN_IN_EDITOR, d.id);
-                            window.location.hash = '#/editor';
-                          }}>
-                          Edit
-                        </button>{' '}
-                        <button type="button" className="danger" disabled={busy === d.id} onClick={() => void remove(d)}>
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <section className="card rows-card">
+            {data.dashboards.length === 0 ? (
+              <p className="muted">No dashboards yet. New dashboard makes one.</p>
+            ) : (
+              data.dashboards.map(dashboard => (
+                <div className="list-row" key={dashboard.id}>
+                  <div className="grow">
+                    <button type="button" className="link row-title" onClick={() => edit(dashboard.id)}>
+                      {dashboard.name}
+                    </button>
+                    <div className="muted small-text ellipsis">
+                      {[
+                        PROFILES.find(p => p.value === dashboard.profile)?.label ?? dashboard.profile,
+                        dashboard.pages === 1 ? '1 page' : `${dashboard.pages} pages`,
+                      ].join(' · ')}{' '}
+                      · <span className="mono" title={`Id: ${dashboard.id}`}>{dashboard.file}</span>
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <button type="button" className="ghost" onClick={() => edit(dashboard.id)}>
+                      Edit
+                    </button>
+                    <button type="button" className="danger" disabled={busy === dashboard.id} onClick={() => void remove(dashboard)}>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))
             )}
           </section>
 
@@ -115,21 +113,21 @@ export function DashboardsPage() {
           )}
 
           {data.problems.length > 0 && (
-            <section className="card problems">
+            <section>
               <h2>Skipped files</h2>
-              <p className="muted">The server ignores these files until their problems are fixed.</p>
-              <ul className="rows">
+              <div className="card rows-card problems">
+                <p className="muted">The server ignores these files until their problems are fixed.</p>
                 {data.problems.map(p => (
-                  <li key={p.file}>
+                  <div className="list-row problem-row" key={p.file}>
                     <span className="strong mono">{p.file}</span>
                     {p.errors.map(e => (
                       <span key={e} className="problem">
                         {e}
                       </span>
                     ))}
-                  </li>
+                  </div>
                 ))}
-              </ul>
+              </div>
             </section>
           )}
         </>

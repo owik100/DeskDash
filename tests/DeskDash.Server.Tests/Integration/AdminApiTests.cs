@@ -459,7 +459,7 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task DashboardsAndDataFolders_OpenInTheFileManager_OnlyFromThisComputer()
+        public async Task DashboardsDataAndLogsFolders_OpenInTheFileManager_OnlyFromThisComputer()
         {
             var opened = await _admin.PostAsync("/api/admin/dashboards/folder/open", null, Ct);
 
@@ -467,12 +467,15 @@ namespace DeskDash.Server.Tests.Integration
             _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().Equal(DashboardsFolder);
 
             (await _admin.PostAsync("/api/admin/data-folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().Equal(DashboardsFolder, _server.DataDirectory);
+            (await _admin.PostAsync("/api/admin/logs/folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().Equal(
+                DashboardsFolder, _server.DataDirectory, Path.Combine(_server.DataDirectory, "logs"));
 
             using var phone = _server.CreateClient(); // no admin header: like a page of another site, or a phone
             (await phone.PostAsync("/api/admin/dashboards/folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await phone.PostAsync("/api/admin/data-folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().HaveCount(2);
+            (await phone.PostAsync("/api/admin/logs/folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().HaveCount(3);
         }
 
         [Fact]

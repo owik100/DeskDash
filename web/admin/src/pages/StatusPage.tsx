@@ -78,7 +78,7 @@ export function StatusPage() {
                       : undefined;
                     const how = connection ? [connectedBy(connection.address) ?? 'Connected', shows].filter(Boolean).join(' · ') : 'Not connected';
                     return (
-                      <div className="status-row" key={device.id}>
+                      <div className="status-row" key={device.id} title={connection?.address ? `From ${connection.address}` : undefined}>
                         <span className={connection ? 'state-dot on' : 'state-dot'} aria-hidden />
                         <div className="grow">
                           <div className="strong">{device.name}</div>
