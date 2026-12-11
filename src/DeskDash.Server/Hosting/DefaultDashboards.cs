@@ -31,7 +31,28 @@ public static class DefaultDashboards
             }
         }
 
-        Directory.Move(temp, target);
+        MoveDirectory(temp, target);
         return true;
+    }
+
+    /// <summary>
+    /// Renames a folder, trying again for a short while when Windows refuses with "access denied".
+    /// An antivirus that scans the files just copied in keeps them open for a moment, and a folder
+    /// with an open file in it can't be renamed until the scan is done.
+    /// </summary>
+    public static void MoveDirectory(string from, string to, int attempts = 10, int delayMs = 100)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(from, to);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < attempts && !Directory.Exists(to))
+            {
+                Thread.Sleep(delayMs * attempt);
+            }
+        }
     }
 }
