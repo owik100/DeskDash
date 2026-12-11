@@ -38,8 +38,6 @@ namespace DeskDash.Server.Tests.Integration
 
         public DemandTracker Demand => Services.GetRequiredService<DemandTracker>();
 
-        public IDataStore Store => Services.GetRequiredService<IDataStore>();
-
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);
