@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 
 import { searchGroups, type KeyGroup } from './presets';
 
@@ -35,9 +36,13 @@ export function DataPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  // Where the list shows: fixed to the window and drawn in the page's body, so neither a panel that scrolls on its own
+  // nor the save bar cuts it off or covers it.
+  const [place, setPlace] = useState<CSSProperties>();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
 
   const shown = useMemo(() => searchGroups(groups, query), [groups, query]);
   // Every choice in the order shown, the empty one first while nothing is typed: what the arrows move through.
@@ -53,15 +58,45 @@ export function DataPicker({
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!root.current?.contains(target) && !pop.current?.contains(target)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
-  // The active choice stays in view.
+  // Under the field, or over it when the window has more room there; again when the page or the panel scrolls.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const box = button.current?.getBoundingClientRect();
+      if (!box) return;
+      const width = Math.max(box.width, 300);
+      const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
+      const below = window.innerHeight - box.bottom;
+      setPlace(
+        below >= 340 || below >= box.top
+          ? { position: 'fixed', top: box.bottom + 4, bottom: 'auto', left, right: 'auto', width, maxHeight: below - 12 }
+          : { position: 'fixed', top: 'auto', bottom: window.innerHeight - box.top + 4, left, right: 'auto', width, maxHeight: box.top - 12 },
+      );
+    };
+    measure();
+    window.addEventListener('scroll', measure, true);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('scroll', measure, true);
+      window.removeEventListener('resize', measure);
+    };
+  }, [open]);
+
+  // The active choice stays in view: only the list scrolls, never the panel or the page under it.
   useEffect(() => {
-    if (open) list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
+    const box = list.current;
+    const item = box?.querySelector<HTMLElement>('[data-active="true"]');
+    if (!open || !box || !item) return;
+    const top = item.offsetTop - box.offsetTop;
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (top + item.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + item.offsetHeight - box.clientHeight;
   }, [open, active, shown]);
 
   function show() {
@@ -124,40 +159,42 @@ export function DataPicker({
           ▾
         </span>
       </button>
-      {open && (
-        // Inside the field's <label>: a click here must not go on to the button and close the list.
-        <div className="picker-pop" onClick={event => event.preventDefault()}>
-          <input
-            className="input"
-            autoFocus
-            value={query}
-            placeholder="Search…"
-            aria-label="Search data"
-            onChange={event => {
-              setQuery(event.target.value);
-              setActive(0);
-            }}
-            onKeyDown={onKey}
-          />
-          <ul className="picker-list" role="listbox" ref={list}>
-            {empty !== undefined && query.trim() === '' && option('', empty)}
-            {unknown && value && !chosen && query.trim() === '' && (
-              <li className="picker-option muted" aria-disabled>
-                {unknown}
-              </li>
-            )}
-            {shown.map(g => (
-              <li key={g.group} role="presentation">
-                <div className="picker-group">{g.group}</div>
-                <ul role="group" aria-label={g.group}>
-                  {g.keys.map(k => option(k.key, k.key, k.note))}
-                </ul>
-              </li>
-            ))}
-            {flat.length === 0 && <li className="picker-option muted">Nothing matches.</li>}
-          </ul>
-        </div>
-      )}
+      {open &&
+        createPortal(
+          // React passes its events on to the field's <label>: a click here must not go on to the button and close the list.
+          <div className="picker-pop" ref={pop} style={place} onClick={event => event.preventDefault()}>
+            <input
+              className="input"
+              autoFocus
+              value={query}
+              placeholder="Search…"
+              aria-label="Search data"
+              onChange={event => {
+                setQuery(event.target.value);
+                setActive(0);
+              }}
+              onKeyDown={onKey}
+            />
+            <ul className="picker-list" role="listbox" ref={list}>
+              {empty !== undefined && query.trim() === '' && option('', empty)}
+              {unknown && value && !chosen && query.trim() === '' && (
+                <li className="picker-option muted" aria-disabled>
+                  {unknown}
+                </li>
+              )}
+              {shown.map(g => (
+                <li key={g.group} role="presentation">
+                  <div className="picker-group">{g.group}</div>
+                  <ul role="group" aria-label={g.group}>
+                    {g.keys.map(k => option(k.key, k.key, k.note))}
+                  </ul>
+                </li>
+              ))}
+              {flat.length === 0 && <li className="picker-option muted">Nothing matches.</li>}
+            </ul>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

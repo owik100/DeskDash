@@ -31,20 +31,12 @@ import {
   updateWidget,
   type NewWidget,
 } from '../editor/model';
-import { PhonePreview, type PreviewLook } from '../editor/PhonePreview';
+import { PhonePreview } from '../editor/PhonePreview';
 import { presetsFrom } from '../editor/presets';
 import { WidgetPanel } from '../editor/WidgetPanel';
 import { setLeaveGuard } from '../leave-guard';
 import { useAdmin } from '../use-admin';
 import '../editor/editor.css';
-
-/** Simple tiles or the phone app's look in the editor, kept in this browser. */
-const LOOK_KEY = 'deskdash.editor.look';
-
-const LOOKS: { value: PreviewLook; label: string }[] = [
-  { value: 'simple', label: 'Simple' },
-  { value: 'full', label: 'Real' },
-];
 
 /** The Dashboards tab puts the id here before it opens the editor. */
 export const OPEN_IN_EDITOR = 'deskdash.editor.open';
@@ -71,7 +63,6 @@ export function EditorPage() {
   const { catalog, error: catalogError } = useCatalog();
   const gpuNames = useGpuNames();
   const presets = useMemo(() => (catalog ? presetsFrom(catalog, gpuNames) : []), [catalog, gpuNames]);
-  const keys = useMemo(() => new Map((catalog?.keys ?? []).map(k => [k.key, k])), [catalog]);
 
   // The dashboard as the server has it (undefined while a new one is not saved yet) and the one being edited.
   const [openId, setOpenId] = useState<string | undefined>(() => sessionStorage.getItem(OPEN_IN_EDITOR) ?? undefined);
@@ -83,11 +74,6 @@ export function EditorPage() {
 
   const [pageIndex, setPageIndex] = useState(0);
   const [selected, setSelected] = useState<string>();
-  const [look, setLookState] = useState<PreviewLook>(() => (localStorage.getItem(LOOK_KEY) === 'simple' ? 'simple' : 'full'));
-  const setLook = (next: PreviewLook) => {
-    setLookState(next);
-    localStorage.setItem(LOOK_KEY, next);
-  };
   const [addError, setAddError] = useState<string>();
   const [creating, setCreating] = useState(false);
   // A dashboard made in the Dashboards page's window: opened as new once the list (for a free id) is in. Asked once:
@@ -280,9 +266,7 @@ export function EditorPage() {
     <div className="editor">
       <header className="page-head">
         <h1>Editor</h1>
-        <p className="muted">
-          Every page is one phone screen. The tiles here show live values; the real look is on the phone after saving.
-        </p>
+        <p className="muted">Every page is one phone screen, shown here as on the device, with live values.</p>
       </header>
 
       {list.error && <ErrorNote error={list.error} />}
@@ -321,7 +305,6 @@ export function EditorPage() {
                 ))}
               </select>
             </Field>
-            <span className="muted mono small file-name">{draft.id}.json</span>
           </>
         )}
         <button type="button" className="ghost" onClick={() => setCreating(true)}>
@@ -331,28 +314,39 @@ export function EditorPage() {
 
       {creating && <NewDashboardDialog onCreate={create} onClose={() => setCreating(false)} />}
 
+      {/* Above the phone and the panel: everything on the dashboard that the phone will not show well. */}
+      {draft && problems.length > 0 && (
+        <div className="notice">
+          <p className="strong">The phone will not show everything well yet:</p>
+          <ul className="problem-list">
+            {problems.map(p => (
+              <li key={p.text}>
+                {p.widgetId && p.pageIndex !== undefined ? (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      setPageIndex(p.pageIndex!);
+                      setSelected(p.widgetId);
+                    }}>
+                    {p.text}
+                  </button>
+                ) : (
+                  p.text
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {draft && page && (
         <div className="editor-main">
           <div className="editor-stage">
-            <div className="segments look-switch" role="radiogroup" aria-label="Preview">
-              {LOOKS.map(l => (
-                <button
-                  key={l.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={look === l.value}
-                  className={look === l.value ? 'on' : undefined}
-                  onClick={() => setLook(l.value)}>
-                  {l.label}
-                </button>
-              ))}
-            </div>
             <PhonePreview
-              look={look}
               dashboard={draft}
               pageIndex={currentPage}
               selectedId={selected}
-              keys={keys}
               onSelectPage={i => {
                 setPageIndex(i);
                 setSelected(undefined);
@@ -421,11 +415,36 @@ export function EditorPage() {
           </div>
 
           <aside className="editor-side">
+            {selectedWidget && (
+              <button type="button" className="ghost back" onClick={() => setSelected(undefined)}>
+                ← Add a widget
+              </button>
+            )}
+
+            {/* Saving at the top of the column (under the way back to adding widgets), whether a widget is selected or not. */}
+            <section className={`card editor-save${dirty ? ' dirty' : ''}`} aria-label="Save">
+              <div className="save-actions">
+                <span className="muted">
+                  {dirty
+                    ? isNew
+                      ? 'New, not saved yet.'
+                      : 'Unsaved changes.'
+                    : savedAt
+                      ? 'Saved. Devices show it at once.'
+                      : 'All saved.'}
+                </span>
+                <button type="button" className="ghost" disabled={!dirty || saving} onClick={revert}>
+                  Revert
+                </button>
+                <button type="button" className="primary" disabled={!canSave} onClick={() => void save()}>
+                  {saving ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+              {saveError && <ErrorNote error={saveError} />}
+            </section>
+
             {selectedWidget ? (
               <>
-                <button type="button" className="ghost back" onClick={() => setSelected(undefined)}>
-                  ← Add a widget
-                </button>
                 <WidgetPanel
                   widget={selectedWidget}
                   catalog={catalog}
@@ -469,52 +488,6 @@ export function EditorPage() {
         </div>
       )}
 
-      {draft && (
-        <div className="save-bar">
-          {problems.length > 0 && (
-            <div className="notice">
-              <p className="strong">The phone will not show everything well yet:</p>
-              <ul className="problem-list">
-                {problems.map(p => (
-                  <li key={p.text}>
-                    {p.widgetId && p.pageIndex !== undefined ? (
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => {
-                          setPageIndex(p.pageIndex!);
-                          setSelected(p.widgetId);
-                        }}>
-                        {p.text}
-                      </button>
-                    ) : (
-                      p.text
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {saveError && <ErrorNote error={saveError} />}
-          <div className="save-actions">
-            <span className="muted">
-              {dirty
-                ? isNew
-                  ? 'New dashboard, not saved yet.'
-                  : 'Unsaved changes.'
-                : savedAt
-                  ? 'Saved. Devices show it at once.'
-                  : ''}
-            </span>
-            <button type="button" className="ghost" disabled={!dirty || saving} onClick={revert}>
-              Revert
-            </button>
-            <button type="button" className="primary" disabled={!canSave} onClick={() => void save()}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

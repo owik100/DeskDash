@@ -47,10 +47,14 @@ interface Props {
  * The options of the selected widget, saved in the dashboard: title, data, its kind's options, and its own warning
  * and critical levels (the server computes the status from them).
  */
+/** The groups of the options, one shown at a time; Look and Warnings only when the widget has such options. */
+type Tab = 'data' | 'look' | 'warnings';
+
 export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind, onData, onRemove }: Props) {
+  // Kept while another widget is selected, so the same group of several widgets can be gone through.
+  const [tab, setTab] = useState<Tab>('data');
   const kind = findWidgetKind(widget.kind);
   const problems = widgetProblems(widget);
-  const p = widget.position;
   const kinds = kindChoices(widget, key => catalog?.keys.find(k => k.key === key));
   const [kindError, setKindError] = useState<{ id: string; text: string }>();
   const info = catalog?.keys.find(k => k.key === widget.bind.value);
@@ -80,6 +84,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
     if (levels && !hasLevels) onChange(setOption(setOption(widget, 'warning', levels.warning), 'critical', levels.critical));
   }
 
+  // Each option a row; the two numbers of a pair (a range, the levels) share one hint, under the second.
   const rows = (options: readonly WidgetOption[]) =>
     optionRows(options).map(row =>
       row.length === 1 ? (
@@ -91,29 +96,57 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
           onChange={value => onChange(setOption(widget, row[0].name, value))}
         />
       ) : (
-        <div key={row[0].name} className="field-pair">
-          <div className="field-pair-inputs">
-            {row.map(option => (
-              <OptionField
-                key={option.name}
-                option={option}
-                widget={widget}
-                fallback={shownDefault(option)}
-                hideHint
-                onChange={value => onChange(setOption(widget, option.name, value))}
-              />
-            ))}
-          </div>
-          {pairHint(row) && <span className="muted small">{pairHint(row)}</span>}
-        </div>
+        <Fragment key={row[0].name}>
+          {row.map(option => (
+            <OptionField
+              key={option.name}
+              option={option}
+              widget={widget}
+              fallback={shownDefault(option)}
+              hideHint
+              onChange={value => onChange(setOption(widget, option.name, value))}
+            />
+          ))}
+          {pairHint(row) && <p className="option-note">{pairHint(row)}</p>}
+        </Fragment>
       ),
     );
 
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'data', label: 'Data' },
+    ...(general.length > 0 ? [{ id: 'look' as const, label: 'Look' }] : []),
+    ...(levelOptions.length > 0 ? [{ id: 'warnings' as const, label: 'Warnings' }] : []),
+  ];
+  const shownTab = tabs.some(t => t.id === tab) ? tab : 'data';
+
   return (
-    <>
-      <section className="card side-card">
-        <h2>This widget</h2>
-        {kinds.length > 1 ? (
+    <section className="card widget-panel" aria-label="The selected widget">
+      <div className="widget-head">
+        <div className="widget-title">
+          <div className="grow">
+            <div className="muted small-text">Selected widget</div>
+            <div className="widget-name ellipsis">{widget.title || kind?.name || widget.kind}</div>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            disabled={sameJson(reset, widget)}
+            aria-label="Reset widget"
+            title="Reset widget: title and every option (color, range, chart, warning levels) as when it is added from the list; kind, data and place stay."
+            onClick={() => onChange(reset)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M3 12a9 9 0 1 0 3-6.7" />
+              <path d="M3 4v5h5" />
+            </svg>
+          </button>
+          <button type="button" className="icon-button danger-icon" aria-label="Remove widget" title="Remove widget (or press Delete)" onClick={onRemove}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+            </svg>
+          </button>
+        </div>
+
+        {kinds.length > 1 && (
           <KindTiles
             kinds={kinds}
             current={widget.kind}
@@ -122,98 +155,93 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
               setKindError(error ? { id: widget.id, text: error } : undefined);
             }}
           />
-        ) : (
-          <p className="strong">{kind?.name ?? widget.kind}</p>
         )}
         {kindError?.id === widget.id && <p className="field-error">{kindError.text}</p>}
-        <p className="muted small">{kind?.description ?? 'A kind this panel does not know; the phone shows a placeholder.'}</p>
 
-        <Field label="Title" hint="Empty: no title on the card; the value gets its room.">
-          <input
-            className="input"
-            value={widget.title ?? ''}
-            placeholder="No title"
-            maxLength={100}
-            onChange={event => onChange(setTitle(widget, event.target.value))}
-          />
-        </Field>
-
-        {kind?.binds.filter(slot => !setByCatalog(slot, widget, info)).map(slot => (
-          <Fragment key={slot.name}>
-            <BindField
-              slot={slot}
-              widget={widget}
-              catalog={catalog}
-              gpuNames={gpuNames}
-              onChange={onChange}
-              onData={key => {
-                const error = onData(key);
-                setKindError(error ? { id: widget.id, text: error } : undefined);
-              }}
-            />
-            {slot.name === 'value' && rows(listOptions)}
-          </Fragment>
-        ))}
-
-        {rows(general)}
-
-        {levelOptions.length > 0 && (
-          <div className="option-group">
-            <label className="check">
-              <input type="checkbox" checked={levelsOn} onChange={event => toggleLevels(event.target.checked)} />
-              <span>
-                Warning levels
-                <span className="muted small block">
-                  The card turns to the warning or critical color (the server works it out); at critical it can blink and
-                  play a sound on the phone. Off: the levels are removed.
-                </span>
-              </span>
-            </label>
-            {levelsOn && <div className="option-group-body">{rows(levelOptions)}</div>}
+        {tabs.length > 1 && (
+          <div className="widget-tabs" role="tablist" aria-label="Options">
+            {tabs.map(t => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={shownTab === t.id}
+                className={shownTab === t.id ? 'on' : undefined}
+                onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
           </div>
         )}
+      </div>
 
-        {p && kind && (
-          <p className="muted small">
-            Size {p.columnSpan} × {p.rowSpan} cells (at least {kind.minSize.columns} × {kind.minSize.rows}). Drag the
-            tile to move it, its corner to resize it.
-          </p>
+      <div className="widget-body" role="tabpanel">
+        {shownTab === 'data' && (
+          <>
+            <Field label="Title">
+              <input
+                className="input"
+                value={widget.title ?? ''}
+                placeholder="No title"
+                maxLength={100}
+                onChange={event => onChange(setTitle(widget, event.target.value))}
+              />
+            </Field>
+
+            {kind?.binds.filter(slot => !setByCatalog(slot, widget, info)).map(slot => (
+              <Fragment key={slot.name}>
+                <BindField
+                  slot={slot}
+                  widget={widget}
+                  catalog={catalog}
+                  gpuNames={gpuNames}
+                  onChange={onChange}
+                  onData={key => {
+                    const error = onData(key);
+                    setKindError(error ? { id: widget.id, text: error } : undefined);
+                  }}
+                />
+                {slot.name === 'value' && rows(listOptions)}
+              </Fragment>
+            ))}
+            {!kind && <p className="option-note">A kind this panel does not know; the phone shows a placeholder.</p>}
+          </>
         )}
 
-        {problems.length > 0 && (
+        {shownTab === 'look' && rows(general)}
+
+        {shownTab === 'warnings' && (
+          <>
+            <label className="field switch-row">
+              <span className="field-label">
+                Warning levels
+                <span className="field-help">The card turns to the warning or critical color; at critical it can blink and play a sound on the device.</span>
+              </span>
+              <input type="checkbox" className="switch" checked={levelsOn} onChange={event => toggleLevels(event.target.checked)} />
+            </label>
+            {levelsOn ? rows(levelOptions) : <p className="option-note">Off: the card keeps its color whatever the value.</p>}
+          </>
+        )}
+      </div>
+
+      {problems.length > 0 && (
+        <div className="widget-foot">
           <ul className="problem-list">
             {problems.map(text => (
               <li key={text}>{text}</li>
             ))}
           </ul>
-        )}
-
-        <div className="side-actions">
-          <button
-            type="button"
-            className="ghost"
-            disabled={sameJson(reset, widget)}
-            title="Title and every option (color, range, chart, warning levels) as when the widget is added from the list; kind, data and place stay."
-            onClick={() => onChange(reset)}>
-            Reset widget
-          </button>
-          <button type="button" className="danger" title="Or press Delete" onClick={onRemove}>
-            Remove widget
-          </button>
         </div>
-      </section>
-    </>
+      )}
+    </section>
   );
 }
 
 /** The kinds that show the same data, as tiles with a picture; the widget's own is marked. */
 function KindTiles({ kinds, current, onPick }: { kinds: WidgetKind[]; current: string; onPick: (kind: string) => void }) {
   return (
-    <div className="field">
-      <span className="field-label" id="kind-label">
-        Kind
-      </span>
-      <div className="kind-tiles" role="radiogroup" aria-labelledby="kind-label">
+    <div className="kind-row" title="The same data shown another way; title, data and colors stay.">
+      <div className="kind-tiles" role="radiogroup" aria-label="Kind">
         {kinds.map(k => (
           <button
             key={k.kind}
@@ -228,7 +256,6 @@ function KindTiles({ kinds, current, onPick }: { kinds: WidgetKind[]; current: s
           </button>
         ))}
       </div>
-      <span className="muted small">The same data shown another way; title, data and colors stay.</span>
     </div>
   );
 }
@@ -448,16 +475,17 @@ function OptionField({
       );
     case 'boolean':
       return (
-        <label className="check">
+        <label className="field switch-row">
+          <span className="field-label">
+            {option.label}
+            {option.help && <span className="field-help">{option.help}</span>}
+          </span>
           <input
             type="checkbox"
+            className="switch"
             checked={typeof raw === 'boolean' ? raw : option.default}
             onChange={event => onChange(event.target.checked)}
           />
-          <span>
-            {option.label}
-            {option.help && <span className="muted small block">{option.help}</span>}
-          </span>
         </label>
       );
     case 'choice':

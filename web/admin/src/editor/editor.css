@@ -25,9 +25,9 @@
   margin-bottom: 0;
 }
 
-.editor-bar .file-name {
-  margin-bottom: 8px;
-  margin-right: auto;
+/* New dashboard at the right end of the bar. */
+.editor-bar > button:last-child {
+  margin-left: auto;
 }
 
 .editor-main {
@@ -44,46 +44,27 @@
   align-items: center;
 }
 
+/* Next to the phone and kept in view, with Save on top: when the options are longer than the window, the panel
+   scrolls, not the page. The data list opens in the page's body (DataPicker), so nothing cuts it off. */
 .editor-side {
   flex: 1;
   min-width: 300px;
-  max-width: 380px;
+  max-width: 400px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  position: sticky;
+  top: 68px;
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
 }
 
 .side-card .field {
   margin-bottom: 12px;
 }
 
-/* A range (from–to) in one row, with one hint under it. */
-.field-pair {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.field-pair-inputs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.side-card .field-pair-inputs .field {
-  margin-bottom: 0;
-}
-
 .side-card > p {
   margin-bottom: 10px;
-}
-
-.side-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 6px;
 }
 
 .back {
@@ -135,7 +116,7 @@
 
 .picker-pop {
   position: absolute;
-  z-index: 20;
+  z-index: 30;
   top: calc(100% + 4px);
   left: 0;
   right: 0;
@@ -158,6 +139,7 @@
 
 .picker-list {
   max-height: 280px;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -185,26 +167,14 @@
   font-weight: 600;
 }
 
-/* An optional part of the options (warning levels): a checkbox, then its fields indented under it. */
-.option-group {
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-
-.option-group-body {
-  padding-left: 22px;
-}
-
 .problem-list {
   margin: 6px 0 0;
   padding-left: 18px;
   color: var(--warning);
 }
 
-.link {
-  border: none;
-  background: none;
-  padding: 0;
+/* A problem that leads to its widget. */
+.problem-list .link {
   color: inherit;
   text-align: left;
   text-decoration: underline;
@@ -298,11 +268,7 @@
   border: 1px dashed var(--line);
 }
 
-/* "Real": the phone app in a frame under the grid; the widgets over it are only handles. */
-.look-switch {
-  width: 240px;
-}
-
+/* The phone app in a frame under the grid; the widgets over it are only handles. */
 .app-frame {
   position: absolute;
   inset: 0;
@@ -359,57 +325,8 @@
   cursor: grabbing;
 }
 
-.tile {
-  height: 100%;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: hidden;
-  /* The content fits the tile's size (queries below): a one-row tile has no room for every line. */
-  container-type: size;
-}
-
-.tile-slot.selected .tile {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.tile.stale {
-  opacity: 0.5;
-}
-
-.tile-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.tile-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-}
-
-.tile-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+/* "!" over a widget with something wrong; what it is in its tooltip. */
 .tile-problem {
-  flex: none;
   width: 16px;
   height: 16px;
   border-radius: 50%;
@@ -419,64 +336,6 @@
   font-weight: 700;
   text-align: center;
   line-height: 16px;
-}
-
-.tile-value {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  font-size: 20px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-height: 0;
-}
-
-.tile-kind {
-  font-size: 11px;
-  color: var(--muted);
-}
-
-/* A low tile (one row): title and value only, the value smaller; a narrow one (one column): the value smaller. */
-@container (max-height: 60px) {
-  .tile-kind {
-    display: none;
-  }
-
-  .tile-value {
-    font-size: 16px;
-    line-height: 1.15;
-  }
-}
-
-@container (max-width: 72px) {
-  .tile-value {
-    font-size: 15px;
-  }
-}
-
-/* Status: a frame in the status color; at critical it pulses twice a second, as on the phone. */
-
-.tile.alert {
-  border-width: 2px;
-}
-
-.tile.blink {
-  animation: tile-pulse 0.5s ease-in-out infinite;
-}
-
-@keyframes tile-pulse {
-  50% {
-    border-color: transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tile.blink {
-    animation: none;
-  }
 }
 
 /* The setup note right under the data field it belongs to. */
@@ -647,6 +506,208 @@
 }
 
 /* Kind tiles in the widget's options */
+
+/* Save and Revert, at the top of the side column; it stays there while a long list under it scrolls. */
+.editor-save {
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 12px 10px 16px;
+}
+
+.editor-save .save-actions {
+  gap: 8px;
+}
+
+.editor-save.dirty .save-actions .muted {
+  color: var(--warning);
+}
+
+.editor-save .error-note {
+  margin: 10px 0 0;
+}
+
+/* The selected widget: a head that stays (name, Reset, Remove, kind, tabs), the options of one tab, a foot. */
+.widget-panel {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  flex: 0 1 auto;
+}
+
+.widget-head {
+  padding: 14px 16px 0;
+  border-bottom: 1px solid var(--line-soft);
+  flex: none;
+}
+
+.widget-head > .field-error {
+  margin-bottom: 8px;
+}
+
+.widget-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.widget-name {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.icon-button {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+}
+
+.icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-button:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+.icon-button.danger-icon:hover:not(:disabled) {
+  color: var(--critical);
+  border-color: var(--critical);
+}
+
+.kind-row {
+  margin-top: 12px;
+}
+
+.widget-tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: 10px;
+}
+
+.widget-tabs:first-child,
+.widget-title + .widget-tabs {
+  margin-top: 6px;
+}
+
+.widget-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.widget-tabs button:hover {
+  color: var(--text);
+}
+
+.widget-tabs button.on {
+  color: var(--text);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+/* Options as rows: the name left, the control right, a hint under both. */
+.widget-body {
+  padding: 2px 16px 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.widget-body > .field,
+.widget-body > .items-field,
+.widget-body > .notice {
+  margin: 0;
+}
+
+.widget-body .field {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 0;
+}
+
+.widget-body > * + .field,
+.widget-body > * + .items-field {
+  border-top: 1px solid var(--line-soft);
+}
+
+.widget-body .field > .field-label {
+  flex: 1 1 auto;
+  min-width: 80px;
+  font-weight: 500;
+}
+
+.widget-body .field > .input,
+.widget-body .field > .picker {
+  flex: none;
+  width: 200px;
+}
+
+.widget-body .field > .input.narrow {
+  width: 90px;
+}
+
+.widget-body .field > .muted.small {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
+/* A color: its swatches under its name, across the row. */
+.widget-body .field[role='group'] {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.widget-body .items-field {
+  padding: 10px 0;
+}
+
+.widget-body .notice {
+  margin: 4px 0 8px;
+}
+
+.switch-row {
+  cursor: pointer;
+}
+
+.field-help {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.option-note {
+  color: var(--muted);
+  font-size: 12px;
+  margin: -4px 0 8px;
+}
+
+.widget-foot {
+  flex: none;
+  padding: 9px 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.widget-foot .problem-list {
+  margin: 0;
+}
 
 .kind-tiles {
   display: grid;

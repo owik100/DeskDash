@@ -1,14 +1,12 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ReactGridLayout, { noCompactor, type Compactor, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 
-import type { CatalogKey, Dashboard, DashboardWidget, DataValue } from '@protocol/types';
-import { findWidgetKind, optionString, widgetProblems } from '@protocol/widget-kinds';
+import type { Dashboard, DashboardWidget } from '@protocol/types';
+import { findWidgetKind, widgetProblems } from '@protocol/widget-kinds';
 
-import { numberText, toOption, widgetTitle } from '../../../../mobile/lib/widget-logic.ts';
 import { useScheme } from '../theme';
 import { gridOf } from './model';
-import { accentOf, statusOf, useLiveValue } from './live';
 
 /** Screen widths in the editor; cells keep about the proportions they have on a phone (85 × 68 px upright). */
 const SCREEN = { portrait: { width: 380, cellRatio: 0.8 }, landscape: { width: 800, cellRatio: 0.72 } };
@@ -18,30 +16,24 @@ const GAP = 8;
 /** Widgets stay where they are put; moving onto another one is refused (no pushing), as the phone has no scrolling. */
 const COMPACTOR: Compactor = { ...noCompactor, preventCollision: true };
 
-/** How the editor shows the widgets: simple tiles, or the phone app itself (built for the browser, at /preview). */
-export type PreviewLook = 'simple' | 'full';
-
 /** The phone app's page for the editor (mobile/app/embed.tsx). */
 const EMBED_URL = '/preview/embed';
 
 interface Props {
-  look: PreviewLook;
   dashboard: Dashboard;
   pageIndex: number;
   selectedId: string | undefined;
-  keys: ReadonlyMap<string, CatalogKey>;
   onSelectPage: (index: number) => void;
   onSelect: (id: string | undefined) => void;
   onLayout: (layout: Layout) => void;
 }
 
 /**
- * The open page in a phone frame of the dashboard's orientation: the grid of the whole screen, the widgets as simple
- * tiles with live values ("simple"), or as the phone app draws them ("full": the app in a frame under the grid, sent
- * the dashboard as it is being edited; it takes no clicks). Drag a widget to move it, its corner to resize it.
+ * The open page in a phone frame of the dashboard's orientation: the grid of the whole screen, the widgets as the
+ * phone app draws them (the app built for the browser, at /preview, in a frame under the grid, sent the dashboard as
+ * it is being edited; it takes no clicks). Drag a widget to move it, its corner to resize it.
  */
-export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onSelectPage, onSelect, onLayout }: Props) {
-  const full = look === 'full';
+export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, onSelect, onLayout }: Props) {
   const grid = gridOf(dashboard);
   const screen = grid.landscape ? SCREEN.landscape : SCREEN.portrait;
   const gridWidth = screen.width - 2 * PADDING;
@@ -71,7 +63,7 @@ export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onS
   );
 
   return (
-    <div className={`phone${grid.landscape ? ' landscape' : ''}${full ? ' full' : ''}`} style={{ width: screen.width + 24 }}>
+    <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
       <div className="phone-screen" style={{ padding: PADDING }}>
         <div className="phone-head">
           {/* As on the phone: the gear to the settings and the connection dot, then the pages; no dashboard name. */}
@@ -112,7 +104,7 @@ export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onS
             ))}
           </div>
           {/* Over the cells: the app draws its own (app/embed.tsx). */}
-          {full && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
+          <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />
           <ReactGridLayout
             key={page.id}
             layout={layout}
@@ -132,7 +124,7 @@ export function PhonePreview({ look, dashboard, pageIndex, selectedId, keys, onS
                   event.stopPropagation();
                   onSelect(w.id);
                 }}>
-                {full ? <TileFrame widget={w} /> : <Tile widget={w} info={keys.get(w.bind.value ?? '')} />}
+                <TileFrame widget={w} />
               </div>
             ))}
           </ReactGridLayout>
@@ -178,7 +170,7 @@ function AppFrame({ dashboard, pageIndex, width, height }: { dashboard: Dashboar
   );
 }
 
-/** The handle over a widget of the real preview: only a frame, and the same "!" as a simple tile when something is wrong. */
+/** The handle over a widget: only a frame, and a "!" when something is wrong. */
 function TileFrame({ widget }: { widget: DashboardWidget }) {
   const problems = widgetProblems(widget);
   return <div className="tile-frame">{problems.length > 0 && <ProblemMark problems={problems} />}</div>;
@@ -191,42 +183,4 @@ function ProblemMark({ problems }: { problems: readonly string[] }) {
       !
     </span>
   );
-}
-
-/** A widget as a simple card: title, live value, kind; the status color and blinking (critical only) as on the phone. */
-const Tile = memo(function Tile({ widget, info }: { widget: DashboardWidget; info: CatalogKey | undefined }) {
-  const value = useLiveValue(widget.bind.value);
-  const kind = findWidgetKind(widget.kind);
-  const status = statusOf(value, widget);
-  const accent = accentOf(widget);
-  const problems = widgetProblems(widget);
-  const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
-  const title = widgetTitle(widget.title);
-
-  const className = ['tile', status.level && !status.stale ? 'alert' : '', status.blink ? 'blink' : '', status.stale ? 'stale' : '']
-    .filter(Boolean)
-    .join(' ');
-
-  return (
-    <div className={className} style={status.color ? { borderColor: status.color } : undefined}>
-      <div className="tile-head">
-        <span className="tile-dot" style={{ background: accent }} />
-        <span className="tile-title">{title?.toUpperCase()}</span>
-        {problems.length > 0 && <ProblemMark problems={problems} />}
-      </div>
-      <div className="tile-value" style={{ color: status.color }}>
-        {show(widget, value, info, unit)}
-      </div>
-      <div className="tile-kind">{kind?.name ?? widget.kind}</div>
-    </div>
-  );
-});
-
-function show(widget: DashboardWidget, value: DataValue | undefined, info: CatalogKey | undefined, unit: string): string {
-  const v = value?.v;
-  if (v === undefined || v === null) return '—';
-  if (typeof v === 'number') return numberText(v, unit, info?.precision);
-  if (typeof v === 'boolean') return v ? (optionString(widget, 'onLabel') ?? 'On') : (optionString(widget, 'offLabel') ?? 'Off');
-  if (typeof v === 'string') return v;
-  return toOption(v)?.label ?? '…';
 }

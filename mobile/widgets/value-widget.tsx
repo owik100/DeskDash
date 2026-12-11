@@ -6,7 +6,7 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useCatalogKey } from '@/lib/catalog';
 import type { DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
-import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, numberParts, setupNote, widgetDetails, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, numberParts, setupNote, toOption, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
@@ -105,6 +105,8 @@ function describe(value: DataValue | undefined): string {
   if (v === undefined || v === null) return '—';
   if (typeof v === 'string') return v;
   if (typeof v === 'boolean') return v ? 'On' : 'Off';
+  // An item such as the audio output { id, name }: its name, not the raw object.
+  if (typeof v === 'object' && !Array.isArray(v)) return toOption(v)?.label ?? '—';
   return JSON.stringify(v);
 }
 
