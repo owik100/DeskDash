@@ -39,12 +39,26 @@ public sealed record RunningServer(
         }
     }
 
-    /// <summary>Writes the file atomically (a reader never sees half of it).</summary>
+    /// <summary>
+    /// Writes the file atomically (a reader never sees half of it). The rename is tried again for a short while when
+    /// Windows refuses it: an antivirus scanning the file just written keeps it open for a moment.
+    /// </summary>
     public void Write(string file)
     {
         var temporary = file + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(this, Json));
-        File.Move(temporary, file, overwrite: true);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temporary, file, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 10)
+            {
+                Thread.Sleep(100 * attempt);
+            }
+        }
     }
 
     /// <summary>Deletes the file when it still describes <paramref name="processId"/>: another server may have replaced it.</summary>

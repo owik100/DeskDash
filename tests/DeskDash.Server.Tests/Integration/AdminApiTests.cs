@@ -188,9 +188,11 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task TheServer_SaysItRuns_InRunningJson_AndWritesItsLog()
         {
-            var running = DeskDash.Core.Runtime.RunningServer.Read(Path.Combine(_server.DataDirectory, "running.json"));
+            // Read gives null while the file can't be read, e.g. while an antivirus scans the file just written.
+            var file = Path.Combine(_server.DataDirectory, "running.json");
+            DeskDash.Core.Runtime.RunningServer? running = null;
+            await WaitUntil(() => (running = DeskDash.Core.Runtime.RunningServer.Read(file)) is not null);
 
-            running.Should().NotBeNull();
             running!.ProcessId.Should().Be(Environment.ProcessId);
             running.IsAlive().Should().BeTrue();
             await WaitUntil(() => Directory.Exists(Path.Combine(_server.DataDirectory, "logs")) &&
