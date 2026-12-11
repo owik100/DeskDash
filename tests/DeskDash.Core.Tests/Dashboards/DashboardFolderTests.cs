@@ -32,6 +32,16 @@ namespace DeskDash.Core.Tests.Dashboards
         }
 
         [Fact]
+        public void AFileWithAByteOrderMark_IsRead()
+        {
+            // As Notepad's "UTF-8 with BOM" and Windows PowerShell 5.1's Set-Content -Encoding UTF8 save it.
+            File.WriteAllText(Path.Combine(_path, "d.json"), Dashboard("d", "D"), new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+            _folder.Find("d")!.Name.Should().Be("D");
+            _folder.Problems().Should().BeEmpty();
+        }
+
+        [Fact]
         public void BrokenFile_IsSkippedAndLoggedOnce()
         {
             Write("good.json", Dashboard("good", "Good"));
@@ -168,6 +178,39 @@ namespace DeskDash.Core.Tests.Dashboards
 
             File.Exists(Path.Combine(_path, "d.json")).Should().BeFalse();
             _folder.All().Should().BeEmpty();
+        }
+
+        [Fact]
+        public void Save_WhileAnotherProgramHoldsTheFile_SaysSo_AndKeepsTheFile()
+        {
+            Write("d.json", Dashboard("d", "Before"));
+            _folder.Find("d").Should().NotBeNull();
+
+            using (new FileStream(Path.Combine(_path, "d.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var save = () => _folder.Save(NewDashboard("d", "After"));
+
+                save.Should().Throw<IOException>().WithMessage("d.json could not be written: *Another program*");
+            }
+
+            Directory.GetFiles(_path).Select(Path.GetFileName).Should().Equal("d.json");
+            _folder.Find("d")!.Name.Should().Be("Before");
+        }
+
+        [Fact]
+        public void Delete_WhileAnotherProgramHoldsTheFile_SaysSo()
+        {
+            Write("d.json", Dashboard("d", "D"));
+            _folder.Find("d").Should().NotBeNull();
+
+            using (new FileStream(Path.Combine(_path, "d.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var delete = () => _folder.Delete("d");
+
+                delete.Should().Throw<IOException>().WithMessage("d.json could not be deleted: *");
+            }
+
+            _folder.Delete("d").Should().BeTrue("the file is free again");
         }
 
         [Fact]

@@ -10,6 +10,8 @@ public sealed record TrayOptions(string DataDirectory, bool DataDirectoryGiven, 
 {
     public string RunningFile => DataFolder.Running(DataDirectory);
 
+    public string SettingsFile => DataFolder.Settings(DataDirectory);
+
     public string AdminKeyFile => DataFolder.AdminKey(DataDirectory);
 
     public string LogsDirectory => DataFolder.Logs(DataDirectory);

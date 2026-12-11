@@ -54,6 +54,7 @@ public sealed class DashboardFolder
     /// to a temporary file first and then replaces the old one, so readers never see half of it.
     /// </summary>
     /// <returns>The problems; empty when it was saved.</returns>
+    /// <exception cref="IOException">The file could not be written, also after one more try (another program holds it).</exception>
     public DashboardSaveResult Save(Dashboard dashboard)
     {
         ArgumentNullException.ThrowIfNull(dashboard);
@@ -80,8 +81,27 @@ public sealed class DashboardFolder
 
             Directory.CreateDirectory(Path);
             var temp = System.IO.Path.ChangeExtension(path, ".tmp");
-            File.WriteAllBytes(temp, bytes);
-            File.Move(temp, path, overwrite: true);
+            try
+            {
+                Retry(() =>
+                {
+                    File.WriteAllBytes(temp, bytes);
+                    File.Move(temp, path, overwrite: true);
+                });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                try
+                {
+                    File.Delete(temp);
+                }
+                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+                {
+                    // Left for the next save, which writes it again.
+                }
+
+                throw FileInUse(path, "written", ex);
+            }
         }
 
         _logger.LogInformation("Dashboard '{Id}' {Action} {File}", dashboard.Id, created ? "created in" : "saved to", System.IO.Path.GetFileName(path));
@@ -90,6 +110,7 @@ public sealed class DashboardFolder
     }
 
     /// <summary>Deletes the file holding the dashboard <paramref name="id"/>. False when there is no such dashboard.</summary>
+    /// <exception cref="IOException">The file could not be deleted, also after one more try.</exception>
     public bool Delete(string id)
     {
         string? path;
@@ -101,13 +122,43 @@ public sealed class DashboardFolder
                 return false;
             }
 
-            File.Delete(path);
+            try
+            {
+                Retry(() => File.Delete(path));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw FileInUse(path, "deleted", ex);
+            }
         }
 
         _logger.LogInformation("Dashboard '{Id}' deleted ({File})", id, System.IO.Path.GetFileName(path));
         Look(() => true);
         return true;
     }
+
+    /// <summary>How long a save or delete waits before its one more try, when another program holds the file.</summary>
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>
+    /// Once more after a short wait: an antivirus scanning the file or an editor saving it holds it only for a moment.
+    /// </summary>
+    private static void Retry(Action write)
+    {
+        try
+        {
+            write();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Thread.Sleep(RetryDelay);
+            write();
+        }
+    }
+
+    private static IOException FileInUse(string path, string what, Exception ex) => new(
+        $"{System.IO.Path.GetFileName(path)} could not be {what}: {ex.Message} Another program (an antivirus, an editor) may be using it, or it is read-only; try again.",
+        ex);
 
     /// <summary>Refreshes under the lock, reads a result, then raises <see cref="Changed"/> outside it if needed.</summary>
     private T Look<T>(Func<T> read)

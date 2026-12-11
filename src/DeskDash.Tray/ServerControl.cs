@@ -154,7 +154,9 @@ public sealed class ServerControl(TrayOptions options, IServerProcesses processe
         var problem = View.Problem;
         if (_child is { HasExited: true })
         {
-            problem = $"The server stopped (exit code {_child.ExitCode}). Its log tells why.";
+            problem = _child.ExitCode == ServerExitCodes.PortUnavailable
+                ? $"The server's port is used by another program, or Windows keeps it. Choose another port in {options.SettingsFile} (\"Server\": {{ \"Port\": 5268 }}) and start it again."
+                : $"The server stopped (exit code {_child.ExitCode}). Its log tells why.";
             _child.Dispose();
             _child = null;
         }

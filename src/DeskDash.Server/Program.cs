@@ -99,10 +99,16 @@ app.Lifetime.ApplicationStarted.Register(() =>
     var listening = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
     if (listening.Count > 0)
     {
-        // The link with the admin key only while the panel needs it (phones on USB); see AdminKey.
+        var lan = ListenAddresses.Lan();
+        app.Logger.LogInformation("{Addresses}", ListenAddresses.Describe(listening, lan));
+
+        // The link with the admin key only while the panel needs it (phones on USB), and only in the console: never
+        // in the log files (people attach them to bug reports) or the panel's Logs tab. The tray reads admin.key.
         var adminKey = app.Services.GetRequiredService<AdminKey>();
-        app.Logger.LogInformation("{Addresses}",
-            ListenAddresses.Describe(listening, ListenAddresses.Lan(), adminKey.Required ? adminKey.Value : null));
+        if (adminKey.Required && ListenAddresses.AdminKeyLink(listening, lan, adminKey.Value) is { } link)
+        {
+            Console.WriteLine(link);
+        }
     }
 });
 
@@ -128,7 +134,23 @@ app.MapAppPage();
 app.MapAdmin();
 app.MapHub<DeskHub>("/hubs/desk");
 
-app.Run();
+try
+{
+    app.Run();
+}
+catch (Exception ex) when (PortProblem.IsPortUnavailable(ex))
+{
+    // Said in words for the console and the log; the tray explains the exit code (its menu shows no log).
+    var listen = app.Services.GetRequiredService<ListenSettings>();
+    var where = listen.Override ?? $"port {listen.Port}";
+    app.Logger.LogCritical(
+        "DeskDash can't listen on {Where}: {Reason} Another program (or another DeskDash) uses it, or Windows keeps it " +
+        "for itself. Choose another port in {File}, e.g. \"Server\": {{ \"Port\": 5268 }}, then start DeskDash again.",
+        where, ex.Message, paths.SettingsFile);
+    Environment.ExitCode = ServerExitCodes.PortUnavailable;
+    // Writes out the log (the file logger writes in batches) before the process ends.
+    await app.DisposeAsync();
+}
 
 /// <summary>Entry point; public so integration tests can start the server with WebApplicationFactory.</summary>
 public partial class Program;

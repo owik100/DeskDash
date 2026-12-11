@@ -34,6 +34,7 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "LibreHardwareMonitor": { "DataUrl": null } }""", "http(s) address")]
         [InlineData("""{ "Demand": { "HttpLeaseSeconds": 0 } }""", "above 0")]
         [InlineData("""{ "Demand": { "HttpLeaseSeconds": null } }""", "above 0")]
+        [InlineData("""{ "Demand": { "HttpLeaseSeconds": 1e12 } }""", "at most 3600")]
         [InlineData("""{ "thresholds": { "cpu.usage": { "warning": 80, "critical": 95 } } }""", "Unknown setting 'thresholds'")]
         [InlineData("""{ "usb": { "autoForward": "yes" } }""", "Usb.AutoForward must be true or false")]
         [InlineData("""{ "usb": { "adbPath": null } }""", "Usb.AdbPath must be text")]

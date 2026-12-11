@@ -28,6 +28,17 @@ namespace DeskDash.Server.Tests.Platform
         }
 
         [Fact]
+        public void TheAdminKey_IsOnlyInItsOwnLine_NeverInTheLogText()
+        {
+            ListenAddresses.Describe(["http://0.0.0.0:5267"], Lan).Should().Contain("Admin panel:            http://localhost:5267/admin/")
+                .And.NotContain("key=");
+
+            ListenAddresses.AdminKeyLink(["http://0.0.0.0:5267"], Lan, "secret").Should()
+                .Contain("http://localhost:5267/admin/?key=secret").And.Contain("then http://localhost:5267/admin/ works");
+            ListenAddresses.AdminKeyLink(["http://192.168.0.102:5267"], Lan, "secret").Should().BeNull("no address on this computer");
+        }
+
+        [Fact]
         public void LocalhostOnly_SaysPhonesCannotConnect()
         {
             var text = ListenAddresses.Describe(["http://localhost:5267", "http://127.0.0.1:5267"], Lan);

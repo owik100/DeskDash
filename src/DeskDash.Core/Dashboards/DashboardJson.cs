@@ -19,9 +19,20 @@ public static class DashboardJson
         WriteIndented = true,
     };
 
-    /// <summary>The dashboard when the JSON is valid and passes <see cref="DashboardRules"/>; otherwise every problem found.</summary>
+    private static ReadOnlySpan<byte> Utf8Bom => [0xEF, 0xBB, 0xBF];
+
+    /// <summary>
+    /// The dashboard when the JSON is valid and passes <see cref="DashboardRules"/>; otherwise every problem found.
+    /// A UTF-8 byte order mark at the start is skipped: Notepad's "UTF-8 with BOM" and Windows PowerShell 5.1 write one,
+    /// and the JSON reader would stop at it.
+    /// </summary>
     public static DashboardReadResult Read(ReadOnlySpan<byte> utf8Json)
     {
+        if (utf8Json.StartsWith(Utf8Bom))
+        {
+            utf8Json = utf8Json[Utf8Bom.Length..];
+        }
+
         Dashboard? dashboard;
         try
         {

@@ -491,6 +491,25 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task Dashboard_PutOrDelete_WhileAnotherProgramHoldsTheFile_IsAConflictThatSaysWhy()
+        {
+            await _admin.PutAsync("/api/admin/dashboards/desk", DashboardBody("desk", "Desk"), Ct);
+
+            HttpResponseMessage put, delete;
+            using (new FileStream(Path.Combine(DashboardsFolder, "desk.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                put = await _admin.PutAsync("/api/admin/dashboards/desk", DashboardBody("desk", "Desk, renamed"), Ct);
+                delete = await _admin.DeleteAsync("/api/admin/dashboards/desk", Ct);
+            }
+
+            put.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await Json(put))["error"]!.GetValue<string>().Should().StartWith("desk.json could not be written").And.Contain("Another program");
+            delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await Json(delete))["error"]!.GetValue<string>().Should().StartWith("desk.json could not be deleted");
+            (await Json(await _admin.GetAsync("/api/dashboards/desk", Ct)))["name"]!.GetValue<string>().Should().Be("Desk");
+        }
+
+        [Fact]
         public async Task Dashboard_Delete_RemovesIt()
         {
             var first = await _admin.DeleteAsync("/api/admin/dashboards/pc-monitoring", Ct);

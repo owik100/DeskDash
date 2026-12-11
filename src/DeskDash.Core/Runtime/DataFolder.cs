@@ -24,6 +24,9 @@ public static class DataFolder
         return Path.Combine(string.IsNullOrEmpty(config) ? Path.Combine(home, ".config") : config, "deskdash");
     }
 
+    /// <summary>The user's settings (port, LibreHardwareMonitor, USB, logs).</summary>
+    public static string Settings(string dataDirectory) => Path.Combine(dataDirectory, "settings.json");
+
     /// <summary>The server's log files, one a day.</summary>
     public static string Logs(string dataDirectory) => Path.Combine(dataDirectory, "logs");
 

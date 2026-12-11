@@ -136,6 +136,21 @@ namespace DeskDash.Tray.Tests
         }
 
         [Fact]
+        public async Task AServerWhosePortIsTaken_SaysSo_AndWhereToChooseAnother()
+        {
+            await _control.StartAsync(Ct);
+            var child = _processes.Children[0];
+
+            child.HasExited = true;
+            child.ExitCode = ServerExitCodes.PortUnavailable;
+            await _control.RefreshAsync(Ct);
+
+            _control.View.State.Should().Be(ServerState.Stopped);
+            _control.View.Problem.Should().Contain("port is used by another program")
+                .And.Contain(Path.Combine(_folder.Path, "settings.json"));
+        }
+
+        [Fact]
         public async Task AServerThatExits_IsStopped_WithTheReason_UntilStartedAgain()
         {
             await _control.StartAsync(Ct);

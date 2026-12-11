@@ -20,6 +20,12 @@ public sealed record DeskSettings(
     string AdbPath,
     bool LogsToFile)
 {
+    /// <summary>
+    /// The longest HTTP lease, an hour: a lease only keeps sources awake between polls, and a much larger number
+    /// would overflow the server's clock arithmetic and keep it from starting.
+    /// </summary>
+    public const double MaxHttpLeaseSeconds = 3600;
+
     /// <summary>What the server uses when nothing is set.</summary>
     public static DeskSettings Defaults { get; } = new(
         UserData.DefaultPort,
@@ -75,13 +81,13 @@ public sealed record DeskSettings(
         var lease = fallback.HttpLeaseSeconds;
         if (configuration["Demand:HttpLeaseSeconds"] is { } leaseText)
         {
-            if (double.TryParse(leaseText, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds > 0 && double.IsFinite(seconds))
+            if (double.TryParse(leaseText, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds > 0 && seconds <= MaxHttpLeaseSeconds)
             {
                 lease = seconds;
             }
             else
             {
-                errors.Add($"Demand.HttpLeaseSeconds must be a number above 0, not '{leaseText}'; using {lease}.");
+                errors.Add($"Demand.HttpLeaseSeconds must be a number above 0, at most {MaxHttpLeaseSeconds}, not '{leaseText}'; using {lease}.");
             }
         }
 

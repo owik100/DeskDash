@@ -103,5 +103,15 @@ namespace DeskDash.Server.Tests.Api
             settings.LibreHardwareMonitorDataUrl.Should().Be(DeskSettings.Defaults.LibreHardwareMonitorDataUrl);
             settings.HttpLeaseSeconds.Should().Be(12);
         }
+
+        [Fact]
+        public void AHugeLease_IsRefused_SoTheServerStillStarts()
+        {
+            // Past about 9.2e11 s, TimeSpan.FromSeconds throws while the server starts.
+            var settings = DeskSettings.Read(Layers("""{ "Demand": { "HttpLeaseSeconds": 1e12 } }"""), DeskSettings.Defaults, out var problems);
+
+            problems.Should().ContainSingle().Which.Should().Contain("at most 3600");
+            settings.HttpLeaseSeconds.Should().Be(DeskSettings.Defaults.HttpLeaseSeconds);
+        }
     }
 }

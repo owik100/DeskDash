@@ -75,9 +75,9 @@ public static class SettingsRules
         }
 
         if (Section(settings, Demand) is { } demand && Has(demand, HttpLeaseSeconds) &&
-            !(Get(demand, HttpLeaseSeconds) is { } lease && IsNumber(lease, out var seconds) && seconds > 0))
+            !(Get(demand, HttpLeaseSeconds) is { } lease && IsNumber(lease, out var seconds) && seconds > 0 && seconds <= DeskSettings.MaxHttpLeaseSeconds))
         {
-            errors.Add("Demand.HttpLeaseSeconds must be a number above 0.");
+            errors.Add($"Demand.HttpLeaseSeconds must be a number above 0, at most {DeskSettings.MaxHttpLeaseSeconds}.");
         }
 
         if (Section(settings, Usb) is { } usb)

@@ -55,13 +55,15 @@ public static class AdminEndpoints
             .WithSummary("Create or replace a dashboard; every client is told DashboardsChanged")
             .Produces<DashboardSavedDto>()
             .Produces<DashboardSavedDto>(StatusCodes.Status201Created)
-            .Produces<ProblemsDto>(StatusCodes.Status400BadRequest);
+            .Produces<ProblemsDto>(StatusCodes.Status400BadRequest)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
 
         group.MapDelete("/dashboards/{id}", DeleteDashboard)
             .WithName("DeleteDashboard")
             .WithSummary("Delete a dashboard's file; every client is told DashboardsChanged")
             .Produces(StatusCodes.Status204NoContent)
-            .Produces<ErrorDto>(StatusCodes.Status404NotFound);
+            .Produces<ErrorDto>(StatusCodes.Status404NotFound)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
 
         group.MapPost("/server/stop", StopServer)
             .WithName("StopServer")
@@ -228,7 +230,17 @@ public static class AdminEndpoints
                 [$"id '{dashboard.Id}' in the body does not match '{id}' in the address."]));
         }
 
-        var saved = folder.Save(dashboard);
+        DashboardSaveResult saved;
+        try
+        {
+            saved = folder.Save(dashboard);
+        }
+        catch (IOException ex)
+        {
+            // Another program holds the file (an antivirus, an editor): the panel shows why, and the draft stays.
+            return Results.Json(new ErrorDto(ex.Message), statusCode: StatusCodes.Status409Conflict);
+        }
+
         if (!saved.Saved)
         {
             return Results.BadRequest(new ProblemsDto("The dashboard has problems; nothing was saved.", saved.Errors));
@@ -238,8 +250,17 @@ public static class AdminEndpoints
         return saved.Created ? Results.Created($"/api/dashboards/{Uri.EscapeDataString(id)}", result) : Results.Ok(result);
     }
 
-    private static IResult DeleteDashboard(string id, DashboardFolder folder) =>
-        folder.Delete(id) ? Results.NoContent() : Results.NotFound(new ErrorDto($"No dashboard with id '{id}'."));
+    private static IResult DeleteDashboard(string id, DashboardFolder folder)
+    {
+        try
+        {
+            return folder.Delete(id) ? Results.NoContent() : Results.NotFound(new ErrorDto($"No dashboard with id '{id}'."));
+        }
+        catch (IOException ex)
+        {
+            return Results.Json(new ErrorDto(ex.Message), statusCode: StatusCodes.Status409Conflict);
+        }
+    }
 
     private static List<DashboardProblemDto> Problems(DashboardFolder folder) =>
         folder.Problems().Select(p => new DashboardProblemDto(p.File, p.Errors)).ToList();

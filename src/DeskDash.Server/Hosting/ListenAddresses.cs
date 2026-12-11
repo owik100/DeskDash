@@ -12,21 +12,18 @@ namespace DeskDash.Server.Hosting;
 public static class ListenAddresses
 {
     /// <summary>
-    /// The text for the log: one line for this computer, one per LAN address.
+    /// The text for the log: one line for this computer, one per LAN address. Never the admin key: the log goes to
+    /// files that people attach to bug reports (see <see cref="AdminKeyLink"/> for the console).
     /// <paramref name="listening"/>: as the server reports them ("http://0.0.0.0:5267", "http://localhost:5267", "http://[::]:5267").
-    /// <paramref name="adminKey"/>: goes into the admin panel's link, which gives the browser the key (see AdminKey).
     /// </summary>
-    public static string Describe(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan, string? adminKey = null)
+    public static string Describe(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan)
     {
         var (local, network) = Split(listening, lan);
         var lines = new List<string> { "DeskDash server is running." };
         lines.AddRange(local.Select(a => $"  This computer:          {a}"));
         if (local.Count > 0)
         {
-            var panel = $"{local[0]}{AdminPanel.Route}/";
-            lines.Add(adminKey is null
-                ? $"  Admin panel:            {panel}"
-                : $"  Admin panel:            {panel}?{AdminKey.QueryName}={adminKey}  (open once in your browser, then {panel} works)");
+            lines.Add($"  Admin panel:            {local[0]}{AdminPanel.Route}/");
         }
 
         if (network.Count > 0)
@@ -39,6 +36,22 @@ public static class ListenAddresses
         }
 
         return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>
+    /// The admin panel's link with the key, which gives a browser the key (see AdminKey), for the console only; null
+    /// when the server reports no address on this computer.
+    /// </summary>
+    public static string? AdminKeyLink(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan, string adminKey)
+    {
+        var local = Split(listening, lan).Local;
+        if (local.Count == 0)
+        {
+            return null;
+        }
+
+        var panel = $"{local[0]}{AdminPanel.Route}/";
+        return $"  Admin panel with key:   {panel}?{AdminKey.QueryName}={adminKey}  (open once in your browser, then {panel} works)";
     }
 
     /// <summary>
