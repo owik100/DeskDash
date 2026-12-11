@@ -32,6 +32,8 @@ bld/
 [Oo]ut/
 [Ll]og/
 [Ll]ogs/
+# ...but not the server's source folder of that name (logging code, not log files)
+!src/DeskDash.Server/Logs/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
