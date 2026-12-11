@@ -60,10 +60,20 @@ Skrypt:
 
 Wersja pochodzi z `<Version>` w `Directory.Build.props`. Instalacja z lokalnej paczki: `.\artifacts\publish\install.ps1 -Source .\artifacts\publish\DeskDash-<wersja>-win-x64.zip`.
 
+**Aplikacja na Androida (.apk)** (potrzebne Node.js, Android SDK i Java 17+, np. z Android Studio). W `mobile`:
+
+```powershell
+npx expo prebuild --platform android --clean
+cd android
+.\gradlew.bat assembleRelease
+```
+
+`prebuild` generuje projekt Androida z `mobile/app.json` do `mobile/android` (nie ma go w repozytorium), Gradle buduje wersję release (JavaScript w środku, bez Expo Go) w `android\app\build\outputs\apk\release\app-release.apk`, podpisaną kluczem debug. Do wydania podpisz ją własnym kluczem: `apksigner sign --ks <klucz>.jks --ks-key-alias <alias> --out DeskDash-<wersja>.apk <app-release.apk>` (`apksigner` jest w `build-tools` Android SDK), albo otwórz `mobile/android` w Android Studio i wybierz Build → Generate Signed App Bundle / APK. Klucz tworzy się raz i trzyma poza repozytorium (`*.jks` i `*.keystore` są w `.gitignore`): Android instaluje aktualizację tylko z tym samym kluczem. Identyfikator aplikacji: `io.github.owik100.deskdash`. `versionCode` w `app.json` wynika z wersji (`major * 10000 + minor * 100 + patch`, 0.1.0 → 100; pilnuje tego test wersji w panelu). Aplikacja łączy się z serwerem zwykłym `http://` w sieci lokalnej, więc `app.json` włącza go w Androidzie (`expo-build-properties`, `usesCleartextTraffic`); release Androida bez tego odrzuca `http://`.
+
 **Wydanie na GitHubie**, z którego korzysta komenda instalacyjna:
 
 1. Releases → Draft a new release, tag `v<wersja>`.
-2. Załącz `.zip` i `.zip.sha256` z `artifacts\publish`.
+2. Załącz `.zip` i `.zip.sha256` z `artifacts\publish`, a także `.apk`.
 
 Repozytorium musi być publiczne, a `scripts/install.ps1` wypchnięty na `master`.
 

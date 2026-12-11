@@ -1,6 +1,7 @@
 /**
  * One version for the whole of DeskDash: the server and tray (Directory.Build.props), the phone app (app.json,
- * package.json) and this panel. Change them together.
+ * package.json) and this panel. Change them together. Android's versionCode follows from it: major * 10000 +
+ * minor * 100 + patch (0.1.0 → 100, 1.2.3 → 10203), so every release gets a higher one, as Android requires.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,5 +24,14 @@ describe('version', () => {
       },
       { 'mobile/app.json': server, 'mobile/package.json': server, 'web/admin/package.json': server },
     );
+  });
+
+  it("gives Android's versionCode", () => {
+    const server = /<Version>(\d+)\.(\d+)\.(\d+)<\/Version>/.exec(read('Directory.Build.props'));
+    assert.ok(server, 'Directory.Build.props has <Version> as major.minor.patch');
+    const [major, minor, patch] = server.slice(1).map(Number);
+
+    const android = (json('mobile/app.json').expo as { android: { versionCode: number } }).android;
+    assert.equal(android.versionCode, major * 10000 + minor * 100 + patch);
   });
 });
