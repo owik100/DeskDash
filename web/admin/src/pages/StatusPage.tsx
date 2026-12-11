@@ -1,12 +1,12 @@
 import type { AdminStatus } from '../admin-types';
-import { ErrorNote } from '../components';
+import { ErrorNote, Loading } from '../components';
 import { featureName, formatAgo, formatDuration } from '../format';
 import { useAdmin } from '../use-admin';
 
 const STATE_LABELS = { available: 'Available', needsSetup: 'Needs setup', unsupported: 'Unsupported' } as const;
 
 export function StatusPage() {
-  const { data, error } = useAdmin<AdminStatus>('/api/admin/status', 5_000);
+  const { data, error, loading } = useAdmin<AdminStatus>('/api/admin/status', 5_000);
 
   return (
     <>
@@ -15,6 +15,7 @@ export function StatusPage() {
         <p className="muted">Refreshes every 5 seconds.</p>
       </header>
       {error && <ErrorNote error={error} />}
+      {loading && !data && !error && <Loading />}
       {data && (
         <div className="grid">
           <section className="card">

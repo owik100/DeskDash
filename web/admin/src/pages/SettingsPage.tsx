@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { AdminSettings, AdminStatus, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote, SetupNote } from '../components';
+import { ErrorNote, Loading, SetupNote } from '../components';
+import { setLeaveGuard } from '../leave-guard';
 import { useAdmin } from '../use-admin';
 import { usbDeviceText } from '../usb-pairing';
 import { DEFAULT_LHM_URL, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
@@ -32,12 +33,16 @@ export function SettingsPage() {
   const changed = form && baseline ? isChanged(form, baseline) : false;
   const valid = Object.keys(errors).length === 0;
 
-  // Leaving the page (reload, closing the tab) with unsaved changes asks first.
+  // Leaving the page (another page of the panel, Back, reload, closing the tab) with unsaved changes asks first.
   useEffect(() => {
     if (!changed) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    const stopGuard = setLeaveGuard(() => window.confirm('Leave the settings? Unsaved changes are lost.'));
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      stopGuard();
+    };
   }, [changed]);
 
   async function save() {
@@ -86,6 +91,7 @@ export function SettingsPage() {
       </header>
 
       {loadError && <ErrorNote error={loadError} />}
+      {!current && !loadError && <Loading />}
 
       {current?.fileError && (
         <div className="error-note" role="alert">
@@ -112,7 +118,9 @@ export function SettingsPage() {
         <div className="notice" role="status">
           <p className="strong">Restart the server to apply the new address.</p>
           <p>
-            It listens on port {current.running.port}; after a restart on port {current.settings.server.port}.
+            It listens on port {current.running.port}; after a restart on port {current.settings.server.port}. Restart it
+            with the tray icon (right-click → Restart), or stop and start it where you run it. Then the panel is at{' '}
+            <span className="mono">http://localhost:{current.settings.server.port}/admin/</span>.
           </p>
         </div>
       )}

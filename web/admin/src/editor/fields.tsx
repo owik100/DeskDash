@@ -5,14 +5,25 @@ import { isWidgetColor } from '@protocol/widget-kinds';
 
 import { parseNumber } from '../settings-form';
 
-/** A labelled row of a form; the hint under it explains what an empty field means. */
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="field">
+/**
+ * A labelled row of a form; the hint under it explains what an empty field means. group: the row holds several
+ * controls (the color swatches), so it is a named group, not a <label>: a click on a label's text or its gaps would
+ * press the first button inside (the color's "Auto").
+ */
+export function Field({ label, hint, group, children }: { label: string; hint?: string; group?: boolean; children: ReactNode }) {
+  const content = (
+    <>
       <span className="field-label">{label}</span>
       {children}
       {hint && <span className="muted small">{hint}</span>}
-    </label>
+    </>
+  );
+  return group ? (
+    <div className="field" role="group" aria-label={label}>
+      {content}
+    </div>
+  ) : (
+    <label className="field">{content}</label>
   );
 }
 

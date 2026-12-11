@@ -1,6 +1,5 @@
 import type { AdminError } from './api';
 
-/** A failed admin call, with the server's list of problems when it sent one. */
 /**
  * What the user does to make a feature work, as a numbered list; web addresses in a step are links (opened in a new
  * tab).
@@ -40,13 +39,25 @@ export function SetupNote({ reason, steps, open }: { reason?: string; steps?: re
   );
 }
 
+/** While a page waits for the server's first answer. */
+export function Loading() {
+  return (
+    <p className="muted" role="status">
+      Loading…
+    </p>
+  );
+}
+
+/** A failed admin call, with the server's list of problems when it sent one. */
 export function ErrorNote({ error }: { error: AdminError }) {
   const hint =
     error.status === 0
       ? 'Is the DeskDash server running?'
-      : error.status === 403
-        ? 'Open the panel on the computer that runs the server, at http://localhost:<port>/admin.'
-        : undefined;
+      : error.code === 'adminKey'
+        ? 'This browser has no admin key yet: see the note at the top of the page.'
+        : error.status === 403
+          ? 'Open the panel on the computer that runs the server, at http://localhost:<port>/admin.'
+          : undefined;
   return (
     <div className="error-note" role="alert">
       <p className="strong">{error.message}</p>

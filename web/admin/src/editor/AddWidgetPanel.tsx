@@ -12,10 +12,13 @@ import { searchPresets, type Preset } from './presets';
  */
 export function AddWidgetPanel({
   presets,
+  catalogLoaded,
   error,
   onAdd,
 }: {
   presets: Preset[];
+  /** Whether the catalog came: until then "Loading"; without it (it failed, the editor says why) nothing to add. */
+  catalogLoaded: 'loading' | 'loaded' | 'failed';
   error: string | undefined;
   onAdd: (widget: NewWidget) => void;
 }) {
@@ -32,7 +35,15 @@ export function AddWidgetPanel({
         It goes to the first free place on this page. Select a tile to change it, e.g. a gauge into a chart (Kind).
       </p>
       {error && <p className="field-error">{error}</p>}
-      {presets.length === 0 && <p className="muted">Loading the catalog…</p>}
+      {presets.length === 0 && (
+        <p className="muted">
+          {catalogLoaded === 'loading'
+            ? 'Loading the catalog…'
+            : catalogLoaded === 'failed'
+              ? 'The catalog of data did not load (see above), so there is nothing to add yet.'
+              : 'The server offers no data to show yet.'}
+        </p>
+      )}
       {presets.length > 0 && (
         <input
           className="input preset-search"

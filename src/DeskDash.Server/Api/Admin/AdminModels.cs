@@ -55,7 +55,8 @@ public sealed record DashboardsStatusDto(int Count, IReadOnlyList<DashboardProbl
 public sealed record DashboardProblemDto(string File, IReadOnlyList<string> Errors);
 
 /// <summary>Response of GET /api/admin/dashboards: the valid dashboards with their files, and the skipped files.</summary>
-public sealed record AdminDashboardsDto(IReadOnlyList<AdminDashboardDto> Dashboards, IReadOnlyList<DashboardProblemDto> Problems);
+/// <param name="Folder">The folder the dashboards' files are in.</param>
+public sealed record AdminDashboardsDto(IReadOnlyList<AdminDashboardDto> Dashboards, IReadOnlyList<DashboardProblemDto> Problems, string Folder);
 
 public sealed record AdminDashboardDto(string Id, string Name, string Profile, int Pages, string File);
 

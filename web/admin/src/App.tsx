@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useMissingAdminKey } from './api';
 import { useConnection } from './desk';
@@ -26,12 +26,27 @@ const SECTIONS: Section[] = [
   { id: 'logs', label: 'Logs', page: () => <LogsPage /> },
 ];
 
-/** The section in the address (#/dashboards), so a reload stays on the same page. */
+/**
+ * The section in the address (#/dashboards), so a reload stays on the same page. Every change of the address asks the
+ * page with unsaved changes first (see leave-guard): a click in the menu, the browser's Back and Forward, a typed
+ * address. When the user stays, the address goes back to the page shown.
+ */
 function useSection(): Section {
   const read = () => SECTIONS.find(s => `#/${s.id}` === window.location.hash) ?? SECTIONS[0];
   const [section, setSection] = useState(read);
+  const shown = useRef(section);
   useEffect(() => {
-    const onChange = () => setSection(read());
+    const onChange = () => {
+      const next = read();
+      if (next === shown.current) return;
+      if (!mayLeave()) {
+        // Without a new hashchange; the history keeps an entry for the page left and returned to.
+        window.history.replaceState(window.history.state, '', `#/${shown.current.id}`);
+        return;
+      }
+      shown.current = next;
+      setSection(next);
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
@@ -53,9 +68,6 @@ export function App() {
             <li key={s.id}>
               <a
                 href={`#/${s.id}`}
-                onClick={event => {
-                  if (s !== section && !mayLeave()) event.preventDefault();
-                }}
                 className={s === section ? 'active' : undefined} aria-current={s === section ? 'page' : undefined}>
                 {s.label}
               </a>
@@ -69,7 +81,8 @@ export function App() {
       </nav>
       <main className="content">
         <MissingKeyBanner />
-        {section.page()}
+        {/* A new boundary for every page, so leaving a broken page clears its error. */}
+        <PageBoundary key={section.id}>{section.page()}</PageBoundary>
       </main>
     </div>
   );
@@ -82,10 +95,42 @@ function MissingKeyBanner() {
   return (
     <div className="key-banner" role="alert">
       <strong>This browser has no admin key</strong>, which the panel needs while phones on USB are set up. Open the
-      panel once from the link the DeskDash server shows in its console when it starts (<span className="mono">http://localhost:5267/admin/?key=…</span>), then reload this
-      page. The key is also in <span className="mono">admin.key</span> in the server's data folder.
+      panel once from the link the DeskDash server shows in its console when it starts (<span className="mono">{keyLink()}</span>), then reload this
+      page; the tray's Open admin panel opens it with the key too. The key is also in <span className="mono">admin.key</span> in the server's data folder.
     </div>
   );
+}
+
+/** The link with the key as the server shows it: localhost (the cookie's name) and the port this panel came from. */
+function keyLink(): string {
+  const port = window.location.port ? `:${window.location.port}` : '';
+  return `http://localhost${port}/admin/?key=…`;
+}
+
+/**
+ * Catches an error while a page is drawn (an unexpected answer, a dashboard file the editor did not foresee), so the
+ * rest of the panel stays and the user can reload, instead of a blank window.
+ */
+class PageBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="error-note" role="alert">
+        <p className="strong">This page ran into an error and stopped.</p>
+        <p className="mono">{this.state.error.message}</p>
+        <p className="muted">Saved changes are safe on the server. Reload to try again; if it keeps happening, the Logs page may tell more.</p>
+        <button type="button" className="primary" onClick={() => window.location.reload()}>
+          Reload
+        </button>
+      </div>
+    );
+  }
 }
 
 function ConnectionBadge() {

@@ -415,7 +415,7 @@ function OptionField({
   switch (option.type) {
     case 'color':
       return (
-        <Field label={option.label} hint={option.help}>
+        <Field label={option.label} hint={option.help} group>
           <ColorPicker
             value={typeof raw === 'string' ? raw : undefined}
             onChange={onChange}

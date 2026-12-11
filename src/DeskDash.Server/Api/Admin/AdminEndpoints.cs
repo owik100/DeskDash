@@ -50,6 +50,12 @@ public static class AdminEndpoints
             .WithName("GetAdminDashboards")
             .WithSummary("Valid dashboards with their files, and files that are skipped with their problems");
 
+        group.MapPost("/dashboards/folder/open", OpenDashboardsFolder)
+            .WithName("OpenDashboardsFolder")
+            .WithSummary("Show the dashboards' folder in this computer's file manager (Explorer)")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
+
         group.MapPut("/dashboards/{id}", PutDashboardAsync)
             .WithName("PutDashboard")
             .WithSummary("Create or replace a dashboard; every client is told DashboardsChanged")
@@ -208,7 +214,26 @@ public static class AdminEndpoints
 
     private static AdminDashboardsDto GetDashboards(DashboardFolder folder) => new(
         folder.All().Select(d => new AdminDashboardDto(d.Id, d.Name, d.Profile, d.Pages.Count, folder.FileOf(d.Id) ?? "")).ToList(),
-        Problems(folder));
+        Problems(folder),
+        folder.Path);
+
+    /// <summary>
+    /// Only the dashboards' own folder, never a path from the request; made first when it is missing (no dashboards yet),
+    /// so the user can put files there.
+    /// </summary>
+    private static IResult OpenDashboardsFolder(DashboardFolder folder, IFolderOpener opener)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder.Path);
+            opener.Open(folder.Path);
+            return Results.NoContent();
+        }
+        catch (Exception ex) when (ex is PlatformException or IOException or UnauthorizedAccessException)
+        {
+            return Results.Json(new ErrorDto(ex.Message), statusCode: StatusCodes.Status409Conflict);
+        }
+    }
 
     private static async Task<IResult> PutDashboardAsync(string id, HttpRequest request, DashboardFolder folder, CancellationToken cancellationToken)
     {

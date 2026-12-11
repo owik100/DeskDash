@@ -14,6 +14,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAudioController>(sp => sp.GetRequiredService<FakeAudioController>());
         services.AddSingleton<FakePlatformCapabilities>();
         services.AddSingleton<IPlatformCapabilities>(sp => sp.GetRequiredService<FakePlatformCapabilities>());
+        services.AddSingleton<FakeFolderOpener>();
+        services.AddSingleton<IFolderOpener>(sp => sp.GetRequiredService<FakeFolderOpener>());
         return services;
     }
 }

@@ -36,6 +36,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<ILogger<WindowsSystemMetricsSource>>(),
             sp.GetRequiredService<LhmWebSensors>()));
         services.AddSingleton<IAudioController, WindowsAudioController>();
+        services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         return services;
     }
 }

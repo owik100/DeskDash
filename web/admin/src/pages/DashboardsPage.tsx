@@ -2,18 +2,30 @@ import { useState } from 'react';
 
 import type { AdminDashboard, AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote } from '../components';
+import { ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
-import { OPEN_IN_EDITOR } from './EditorPage';
+import { CREATE_IN_EDITOR, OPEN_IN_EDITOR } from './EditorPage';
+import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useAdmin } from '../use-admin';
 
 export function DashboardsPage() {
-  const { data, error, reload } = useAdmin<AdminDashboards>('/api/admin/dashboards');
+  const { data, error, loading, reload } = useAdmin<AdminDashboards>('/api/admin/dashboards');
   const [actionError, setActionError] = useState<AdminError>();
   const [busy, setBusy] = useState<string>();
+  const [creating, setCreating] = useState(false);
 
   // Saved in another tab, edited by hand in the folder, or deleted here: the server says so and the list follows.
   useDashboardsChanged(reload);
+
+  /** The server opens it in Explorer: a page in the browser can't open folders of the computer. */
+  async function openFolder() {
+    setActionError(undefined);
+    try {
+      await adminFetch('/api/admin/dashboards/folder/open', { method: 'POST' });
+    } catch (failure) {
+      setActionError(failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
+    }
+  }
 
   async function remove(dashboard: AdminDashboard) {
     if (!window.confirm(`Delete "${dashboard.name}" (${dashboard.file})? Phones showing it switch to another dashboard.`)) return;
@@ -33,16 +45,24 @@ export function DashboardsPage() {
     <>
       <header className="page-head">
         <h1>Dashboards</h1>
-        <p className="muted">Files in the data folder. Phones get changes at once, also edits made by hand.</p>
+        <p className="muted">Your dashboards: the screens your devices show. Saved changes appear on the devices at once.</p>
       </header>
       {error && <ErrorNote error={error} />}
       {actionError && <ErrorNote error={actionError} />}
+      {loading && !data && !error && <Loading />}
       {data && (
         <>
           <section className="card">
-            {data.dashboards.length === 0 ? (
-              <p className="muted">No dashboards yet.</p>
-            ) : (
+            <div className="list-actions">
+              {data.dashboards.length === 0 && <p className="muted">No dashboards yet.</p>}
+              <button type="button" className="ghost" title={data.folder} onClick={() => void openFolder()}>
+                Open dashboards folder
+              </button>
+              <button type="button" className="primary" onClick={() => setCreating(true)}>
+                New dashboard
+              </button>
+            </div>
+            {data.dashboards.length > 0 && (
               <table className="table">
                 <thead>
                   <tr>
@@ -82,6 +102,17 @@ export function DashboardsPage() {
               </table>
             )}
           </section>
+
+          {creating && (
+            <NewDashboardDialog
+              onClose={() => setCreating(false)}
+              onCreate={(name, profile) => {
+                // The editor makes it with a free id and opens it: widgets next, saved with Save.
+                sessionStorage.setItem(CREATE_IN_EDITOR, JSON.stringify({ name, profile }));
+                window.location.hash = '#/editor';
+              }}
+            />
+          )}
 
           {data.problems.length > 0 && (
             <section className="card problems">

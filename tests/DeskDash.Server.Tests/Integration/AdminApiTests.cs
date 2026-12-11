@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Subscriptions;
+using DeskDash.Platform.Fake;
 using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Tests.Usb;
 using DeskDash.Server.Usb;
@@ -452,6 +453,20 @@ namespace DeskDash.Server.Tests.Integration
             var problem = list["problems"]!.AsArray().Should().ContainSingle().Subject!;
             problem["file"]!.GetValue<string>().Should().Be("broken.json");
             problem["errors"]![0]!.GetValue<string>().Should().Contain("at least one page");
+            list["folder"]!.GetValue<string>().Should().Be(DashboardsFolder);
+        }
+
+        [Fact]
+        public async Task DashboardsFolder_OpensInTheFileManager_OnlyFromThisComputer()
+        {
+            var opened = await _admin.PostAsync("/api/admin/dashboards/folder/open", null, Ct);
+
+            opened.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().Equal(DashboardsFolder);
+
+            using var phone = _server.CreateClient(); // no admin header: like a page of another site, or a phone
+            (await phone.PostAsync("/api/admin/dashboards/folder/open", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            _server.Services.GetRequiredService<FakeFolderOpener>().Opened.Should().HaveCount(1);
         }
 
         [Fact]

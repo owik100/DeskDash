@@ -4,7 +4,7 @@ import { pairingLink } from '@protocol/pairing-link';
 
 import type { AdminDashboards, AdminDevice, AdminDevices, AdminStatus, PairingCode } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote } from '../components';
+import { ErrorNote, Loading } from '../components';
 import { formatAgo } from '../format';
 import { QrCode } from '../QrCode';
 import { useAdmin } from '../use-admin';
@@ -20,7 +20,7 @@ function asAdminError(failure: unknown): AdminError {
 
 export function DevicesPage() {
   const [pairing, setPairing] = useState(false);
-  const { data, error, reload } = useAdmin<AdminDevices>('/api/admin/devices', pairing ? PAIRING_REFRESH_MS : REFRESH_MS);
+  const { data, error, loading, reload } = useAdmin<AdminDevices>('/api/admin/devices', pairing ? PAIRING_REFRESH_MS : REFRESH_MS);
   const dashboards = useAdmin<AdminDashboards>('/api/admin/dashboards').data?.dashboards ?? [];
   const [actionError, setActionError] = useState<AdminError>();
   const [paired, setPaired] = useState<AdminDevice>();
@@ -71,6 +71,7 @@ export function DevicesPage() {
       </header>
       {error && <ErrorNote error={error} />}
       {actionError && <ErrorNote error={actionError} />}
+      {loading && !data && !error && <Loading />}
       {data?.fileError && (
         <div className="error-note" role="alert">
           <p className="strong">{data.fileError}</p>

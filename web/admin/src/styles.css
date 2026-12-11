@@ -159,6 +159,20 @@ button:disabled {
   gap: 4px;
 }
 
+/* Above a list: what it holds when empty on the left, the button to add one on the right. */
+.list-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.list-actions p {
+  margin: 0;
+  margin-right: auto;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -575,6 +589,18 @@ button:disabled {
 
 .dialog .save-actions {
   margin-top: 18px;
+}
+
+/* The New dashboard window: name and screen under each other. */
+.new-dashboard form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, calc(100vw - 80px));
+}
+
+.new-dashboard h2 {
+  margin: 0;
 }
 
 .pairing-body {

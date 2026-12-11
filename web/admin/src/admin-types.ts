@@ -106,6 +106,8 @@ export interface DashboardProblem {
 export interface AdminDashboards {
   dashboards: AdminDashboard[];
   problems: DashboardProblem[];
+  /** The folder the dashboards' files are in. */
+  folder: string;
 }
 
 export interface AdminDashboard {

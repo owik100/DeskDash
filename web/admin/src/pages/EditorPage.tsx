@@ -5,10 +5,11 @@ import type { Dashboard } from '@protocol/types';
 
 import type { AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote } from '../components';
+import { ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
 import { AddWidgetPanel } from '../editor/AddWidgetPanel';
 import { Field } from '../editor/fields';
+import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useCatalog, useGpuNames } from '../editor/live';
 import {
   MAX_PAGES,
@@ -47,6 +48,21 @@ const LOOKS: { value: PreviewLook; label: string }[] = [
 
 /** The Dashboards tab puts the id here before it opens the editor. */
 export const OPEN_IN_EDITOR = 'deskdash.editor.open';
+/**
+ * Set by the Dashboards page's New dashboard window: { name, profile } of the dashboard to make; the editor opens it
+ * as new (not saved until Save).
+ */
+export const CREATE_IN_EDITOR = 'deskdash.editor.create';
+
+/** The dashboard the Dashboards page asked for, if any (see CREATE_IN_EDITOR). */
+function requestedDashboard(): { name: string; profile: string } | undefined {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(CREATE_IN_EDITOR) ?? 'null') as { name?: unknown; profile?: unknown } | null;
+    return typeof value?.name === 'string' && typeof value.profile === 'string' ? { name: value.name, profile: value.profile } : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const toError = (failure: unknown) => (failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
 
@@ -74,6 +90,10 @@ export function EditorPage() {
   };
   const [addError, setAddError] = useState<string>();
   const [creating, setCreating] = useState(false);
+  // A dashboard made in the Dashboards page's window: opened as new once the list (for a free id) is in. Asked once:
+  // a reload of the editor later doesn't make it again.
+  const requested = useRef(requestedDashboard());
+  useEffect(() => sessionStorage.removeItem(CREATE_IN_EDITOR), []);
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AdminError>();
@@ -83,10 +103,17 @@ export function EditorPage() {
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
 
+  // A new dashboard just saved: not in the list until it is fetched again, so it is not "gone" meanwhile.
+  const justCreated = useRef<string>(undefined);
+
   // Open the first dashboard when none is chosen, or the chosen one is gone.
   useEffect(() => {
     if (!list.data || isNew) return;
     const ids = list.data.dashboards.map(d => d.id);
+    if (openId && openId === justCreated.current) {
+      if (ids.includes(openId)) justCreated.current = undefined;
+      return;
+    }
     if (!openId || !ids.includes(openId)) setOpenId(ids[0]);
   }, [list.data, openId, isNew]);
 
@@ -175,6 +202,14 @@ export function EditorPage() {
     setCreating(false);
   }
 
+  useEffect(() => {
+    const wanted = requested.current;
+    if (!wanted || !list.data) return;
+    requested.current = undefined;
+    create(wanted.name, wanted.profile);
+    // Only the list is waited for; create is a plain function of this render.
+  }, [list.data]);
+
   function edit(change: (d: Dashboard) => Dashboard) {
     setDraft(d => (d ? change(d) : d));
   }
@@ -215,6 +250,10 @@ export function EditorPage() {
     setSaveError(undefined);
     try {
       await adminFetch(`/api/admin/dashboards/${encodeURIComponent(draft.id)}`, { method: 'PUT', json: draft });
+      if (isNew) {
+        justCreated.current = draft.id;
+        list.reload();
+      }
       setSaved(draft);
       setIsNew(false);
       sessionStorage.setItem(OPEN_IN_EDITOR, draft.id);
@@ -247,6 +286,7 @@ export function EditorPage() {
       </header>
 
       {list.error && <ErrorNote error={list.error} />}
+      {list.loading && !list.data && !list.error && <Loading />}
       {loadError && <ErrorNote error={loadError} />}
       {catalogError && <p className="field-error">The catalog did not load: {catalogError}</p>}
 
@@ -284,12 +324,12 @@ export function EditorPage() {
             <span className="muted mono small file-name">{draft.id}.json</span>
           </>
         )}
-        <button type="button" className="ghost" onClick={() => setCreating(c => !c)}>
+        <button type="button" className="ghost" onClick={() => setCreating(true)}>
           New dashboard
         </button>
       </section>
 
-      {creating && <NewDashboardForm onCreate={create} onCancel={() => setCreating(false)} />}
+      {creating && <NewDashboardDialog onCreate={create} onClose={() => setCreating(false)} />}
 
       {draft && page && (
         <div className="editor-main">
@@ -418,7 +458,12 @@ export function EditorPage() {
                 />
               </>
             ) : (
-              <AddWidgetPanel presets={presets} error={addError} onAdd={add} />
+              <AddWidgetPanel
+                presets={presets}
+                catalogLoaded={catalog ? 'loaded' : catalogError ? 'failed' : 'loading'}
+                error={addError}
+                onAdd={add}
+              />
             )}
           </aside>
         </div>
@@ -471,39 +516,6 @@ export function EditorPage() {
         </div>
       )}
     </div>
-  );
-}
-
-function NewDashboardForm({ onCreate, onCancel }: { onCreate: (name: string, profile: string) => void; onCancel: () => void }) {
-  const [name, setName] = useState('');
-  const [profile, setProfile] = useState<string>(PROFILES[0].value);
-
-  return (
-    <form
-      className="card editor-bar"
-      onSubmit={event => {
-        event.preventDefault();
-        if (name.trim()) onCreate(name, profile);
-      }}>
-      <Field label="Name of the new dashboard">
-        <input className="input" value={name} autoFocus maxLength={100} onChange={event => setName(event.target.value)} />
-      </Field>
-      <Field label="Screen">
-        <select className="input" value={profile} onChange={event => setProfile(event.target.value)}>
-          {PROFILES.map(p => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <button type="submit" className="primary" disabled={!name.trim()}>
-        Create
-      </button>
-      <button type="button" className="ghost" onClick={onCancel}>
-        Cancel
-      </button>
-    </form>
   );
 }
 
