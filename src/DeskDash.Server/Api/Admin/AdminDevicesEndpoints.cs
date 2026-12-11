@@ -38,7 +38,7 @@ public static class AdminDevicesEndpoints
 
         group.MapPut("/devices/{id}", PutDeviceAsync)
             .WithName("PutDevice")
-            .WithSummary("Rename a device and set its dashboard; a connected device is told DashboardsChanged when its dashboard changes")
+            .WithSummary("Rename a device and set its dashboard; a connected device is told DashboardsChanged when its name or dashboard changes")
             .Produces<AdminDeviceDto>()
             .Produces<ErrorDto>(StatusCodes.Status400BadRequest)
             .Produces<ErrorDto>(StatusCodes.Status404NotFound)
@@ -113,8 +113,14 @@ public static class AdminDevicesEndpoints
                 return NotFound(id);
             }
 
-            // The phone reads GET /api/devices/me again and shows the dashboard set here.
-            if (before?.DashboardId != updated.DashboardId && clients.ConnectionsOf(id) is { Count: > 0 } connections)
+            var renamed = before?.Name != updated.Name;
+            if (renamed)
+            {
+                clients.Rename(id, updated.Name);
+            }
+
+            // The phone reads GET /api/devices/me again: it shows the dashboard set here, and its new name.
+            if ((renamed || before?.DashboardId != updated.DashboardId) && clients.ConnectionsOf(id) is { Count: > 0 } connections)
             {
                 await hub.Clients.Clients(connections).DashboardsChanged();
             }

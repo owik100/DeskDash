@@ -19,6 +19,18 @@ public sealed class ConnectedClients
     public IReadOnlyList<string> ConnectionsOf(string deviceId) =>
         _clients.Where(c => c.Value.Client.DeviceId == deviceId).Select(c => c.Key).ToList();
 
+    /// <summary>The device was renamed in the admin panel: its open connections show the new name at once.</summary>
+    public void Rename(string deviceId, string name)
+    {
+        foreach (var (connectionId, entry) in _clients)
+        {
+            if (entry.Client.DeviceId == deviceId)
+            {
+                _clients.TryUpdate(connectionId, (entry.Client with { Device = name }, entry.Abort), entry);
+            }
+        }
+    }
+
     /// <summary>Closes every connection of the device; returns how many there were.</summary>
     public int Disconnect(string deviceId)
     {

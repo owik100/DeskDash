@@ -27,8 +27,10 @@ export type DashboardState =
 export function useDashboard(): { state: DashboardState; reload: () => Promise<void> } {
   const { serverUrl, loaded } = useServerUrl();
   const { dashboardId } = useDashboardChoice();
-  const { pairing } = usePairing();
+  const { pairing, savePairing } = usePairing();
   const [state, setState] = useState<DashboardState>({ status: 'loading' });
+  // The name the server knows this phone by: the admin panel can rename it (the server then says DashboardsChanged).
+  const [serverName, setServerName] = useState<string>();
   const client = useDeskClient();
   const authHeaders = useAuthHeaders();
   const paired = pairing !== null;
@@ -46,11 +48,12 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
       }
       try {
         const headers = authHeaders();
-        const [list, assigned] = await Promise.all([
+        const [list, me] = await Promise.all([
           getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, headers, signal),
-          paired ? assignedDashboard(serverUrl, headers, signal) : Promise.resolve(undefined),
+          paired ? ownDevice(serverUrl, headers, signal) : Promise.resolve(undefined),
         ]);
-        const chosen = list.find(d => d.id === assigned) ?? list.find(d => d.id === dashboardId) ?? list[0];
+        if (me?.name) setServerName(me.name);
+        const chosen = list.find(d => d.id === me?.dashboardId) ?? list.find(d => d.id === dashboardId) ?? list[0];
         if (!chosen) {
           setState({ status: 'none' });
           return;
@@ -77,6 +80,13 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
   }, [load]);
 
   useEffect(() => client?.onDashboardsChanged(() => void load()), [client, load]);
+
+  // Renamed in the admin panel: kept with the pairing, so Settings shows the new name.
+  useEffect(() => {
+    if (pairing && serverName && serverName !== pairing.name) {
+      savePairing({ ...pairing, name: serverName }).catch(err => console.warn('Could not save the new name:', err));
+    }
+  }, [serverName, pairing, savePairing]);
 
   // In the browser the token comes with the connection: fetched again once connected, so a refusal before that
   // doesn't stay.
@@ -110,9 +120,9 @@ export function useDashboardList(): { items: DashboardSummary[]; assigned?: stri
     const headers = authHeaders();
     Promise.all([
       getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, headers, controller.signal),
-      paired ? assignedDashboard(serverUrl, headers, controller.signal) : Promise.resolve(undefined),
+      paired ? ownDevice(serverUrl, headers, controller.signal) : Promise.resolve(undefined),
     ])
-      .then(([items, assigned]) => setList({ url: serverUrl, items, assigned }))
+      .then(([items, me]) => setList({ url: serverUrl, items, assigned: me?.dashboardId }))
       .catch(() => {});
     return () => controller.abort();
   }, [serverUrl, version, authHeaders, paired, demo]);
@@ -121,10 +131,13 @@ export function useDashboardList(): { items: DashboardSummary[]; assigned?: stri
   return list && list.url === serverUrl ? { items: list.items, assigned: list.assigned } : null;
 }
 
-/** The dashboard set for this phone in the admin panel (GET /api/devices/me); undefined when none or not known. */
-async function assignedDashboard(serverUrl: string, headers: Record<string, string>, signal?: AbortSignal): Promise<string | undefined> {
+/**
+ * This phone as the server knows it (GET /api/devices/me): its name and the dashboard set for it in the admin panel;
+ * undefined when not known.
+ */
+async function ownDevice(serverUrl: string, headers: Record<string, string>, signal?: AbortSignal): Promise<DeviceInfo | undefined> {
   try {
-    return (await getJson<DeviceInfo>(`${serverUrl}/api/devices/me`, headers, signal)).dashboardId;
+    return await getJson<DeviceInfo>(`${serverUrl}/api/devices/me`, headers, signal);
   } catch {
     // An older server without this, or a passing problem: the phone's own choice applies.
     return undefined;

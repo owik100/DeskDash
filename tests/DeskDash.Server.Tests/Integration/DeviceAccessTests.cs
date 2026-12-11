@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Devices;
 using DeskDash.Server.Api.Admin;
+using DeskDash.Server.Transports.SignalR;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
@@ -257,21 +258,26 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task ChangingTheDashboardInThePanel_TellsTheDevice()
+        public async Task ChangingTheNameOrDashboardInThePanel_TellsTheDevice_AndTheStatusShowsTheNewName()
         {
             var paired = _server.Services.GetRequiredService<DeviceRegistry>().Add("Pixel 7");
             await using var hub = await StartHubAsync();
             var changed = System.Threading.Channels.Channel.CreateUnbounded<bool>();
             hub.On("DashboardsChanged", () => changed.Writer.TryWrite(true));
             await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Pixel 7", token = paired.Token }, Ct);
-
-            await AdminPutAsync(paired.Device.Id, "Desk phone", null);
-            await Task.Delay(300, Ct);
-            changed.Reader.TryRead(out _).Should().BeFalse("only the name changed");
-
-            await AdminPutAsync(paired.Device.Id, "Desk phone", "pc-monitoring");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
+
+            await AdminPutAsync(paired.Device.Id, "Pixel 7", null);
+            await Task.Delay(300, Ct);
+            changed.Reader.TryRead(out _).Should().BeFalse("nothing changed");
+
+            // Renamed: the phone reads GET /api/devices/me again for its name; the status shows it without a reconnect.
+            await AdminPutAsync(paired.Device.Id, "Desk phone", null);
+            (await changed.Reader.ReadAsync(timeout.Token)).Should().BeTrue();
+            _server.Services.GetRequiredService<ConnectedClients>().All().Should().ContainSingle().Which.Device.Should().Be("Desk phone");
+
+            await AdminPutAsync(paired.Device.Id, "Desk phone", "pc-monitoring");
             (await changed.Reader.ReadAsync(timeout.Token)).Should().BeTrue();
         }
 
