@@ -6,7 +6,7 @@ import { INSTALL_COMMAND, REPO_URL } from '@/lib/links';
 
 /**
  * How to get DeskDash on the PC: the PowerShell command, and a way to send it there, since typing it off a phone
- * is no fun. In the introduction and on the start screen's "Set up your PC".
+ * is no fun. On the start screen's "Set up your PC".
  */
 export function InstallSteps() {
   const theme = useTheme();

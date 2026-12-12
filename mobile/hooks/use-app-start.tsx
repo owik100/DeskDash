@@ -1,17 +1,10 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { usePairing } from '@/hooks/use-pairing';
 
-const ONBOARDED_KEY = 'deskdash.onboarded';
-
 interface AppStartValue {
-  /** False until the saved state is read: until then nothing decides between the introduction and the app. */
+  /** False until the pairing is read: until then nothing decides between the start screen and the dashboards. */
   loaded: boolean;
-  /** The introduction was seen or skipped, or is not needed (a paired phone, the browser preview). */
-  onboarded: boolean;
-  finishOnboarding: () => void;
   /** The demo is on: made-up readings instead of a computer. Ends by itself when the device pairs. */
   demo: boolean;
   setDemo: (on: boolean) => void;
@@ -20,53 +13,22 @@ interface AppStartValue {
 const AppStartContext = createContext<AppStartValue | null>(null);
 
 /**
- * What the app shows first: the introduction on the very first start, then the start screen until the phone pairs,
- * or the demo when chosen there (also by a paired device, from the settings). The demo is not saved: a new start
- * begins where it would without it.
+ * What the app shows first: the start screen until the device pairs, or the demo when chosen there (also by a paired
+ * device). The demo is not saved: a new start begins where it would without it.
  */
 export function AppStartProvider({ children }: { children: ReactNode }) {
-  const { pairing, loaded: pairingLoaded } = usePairing();
-  const [saved, setSaved] = useState<boolean | null>(null);
-  const [demoChosen, setDemoChosen] = useState(false);
-  const paired = pairing !== null;
+  const { pairing, loaded } = usePairing();
+  const [demo, setDemo] = useState(false);
   const token = pairing?.token ?? null;
   const lastToken = useRef(token);
 
-  useEffect(() => {
-    AsyncStorage.getItem(ONBOARDED_KEY)
-      .then(value => setSaved(value === '1'))
-      .catch(error => {
-        console.warn('Could not read the introduction state:', error);
-        setSaved(false);
-      });
-  }, []);
-
-  const finishOnboarding = useCallback(() => {
-    setSaved(true);
-    AsyncStorage.setItem(ONBOARDED_KEY, '1').catch(error => console.warn('Could not save the introduction state:', error));
-  }, []);
-
-  // A phone that pairs (or was paired before the introduction existed) never needs it, also after unpairing later.
-  useEffect(() => {
-    if (saved === false && paired) finishOnboarding();
-  }, [saved, paired, finishOnboarding]);
-
   // A new pairing ends the demo: the real dashboards take its place.
   useEffect(() => {
-    if (token && token !== lastToken.current) setDemoChosen(false);
+    if (token && token !== lastToken.current) setDemo(false);
     lastToken.current = token;
   }, [token]);
 
-  const value = useMemo<AppStartValue>(
-    () => ({
-      loaded: saved !== null && pairingLoaded,
-      onboarded: Platform.OS === 'web' || saved === true || paired,
-      finishOnboarding,
-      demo: demoChosen,
-      setDemo: setDemoChosen,
-    }),
-    [saved, pairingLoaded, paired, finishOnboarding, demoChosen],
-  );
+  const value = useMemo<AppStartValue>(() => ({ loaded, demo, setDemo }), [loaded, demo]);
 
   return <AppStartContext.Provider value={value}>{children}</AppStartContext.Provider>;
 }

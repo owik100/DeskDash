@@ -1,4 +1,4 @@
-import { Redirect, router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
@@ -43,7 +43,7 @@ export default function DashboardScreen() {
   const theme = useTheme();
   const { state, reload } = useDashboard();
   const needsPairing = useNeedsPairing();
-  const { loaded, onboarded, demo, setDemo } = useAppStart();
+  const { loaded, demo, setDemo } = useAppStart();
   const [refreshing, setRefreshing] = useState(false);
 
   useDashboardOrientation(state.status === 'ready' && dashboardGrid(state.dashboard).landscape);
@@ -67,9 +67,8 @@ export default function DashboardScreen() {
     setRefreshing(false);
   }, [reload]);
 
-  // Under the opening until the saved state is read; then the introduction on the first start.
+  // Under the opening until the pairing is read.
   if (!loaded) return <View style={[styles.fill, { backgroundColor: theme.bg }]} />;
-  if (!onboarded) return <Redirect href="/welcome" />;
   if (needsPairing) {
     return (
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top', 'bottom', 'left', 'right']}>

@@ -73,8 +73,6 @@ function Shell() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="pair" options={{ title: 'Pair with the computer' }} />
-        {/* The introduction on the first start (app/welcome.tsx), and the start screen's "Set up your PC". */}
-        <Stack.Screen name="welcome" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="setup" options={{ title: 'Set up your PC' }} />
         {/* The start screen opened from the settings (app/start.tsx). */}
         <Stack.Screen name="start" options={{ title: '' }} />

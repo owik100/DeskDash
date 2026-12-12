@@ -176,7 +176,7 @@ function Scanner({ onScanned }: { onScanned: (result: BarcodeScanningResult) => 
           <Pressable
             onPress={() => void requestPermission()}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.button, { borderWidth: 1, borderColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}>
+            style={({ pressed }) => [styles.button, styles.centered, { borderWidth: 1, borderColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}>
             <Text style={[styles.buttonText, { color: theme.accent }]}>Allow the camera</Text>
           </Pressable>
         )}
@@ -208,4 +208,5 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, lineHeight: 18 },
   button: { alignSelf: 'flex-start', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, marginTop: 4 },
   buttonText: { fontSize: 15, fontWeight: '600' },
+  centered: { alignSelf: 'center' },
 });
