@@ -1,6 +1,8 @@
-# A tag such as v0.1.0 makes a draft GitHub release with the Windows program: the CI checks first, then
-# scripts/publish.ps1, then the zip, its checksum and install.ps1 attached to a draft. The APK is added by hand (its
-# signing key stays off GitHub), and the draft is published by hand.
+# A tag such as v0.1.0 makes a draft GitHub release: the CI checks first, then the Windows program
+# (scripts/publish.ps1: the zip, its checksum and install.ps1) and the Android app (the .apk, signed with the release
+# key from the "release" environment, and its checksum). The draft is published by hand.
+#
+# Actions are pinned to a commit (the comment names its tag): a tag can be moved, a commit can't.
 name: Release
 
 on:
@@ -15,13 +17,14 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   # The tag must name the version in Directory.Build.props: v0.1.0, or v0.1.0-something for a trial (a pre-release).
+  # The CI checks that app.json and the package.json files have the same version.
   version:
     name: Tag matches the version
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.read.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: read
         shell: pwsh
         run: |
@@ -32,22 +35,92 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
+  # The app for Android, as in docs: expo prebuild, Gradle, then apksigner with the release key. The key and its
+  # password are secrets of the "release" environment: only this job sees them, and only once the owner approves the
+  # run (the environment's required reviewer). The key file lives in the runner's temp folder and is deleted at the end.
+  android:
+    name: Build and sign the Android app
+    needs: [checks, version]
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      # The Java that React Native's Gradle build needs. The Android SDK comes with the runner (ANDROID_HOME).
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the app's packages
+        working-directory: mobile
+        run: npm ci
+
+      # The Android project, generated from app.json (it isn't in the repository).
+      - name: Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean
+
+      # Release: the JavaScript inside, no Expo Go. Gradle signs it with the debug key; the next step replaces that.
+      - name: Gradle (release)
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The release environment needs the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/deskdash-release.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          mkdir -p artifacts/android
+          apk="artifacts/android/DeskDash-$VERSION.apk"
+          "$apksigner" sign --ks "$keystore" --ks-key-alias deskdash --ks-pass env:KEYSTORE_PASSWORD \
+            --out "$apk" mobile/android/app/build/outputs/apk/release/app-release.apk
+          "$apksigner" verify --print-certs "$apk"
+          rm -f "$apk.idsig"
+          (cd artifacts/android && sha256sum "DeskDash-$VERSION.apk" > "DeskDash-$VERSION.apk.sha256")
+
+      - name: Delete the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deskdash-release.jks"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android
+          path: artifacts/android/
+          if-no-files-found: error
+          retention-days: 3
+
   release:
     name: Build and draft the release
-    needs: [checks, version]
+    needs: [checks, version, android]
     runs-on: windows-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: |
             10.0.x
             11.0.x
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
@@ -67,6 +140,12 @@ jobs:
       - name: Publish
         shell: pwsh
         run: ./scripts/publish.ps1
+
+      # The signed .apk and its checksum, next to the Windows package.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android
+          path: artifacts/publish
 
       - name: Draft the release
         shell: pwsh
