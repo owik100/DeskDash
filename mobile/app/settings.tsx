@@ -14,7 +14,7 @@ import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
 import { usePairing } from '@/hooks/use-pairing';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
-import { useAuthHeaders, useNeedsPairing } from '@/lib/desk-provider';
+import { useAuthHeaders, useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { unpairSelf } from '@/lib/protocol/pair';
 import { useDashboardList } from '@/lib/use-dashboard';
 
@@ -58,7 +58,7 @@ function SettingsForm() {
           <ThemeChooser />
 
           <View style={styles.footer}>
-            <AppFooter />
+            <AppFooter protocol />
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -109,6 +109,7 @@ function ThemeChooser() {
 function ConnectionSection() {
   const colors = Colors[useColorScheme()];
   const theme = useTheme();
+  const connection = useConnection();
   const { pairing, forgetPairing } = usePairing();
   const { serverUrl } = useServerUrl();
   const { demo } = useAppStart();
@@ -148,6 +149,9 @@ function ConnectionSection() {
           <View style={styles.connectionText}>
             <ThemedText>Paired as {pairing.name || 'this device'}</ThemedText>
             <ThemedText style={[styles.hint, { color: theme.muted }]}>{displayAddress(serverUrl || pairing.server)}</ThemedText>
+            {!demo && connection.status === 'connected' && (
+              <ThemedText style={[styles.hint, { color: theme.muted }]}>PC: DeskDash {connection.server}</ThemedText>
+            )}
           </View>
           {!changing && <Button title="Change" onPress={() => setChanging(true)} colors={colors} outline />}
         </View>

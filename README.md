@@ -59,7 +59,7 @@ Skrypt:
 - pakuje ten folder do `DeskDash-<wersja>-win-x64.zip` z plikiem `.sha256`;
 - kopiuje obok `install.ps1`.
 
-Wersja pochodzi z `<Version>` w `Directory.Build.props`. Instalacja z lokalnej paczki: `.\artifacts\publish\install.ps1 -Source .\artifacts\publish\DeskDash-<wersja>-win-x64.zip`.
+Wersja pochodzi z `<Version>` w `Directory.Build.props`. DeskDash na PC i aplikacja mają osobne wersje: serwer, tray i panel `Directory.Build.props` (oraz `web/admin/package.json`), aplikacja `mobile/app.json` (oraz `mobile/package.json` i `android.versionCode`). Zgodność obu wersji sprawdza test `web/admin/src/version.test.ts`, a to, czy aplikacja dogada się z serwerem, zależy od wersji protokołu (niżej). Aplikacja pokazuje w Settings swoją wersję z protokołem („DeskDash 0.1.0 (protocol 1)”) i, gdy jest połączona, wersję DeskDash na PC. Instalacja z lokalnej paczki: `.\artifacts\publish\install.ps1 -Source .\artifacts\publish\DeskDash-<wersja>-win-x64.zip`.
 
 **CI i wydanie na GitHubie.** `ci.yml` sprawdza każdy push na `master` i każdy pull request: build i testy .NET na Windows (testy prawdziwego sprzętu pomijają się przy `CI=true`), a na Linuksie typy, lint i testy aplikacji oraz testy i build panelu. Tag `v<wersja>` (np. `git tag v0.1.0 && git push origin v0.1.0`) uruchamia `release.yml`: te same sprawdzenia, zgodność taga z `<Version>`, `publish.ps1`, APK podpisane kluczem wydania i szkic wydania z zipem, `.apk`, ich plikami `.sha256` i `install.ps1`. Tag z dopiskiem (`v0.1.0-test`) daje szkic oznaczony jako pre-release, na próbę. Szkic publikuje się ręcznie. Akcje są przypięte do commitów (komentarz podaje tag).
 
