@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
-import { Palette, Themes, type PaletteName, type Scheme } from '@theme';
+import { NeonNeutrals, NeonPalette, Themes, type PaletteName, type Scheme } from '@theme';
 
 /**
- * The phone app's colors (mobile/constants/theme.ts) as CSS variables: --bg, --card, --line, --text, --muted,
+ * The panel's colors as CSS variables, from mobile/constants/theme.ts: the first look's neutrals and data colors (Neon),
+ * which the panel keeps whatever the app's own are; status colors as in the app. The variables: --bg, --card, --line, --text, --muted,
  * --track, --accent, --warning, --critical, --ok, and one per palette color (--iris, --jade, ...). The preference
  * (system, light or dark) is kept in this browser.
  */
@@ -28,13 +29,13 @@ function scheme(): Scheme {
 
 function apply(): void {
   const current = scheme();
-  const tokens = Themes[current];
+  const tokens = { ...Themes[current], ...NeonNeutrals[current] };
   const style = document.documentElement.style;
   for (const name of ['bg', 'card', 'line', 'text', 'muted', 'track', 'accent', 'warning', 'critical', 'ok'] as const) {
     style.setProperty(`--${name}`, tokens[name]);
   }
-  for (const name of Object.keys(Palette) as PaletteName[]) {
-    style.setProperty(`--${name}`, Palette[name][current]);
+  for (const name of Object.keys(NeonPalette) as PaletteName[]) {
+    style.setProperty(`--${name}`, NeonPalette[name][current]);
   }
   document.documentElement.dataset.scheme = current;
   style.colorScheme = current;

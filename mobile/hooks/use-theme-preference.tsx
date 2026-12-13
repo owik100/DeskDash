@@ -8,6 +8,7 @@ import {
   type ThemePreferenceContextValue,
 } from '@/hooks/theme-preference-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useDashboardLook } from '@/hooks/use-widget-style';
 
 export type { ThemePreference } from '@/hooks/theme-preference-context';
 
@@ -38,7 +39,15 @@ export function useThemePreference(): ThemePreferenceContextValue {
   return useContext(ThemePreferenceContext);
 }
 
-/** Colors of the theme in use (the preference, or the phone's when it is "system"). */
+/**
+ * Colors of the theme in use (the preference, or the phone's when it is "system"). On the dashboard screen
+ * (DashboardLook) the widget style's own colors take the place of the app's.
+ */
 export function useTheme(): ThemeTokens {
-  return Themes[useColorScheme()];
+  const scheme = useColorScheme();
+  const look = useDashboardLook();
+  return useMemo(() => {
+    const colors = look?.colors?.[scheme];
+    return colors ? { ...Themes[scheme], ...colors } : Themes[scheme];
+  }, [scheme, look]);
 }

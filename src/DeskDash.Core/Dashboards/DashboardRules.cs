@@ -18,6 +18,7 @@ public static partial class DashboardRules
     public const int MaxNameLength = 100;
     public const int MaxBindSlots = 20;
     public const string DefaultProfile = "phone-portrait";
+    public const string DefaultStyle = "basic";
 
     /// <summary>Slots of built-in kinds that must hold a data key; "set" must hold an action id.</summary>
     private static readonly HashSet<string> DataSlots = new(StringComparer.Ordinal) { "value", "options", "detail1", "detail2" };
@@ -38,6 +39,11 @@ public static partial class DashboardRules
         if (!IsValidId(dashboard.Profile))
         {
             errors.Add($"profile: '{dashboard.Profile}' is not a valid profile name (lowercase letters, digits, '-').");
+        }
+
+        if (!IsValidId(dashboard.Style))
+        {
+            errors.Add($"style: '{dashboard.Style}' is not a valid style name (lowercase letters, digits, '-').");
         }
 
         var gridValid = true;

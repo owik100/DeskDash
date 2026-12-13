@@ -1,6 +1,7 @@
 import { memo, useId, useMemo } from 'react';
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { useWidgetShape } from '@/hooks/use-widget-style';
 import type { HistoryPoint } from '@/lib/protocol/client';
 import { sparklinePaths, valueY } from '@/lib/sparkline-path';
 
@@ -19,7 +20,7 @@ export interface SparklineProps {
 
 const INSET = 1.5;
 
-/** A line chart of the last readings, with a gradient under the line. */
+/** A line chart of the last readings; under the line a fading gradient, a flat tint or nothing, by the widget style. */
 export const Sparkline = memo(function Sparkline({
   points,
   width,
@@ -30,6 +31,7 @@ export const Sparkline = memo(function Sparkline({
   window = 60,
   guides,
 }: SparklineProps) {
+  const { chartFill, chartStroke } = useWidgetShape();
   // SVG ids are global in the document; useId gives ":r1:", which url(#...) does not accept.
   const gradientId = `spark${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const { line, area } = useMemo(
@@ -61,9 +63,10 @@ export const Sparkline = memo(function Sparkline({
           />
         );
       })}
-      {area !== '' && <Path d={area} fill={`url(#${gradientId})`} />}
+      {area !== '' && chartFill === 'gradient' && <Path d={area} fill={`url(#${gradientId})`} />}
+      {area !== '' && chartFill === 'flat' && <Path d={area} fill={color} fillOpacity={0.14} />}
       {line !== '' && (
-        <Path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <Path d={line} fill="none" stroke={color} strokeWidth={chartStroke} strokeLinejoin="round" strokeLinecap="round" />
       )}
     </Svg>
   );

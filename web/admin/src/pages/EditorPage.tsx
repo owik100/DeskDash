@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Layout } from 'react-grid-layout';
 
 import type { Dashboard } from '@protocol/types';
+import { WidgetStyles, widgetStyle } from '@widget-styles';
 
 import type { AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
@@ -301,6 +302,19 @@ export function EditorPage() {
                 {PROFILES.map(p => (
                   <option key={p.value} value={p.value}>
                     {p.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {/* How the widgets look, on the device and in the preview (mobile/constants/widget-styles.ts). */}
+            <Field label="Widget style">
+              <select
+                className="input"
+                value={widgetStyle(draft.style).id}
+                onChange={event => edit(d => ({ ...d, style: event.target.value }))}>
+                {Object.values(WidgetStyles).map(style => (
+                  <option key={style.id} value={style.id}>
+                    {style.name}
                   </option>
                 ))}
               </select>

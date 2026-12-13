@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { PanResponder, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme-preference';
+import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogAction, useCatalogKey } from '@/lib/catalog';
 import { useData } from '@/lib/use-data';
 import { DETAILS_FROM, DETAILS_HEIGHT, formatNumber, sliderValue, throttle, widgetDetails, widgetTitle } from '@/lib/widget-logic';
@@ -16,8 +17,6 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 const SEND_EVERY_MS = 100;
 /** After letting go, the slider stays where the finger left it this long, unless the PC confirms sooner. */
 const HOLD_MS = 1500;
-const THUMB = 26;
-const TRACK = 10;
 const TOUCH_HEIGHT = 44;
 const MAX_NUMBER = 40;
 /** Under this the number does not fit above the track and only the track is shown. */
@@ -35,6 +34,7 @@ export const SliderWidget = memo(function SliderWidget(props: WidgetProps) {
 
 function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valueKey: string; setId: string }) {
   const theme = useTheme();
+  const shape = useWidgetShape();
   const value = useData(valueKey);
   const keyInfo = useCatalogKey(valueKey);
   const actionInfo = useCatalogAction(setId);
@@ -80,7 +80,7 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
         <View>
           {numberSize >= MIN_NUMBER && (
             <View style={styles.reading}>
-              <Text style={[styles.number, { color: theme.text, fontSize: numberSize }]}>
+              <Text style={[styles.number, { color: theme.text, fontWeight: shape.numberWeight, fontSize: numberSize }]}>
                 {current === null ? '—' : formatNumber(current, keyInfo?.precision ?? 0)}
               </Text>
               {current !== null && unit !== '' && <Text style={[styles.unit, { color: theme.muted }]}>{unit}</Text>}
@@ -101,7 +101,10 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
             width={inner.width}
             color={color}
             track={theme.track}
-            thumb={theme.scheme === 'dark' ? theme.text : '#ffffff'}
+            thumb={shape.slider.thumbOutline ? (theme.scheme === 'dark' ? theme.text : '#ffffff') : theme.text}
+            thumbSize={shape.slider.thumb}
+            trackSize={shape.slider.track}
+            thumbOutline={shape.slider.thumbOutline}
             onStart={() => {
               lastSent.current = null;
             }}
@@ -132,6 +135,11 @@ interface SliderTrackProps {
   color: string;
   track: string;
   thumb: string;
+  /** Sizes by the widget style (px): the thumb's diameter, the track's height. */
+  thumbSize: number;
+  trackSize: number;
+  /** The thumb with a ring in the accent color, or a plain disc. */
+  thumbOutline: boolean;
   onStart: () => void;
   onChange: (value: number) => void;
   onEnd: (value: number) => void;
@@ -153,7 +161,7 @@ function SliderTrack(props: SliderTrackProps) {
   const responder = useMemo(() => {
     const at = (pageX: number) => {
       const p = latest.current;
-      const share = (pageX - origin.current - THUMB / 2) / Math.max(1, p.width - THUMB);
+      const share = (pageX - origin.current - p.thumbSize / 2) / Math.max(1, p.width - p.thumbSize);
       return sliderValue(share, p.min, p.max, p.step);
     };
     const end = () => latest.current.onEnd(lastValue.current);
@@ -181,19 +189,31 @@ function SliderTrack(props: SliderTrackProps) {
     });
   }, []);
 
-  const { value, min, max, width, color, track, thumb } = props;
+  const { value, min, max, width, color, track, thumb, thumbSize, trackSize, thumbOutline } = props;
   const share = value === null || max <= min ? 0 : Math.min(1, Math.max(0, (value - min) / (max - min)));
-  const thumbLeft = share * (width - THUMB);
+  const thumbLeft = share * (width - thumbSize);
 
   return (
     <View style={[styles.touch, { width }]} {...responder.panHandlers}>
-      <View pointerEvents="none" style={[styles.track, { backgroundColor: track }]}>
-        <View style={[styles.fill, { width: thumbLeft + THUMB / 2, backgroundColor: color }]} />
+      <View pointerEvents="none" style={[styles.track, { height: trackSize, borderRadius: trackSize / 2, backgroundColor: track }]}>
+        <View style={{ height: trackSize, width: thumbLeft + thumbSize / 2, backgroundColor: color }} />
       </View>
       {value !== null && (
         <View
           pointerEvents="none"
-          style={[styles.thumb, { left: thumbLeft, backgroundColor: thumb, borderColor: color }]}
+          style={[
+            styles.thumb,
+            {
+              left: thumbLeft,
+              top: (TOUCH_HEIGHT - thumbSize) / 2,
+              width: thumbSize,
+              height: thumbSize,
+              borderRadius: thumbSize / 2,
+              borderWidth: thumbOutline ? 3 : 0,
+              backgroundColor: thumb,
+              borderColor: color,
+            },
+          ]}
         />
       )}
     </View>
@@ -207,14 +227,6 @@ const styles = StyleSheet.create({
   unit: { fontSize: 16, fontWeight: '600' },
   error: { fontSize: 11, lineHeight: 15 },
   touch: { height: TOUCH_HEIGHT, justifyContent: 'center' },
-  track: { height: TRACK, borderRadius: TRACK / 2, overflow: 'hidden' },
-  fill: { height: TRACK },
-  thumb: {
-    position: 'absolute',
-    top: (TOUCH_HEIGHT - THUMB) / 2,
-    width: THUMB,
-    height: THUMB,
-    borderRadius: THUMB / 2,
-    borderWidth: 3,
-  },
+  track: { overflow: 'hidden' },
+  thumb: { position: 'absolute' },
 });

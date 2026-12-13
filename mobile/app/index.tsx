@@ -29,6 +29,7 @@ import { useAppStart } from '@/hooks/use-app-start';
 import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
+import { DashboardLook, useDashboardStyle } from '@/hooks/use-widget-style';
 import { DashboardIdContext } from '@/lib/dashboard-context';
 import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
@@ -43,9 +44,19 @@ const PADDING = 12;
 /** A horizontal drag this long (px) turns the page. */
 const SWIPE = 60;
 
+/** In the dashboard's widget style (DashboardLook), so the screen and its widgets match. */
 export default function DashboardScreen() {
+  return (
+    <DashboardLook>
+      <DashboardContent />
+    </DashboardLook>
+  );
+}
+
+function DashboardContent() {
   const theme = useTheme();
   const { state, reload } = useDashboard();
+  useDashboardStyle(state.status === 'ready' ? state.dashboard.style : undefined);
   const needsPairing = useNeedsPairing();
   const connection = useConnection();
   // Refused for another reason than pairing (the app and the PC are too far apart in version): no readings will come.

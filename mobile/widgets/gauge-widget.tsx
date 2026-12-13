@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ring } from '@/components/charts/ring';
 import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
+import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogKey } from '@/lib/catalog';
 import { CHART_BESIDE_GAP, CHART_UNDER_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
@@ -27,6 +28,7 @@ export const GaugeWidget = memo(function GaugeWidget(props: WidgetProps) {
 
 function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: string }) {
   const theme = useTheme();
+  const shape = useWidgetShape();
   const value = useData(dataKey);
   const history = useHistory(dataKey);
   const info = useCatalogKey(dataKey);
@@ -61,7 +63,7 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const reading = number === null ? null : numberParts(number, unit, info?.precision);
   const center = (
     <View style={styles.reading}>
-      <Text style={[styles.number, { color: theme.text, fontSize: Math.round(ringSize * 0.27) }]}>
+      <Text style={[styles.number, { color: theme.text, fontWeight: shape.numberWeight, fontSize: Math.round(ringSize * 0.27) }]}>
         {reading === null ? '—' : reading.text}
       </Text>
       {reading !== null && reading.unit !== '' && (
@@ -70,7 +72,14 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
     </View>
   );
   const ring = (
-    <Ring size={ringSize} fraction={fraction} color={color} track={theme.track} glow={theme.glow}>
+    <Ring
+      size={ringSize}
+      fraction={fraction}
+      color={color}
+      track={theme.track}
+      glow={shape.ring.glow ? theme.glow : 0}
+      stroke={shape.ring.stroke}
+      segments={shape.ring.segments}>
       {center}
     </Ring>
   );

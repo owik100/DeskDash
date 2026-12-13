@@ -1,10 +1,11 @@
 /**
  * DeskDash colors. Every default color of the app comes from here, so they belong together:
  *
- * - Neutrals (backgrounds, text, lines) share one slightly blue-violet hue (OKLCH 275), at different lightness.
- * - Accents are eight named colors of the same chroma, at three lightness steps. Their order (PaletteOrder) is
- *   the order for several series in one chart; neighbours stay apart for color-blind readers too
- *   (protanopia/deuteranopia ΔE ≥ 14.7, normal vision ≥ 15; checked with the dataviz palette validator).
+ * - Neutrals (backgrounds, text, lines) are the warm graphite and bone of the DeskDash mark (constants/brand-mark.ts).
+ *   The app's own accent (buttons, the active tab) is the bone ink itself, not a color.
+ * - Data colors are eight named colors of one quiet chroma (OKLCH C 0.115). Their order (PaletteOrder) is the order
+ *   for several series in one chart; neighbours stay apart for color-blind readers too (protanopia/deuteranopia
+ *   ΔE ≥ 8.6, normal vision ≥ 17.7, both schemes; checked with the dataviz palette validator).
  * - Warning and critical are kept for status only: no accent is close to them (temperature is orchid, not rose,
  *   for that reason).
  *
@@ -16,23 +17,28 @@ export type Scheme = 'light' | 'dark';
 
 /** Named accents, each with its dark- and light-theme value (the light one darker, to stand out on white). */
 export const Palette = {
-  iris: { dark: '#5d80ef', light: '#4261cd' },
-  rose: { dark: '#c23d61', light: '#9f1746' },
-  violet: { dark: '#a984fb', light: '#8b65d8' },
-  teal: { dark: '#048681', light: '#056662' },
-  sky: { dark: '#0bafd7', light: '#058eaf' },
-  lime: { dark: '#7fb125', light: '#659003' },
-  orchid: { dark: '#a14bae', light: '#812b8f' },
-  jade: { dark: '#07a366', light: '#00814f' },
+  iris: { dark: '#5987cb', light: '#3c69aa' },
+  rose: { dark: '#c76d7f', light: '#984357' },
+  violet: { dark: '#9d81ce', light: '#765ba4' },
+  teal: { dark: '#00928c', light: '#008f88' },
+  sky: { dark: '#3ba9d3', light: '#0b8db6' },
+  lime: { dark: '#95a54d', light: '#6f7d21' },
+  orchid: { dark: '#9d598f', light: '#7b396e' },
+  jade: { dark: '#48a474', light: '#1f8254' },
 } as const satisfies Record<string, Record<Scheme, string>>;
 
 export type PaletteName = keyof typeof Palette;
 
-/** Order for several series in one chart: always from the start, never skipping or cycling. */
-export const PaletteOrder: readonly PaletteName[] = ['iris', 'rose', 'violet', 'teal', 'sky', 'lime', 'orchid', 'jade'];
+/** The same names in one scheme: what a widget looks a palette name up in (ThemeTokens.palette). */
+export type SchemePalette = Record<PaletteName, string>;
 
-/** The app's own color: buttons, active tab, widgets without an area. */
-export const BrandAccent: PaletteName = 'iris';
+/** The palette of one scheme. */
+export function schemePalette(palette: Record<PaletteName, Record<Scheme, string>>, scheme: Scheme): SchemePalette {
+  return Object.fromEntries(Object.entries(palette).map(([name, colors]) => [name, colors[scheme]])) as SchemePalette;
+}
+
+/** Order for several series in one chart: always from the start, never skipping or cycling. */
+export const PaletteOrder: readonly PaletteName[] = ['iris', 'rose', 'sky', 'lime', 'orchid', 'jade', 'violet', 'teal'];
 
 /** Accent by the area of the data key, used when the widget's config sets none. First match wins. */
 export const AreaAccents: { match: (key: string) => boolean; color: PaletteName }[] = [
@@ -42,6 +48,49 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('ram.'), color: 'violet' },
   { match: key => key.startsWith('audio.'), color: 'sky' },
 ];
+
+/**
+ * The first look's colors: blue-violet neutrals and brighter data colors (OKLCH 275 neutrals, chroma ~0.15 accents).
+ * The Neon widget style shows dashboards in them, and the admin panel keeps them as its own (web/admin/src/theme.ts).
+ * The same palette names, so config.accent fits every style.
+ */
+export const NeonPalette: Record<PaletteName, Record<Scheme, string>> = {
+  iris: { dark: '#5d80ef', light: '#4261cd' },
+  rose: { dark: '#c23d61', light: '#9f1746' },
+  violet: { dark: '#a984fb', light: '#8b65d8' },
+  teal: { dark: '#048681', light: '#056662' },
+  sky: { dark: '#0bafd7', light: '#058eaf' },
+  lime: { dark: '#7fb125', light: '#659003' },
+  orchid: { dark: '#a14bae', light: '#812b8f' },
+  jade: { dark: '#07a366', light: '#00814f' },
+};
+
+export type NeonColors = Pick<ThemeTokens, 'bg' | 'card' | 'line' | 'text' | 'muted' | 'track' | 'accent' | 'ok' | 'glow'>;
+
+export const NeonNeutrals: Record<Scheme, NeonColors> = {
+  light: {
+    bg: '#f4f5fa',
+    card: '#ffffff',
+    line: '#dfe1e9',
+    text: '#181a24',
+    muted: '#666b7e',
+    track: '#e5e7f0',
+    accent: NeonPalette.iris.light,
+    ok: NeonPalette.jade.light,
+    glow: 0.6,
+  },
+  dark: {
+    bg: '#0c0e14',
+    card: '#171922',
+    line: '#282b35',
+    text: '#edeef4',
+    muted: '#9397a8',
+    track: '#252732',
+    accent: NeonPalette.iris.dark,
+    ok: NeonPalette.jade.dark,
+    glow: 1,
+  },
+};
 
 /** Colors of one theme. Widgets take everything from here, so a new theme (e.g. AMOLED) is one more object. */
 export interface ThemeTokens {
@@ -63,38 +112,42 @@ export interface ThemeTokens {
   critical: string;
   /** Connected, reachable: the connection dot and "Server is reachable"; not a widget status. */
   ok: string;
-  /** How strong the glow under rings is (0 = none). */
+  /** How strong the glow under rings is (0 = none), where the widget style draws one. */
   glow: number;
+  /** The data colors by name, in this scheme: what config.accent ("jade") and the areas (CPU, GPU...) take. */
+  palette: SchemePalette;
 }
 
 export const Themes: Record<Scheme, ThemeTokens> = {
   light: {
     scheme: 'light',
-    bg: '#f4f5fa',
-    card: '#ffffff',
-    line: '#dfe1e9',
-    text: '#181a24',
-    muted: '#666b7e',
-    track: '#e5e7f0',
-    accent: Palette[BrandAccent].light,
+    bg: '#e7e6e3',
+    card: '#fbfbfa',
+    line: '#d7d5d0',
+    text: '#1c1b19',
+    muted: '#6d6a64',
+    track: '#e2e0dc',
+    accent: '#1c1b19',
     warning: '#d38406',
     critical: '#d42325',
-    ok: '#00814f',
+    ok: Palette.jade.light,
     glow: 0.6,
+    palette: schemePalette(Palette, 'light'),
   },
   dark: {
     scheme: 'dark',
-    bg: '#0c0e14',
-    card: '#171922',
-    line: '#282b35',
-    text: '#edeef4',
-    muted: '#9397a8',
-    track: '#252732',
-    accent: Palette[BrandAccent].dark,
+    bg: '#121110',
+    card: '#1c1b19',
+    line: '#2c2a27',
+    text: '#f1ece2',
+    muted: '#8f8a80',
+    track: '#2e2c29',
+    accent: '#f1ece2',
     warning: '#f5af20',
     critical: '#fc4540',
-    ok: '#07a366',
+    ok: Palette.jade.dark,
     glow: 1,
+    palette: schemePalette(Palette, 'dark'),
   },
 };
 

@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useTheme } from '@/hooks/use-theme-preference';
+import { useWidgetShape } from '@/hooks/use-widget-style';
 import { BLINK_HALF_PERIOD_MS, type StatusLook } from '@/lib/widget-logic';
 
 /** The space the card's frame takes: padding all around and the title line (with the gap under it) on top, if any. */
@@ -21,8 +22,6 @@ export interface CardInsets {
   compact: boolean;
 }
 
-const RADIUS = 20;
-const COMPACT_RADIUS = 14;
 const NORMAL: CardInsets = { padding: 14, header: 24, compact: false };
 const COMPACT: CardInsets = { padding: 8, header: 18, compact: true };
 /** Cells narrower or lower than this (px) get the compact card. */
@@ -51,7 +50,8 @@ export function cardInner(
 }
 
 /**
- * The frame of every widget: rounded card, thin border, a small title with an accent dot. Without a title there is
+ * The frame of every widget: rounded card and a small title, their look by the widget style (corners, border, the title
+ * in capitals with an accent dot or as typed). Without a title there is
  * no header line; a badge then sits in the top right corner over the content.
  */
 export function WidgetCard({
@@ -78,9 +78,17 @@ export function WidgetCard({
   children: ReactNode;
 }) {
   const theme = useTheme();
+  const shape = useWidgetShape();
   const insets = cardInsets(width, height, title !== undefined);
+  const radius = insets.compact ? shape.compactRadius : shape.radius;
+  const bordered = shape.border === 'always' || theme.scheme === 'light';
   const badgeText = badge && (
-    <Text style={[styles.badge, { color: badgeColor ?? theme.muted, borderColor: badgeColor ?? theme.line }]}>
+    <Text
+      style={[
+        styles.badge,
+        shape.badgeOutline ? styles.badgeOutline : styles.badgePlain,
+        { color: badgeColor ?? theme.muted, borderColor: badgeColor ?? theme.line },
+      ]}>
       {badge}
     </Text>
   );
@@ -89,14 +97,28 @@ export function WidgetCard({
     <View
       style={[
         styles.card,
-        insets.compact && styles.compactCard,
-        { width, height, padding: insets.padding, backgroundColor: theme.card, borderColor: theme.line },
+        {
+          width,
+          height,
+          padding: insets.padding,
+          borderRadius: radius,
+          borderWidth: bordered ? StyleSheet.hairlineWidth * 2 : 0,
+          backgroundColor: theme.card,
+          borderColor: theme.line,
+        },
       ]}>
       {title !== undefined && (
         <View style={[styles.header, { height: insets.header }]}>
-          <View style={[styles.dot, { backgroundColor: accent }]} />
-          <Text style={[styles.title, insets.compact && styles.compactTitle, { color: theme.muted }]} numberOfLines={1}>
-            {title.toUpperCase()}
+          {shape.titleDot && <View style={[styles.dot, { backgroundColor: accent }]} />}
+          <Text
+            style={[
+              styles.title,
+              shape.titleCaps ? styles.titleCaps : styles.titlePlain,
+              insets.compact && (shape.titleCaps ? styles.compactTitleCaps : styles.compactTitlePlain),
+              { color: theme.muted },
+            ]}
+            numberOfLines={1}>
+            {shape.titleCaps ? title.toUpperCase() : title}
           </Text>
           {badgeText}
         </View>
@@ -111,7 +133,7 @@ export function WidgetCard({
         <AlertFrame
           color={alert.color}
           halfPeriod={alert.blink ? BLINK_HALF_PERIOD_MS : 0}
-          radius={(insets.compact ? COMPACT_RADIUS : RADIUS) - 1}
+          radius={radius - 1}
         />
       )}
     </View>
@@ -149,24 +171,17 @@ function AlertFrame({ color, halfPeriod, radius }: { color: string; halfPeriod: 
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: RADIUS,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    overflow: 'hidden',
-  },
-  compactCard: { borderRadius: COMPACT_RADIUS },
+  card: { overflow: 'hidden' },
   frame: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderWidth: 2 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
   dot: { width: 7, height: 7, borderRadius: 4, marginTop: 4 },
   corner: { position: 'absolute' },
-  title: { flex: 1, fontSize: 11, fontWeight: '600', letterSpacing: 1.2 },
-  compactTitle: { fontSize: 10, letterSpacing: 0.8 },
-  badge: {
-    fontSize: 10,
-    fontWeight: '600',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 5,
-    overflow: 'hidden',
-  },
+  title: { flex: 1 },
+  titleCaps: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2 },
+  titlePlain: { fontSize: 13, lineHeight: 16, fontWeight: '500' },
+  compactTitleCaps: { fontSize: 10, letterSpacing: 0.8 },
+  compactTitlePlain: { fontSize: 11, lineHeight: 14 },
+  badge: { fontSize: 10, fontWeight: '600', overflow: 'hidden' },
+  badgeOutline: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 5 },
+  badgePlain: { fontSize: 11, lineHeight: 16 },
 });

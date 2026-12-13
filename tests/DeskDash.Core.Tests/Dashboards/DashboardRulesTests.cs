@@ -40,6 +40,7 @@ namespace DeskDash.Core.Tests.Dashboards
 
             result.Errors.Should().BeEmpty();
             result.Dashboard!.Profile.Should().Be("phone-portrait");
+            result.Dashboard.Style.Should().Be("basic");
             result.Dashboard.Columns.Should().Be(4);
             result.Dashboard.Rows.Should().Be(8);
             result.Dashboard.Pages[0].Widgets.Should().BeEmpty();
@@ -183,12 +184,20 @@ namespace DeskDash.Core.Tests.Dashboards
             result.Errors.Should().ContainSingle().Which.Should().Be("pages[0]: widgets 'wide' and 'small' both cover row 1, column 1.");
         }
 
+        [Fact]
+        public void Style_IsKept_AlsoOneTheServerDoesNotKnow()
+        {
+            Read("""{ "id": "d", "name": "D", "style": "neon", "pages": [ { "id": "p", "name": "P" } ] }""").Dashboard!.Style.Should().Be("neon");
+            Read("""{ "id": "d", "name": "D", "style": "paper", "pages": [ { "id": "p", "name": "P" } ] }""").Dashboard!.Style.Should().Be("paper");
+        }
+
         [Theory]
         [InlineData("""{ "id": "PC", "name": "D", "pages": [ { "id": "p", "name": "P" } ] }""", "id: 'PC' is not a valid id")]
         [InlineData("""{ "id": "d", "name": " ", "pages": [ { "id": "p", "name": "P" } ] }""", "name: must not be empty")]
         [InlineData("""{ "id": "d", "name": "D", "columns": 13, "pages": [ { "id": "p", "name": "P" } ] }""", "columns: 13 is out of range 1–12")]
         [InlineData("""{ "id": "d", "name": "D", "rows": -1, "pages": [ { "id": "p", "name": "P" } ] }""", "rows: -1 is out of range 1–12")]
         [InlineData("""{ "id": "d", "name": "D", "profile": "Phone Portrait", "pages": [ { "id": "p", "name": "P" } ] }""", "profile:")]
+        [InlineData("""{ "id": "d", "name": "D", "style": "Neon!", "pages": [ { "id": "p", "name": "P" } ] }""", "style: 'Neon!' is not a valid style name")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ { "id": "p", "name": "P", "widgets": [ { "id": "w", "kind": "Gauge" } ] } ] }""", "kind 'Gauge'")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ null ] }""", "pages[0]: is null")]
         public void Fields_AreChecked(string json, string error)

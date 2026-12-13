@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { Palette, Themes } from '../constants/theme.ts';
+
 import {
   detailLabel,
   detailText,
@@ -207,10 +209,11 @@ describe('statusLook', () => {
   });
 
   test('themeColor: palette names in the theme, #hex as is, anything else falls back', () => {
-    assert.equal(themeColor('jade', theme, '#fallback'), '#07a366');
-    assert.equal(themeColor('#ff00ff', theme, '#fallback'), '#ff00ff');
-    assert.equal(themeColor('mauve', theme, '#fallback'), '#fallback');
-    assert.equal(themeColor('jade', { scheme: 'light' }, '#fallback'), '#00814f');
+    const palette = { ...Themes.dark.palette, jade: '#jade' };
+    assert.equal(themeColor('jade', { palette }, '#fallback'), '#jade');
+    assert.equal(themeColor('#ff00ff', { palette }, '#fallback'), '#ff00ff');
+    assert.equal(themeColor('mauve', { palette }, '#fallback'), '#fallback');
+    assert.equal(themeColor('jade', Themes.light, '#fallback'), Palette.jade.light);
   });
 
   test('a stale value says so first and does not blink', () => {

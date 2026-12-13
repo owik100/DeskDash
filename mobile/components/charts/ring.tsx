@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
+import { litSegments } from '@/lib/ring-segments';
+
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 /** The ring is open at the bottom: 270° from bottom left, over the top, to bottom right. */
@@ -24,12 +26,32 @@ export interface RingProps {
   /** 0 turns the glow off; 1 is full. */
   glow: number;
   stroke?: number;
+  /**
+   * 0: one smooth arc that moves to each new value. More: the ring is cut into this many short bars, like the bars of
+   * the DeskDash mark, and the value lights whole ones.
+   */
+  segments?: number;
   /** Shown in the middle. */
   children?: ReactNode;
 }
 
 /** A gauge ring: a grey track and an arc in the accent color that moves smoothly to each new value. */
-export const Ring = memo(function Ring({ size, fraction, color, track, glow, stroke = 9, children }: RingProps) {
+export const Ring = memo(function Ring({ size, fraction, color, track, glow, stroke = 9, segments = 0, children }: RingProps) {
+  if (segments > 0) {
+    return (
+      <SegmentedRing size={size} fraction={fraction} color={color} track={track} stroke={stroke} segments={segments}>
+        {children}
+      </SegmentedRing>
+    );
+  }
+  return (
+    <SmoothRing size={size} fraction={fraction} color={color} track={track} glow={glow} stroke={stroke}>
+      {children}
+    </SmoothRing>
+  );
+});
+
+function SmoothRing({ size, fraction, color, track, glow, stroke, children }: Required<Omit<RingProps, 'children' | 'segments'>> & { children?: ReactNode }) {
   const pad = (stroke + (glow > 0 ? GLOW_LAYERS[0].extra : 0)) / 2;
   const radius = size / 2 - pad;
   const circumference = 2 * Math.PI * radius;
@@ -78,7 +100,64 @@ export const Ring = memo(function Ring({ size, fraction, color, track, glow, str
       <View style={[StyleSheet.absoluteFill, styles.center]}>{children}</View>
     </View>
   );
-});
+}
+
+/** Share of each segment's length left empty between it and the next. */
+const SEGMENT_GAP = 0.32;
+
+/**
+ * The ring as a row of short square-ended bars over the same 270°. A new value lights or darkens whole bars, without
+ * an animation: the step is the motion.
+ */
+function SegmentedRing({
+  size,
+  fraction,
+  color,
+  track,
+  stroke,
+  segments,
+  children,
+}: {
+  size: number;
+  fraction: number | null;
+  color: string;
+  track: string;
+  stroke: number;
+  segments: number;
+  children?: ReactNode;
+}) {
+  const radius = size / 2 - stroke / 2;
+  const circumference = 2 * Math.PI * radius;
+  const step = (circumference * SWEEP) / segments;
+  const dash = step * (1 - SEGMENT_GAP);
+  const center = size / 2;
+  const lit = litSegments(fraction, segments);
+  // The gap shared between the two ends, so the first and the last bar sit symmetric about the opening.
+  const shift = ((step - dash) / 2 / circumference) * 360;
+
+  return (
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size}>
+        {Array.from({ length: segments }, (_, i) => (
+          <Circle
+            key={i}
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke={i < lit ? color : track}
+            strokeWidth={stroke}
+            strokeDasharray={`${dash} ${circumference}`}
+            rotation={START_ANGLE + shift + (i * SWEEP * 360) / segments}
+            originX={center}
+            originY={center}
+          />
+        ))}
+      </Svg>
+      <View style={[StyleSheet.absoluteFill, styles.center]}>{children}</View>
+    </View>
+  );
+}
 
 function Arc({
   common,

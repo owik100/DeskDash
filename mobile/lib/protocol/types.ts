@@ -143,6 +143,11 @@ export interface Dashboard {
   /** The grid the screen is divided into, shared by all pages (4 × 8 in portrait, 8 × 4 in landscape). */
   columns: number;
   rows: number;
+  /**
+   * How its widgets look: "basic" or "neon" (mobile/constants/widget-styles.ts). Left out by an older server; a style
+   * the app does not know shows as Basic.
+   */
+  style?: string;
   pages: DashboardPage[];
 }
 

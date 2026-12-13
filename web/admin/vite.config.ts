@@ -14,10 +14,11 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      // One source for the phone app and the panel: protocol types, DeskClient and the color palette.
+      // One source for the phone app and the panel: protocol types, DeskClient, the color palette and the widget styles.
       // When another client comes (e.g. an ESP32 screen), this becomes a shared package; see README.
       '@protocol': path('../../mobile/lib/protocol'),
       '@theme': path('../../mobile/constants/theme.ts'),
+      '@widget-styles': path('../../mobile/constants/widget-styles.ts'),
     },
     // The phone's client.ts imports @microsoft/signalr: take the panel's own copy, so the panel builds without
     // mobile/node_modules and both don't end up in the bundle.

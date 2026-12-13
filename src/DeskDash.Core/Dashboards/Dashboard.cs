@@ -29,6 +29,12 @@ public sealed record Dashboard
     /// <summary>Grid rows, shared by all pages. Left out (0): the profile's (8 in portrait, 4 in landscape).</summary>
     public int Rows { get; init; }
 
+    /// <summary>
+    /// How its widgets look on the device: "basic" or "neon" (the app's mobile/constants/widget-styles.ts). Chosen in the
+    /// panel's editor. A name the app does not know shows as Basic, so a new style needs no new server.
+    /// </summary>
+    public string Style { get; init; } = DashboardRules.DefaultStyle;
+
     public required IReadOnlyList<DashboardPage> Pages { get; init; }
 }
 

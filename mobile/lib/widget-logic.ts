@@ -1,4 +1,4 @@
-import { Palette, type ThemeTokens } from '../constants/theme.ts';
+import type { ThemeTokens } from '../constants/theme.ts';
 import type { CatalogKey, DashboardWidget, DataValue, JsonValue, WidgetStatus } from './protocol/types';
 import { isPaletteName, isWidgetColor, optionBoolean, optionNumber } from './protocol/widget-kinds.ts';
 
@@ -206,9 +206,9 @@ export function throttle<T>(send: (value: T) => void, ms: number): Throttled<T> 
 }
 
 /** A color from the server or a widget option in the theme: a palette name gives its shade, #hex stays as is. */
-export function themeColor(color: string | undefined, theme: Pick<ThemeTokens, 'scheme'>, fallback: string): string {
+export function themeColor(color: string | undefined, theme: Pick<ThemeTokens, 'palette'>, fallback: string): string {
   if (!isWidgetColor(color)) return fallback;
-  return isPaletteName(color) ? Palette[color][theme.scheme] : color;
+  return isPaletteName(color) ? theme.palette[color] : color;
 }
 
 export type AlertLevel = WidgetStatus;

@@ -18,6 +18,7 @@
     "paths": {
       "@protocol/*": ["../../mobile/lib/protocol/*"],
       "@theme": ["../../mobile/constants/theme.ts"],
+      "@widget-styles": ["../../mobile/constants/widget-styles.ts"],
       "@microsoft/signalr": ["./node_modules/@microsoft/signalr"]
     }
   },

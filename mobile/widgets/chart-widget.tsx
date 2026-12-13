@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
+import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogKey } from '@/lib/catalog';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useData, useHistory } from '@/lib/use-data';
@@ -46,6 +47,7 @@ export const ChartWidget = memo(function ChartWidget(props: WidgetProps) {
 
 function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: string }) {
   const theme = useTheme();
+  const { numberWeight } = useWidgetShape();
   const value = useData(dataKey);
   const history = useHistory(dataKey);
   const info = useCatalogKey(dataKey);
@@ -105,7 +107,7 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
         {showCurrent && (
           <View style={[styles.top, { height: readingHeight }]}>
             <View style={styles.reading}>
-              <Text style={[styles.number, { color: theme.text, fontSize: readingSize }]} numberOfLines={1}>
+              <Text style={[styles.number, { color: theme.text, fontWeight: numberWeight, fontSize: readingSize }]} numberOfLines={1}>
                 {reading === null ? '—' : reading.text}
               </Text>
               {reading !== null && reading.unit !== '' && (
