@@ -227,7 +227,7 @@ function GettingStarted({ pairedDevices, cpuTemperature }: { pairedDevices: numb
                     to install. Android asks once to allow installs from the browser.
                   </p>
                   <a className="mono" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
-                    {DOWNLOAD_URL.replace('https://', '')}
+                    {DOWNLOAD_URL.replace('https://', '').replace(/\?.*$/, '')}
                   </a>
                 </div>
               </div>

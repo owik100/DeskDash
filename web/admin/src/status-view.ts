@@ -4,7 +4,11 @@
  */
 
 /** Where the Android app is downloaded: the newest release's .apk. */
-export const DOWNLOAD_URL = 'https://github.com/owik100/DeskDash/releases/latest';
+/**
+ * Where the app for Android is downloaded: the releases found by "Android" (DeskDash for Android x.y.z, tag
+ * android-v…). Not releases/latest: DeskDash for Windows has releases of its own, and the newest may be one of those.
+ */
+export const DOWNLOAD_URL = 'https://github.com/owik100/DeskDash/releases?q=Android&expanded=true';
 
 export type SetupStepId = 'server' | 'install' | 'pair' | 'cpuTemperature';
 

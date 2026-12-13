@@ -7,7 +7,7 @@
     starts at login (the tray, which starts the server), and starts it. Run it again to update: the running copy is
     closed first. Your settings, paired phones, dashboards and logs stay in %APPDATA%\DeskDash.
 
-    One command (the newest release on GitHub):
+    One command (the newest release of DeskDash for Windows on GitHub, tag server-v...):
         irm https://raw.githubusercontent.com/owik100/DeskDash/master/scripts/install.ps1 | iex
 
     With options:
@@ -17,7 +17,7 @@
         .\install.ps1 -Source .\DeskDash-0.1.0-win-x64.zip
 #>
 param(
-    # A .zip from publish.ps1, as a path or a link; empty: the newest release on GitHub.
+    # A .zip from publish.ps1, as a path or a link; empty: the newest release of DeskDash for Windows on GitHub.
     [string]$Source,
     # Where the program goes.
     [string]$Destination = (Join-Path $env:LOCALAPPDATA 'Programs\DeskDash'),
@@ -81,8 +81,12 @@ function Get-PackageInto([string]$work) {
     $checksum = $null
 
     if (-not $Source) {
-        Write-Step "looking for the newest release of $Repository"
-        $release = Invoke-RestMethod "https://api.github.com/repos/$Repository/releases/latest" -Headers @{ 'User-Agent' = 'DeskDash-installer' }
+        Write-Step "looking for the newest release of DeskDash for Windows in $Repository"
+        # Not releases/latest: the app for Android has releases of its own (android-v...), Windows ones are server-v....
+        # The list comes newest first; drafts and trials (pre-releases) are skipped.
+        $releases = Invoke-RestMethod "https://api.github.com/repos/$Repository/releases?per_page=100" -Headers @{ 'User-Agent' = 'DeskDash-installer' }
+        $release = $releases | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -like 'server-v*' } | Select-Object -First 1
+        if (-not $release) { throw "$Repository has no release of DeskDash for Windows yet (a server-v... tag)." }
         $found = $release.assets | Where-Object { $_.name -like $Asset } | Select-Object -First 1
         if (-not $found) { throw "Release $($release.tag_name) has no $Asset." }
         $Source = $found.browser_download_url

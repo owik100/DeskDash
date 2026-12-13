@@ -1,13 +1,18 @@
-# A tag such as v0.1.0 makes a draft GitHub release: the CI checks first, then the Windows program
-# (scripts/publish.ps1: the zip, its checksum and install.ps1) and the Android app (the .apk, signed with the release
-# key from the "release" environment, and its checksum). The draft is published by hand.
+# DeskDash on the PC and the app are released separately, each with its own tag and draft GitHub release:
+#   server-v0.2.0   DeskDash for Windows (server, tray, admin panel): scripts/publish.ps1, the zip, its checksum and
+#                   install.ps1. The version is <Version> in Directory.Build.props.
+#   android-v0.2.0  DeskDash for Android: the .apk signed with the release key from the "release" environment, and its
+#                   checksum. The version is "version" in mobile/app.json.
+# Both at once: push both tags. A tag with a suffix (server-v0.2.0-test) makes a pre-release, for a trial. The CI
+# checks run first; the drafts are published by hand. Whether the two work together is the protocol's business
+# (DeskProtocol in the server), checked by the CI.
 #
 # Actions are pinned to a commit (the comment names its tag): a tag can be moved, a commit can't.
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['server-v*', 'android-v*']
 
 permissions:
   contents: read
@@ -16,33 +21,102 @@ jobs:
   checks:
     uses: ./.github/workflows/ci.yml
 
-  # The tag must name the version in Directory.Build.props: v0.1.0, or v0.1.0-something for a trial (a pre-release).
-  # The CI checks that app.json and the package.json files have the same version.
+  # Which of the two the tag releases, and that it names that one's version.
   version:
     name: Tag matches the version
     runs-on: ubuntu-latest
     outputs:
+      component: ${{ steps.read.outputs.component }}
       version: ${{ steps.read.outputs.version }}
+      previous: ${{ steps.read.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the tags, to find the previous release of the same one
       - id: read
         shell: pwsh
         run: |
-          $version = (Select-Xml -Path Directory.Build.props -XPath '//Version' | Select-Object -First 1).Node.InnerText.Trim()
           $tag = '${{ github.ref_name }}'
-          if ($tag -ne "v$version" -and -not $tag.StartsWith("v$version-")) {
-            throw "Tag $tag does not match the version $version in Directory.Build.props: tag v$version, or change the version first."
+          if ($tag.StartsWith('server-v')) {
+            $component = 'server'
+            $version = (Select-Xml -Path Directory.Build.props -XPath '//Version' | Select-Object -First 1).Node.InnerText.Trim()
+            $where = 'Directory.Build.props'
+          } elseif ($tag.StartsWith('android-v')) {
+            $component = 'android'
+            $version = (Get-Content mobile/app.json -Raw | ConvertFrom-Json).expo.version
+            $where = 'mobile/app.json'
+          } else {
+            throw "Tag $tag is neither server-v... nor android-v..."
           }
+          $prefix = "$component-v"
+          if ($tag -ne "$prefix$version" -and -not $tag.StartsWith("$prefix$version-")) {
+            throw "Tag $tag does not match the version $version in ${where}: tag $prefix$version, or change the version first."
+          }
+          # The release notes list the changes since the previous release of the same one (not a trial).
+          $previous = git tag --list "$prefix*" --sort=-version:refname |
+            Where-Object { $_ -match "^$([regex]::Escape($prefix))\d+\.\d+\.\d+$" -and $_ -ne $tag } |
+            Select-Object -First 1
+          "component=$component" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
+          "previous=$previous" >> $env:GITHUB_OUTPUT
 
-  # The app for Android, as in docs: expo prebuild, Gradle, then apksigner with the release key. The key and its
-  # password are secrets of the "release" environment: only this job sees them, and only once the owner approves the
-  # run (the environment's required reviewer). The key file lives in the runner's temp folder and is deleted at the end.
-  android:
-    name: Build and sign the Android app
+  # DeskDash for Windows: the admin panel, the dashboard preview, the server and the tray, zipped with the checksum.
+  windows:
+    name: DeskDash for Windows
     needs: [checks, version]
+    if: needs.version.outputs.component == 'server'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            web/admin/package-lock.json
+
+      # The panel takes the protocol types from the app, and the dashboard preview is the app built for the browser.
+      - name: Install the app's and the panel's packages
+        shell: pwsh
+        run: |
+          npm ci --prefix mobile
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --prefix web/admin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish
+        shell: pwsh
+        run: ./scripts/publish.ps1
+
+      - name: Draft the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./.github/scripts/draft-release.ps1 -Tag '${{ github.ref_name }}' -Previous '${{ needs.version.outputs.previous }}' `
+            -Title 'DeskDash for Windows ${{ needs.version.outputs.version }}' -Folder artifacts/publish
+
+  # DeskDash for Android, as in docs: expo prebuild, Gradle, then apksigner with the release key. The key and its
+  # password are secrets of the "release" environment: only this job sees them (and, once the repository is public,
+  # only after the owner approves the run). The key file lives in the runner's temp folder and is deleted at the end.
+  android:
+    name: DeskDash for Android
+    needs: [checks, version]
+    if: needs.version.outputs.component == 'android'
     runs-on: ubuntu-latest
     environment: release
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -98,63 +172,10 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/deskdash-release.jks"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: android
-          path: artifacts/android/
-          if-no-files-found: error
-          retention-days: 3
-
-  release:
-    name: Build and draft the release
-    needs: [checks, version, android]
-    runs-on: windows-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
-        with:
-          dotnet-version: |
-            10.0.x
-            11.0.x
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            mobile/package-lock.json
-            web/admin/package-lock.json
-
-      - name: Install the app's and the panel's packages
-        shell: pwsh
-        run: |
-          npm ci --prefix mobile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm ci --prefix web/admin
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      # The admin panel, the dashboard preview, the server and the tray, zipped with the checksum.
-      - name: Publish
-        shell: pwsh
-        run: ./scripts/publish.ps1
-
-      # The signed .apk and its checksum, next to the Windows package.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: android
-          path: artifacts/publish
-
       - name: Draft the release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = '${{ github.ref_name }}'
-          $files = Get-ChildItem artifacts/publish -File | ForEach-Object FullName
-          $options = @('--draft', '--generate-notes', '--title', "DeskDash ${{ needs.version.outputs.version }}")
-          if ($tag.Contains('-')) { $options += '--prerelease' }
-          gh release create $tag @files @options
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.github/scripts/draft-release.ps1 -Tag '${{ github.ref_name }}' -Previous '${{ needs.version.outputs.previous }}' `
+            -Title 'DeskDash for Android ${{ needs.version.outputs.version }}' -Folder artifacts/android

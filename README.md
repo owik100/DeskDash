@@ -61,7 +61,13 @@ Skrypt:
 
 Wersja pochodzi z `<Version>` w `Directory.Build.props`. DeskDash na PC i aplikacja mają osobne wersje: serwer, tray i panel `Directory.Build.props` (oraz `web/admin/package.json`), aplikacja `mobile/app.json` (oraz `mobile/package.json` i `android.versionCode`). Zgodność obu wersji sprawdza test `web/admin/src/version.test.ts`, a to, czy aplikacja dogada się z serwerem, zależy od wersji protokołu (niżej). Aplikacja pokazuje w Settings swoją wersję z protokołem („DeskDash 0.1.0 (protocol 1)”) i, gdy jest połączona, wersję DeskDash na PC. Instalacja z lokalnej paczki: `.\artifacts\publish\install.ps1 -Source .\artifacts\publish\DeskDash-<wersja>-win-x64.zip`.
 
-**CI i wydanie na GitHubie.** `ci.yml` sprawdza każdy push na `master` i każdy pull request: build i testy .NET na Windows (testy prawdziwego sprzętu pomijają się przy `CI=true`), a na Linuksie typy, lint i testy aplikacji oraz testy i build panelu. Tag `v<wersja>` (np. `git tag v0.1.0 && git push origin v0.1.0`) uruchamia `release.yml`: te same sprawdzenia, zgodność taga z `<Version>`, `publish.ps1`, APK podpisane kluczem wydania i szkic wydania z zipem, `.apk`, ich plikami `.sha256` i `install.ps1`. Tag z dopiskiem (`v0.1.0-test`) daje szkic oznaczony jako pre-release, na próbę. Szkic publikuje się ręcznie. Akcje są przypięte do commitów (komentarz podaje tag).
+**CI i wydanie na GitHubie.** `ci.yml` sprawdza każdy push na `master` i każdy pull request: build i testy .NET na Windows (testy prawdziwego sprzętu pomijają się przy `CI=true`), a na Linuksie typy, lint i testy aplikacji oraz testy i build panelu. DeskDash na PC i aplikacja wychodzą osobno, każde z własnym tagiem i szkicem wydania (`release.yml`, najpierw te same sprawdzenia co CI):
+
+- `server-v<wersja>` (wersja z `Directory.Build.props`, np. `git tag server-v0.1.0 && git push origin server-v0.1.0`): `publish.ps1` i wydanie „DeskDash for Windows <wersja>” z zipem, jego `.sha256` i `install.ps1`;
+- `android-v<wersja>` (wersja z `mobile/app.json`): APK podpisane kluczem wydania i wydanie „DeskDash for Android <wersja>” z `.apk` i jego `.sha256`;
+- oba naraz: dwa tagi w jednym pushu (`git push origin server-v0.2.0 android-v0.2.0`).
+
+Tag musi zgadzać się z wersją, inaczej wydanie się nie zrobi. Tag z dopiskiem (`server-v0.1.0-test`) daje szkic oznaczony jako pre-release, na próbę. Lista zmian w wydaniu liczy się od poprzedniego wydania tego samego rodzaju (`.github/scripts/draft-release.ps1`). Szkic publikuje się ręcznie. `install.ps1` bierze najnowsze opublikowane wydanie `server-v*` (bez szkiców i pre-release), a panel linkuje do wydań „Android”, więc żadne z nich nie zależy od tego, które wydanie GitHub oznaczy jako „Latest”. Akcje są przypięte do commitów (komentarz podaje tag).
 
 **Aplikacja na Androida (.apk)** (potrzebne Node.js, Android SDK i Java 17+, np. z Android Studio). W `mobile`:
 
@@ -73,11 +79,11 @@ cd android
 
 `prebuild` generuje projekt Androida z `mobile/app.json` do `mobile/android` (nie ma go w repozytorium), Gradle buduje wersję release (JavaScript w środku, bez Expo Go) w `android\app\build\outputs\apk\release\app-release.apk`, podpisaną kluczem debug. Do wydania podpisz ją własnym kluczem: `apksigner sign --ks <klucz>.jks --ks-key-alias <alias> --out DeskDash-<wersja>.apk <app-release.apk>` (`apksigner` jest w `build-tools` Android SDK), albo otwórz `mobile/android` w Android Studio i wybierz Build → Generate Signed App Bundle / APK. Klucz tworzy się raz i trzyma poza repozytorium (`*.jks` i `*.keystore` są w `.gitignore`): Android instaluje aktualizację tylko z tym samym kluczem. Identyfikator aplikacji: `io.github.owik100.deskdash`. `versionCode` w `app.json` wynika z wersji (`major * 10000 + minor * 100 + patch`, 0.1.0 → 100; pilnuje tego test wersji w panelu). Aplikacja łączy się z serwerem zwykłym `http://` w sieci lokalnej, więc `app.json` włącza go w Androidzie (`expo-build-properties`, `usesCleartextTraffic`); release Androida bez tego odrzuca `http://`.
 
-**APK w `release.yml`.** Job `android` robi to samo na Linuksie i podpisuje APK kluczem wydania. Klucz i hasło są sekretami środowiska `release` (Settings → Environments → `release`): `ANDROID_KEYSTORE_BASE64` (plik `.jks` w base64, alias `deskdash`) i `ANDROID_KEYSTORE_PASSWORD`. Środowisko ma wymaganego zatwierdzającego, więc job czeka na „Approve” i dopiero wtedy dostaje sekrety. Tego samego klucza trzeba później użyć w Google Play (jako klucza podpisu aplikacji), żeby APK z GitHuba i aplikacja ze Sklepu Play aktualizowały się nawzajem.
+**APK w `release.yml`.** Job `android` (tag `android-v*`) robi to samo na Linuksie i podpisuje APK kluczem wydania. Klucz i hasło są sekretami środowiska `release` (Settings → Environments → `release`): `ANDROID_KEYSTORE_BASE64` (plik `.jks` w base64, alias `deskdash`) i `ANDROID_KEYSTORE_PASSWORD`. Po upublicznieniu repozytorium środowisko dostaje wymaganego zatwierdzającego: job czeka wtedy na „Approve” i dopiero potem dostaje sekrety (w prywatnym repozytorium na darmowym planie GitHub tej opcji nie ma). Tego samego klucza trzeba później użyć w Google Play (jako klucza podpisu aplikacji), żeby APK z GitHuba i aplikacja ze Sklepu Play aktualizowały się nawzajem.
 
 **Wydanie na GitHubie**, z którego korzysta komenda instalacyjna:
 
-1. Tag `v<wersja>` wypchnięty na GitHuba; `release.yml` robi szkic ze wszystkimi plikami (po zatwierdzeniu joba `android`).
+1. Wersja podniesiona i zacommitowana, tag `server-v<wersja>` i/lub `android-v<wersja>` wypchnięty na GitHuba; `release.yml` robi szkic.
 2. Releases → szkic → Publish release.
 
 Repozytorium musi być publiczne, a `scripts/install.ps1` wypchnięty na `master`.
