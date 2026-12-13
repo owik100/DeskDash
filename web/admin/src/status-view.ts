@@ -43,6 +43,17 @@ export function connectedBy(address: string | undefined): 'USB cable' | 'Wi-Fi' 
   return ['127.0.0.1', '::1', '::ffff:127.0.0.1', 'localhost'].includes(address) ? 'USB cable' : 'Wi-Fi';
 }
 
+/** The protocol versions the server takes, for the Server card: "protocol 1", or "protocol 1–2" for a range. */
+export function protocolText(min: number, max: number): string {
+  return min === max ? `protocol ${max}` : `protocol ${min}–${max}`;
+}
+
+/** What a connected device runs: "App 0.1.0 · protocol 1", or "protocol 1" when its app gives no version. */
+export function appText(app: string | undefined, protocol: number | undefined): string | undefined {
+  if (protocol === undefined) return undefined;
+  return [app && `App ${app}`, `protocol ${protocol}`].filter(Boolean).join(' · ');
+}
+
 /** "19.5 of 32 GB": memory in use and in all, from bytes. */
 export function memoryText(used: unknown, total: unknown): string | undefined {
   if (typeof used !== 'number' || typeof total !== 'number' || total <= 0) return undefined;

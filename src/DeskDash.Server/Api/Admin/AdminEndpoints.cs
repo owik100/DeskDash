@@ -120,10 +120,12 @@ public static class AdminEndpoints
             listening,
             ListenAddresses.Local(listening, lan),
             ListenAddresses.Network(listening, lan),
-            clients.All().Select(c => new ConnectedDeviceDto(c.DeviceId, c.Device, c.Address, c.ConnectedAt)).ToList(),
+            clients.All().Select(c => new ConnectedDeviceDto(c.DeviceId, c.Device, c.Address, c.ConnectedAt, c.App, c.Protocol)).ToList(),
             features,
             new DashboardsStatusDto(dashboards.All().Count, Problems(dashboards)),
-            UsbStatusOf(usb.Status, ServerPort.Of(server) ?? listen.Port));
+            UsbStatusOf(usb.Status, ServerPort.Of(server) ?? listen.Port),
+            DeskProtocol.Version,
+            DeskProtocol.MinVersion);
     }
 
     private static UsbStatusDto UsbStatusOf(UsbStatus status, int port) => new(

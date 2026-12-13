@@ -10,6 +10,9 @@ import { useServerUrl } from '@/hooks/use-server-url';
 import { DeskClient, type ConnectionState } from '@/lib/protocol/client';
 import { isNotPaired } from '@/lib/protocol/pair';
 
+/** The app's version (app.json), sent in Hello for the admin panel's device list. */
+const APP_VERSION = Constants.expoConfig?.version;
+
 const DeskContext = createContext<DeskClient | null>(null);
 
 /**
@@ -24,10 +27,10 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   const token = pairing?.token ?? null;
   const demo = useDemo();
   const client = useMemo(() => {
-    if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), token: () => 'demo', createHub: () => new DemoHub() });
+    if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), app: APP_VERSION, token: () => 'demo', createHub: () => new DemoHub() });
     if (!serverUrl || !loaded) return null;
     const source = tokenSource(serverUrl, token);
-    return source ? new DeskClient({ url: serverUrl, device: deviceName(), token: source }) : null;
+    return source ? new DeskClient({ url: serverUrl, device: deviceName(), app: APP_VERSION, token: source }) : null;
   }, [demo, serverUrl, loaded, token]);
 
   useEffect(() => {

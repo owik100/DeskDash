@@ -10,7 +10,7 @@ import { desk } from '../desk';
 import { useCatalog, useLiveValue } from '../editor/live';
 import { formatDuration } from '../format';
 import { QrCode } from '../QrCode';
-import { DOWNLOAD_URL, connectedBy, currentStep, memoryText, setupSteps, sparkline, type SetupStep } from '../status-view';
+import { DOWNLOAD_URL, appText, connectedBy, currentStep, memoryText, protocolText, setupSteps, sparkline, type SetupStep } from '../status-view';
 import { useAdmin } from '../use-admin';
 import { PAIR_ON_OPEN } from './DevicesPage';
 
@@ -76,7 +76,9 @@ export function StatusPage() {
                     const shows = device.dashboardId
                       ? `shows ${dashboards.find(d => d.id === device.dashboardId)?.name ?? device.dashboardId}`
                       : undefined;
-                    const how = connection ? [connectedBy(connection.address) ?? 'Connected', shows].filter(Boolean).join(' · ') : 'Not connected';
+                    const how = connection
+                      ? [connectedBy(connection.address) ?? 'Connected', appText(connection.app, connection.protocol), shows].filter(Boolean).join(' · ')
+                      : 'Not connected';
                     return (
                       <div className="status-row" key={device.id} title={connection?.address ? `From ${connection.address}` : undefined}>
                         <span className={connection ? 'state-dot on' : 'state-dot'} aria-hidden />
@@ -402,7 +404,9 @@ function ServerCard({ status }: { status: AdminStatus }) {
     <section>
       <div className="section-head">
         <h2>Server</h2>
-        <span className="muted small-text">DeskDash {status.version}</span>
+        <span className="muted small-text">
+          DeskDash {status.version} · {protocolText(status.minProtocol, status.protocol)}
+        </span>
       </div>
       <div className="card rows-card">
         <div className="status-row">

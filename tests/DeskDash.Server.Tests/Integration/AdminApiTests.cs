@@ -8,6 +8,7 @@ using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
 using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Tests.Usb;
+using DeskDash.Server.Transports.SignalR;
 using DeskDash.Server.Usb;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
@@ -253,11 +254,13 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task Status_DescribesTheServer_AndListsConnectedDevices()
         {
-            await using var hub = await ConnectHubAsync("test-phone");
+            await using var hub = await ConnectHubAsync("test-phone", app: "0.1.0");
 
             var status = await Json(await _admin.GetAsync("/api/admin/status", Ct));
 
             status["version"]!.GetValue<string>().Should().NotBeNullOrWhiteSpace();
+            status["protocol"]!.GetValue<int>().Should().Be(DeskProtocol.Version);
+            status["minProtocol"]!.GetValue<int>().Should().Be(DeskProtocol.MinVersion);
             status["platform"]!.GetValue<string>().Should().Be("fake");
             status["dataFolder"]!.GetValue<string>().Should().Be(_server.DataDirectory);
             status["local"]!.AsArray().Should().NotBeNull();
@@ -266,8 +269,33 @@ namespace DeskDash.Server.Tests.Integration
             var device = status["devices"]!.AsArray().Should().ContainSingle().Subject!;
             device["device"]!.GetValue<string>().Should().Be("test-phone");
             device["address"]!.GetValue<string>().Should().Be("127.0.0.1");
+            device["app"]!.GetValue<string>().Should().Be("0.1.0");
+            device["protocol"]!.GetValue<int>().Should().Be(1);
             status["features"]!.AsArray().Select(f => (string)f!["feature"]!).Should().Contain(["cpuUsage", "cpuTemperature", "audioVolume"]);
             status["dashboards"]!.ToJsonString().Should().Be("""{"count":1,"problems":[]}""");
+        }
+
+        [Fact]
+        public async Task Devices_ShowTheAppVersionAndProtocol_WhileConnected()
+        {
+            await using (await ConnectHubAsync("test-phone", app: "  0.2.0 "))
+            {
+                var connected = (await Json(await _admin.GetAsync("/api/admin/devices", Ct)))["devices"]!.AsArray().Single()!;
+                connected["app"]!.GetValue<string>().Should().Be("0.2.0");
+                connected["protocol"]!.GetValue<int>().Should().Be(1);
+            }
+
+            var deadline = DateTime.UtcNow + Wait;
+            JsonObject gone;
+            do
+            {
+                gone = (await Json(await _admin.GetAsync("/api/admin/devices", Ct)))["devices"]!.AsArray().Single()!.AsObject();
+            }
+            while (gone["connected"]!.GetValue<bool>() && DateTime.UtcNow < deadline && await Delay());
+
+            gone["connected"]!.GetValue<bool>().Should().BeFalse();
+            gone.ContainsKey("app").Should().BeFalse();
+            gone.ContainsKey("protocol").Should().BeFalse();
         }
 
         [Fact]
@@ -603,7 +631,7 @@ namespace DeskDash.Server.Tests.Integration
 
         // Helpers
 
-        private async Task<HubConnection> ConnectHubAsync(string device, Channel<bool>? changed = null, string? kind = null)
+        private async Task<HubConnection> ConnectHubAsync(string device, Channel<bool>? changed = null, string? kind = null, string? app = null)
         {
             var hub = new HubConnectionBuilder()
                 .WithUrl(new Uri(_server.Server.BaseAddress, "hubs/desk"), options =>
@@ -620,7 +648,7 @@ namespace DeskDash.Server.Tests.Integration
             await hub.StartAsync(Ct);
             // The panel connects with the viewer token, a phone with its own from pairing.
             var token = kind == "admin" ? _server.ViewerToken() : _server.PairDevice(device);
-            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = 1, device, kind, token }, Ct);
+            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = 1, device, kind, token, app }, Ct);
             return hub;
         }
 

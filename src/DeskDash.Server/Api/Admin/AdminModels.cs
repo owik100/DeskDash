@@ -18,7 +18,9 @@ public sealed record AdminStatusDto(
     IReadOnlyList<ConnectedDeviceDto> Devices,
     IReadOnlyList<FeatureStatusDto> Features,
     DashboardsStatusDto Dashboards,
-    UsbStatusDto Usb);
+    UsbStatusDto Usb,
+    int Protocol,
+    int MinProtocol);
 
 /// <summary>
 /// Phones on a USB cable. State: "off", "noAdb", "starting", "watching" or "error"; Message says why it does not
@@ -42,7 +44,9 @@ public sealed record ConnectedDeviceDto(
     string DeviceId,
     string Device,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address,
-    DateTimeOffset ConnectedAt);
+    DateTimeOffset ConnectedAt,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? App,
+    int Protocol);
 
 /// <summary>A platform feature: { "feature": "cpuTemperature", "state": "needsSetup", "reason": "...", "steps": [ "..." ] }.</summary>
 public sealed record FeatureStatusDto(

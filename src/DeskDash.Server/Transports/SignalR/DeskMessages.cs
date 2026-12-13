@@ -8,11 +8,12 @@ namespace DeskDash.Server.Transports.SignalR;
 /// The device's token from pairing, or the viewer token of the admin panel and its preview. Required: without a
 /// valid one Hello is refused.
 /// </param>
+/// <param name="App">The app's version, e.g. "0.1.0", shown in the admin panel next to the device. Optional.</param>
 /// <param name="Kind">
 /// "admin" for the admin panel, "device" or left out otherwise. Only for the log: what a client may do comes from
 /// its token, and only paired devices are listed among connected devices.
 /// </param>
-public sealed record HelloMessage(int Protocol, string? Device, string? Token, string? Kind = null);
+public sealed record HelloMessage(int Protocol, string? Device, string? Token, string? Kind = null, string? App = null);
 
 /// <summary>Answer to <see cref="HelloMessage"/>: { "protocol": 1, "server": "1.0.0" }.</summary>
 /// <param name="Protocol">The protocol version this connection uses: the one the client asked for.</param>

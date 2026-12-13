@@ -51,4 +51,7 @@ public sealed class ConnectedClients
 /// <param name="DeviceId">The paired device's id in devices.json.</param>
 /// <param name="Device">Its name, e.g. "Pixel 7".</param>
 /// <param name="Address">The client's IP address, when known.</param>
-public sealed record ConnectedClient(string DeviceId, string Device, string? Address, DateTimeOffset ConnectedAt);
+/// <param name="App">The app's version from Hello, when it gave one.</param>
+/// <param name="Protocol">The protocol version the connection uses.</param>
+public sealed record ConnectedClient(
+    string DeviceId, string Device, string? Address, DateTimeOffset ConnectedAt, string? App = null, int Protocol = DeskProtocol.Version);

@@ -24,6 +24,10 @@ export interface AdminStatus {
   features: FeatureStatus[];
   dashboards: { count: number; problems: DashboardProblem[] };
   usb: UsbStatus;
+  /** The newest protocol version the server speaks. */
+  protocol: number;
+  /** The oldest protocol version the server still takes from an app. */
+  minProtocol: number;
 }
 
 /** Phones on a USB cable (Settings → Phones on USB). */
@@ -57,6 +61,10 @@ export interface ConnectedDevice {
   address?: string;
   /** ISO time. */
   connectedAt: string;
+  /** Its app's version, when the app gives it. */
+  app?: string;
+  /** The protocol version of its connection. */
+  protocol: number;
 }
 
 /** A paired device (GET /api/admin/devices); the token stays on the device. */
@@ -70,6 +78,10 @@ export interface AdminDevice {
   connected: boolean;
   /** Its IP address while connected. */
   address?: string;
+  /** Its app's version while connected, when the app gives it. */
+  app?: string;
+  /** The protocol version of its connection, while connected. */
+  protocol?: number;
 }
 
 export interface AdminDevices {

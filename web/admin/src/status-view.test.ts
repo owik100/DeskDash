@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { connectedBy, currentStep, memoryText, setupSteps, sparkline } from './status-view.ts';
+import { appText, connectedBy, currentStep, memoryText, protocolText, setupSteps, sparkline } from './status-view.ts';
 
 describe('setup steps', () => {
   it('starts at installing the app, with the server already done', () => {
@@ -46,5 +46,18 @@ describe('status details', () => {
     const wobbly = sparkline([50, 51, 50], 100, 30).split(' ').map(p => Number(p.split(',')[1]));
     assert.ok(Math.max(...wobbly) - Math.min(...wobbly) < 2);
     assert.equal(sparkline([], 100, 30), '');
+  });
+});
+
+describe('versions', () => {
+  it('gives one protocol, or the range the server takes', () => {
+    assert.equal(protocolText(1, 1), 'protocol 1');
+    assert.equal(protocolText(1, 2), 'protocol 1–2');
+  });
+
+  it("names a device's app and protocol, or only the protocol", () => {
+    assert.equal(appText('0.1.0', 1), 'App 0.1.0 · protocol 1');
+    assert.equal(appText(undefined, 1), 'protocol 1');
+    assert.equal(appText('0.1.0', undefined), undefined);
   });
 });

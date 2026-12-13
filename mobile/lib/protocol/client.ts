@@ -79,6 +79,8 @@ export interface DeskClientOptions {
   device: string;
   /** "admin" for the admin panel (for the server's log); left out for devices. */
   kind?: ClientKind;
+  /** The app's version, sent in Hello for the admin panel's device list. */
+  app?: string;
   /**
    * Where the token for Hello comes from: a paired device's own, or the viewer token of the admin panel. Asked before
    * every connection, so a token that changed (the viewer token is new after a server restart) is picked up.
@@ -112,6 +114,7 @@ export class DeskClient {
   private readonly hub: HubLike;
   private readonly device: string;
   private readonly kind: ClientKind | undefined;
+  private readonly app: string | undefined;
   private readonly tokenSource: (() => Promise<string | null> | string | null) | undefined;
   /** The token of the current connection, for HTTP requests to the same server ({@link authHeaders}). */
   private token: string | null = null;
@@ -147,6 +150,7 @@ export class DeskClient {
     this.url = options.url;
     this.device = options.device;
     this.kind = options.kind;
+    this.app = options.app;
     this.tokenSource = options.token;
     this.retryDelays = options.retryDelays ?? RETRY_DELAYS;
     this.historySize = options.historySize ?? HISTORY_SIZE;
@@ -236,7 +240,13 @@ export class DeskClient {
 
     let welcome: WelcomeMessage;
     try {
-      const hello: HelloMessage = { protocol: PROTOCOL_VERSION, device: this.device, token, ...(this.kind ? { kind: this.kind } : {}) };
+      const hello: HelloMessage = {
+        protocol: PROTOCOL_VERSION,
+        device: this.device,
+        token,
+        ...(this.kind ? { kind: this.kind } : {}),
+        ...(this.app ? { app: this.app } : {}),
+      };
       welcome = await this.hub.invoke<WelcomeMessage>('Hello', hello);
     } catch (error) {
       if (attempt !== this.attempt) return;

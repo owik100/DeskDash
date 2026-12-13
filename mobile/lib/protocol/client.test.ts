@@ -127,6 +127,14 @@ describe('connection', () => {
     assert.deepEqual(client.getState(), { status: 'connected', server: '1.2.3' });
   });
 
+  test("says the app's version in Hello when it has one", async () => {
+    client = new DeskClient({ url: 'http://pc:5267', device: 'test phone', app: '0.1.0', createHub: () => hub });
+
+    await connected();
+
+    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: 1, device: 'test phone', token: null, app: '0.1.0' }]]);
+  });
+
   test('state listeners hear every change', async () => {
     const seen: string[] = [];
     client.onStateChange(() => seen.push(client.getState().status));

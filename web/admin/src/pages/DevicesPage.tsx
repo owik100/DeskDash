@@ -7,7 +7,7 @@ import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { formatAgo } from '../format';
 import { QrCode } from '../QrCode';
-import { connectedBy } from '../status-view';
+import { appText, connectedBy } from '../status-view';
 import { useAdmin } from '../use-admin';
 import { USB_CHOICE_KEY, pairingAddresses, usbSummary } from '../usb-pairing';
 
@@ -115,7 +115,9 @@ export function DevicesPage() {
                 <div className="grow">
                   <NameField device={device} onSave={name => void change(device, name, device.dashboardId)} />
                   <div className="muted small-text" title={device.address ? `From ${device.address}` : undefined}>
-                    {device.connected ? ['Connected', connectedBy(device.address)].filter(Boolean).join(' · ') : 'Not connected'}
+                    {device.connected
+                      ? ['Connected', connectedBy(device.address), appText(device.app, device.protocol)].filter(Boolean).join(' · ')
+                      : 'Not connected'}
                     <span title={new Date(device.pairedAt).toLocaleString()}> · paired {formatAgo(device.pairedAt)}</span>
                   </div>
                 </div>

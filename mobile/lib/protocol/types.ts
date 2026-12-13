@@ -52,6 +52,8 @@ export interface HelloMessage {
   token: string | null;
   /** Left out for devices showing dashboards (phone, ESP32); "admin" for the admin panel (only for the server's log). */
   kind?: ClientKind;
+  /** The app's version, e.g. "0.1.0", for the admin panel's device list. Left out by the panel. */
+  app?: string;
 }
 
 export type ClientKind = 'device' | 'admin';

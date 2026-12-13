@@ -90,12 +90,20 @@ public sealed class DeskHub : Hub<IDeskClient>
         {
             var context = Context;
             _clients.Add(Context.ConnectionId, new ConnectedClient(
-                paired.Id, device, address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString(), _time.GetUtcNow()),
+                paired.Id, device, address?.IsIPv4MappedToIPv6 == true ? address.MapToIPv4().ToString() : address?.ToString(), _time.GetUtcNow(),
+                AppVersion(hello.App), hello.Protocol),
                 () => context.Abort());
         }
 
         _logger.LogInformation("{Device} connected as {Role} ({ConnectionId})", device, identity.Role, Context.ConnectionId);
         return new WelcomeMessage(hello.Protocol, ServerInfo.Version);
+    }
+
+    /// <summary>The app's version as it gave it, for the admin panel: trimmed and short, or null.</summary>
+    private static string? AppVersion(string? app)
+    {
+        var version = app?.Trim();
+        return string.IsNullOrEmpty(version) ? null : version.Length > 32 ? version[..32] : version;
     }
 
     /// <summary>Starts watching keys or patterns ("cpu.usage", "audio.*"); their current values are sent right away.</summary>

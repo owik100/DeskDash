@@ -174,17 +174,21 @@ public sealed record AdminDevicesDto(
 /// <summary>A paired device, without its token hash.</summary>
 /// <param name="Connected">Connected to /hubs/desk now.</param>
 /// <param name="Address">Its IP address while connected.</param>
+/// <param name="App">Its app's version while connected, when the app gives it.</param>
+/// <param name="Protocol">The protocol version of its connection, while connected.</param>
 public sealed record AdminDeviceDto(
     string Id,
     string Name,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? DashboardId,
     DateTimeOffset PairedAt,
     bool Connected,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? App,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Protocol)
 {
     /// <param name="connection">Its oldest open connection, or null.</param>
     public static AdminDeviceDto From(PairedDevice device, ConnectedClient? connection) =>
-        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address);
+        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address, connection?.App, connection?.Protocol);
 }
 
 /// <summary>Body of PUT /api/admin/devices/{id}; dashboardId null or "" for none.</summary>
