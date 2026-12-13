@@ -22,6 +22,16 @@ export function loadProblem(error: string, unreachable: boolean, serverUrl: stri
   return { title: `Can't reach your PC at ${address}`, detail };
 }
 
+/**
+ * The dashboard screen's message when the server refused this app for another reason than pairing: in practice the
+ * app and DeskDash on the PC are too far apart in version. The server's message says which of the two to update;
+ * coming back to the app connects again.
+ */
+export function refusalProblem(error: string): LoadProblem {
+  const said = /[.!?]$/.test(error.trim()) ? error.trim() : `${error.trim()}.`;
+  return { title: "This app and your PC don't fit together", detail: `${said} Then open the app again.` };
+}
+
 function isLocal(url: string): boolean {
   try {
     return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);

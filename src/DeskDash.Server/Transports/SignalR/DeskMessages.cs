@@ -15,6 +15,8 @@ namespace DeskDash.Server.Transports.SignalR;
 public sealed record HelloMessage(int Protocol, string? Device, string? Token, string? Kind = null);
 
 /// <summary>Answer to <see cref="HelloMessage"/>: { "protocol": 1, "server": "1.0.0" }.</summary>
+/// <param name="Protocol">The protocol version this connection uses: the one the client asked for.</param>
+/// <param name="Server">The server's version, e.g. for the app's settings.</param>
 public sealed record WelcomeMessage(int Protocol, string Server);
 
 /// <summary>
@@ -55,8 +57,26 @@ public interface IDeskClient
     Task CatalogChanged();
 }
 
-/// <summary>Version of the client-server protocol. A client with another major version is refused in Hello.</summary>
+/// <summary>
+/// Version of the client-server protocol: the hub's messages and the device API under /api. The server and the app
+/// are released separately, so the server takes every client from <see cref="MinVersion"/> to <see cref="Version"/>:
+/// a new server keeps working with an older app until the app is updated.
+/// </summary>
+/// <remarks>
+/// Raise <see cref="Version"/> only for a change an older app can't cope with: not for new fields, endpoints or
+/// widget kinds, which an older app skips. Keep answering the older versions as before, and raise
+/// <see cref="MinVersion"/> only when the server stops doing so. An app newer than the server is refused, so a new
+/// protocol is released in the server first. The app's PROTOCOL_VERSION (mobile/lib/protocol/client.ts) has to be in
+/// this range: a test of the admin panel checks it.
+/// </remarks>
 public static class DeskProtocol
 {
+    /// <summary>The oldest protocol the server still takes.</summary>
+    public const int MinVersion = 1;
+
+    /// <summary>The newest protocol, the one the server speaks.</summary>
     public const int Version = 1;
+
+    /// <summary>The versions taken, for messages: "1" or "1 to 3".</summary>
+    public static string Range => MinVersion == Version ? $"{Version}" : $"{MinVersion} to {Version}";
 }

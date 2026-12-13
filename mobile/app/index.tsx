@@ -29,7 +29,8 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardIdContext } from '@/lib/dashboard-context';
 import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
-import { loadProblem } from '@/lib/load-problem';
+import { loadProblem, refusalProblem } from '@/lib/load-problem';
+import { isNotPaired } from '@/lib/protocol/pair';
 import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
 import { connectionLight, connectionLightText } from '@/lib/connection-light';
@@ -43,6 +44,9 @@ export default function DashboardScreen() {
   const theme = useTheme();
   const { state, reload } = useDashboard();
   const needsPairing = useNeedsPairing();
+  const connection = useConnection();
+  // Refused for another reason than pairing (the app and the PC are too far apart in version): no readings will come.
+  const refusal = connection.status === 'refused' && !isNotPaired(connection.error) ? connection.error : null;
   const { loaded, demo, setDemo } = useAppStart();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -83,7 +87,12 @@ export default function DashboardScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}>
-        {state.status === 'ready' ? (
+        {refusal ? (
+          <>
+            <TopBar />
+            <Refusal error={refusal} />
+          </>
+        ) : state.status === 'ready' ? (
           // A new dashboard starts on its first page.
           <DashboardView key={state.dashboard.id} dashboard={state.dashboard} />
         ) : (
@@ -348,6 +357,19 @@ function Problem({ error, unreachable, onRetry }: { error: string; unreachable: 
           </Pressable>
         )}
       </View>
+    </View>
+  );
+}
+
+/** Why nothing works: the server's own words about which of the two to update. */
+function Refusal({ error }: { error: string }) {
+  const theme = useTheme();
+  const problem = refusalProblem(error);
+
+  return (
+    <View style={styles.problem}>
+      <Text style={[styles.problemTitle, { color: theme.text }]}>{problem.title}</Text>
+      <Text style={[styles.problemText, { color: theme.muted }]}>{problem.detail}</Text>
     </View>
   );
 }

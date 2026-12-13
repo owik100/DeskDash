@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Threading.Channels;
 using DeskDash.Core.Subscriptions;
+using DeskDash.Server.Transports.SignalR;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
@@ -93,11 +94,29 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task Hello_WithAnotherProtocol_IsRefused()
+        public async Task Hello_FromAnAppNewerThanTheServer_IsRefused_AndSaysToUpdateThePc()
         {
-            var hello = () => _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 2, device = "future-phone", token = _server.PairDevice() }, Ct);
+            var newer = DeskProtocol.Version + 1;
+            var hello = () => _hub.InvokeAsync<JsonElement>("Hello", new { protocol = newer, device = "future-phone", token = _server.PairDevice() }, Ct);
 
-            (await hello.Should().ThrowAsync<HubException>()).Which.Message.Should().Contain("Protocol 2 is not supported");
+            (await hello.Should().ThrowAsync<HubException>()).Which.Message.Should()
+                .Contain($"protocol {newer}").And.Contain("Update DeskDash on the PC");
+        }
+
+        [Fact]
+        public async Task Hello_FromAnAppOlderThanTheServerTakes_IsRefused_AndSaysToUpdateTheApp()
+        {
+            var older = DeskProtocol.MinVersion - 1;
+            var hello = () => _hub.InvokeAsync<JsonElement>("Hello", new { protocol = older, device = "old-phone", token = _server.PairDevice() }, Ct);
+
+            (await hello.Should().ThrowAsync<HubException>()).Which.Message.Should()
+                .Contain($"protocol {older}").And.Contain("Update the app");
+        }
+
+        [Fact]
+        public void TheProtocolRange_IsNotEmpty()
+        {
+            DeskProtocol.MinVersion.Should().BeGreaterThan(0).And.BeLessThanOrEqualTo(DeskProtocol.Version);
         }
 
         [Fact]

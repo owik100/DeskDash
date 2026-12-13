@@ -50,7 +50,10 @@ public sealed class DeskHub : Hub<IDeskClient>
     /// <summary>The name the client gave in Hello, for the log.</summary>
     private string Device => Context.Items.TryGetValue(DeviceItem, out var device) ? (string)device! : "unnamed";
 
-    /// <summary>Checks the protocol version and the token, and introduces the device. Must come before anything else.</summary>
+    /// <summary>
+    /// Checks the protocol version (one of <see cref="DeskProtocol"/>'s range) and the token, and introduces the device.
+    /// Must come before anything else.
+    /// </summary>
     public WelcomeMessage Hello(HelloMessage hello)
     {
         if (hello is null)
@@ -58,10 +61,17 @@ public sealed class DeskHub : Hub<IDeskClient>
             throw new HubException("Hello needs { protocol, device }");
         }
 
-        if (hello.Protocol != DeskProtocol.Version)
+        // The message is shown on the device as it is: it says which of the two to update.
+        if (hello.Protocol < DeskProtocol.MinVersion)
         {
             throw new HubException(
-                $"Protocol {hello.Protocol} is not supported; this server speaks protocol {DeskProtocol.Version}. Update the app or the server.");
+                $"This app is too old for DeskDash on this PC (protocol {hello.Protocol}; the PC takes {DeskProtocol.Range}). Update the app.");
+        }
+
+        if (hello.Protocol > DeskProtocol.Version)
+        {
+            throw new HubException(
+                $"DeskDash on this PC is older than the app (protocol {hello.Protocol}; the PC takes {DeskProtocol.Range}). Update DeskDash on the PC.");
         }
 
         var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
@@ -85,7 +95,7 @@ public sealed class DeskHub : Hub<IDeskClient>
         }
 
         _logger.LogInformation("{Device} connected as {Role} ({ConnectionId})", device, identity.Role, Context.ConnectionId);
-        return new WelcomeMessage(DeskProtocol.Version, ServerInfo.Version);
+        return new WelcomeMessage(hello.Protocol, ServerInfo.Version);
     }
 
     /// <summary>Starts watching keys or patterns ("cpu.usage", "audio.*"); their current values are sent right away.</summary>

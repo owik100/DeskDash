@@ -14,7 +14,11 @@ import type {
 // No React and no React Native here: the client also runs under Node in the tests (client.test.ts).
 // That is also why every import of a type is "import type": Node erases those and loads nothing.
 
-/** Protocol version this app speaks; the server refuses another one in Hello. */
+/**
+ * Protocol version this app speaks. The server takes a range (DeskProtocol in the server) and refuses an app outside
+ * it in Hello, saying which of the two to update. Raise it only for a change an older server can't cope with, after
+ * the server takes the new version; a test of the admin panel checks that this one is in the server's range.
+ */
 export const PROTOCOL_VERSION = 1;
 
 /**
