@@ -1,10 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import * as NavigationBar from 'expo-navigation-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { setStatusBarHidden } from 'expo-status-bar';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   BackHandler,
   PanResponder,
   Platform,
@@ -23,7 +26,7 @@ import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useAppStart } from '@/hooks/use-app-start';
-import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
+import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardIdContext } from '@/lib/dashboard-context';
@@ -52,6 +55,7 @@ export default function DashboardScreen() {
 
   useDashboardOrientation(state.status === 'ready' && dashboardGrid(state.dashboard).landscape);
   useScreenStaysOn(state.status === 'ready' && !needsPairing);
+  useDashboardFullScreen(state.status === 'ready' && !needsPairing && !refusal);
 
   // In the demo, Back leaves the demo (to the start screen, or the own dashboards) instead of closing the app.
   useFocusEffect(
@@ -129,7 +133,7 @@ function useDashboardOrientation(landscape: boolean) {
  * that is turned off in Settings. Only on this screen: the settings and the start screen let it sleep as usual.
  */
 function useScreenStaysOn(shown: boolean) {
-  const { keepScreenOn } = useKeepScreenOn();
+  const { keepScreenOn } = useScreenSettings();
   const on = shown && keepScreenOn && Platform.OS !== 'web';
   useFocusEffect(
     useCallback(() => {
@@ -141,6 +145,34 @@ function useScreenStaysOn(shown: boolean) {
 }
 
 const KEEP_AWAKE_TAG = 'deskdash.dashboard';
+
+/**
+ * While a dashboard is on screen, it fills it: Android's status and navigation bars hide, and a swipe from the edge
+ * shows them for a moment. The other screens (settings, pairing) keep them. Off in Settings → Screen → Full screen.
+ */
+function useDashboardFullScreen(shown: boolean) {
+  const { fullScreen } = useScreenSettings();
+  const on = shown && fullScreen && Platform.OS === 'android';
+  useFocusEffect(
+    useCallback(() => {
+      if (!on) return;
+      const hide = () => {
+        setStatusBarHidden(true, 'fade');
+        NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+      };
+      hide();
+      // Android may show the bars again after the app was in the background.
+      const subscription = AppState.addEventListener('change', state => {
+        if (state === 'active') hide();
+      });
+      return () => {
+        subscription.remove();
+        setStatusBarHidden(false, 'fade');
+        NavigationBar.setVisibilityAsync('visible').catch(() => {});
+      };
+    }, [on]),
+  );
+}
 
 function lock(orientation: ScreenOrientation.OrientationLock) {
   // Not every platform can lock (e.g. a desktop browser): the dashboard then fits the window as it is.

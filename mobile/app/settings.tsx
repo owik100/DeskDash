@@ -11,7 +11,7 @@ import { useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
-import { useKeepScreenOn } from '@/hooks/use-keep-screen-on';
+import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { usePairing } from '@/hooks/use-pairing';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
 import { useAuthHeaders, useConnection, useNeedsPairing } from '@/lib/desk-provider';
@@ -75,8 +75,9 @@ const THEME_CHOICES: { value: ThemePreference; label: string }[] = [
 /** Whether the screen stays on while a dashboard is shown (app/index.tsx). */
 function ScreenSetting() {
   const theme = useTheme();
-  const { keepScreenOn, setKeepScreenOn } = useKeepScreenOn();
+  const { keepScreenOn, setKeepScreenOn, fullScreen, setFullScreen } = useScreenSettings();
   return (
+    <>
     <View style={styles.switchRow}>
       <View style={styles.connectionText}>
         <ThemedText>Keep the screen on</ThemedText>
@@ -92,6 +93,22 @@ function ScreenSetting() {
         accessibilityLabel="Keep the screen on while a dashboard is shown"
       />
     </View>
+    <View style={styles.switchRow}>
+      <View style={styles.connectionText}>
+        <ThemedText>Full screen</ThemedText>
+        <ThemedText style={[styles.hint, { color: theme.muted }]}>
+          A dashboard fills the screen, without the status and navigation bars. Swipe from the edge to show them for a moment.
+        </ThemedText>
+      </View>
+      <Switch
+        value={fullScreen}
+        onValueChange={setFullScreen}
+        trackColor={{ false: theme.track, true: theme.accent }}
+        thumbColor={theme.card}
+        accessibilityLabel="Show a dashboard full screen"
+      />
+    </View>
+    </>
   );
 }
 
