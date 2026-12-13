@@ -25,7 +25,6 @@
 <p align="center">
   <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with CPU, GPU, RAM and sound output widgets, and the selected widget's options next to it">
 </p>
-<p align="center"><sub>The dashboard editor in the admin panel. The device shows what you build here as soon as you save.</sub></p>
 
 ---
 
@@ -89,7 +88,7 @@ A device pairs once and stays paired through restarts and updates.
 |---|---|
 | The device and the PC are on the same network (not a guest network). Pair as above. | Turn on **USB debugging** on the device and plug it in. In **Pair a device**, tick **I'm connecting with a USB cable**: DeskDash sets up the cable and shows what's missing, if anything. Needs Android's `adb` on the PC. |
 
-### Make it yours
+### Customization
 
 In the admin panel, open **Editor**. Pick a widget from the list, drag it onto the grid, pull its corner to resize it, and set its title, colour and warning levels on the right. Click **Save**, and the device updates by itself. Choose which dashboard a device shows in **Devices**, or on the device in Settings.
 
