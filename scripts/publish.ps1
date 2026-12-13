@@ -7,9 +7,8 @@
     into one folder, and zips it with its SHA-256 checksum:
 
         artifacts\publish\DeskDash\                      the program folder
-        artifacts\publish\DeskDash-<version>-win-x64.zip      for a GitHub release, or for install.ps1 -Source
+        artifacts\publish\DeskDash-<version>-win-x64.zip      for a GitHub release, or for scripts\install.ps1 -Source
         artifacts\publish\DeskDash-<version>-win-x64.zip.sha256
-        artifacts\publish\install.ps1
 
     Needs the .NET 10 SDK and Node.js; only where it is built.
 
@@ -72,7 +71,8 @@ Write-Host '== Zip' -ForegroundColor Cyan
 Compress-Archive -Path (Join-Path $folder '*') -DestinationPath $zip
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -Path "$zip.sha256" -Value "$hash  $(Split-Path -Leaf $zip)" -Encoding ascii
-Copy-Item (Join-Path $PSScriptRoot 'install.ps1') $out -Force
+# install.ps1 is not copied: the install command takes it from the repository, and so does an install from this zip.
+Remove-Item (Join-Path $out 'install.ps1') -ErrorAction SilentlyContinue
 
 $size = { param($bytes) '{0:N1} MB' -f ($bytes / 1MB) }
 Write-Host ''
@@ -80,4 +80,4 @@ Write-Host "DeskDash $version ($Runtime)" -ForegroundColor Green
 Get-ChildItem $folder -Filter *.exe | ForEach-Object { Write-Host ("  {0,-22} {1}" -f $_.Name, (& $size $_.Length)) }
 Write-Host ("  {0,-22} {1}" -f (Split-Path -Leaf $zip), (& $size (Get-Item $zip).Length))
 Write-Host ''
-Write-Host "Install from here: .\artifacts\publish\install.ps1 -Source '$zip'"
+Write-Host "Install from here: .\scripts\install.ps1 -Source '$zip'"
