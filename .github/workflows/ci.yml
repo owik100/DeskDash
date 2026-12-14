@@ -84,3 +84,8 @@ jobs:
       - name: Admin panel · build
         working-directory: web/admin
         run: npm run build
+
+      # The web simulation (the panel and the app on a simulated server, published by pages.yml): a change that breaks
+      # it shows here, not only when a release publishes the page.
+      - name: Web simulation · build
+        run: node scripts/build-simulation.mjs

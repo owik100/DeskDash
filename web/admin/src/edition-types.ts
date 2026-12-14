@@ -13,8 +13,6 @@ export interface Edition {
   createHub?: () => HubLike;
   /** The phone app's page for the editor's preview (mobile/app/embed.tsx). */
   embedUrl: string;
-  /** The page shown at an address without a section (#/status by default). */
-  startSection?: string;
   /** The heading over the live meters on Status; "This PC now" by default. */
   liveHeading?: string;
   /** The web simulation's parts of the page; left out in the normal panel. */
