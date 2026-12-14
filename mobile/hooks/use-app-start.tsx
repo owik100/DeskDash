@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { SIMULATION } from '@/constants/simulation';
 import { usePairing } from '@/hooks/use-pairing';
 
 interface AppStartValue {
@@ -18,7 +19,8 @@ const AppStartContext = createContext<AppStartValue | null>(null);
  */
 export function AppStartProvider({ children }: { children: ReactNode }) {
   const { pairing, loaded } = usePairing();
-  const [demo, setDemo] = useState(false);
+  // The web simulation is the demo, from the start and to the end.
+  const [demo, setDemo] = useState(SIMULATION);
   const token = pairing?.token ?? null;
   const lastToken = useRef(token);
 
@@ -28,10 +30,12 @@ export function AppStartProvider({ children }: { children: ReactNode }) {
     lastToken.current = token;
   }, [token]);
 
-  const value = useMemo<AppStartValue>(() => ({ loaded, demo, setDemo }), [loaded, demo]);
+  const value = useMemo<AppStartValue>(() => ({ loaded, demo, setDemo: SIMULATION ? keepDemo : setDemo }), [loaded, demo]);
 
   return <AppStartContext.Provider value={value}>{children}</AppStartContext.Provider>;
 }
+
+const keepDemo = () => {};
 
 export function useAppStart(): AppStartValue {
   const value = useContext(AppStartContext);

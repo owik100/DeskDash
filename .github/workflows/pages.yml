@@ -1,0 +1,64 @@
+# The web simulation on GitHub Pages (https://owik100.github.io/DeskDash/): the admin panel and the phone app on a
+# simulated server in the browser, nothing installed (scripts/build-simulation.mjs). Published with every release of
+# DeskDash for Windows (a server-v* tag without a suffix: a trial tag such as server-v0.2.0-test is left out), or by
+# hand (Actions → Pages → Run workflow). Settings once: Pages → Source: GitHub Actions; then Environments →
+# github-pages → Deployment branches and tags → add the tag rule server-v* (the environment only lets master deploy).
+#
+# Actions are pinned to a commit (the comment names its tag): a tag can be moved, a commit can't.
+name: Pages
+
+on:
+  push:
+    tags: ['server-v*', '!server-v*-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the simulation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            web/admin/package-lock.json
+
+      - name: Install the app's packages
+        working-directory: mobile
+        run: npm ci
+
+      - name: Install the panel's packages
+        working-directory: web/admin
+        run: npm ci
+
+      - name: Build
+        run: node scripts/build-simulation.mjs
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: artifacts/simulation
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

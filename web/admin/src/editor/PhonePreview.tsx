@@ -5,6 +5,8 @@ import 'react-grid-layout/css/styles.css';
 import type { Dashboard, DashboardWidget } from '@protocol/types';
 import { findWidgetKind, widgetProblems } from '@protocol/widget-kinds';
 
+import { edition } from '@edition';
+
 import { useScheme } from '../theme';
 import { gridOf } from './model';
 
@@ -17,7 +19,7 @@ const GAP = 8;
 const COMPACTOR: Compactor = { ...noCompactor, preventCollision: true };
 
 /** The phone app's page for the editor (mobile/app/embed.tsx). */
-const EMBED_URL = '/preview/embed';
+const EMBED_URL = edition.embedUrl;
 
 interface Props {
   dashboard: Dashboard;

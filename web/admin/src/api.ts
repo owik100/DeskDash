@@ -5,6 +5,7 @@
  */
 
 import { useSyncExternalStore } from 'react';
+import { edition } from '@edition';
 
 export const ADMIN_HEADER = 'X-DeskDash-Admin';
 
@@ -51,7 +52,7 @@ export async function adminFetch<T>(path: string, init: RequestInit & { json?: u
   const { json, headers, ...rest } = init;
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await edition.send(path, {
       ...rest,
       headers: {
         [ADMIN_HEADER]: '1',

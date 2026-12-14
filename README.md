@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://owik100.github.io/DeskDash/"><strong>Try the demo</strong></a> ·
   <a href="#install"><strong>Install</strong></a> ·
   <a href="#first-steps"><strong>First steps</strong></a> ·
   <a href="#whats-coming"><strong>What's coming</strong></a>

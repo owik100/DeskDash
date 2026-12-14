@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 
 import { DeskClient } from '../protocol/client.ts';
-import type { DataValue, JsonValue } from '../protocol/types';
+import type { DataMessage, DataValue, JsonValue } from '../protocol/types';
 import { layoutGrid } from '../grid-layout.ts';
 import { findWidgetKind, widgetProblems } from '../protocol/widget-kinds.ts';
 import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValue, demoValues, initialAudio } from './demo-data.ts';
 import { DemoHub } from './demo-hub.ts';
+import { simulatedAnswer } from './simulated-api.ts';
+import { SimulatedServer } from './simulation.ts';
 
 // Run with: npm test
 
@@ -15,6 +17,11 @@ const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
 const T0 = 1_800_000_000_000;
 
 let client: DeskClient | undefined;
+const hubs: DemoHub[] = [];
+
+afterEach(async () => {
+  await Promise.all(hubs.splice(0).map(hub => hub.stop()));
+});
 
 afterEach(() => {
   client?.pause();
@@ -146,5 +153,98 @@ describe('demo dashboard', () => {
       }
       assert.deepEqual(layoutGrid(page.widgets, DEMO_DASHBOARD.columns, DEMO_DASHBOARD.rows).hidden, [], page.id);
     }
+  });
+});
+
+describe('DemoHub on the simulated server', () => {
+
+  /** A hub on the server, subscribed to the keys, with every Data message it sent. */
+  async function hubOn(server: SimulatedServer, keys: string[]) {
+    const hub = new DemoHub({ now: () => T0, tickMs: 10_000, server });
+    hubs.push(hub);
+    const data: DataMessage[] = [];
+    let dashboardsChanged = 0;
+    hub.on('Data', (message: DataMessage) => data.push(message));
+    hub.on('DashboardsChanged', () => dashboardsChanged++);
+    await hub.start();
+    await hub.invoke('Subscribe', keys);
+    await settle();
+    return { hub, data, dashboardsChanged: () => dashboardsChanged };
+  }
+
+  test('an audio action changes the server audio, and another hub sends it at once', async () => {
+    const server = new SimulatedServer();
+    const panel = await hubOn(server, ['audio.volume']);
+    const phone = await hubOn(server, ['audio.volume']);
+
+    assert.deepEqual(await panel.hub.invoke('Action', 'audio.setVolume', { value: 70 }), { ok: true });
+    await settle();
+
+    assert.equal(server.audio().volume, 70);
+    assert.equal(phone.data.at(-1)?.values['audio.volume']?.v, 70);
+    await panel.hub.stop();
+    await phone.hub.stop();
+  });
+
+  test('levels come from the saved dashboards', async () => {
+    const server = new SimulatedServer();
+    const widget = { id: 'busy', kind: 'value', bind: { value: 'cpu.usage' }, config: { warning: 0 } };
+    server.save({ ...structuredClone(DEMO_DASHBOARD), id: 'mine', name: 'Mine', pages: [{ id: 'p', name: 'P', widgets: [widget] }] });
+
+    const { hub, data } = await hubOn(server, ['cpu.usage']);
+
+    assert.equal(data.at(-1)?.values['cpu.usage']?.w?.['mine/busy'], 'warning');
+    await hub.stop();
+  });
+
+  test('Hello answers with the version it is given', async () => {
+    const hub = new DemoHub({ version: '0.1.0' });
+    hubs.push(hub);
+
+    const welcome = await hub.invoke<{ server: string }>('Hello', {});
+
+    assert.equal(welcome.server, '0.1.0');
+  });
+
+  test('a saved dashboard or a new phone dashboard is a DashboardsChanged; not after stop', async () => {
+    const server = new SimulatedServer();
+    const { hub, dashboardsChanged } = await hubOn(server, []);
+
+    server.save({ ...structuredClone(DEMO_DASHBOARD), id: 'mine', name: 'Mine' });
+    server.setPhoneDashboard('mine');
+    assert.equal(dashboardsChanged(), 2);
+
+    await hub.stop();
+    server.setPhoneDashboard('demo');
+    assert.equal(dashboardsChanged(), 2);
+  });
+});
+
+describe('two editors on the simulation', () => {
+  test('editors in two tabs on different dashboards do not answer each other forever', async () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
+    const a: { onmessage: ((event: { data: unknown }) => void) | null; postMessage: (m: unknown) => void } = { onmessage: null, postMessage: m => void setTimeout(() => b.onmessage?.({ data: m }), 1) };
+    const b: typeof a = { onmessage: null, postMessage: m => void setTimeout(() => a.onmessage?.({ data: m }), 1) };
+    const serverA = new SimulatedServer({ store, channel: a });
+    const serverB = new SimulatedServer({ store, channel: b });
+    serverA.save({ ...structuredClone(DEMO_DASHBOARD), id: 'other', name: 'Other' });
+    await settle();
+    let gets = 0;
+    // Each tab's editor opens its dashboard again on DashboardsChanged, as EditorPage does.
+    for (const [server, open] of [[serverA, 'demo'], [serverB, 'other']] as const) {
+      const hub = new DemoHub({ server, tickMs: 10_000, phoneEvents: false });
+      hubs.push(hub);
+      hub.on('DashboardsChanged', () => {
+        gets++;
+        simulatedAnswer(server, 'GET', `/api/dashboards/${open}`, undefined, { version: '0.1.0' });
+      });
+      await hub.start();
+      simulatedAnswer(server, 'GET', `/api/dashboards/${open}`, undefined, { version: '0.1.0' });
+    }
+
+    await settle(50);
+
+    assert.ok(gets <= 2, `the editors reloaded ${gets} times`);
   });
 });

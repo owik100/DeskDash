@@ -2,6 +2,8 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { DeskClient, type ConnectionState } from '@protocol/client';
 
+import { edition } from '@edition';
+
 import { adminFetch } from './api';
 
 /**
@@ -15,6 +17,7 @@ export const desk = new DeskClient({
   device: 'Admin panel',
   kind: 'admin',
   token: () => viewerToken(),
+  createHub: edition.createHub,
 });
 desk.start();
 

@@ -220,30 +220,36 @@ interface Levels {
   critical?: number;
 }
 
-/** The widgets' levels by key, as the server collects them (WidgetLevelsIndex). */
-const LEVELS: Map<string, Levels[]> = (() => {
-  const map = new Map<string, Levels[]>();
-  for (const page of DEMO_DASHBOARD.pages) {
-    for (const widget of page.widgets) {
-      const key = widget.bind.value;
-      const warning = widget.config?.warning;
-      const critical = widget.config?.critical;
-      if (!key || (typeof warning !== 'number' && typeof critical !== 'number')) continue;
-      const list = map.get(key) ?? [];
-      list.push({
-        ref: `${DEMO_DASHBOARD.id}/${widget.id}`,
-        warning: typeof warning === 'number' ? warning : undefined,
-        critical: typeof critical === 'number' ? critical : undefined,
-      });
-      map.set(key, list);
+/** The widgets' levels by key, as the server collects them from every dashboard (WidgetLevelsIndex). */
+export type LevelsIndex = Map<string, Levels[]>;
+
+export function levelsOf(dashboards: Dashboard[]): LevelsIndex {
+  const map: LevelsIndex = new Map();
+  for (const dashboard of dashboards) {
+    for (const page of dashboard.pages) {
+      for (const widget of page.widgets) {
+        const key = widget.bind.value;
+        const warning = widget.config?.warning;
+        const critical = widget.config?.critical;
+        if (!key || (typeof warning !== 'number' && typeof critical !== 'number')) continue;
+        const list = map.get(key) ?? [];
+        list.push({
+          ref: `${dashboard.id}/${widget.id}`,
+          warning: typeof warning === 'number' ? warning : undefined,
+          critical: typeof critical === 'number' ? critical : undefined,
+        });
+        map.set(key, list);
+      }
     }
   }
   return map;
-})();
+}
+
+const LEVELS = levelsOf([DEMO_DASHBOARD]);
 
 /** A value as the server sends it: with the widgets at warning or critical (DataValue.Status: at or above a level). */
-export function demoDataValue(key: string, value: JsonValue): DataValue {
-  const levels = LEVELS.get(key);
+export function demoDataValue(key: string, value: JsonValue, index: LevelsIndex = LEVELS): DataValue {
+  const levels = index.get(key);
   if (!levels || typeof value !== 'number') return { v: value };
   const w: Record<string, WidgetStatus> = {};
   for (const level of levels) {

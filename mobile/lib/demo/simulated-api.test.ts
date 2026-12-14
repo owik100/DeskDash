@@ -1,0 +1,105 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import type { Dashboard } from '../protocol/types';
+import { DEMO_CATALOG, DEMO_DASHBOARD } from './demo-data.ts';
+import { simulatedAnswer } from './simulated-api.ts';
+import { SimulatedServer } from './simulation.ts';
+
+// Run with: npm test
+
+const options = { version: '0.1.0', now: () => 1_800_000_000_000 };
+const fresh = () => new SimulatedServer();
+const ask = (server: SimulatedServer, method: string, path: string, body?: unknown) => simulatedAnswer(server, method, path, body, options);
+const mine = (changes: Partial<Dashboard> = {}): Dashboard => ({ ...structuredClone(DEMO_DASHBOARD), id: 'mine', name: 'Mine', ...changes });
+
+describe('simulatedAnswer', () => {
+  test('the catalog is the demo catalog', () => {
+    assert.deepEqual(ask(fresh(), 'GET', '/api/catalog'), { status: 200, body: DEMO_CATALOG });
+  });
+
+  test('a saved dashboard is listed with its file', () => {
+    const server = fresh();
+
+    const saved = ask(server, 'PUT', '/api/admin/dashboards/mine', mine());
+    const list = ask(server, 'GET', '/api/admin/dashboards').body as { dashboards: { id: string; file: string; pages: number }[]; problems: unknown[] };
+
+    assert.deepEqual(saved, { status: 200, body: { id: 'mine', file: 'mine.json', created: true } });
+    assert.deepEqual(list.dashboards.map(d => [d.id, d.file, d.pages]), [['demo', 'demo.json', DEMO_DASHBOARD.pages.length], ['mine', 'mine.json', DEMO_DASHBOARD.pages.length]]);
+    assert.deepEqual(list.problems, []);
+  });
+
+  test('a dashboard with problems: 400 with the problems, as the server answers', () => {
+    const answer = ask(fresh(), 'PUT', '/api/admin/dashboards/mine', mine({ name: '' }));
+
+    assert.equal(answer.status, 400);
+    const body = answer.body as { error: string; problems: string[] };
+    assert.equal(body.error, 'The dashboard has problems; nothing was saved.');
+    assert.deepEqual(body.problems, ['name: must not be empty.']);
+  });
+
+  test('the id in the path must be the id in the body', () => {
+    const server = fresh();
+    const answer = ask(server, 'PUT', '/api/admin/dashboards/other', mine());
+
+    assert.equal(answer.status, 400);
+    assert.equal((answer.body as { problems: string[] }).problems.length, 1);
+    assert.deepEqual(server.dashboards().map(d => d.id), ['demo']);
+  });
+
+  test('saving or opening a dashboard puts it on the phone', () => {
+    const server = fresh();
+    ask(server, 'PUT', '/api/admin/dashboards/mine', mine());
+    assert.equal(server.phoneDashboardId(), 'mine');
+
+    const opened = ask(server, 'GET', '/api/dashboards/demo');
+
+    assert.equal(opened.status, 200);
+    assert.equal((opened.body as Dashboard).id, 'demo');
+    assert.equal(server.phoneDashboardId(), 'demo');
+  });
+
+  test('an unknown dashboard: 404', () => {
+    assert.equal(ask(fresh(), 'GET', '/api/dashboards/nope').status, 404);
+    assert.equal(ask(fresh(), 'DELETE', '/api/admin/dashboards/nope').status, 404);
+  });
+
+  test('deleting the last dashboard leaves the phone without one', () => {
+    const server = fresh();
+
+    assert.deepEqual(ask(server, 'DELETE', '/api/admin/dashboards/demo'), { status: 204 });
+
+    assert.deepEqual((ask(server, 'GET', '/api/admin/dashboards').body as { dashboards: unknown[] }).dashboards, []);
+    assert.deepEqual(ask(server, 'GET', '/api/dashboards').body, []);
+    const devices = ask(server, 'GET', '/api/admin/devices').body as { devices: { name: string; dashboardId?: string }[] };
+    assert.equal(devices.devices.length, 1);
+    assert.equal(devices.devices[0].dashboardId, undefined);
+  });
+
+  test('the status: the simulation version and one phone', () => {
+    const status = ask(fresh(), 'GET', '/api/admin/status').body as { version: string; devices: { device: string }[]; features: { state: string }[] };
+
+    assert.equal(status.version, '0.1.0 (simulation)');
+    assert.deepEqual(status.devices.map(d => d.device), ['Demo phone']);
+    assert.ok(status.features.length > 0 && status.features.every(f => f.state === 'available'));
+  });
+
+  test('data by pattern: only the matching keys', () => {
+    const body = ask(fresh(), 'GET', '/api/data?keys=gpu.*').body as { values: Record<string, { v: unknown }> };
+
+    assert.deepEqual(Object.keys(body.values).sort(), ['gpu.0.name', 'gpu.0.temp', 'gpu.0.usage']);
+    assert.equal(body.values['gpu.0.name'].v, 'Demo GPU');
+  });
+
+  test('opening a folder: nothing to open, and a word on why', () => {
+    const answer = ask(fresh(), 'POST', '/api/admin/dashboards/folder/open');
+
+    assert.equal(answer.status, 204);
+    assert.equal(answer.notice, 'Opening folders works in DeskDash on your PC. Here, the dashboards are kept in your browser.');
+  });
+
+  test('a path the simulation does not know: 404 with a plain error', () => {
+    assert.deepEqual(ask(fresh(), 'GET', '/api/admin/logs'), { status: 404, body: { error: 'Not part of the simulation.' } });
+  });
+});

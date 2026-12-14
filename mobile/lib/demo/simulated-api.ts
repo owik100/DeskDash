@@ -1,0 +1,133 @@
+import { PROTOCOL_VERSION } from '../protocol/client.ts';
+import type { Dashboard, DashboardSummary, DataValue } from '../protocol/types';
+import { DEMO_CATALOG, demoValues } from './demo-data.ts';
+import type { SimulatedServer } from './simulation.ts';
+
+/**
+ * The admin panel's HTTP API, answered by the simulated server (web simulation). Only what the panel asks for on the
+ * pages the simulation shows (Status, Dashboards, Editor); anything else is a 404. The shapes are those of
+ * web/admin/src/admin-types.ts (the server's AdminModels.cs).
+ */
+
+export interface SimulatedAnswer {
+  status: number;
+  body?: unknown;
+  /** A word for the visitor about what the real server would have done (shown by the panel). */
+  notice?: string;
+}
+
+export interface SimulatedApiOptions {
+  /** Shown on the Status page as "<version> (simulation)". */
+  version: string;
+  /** The time in ms; Date.now by default. */
+  now?: () => number;
+  /** When the simulated server started, in ms; the first call's time by default. */
+  startedAt?: number;
+}
+
+const PHONE_ID = 'demo-phone';
+const PHONE_NAME = 'Demo phone';
+/** Made-up addresses in a home network, as a real server shows them. */
+const NETWORK = 'http://192.168.1.20:5267';
+const PHONE_ADDRESS = '192.168.1.31';
+const OPEN_NOTICE = 'Opening folders works in DeskDash on your PC. Here, the dashboards are kept in your browser.';
+const NOT_FOUND: SimulatedAnswer = { status: 404, body: { error: 'Not part of the simulation.' } };
+const FEATURES = ['cpuUsage', 'cpuTemperature', 'ramUsage', 'gpuUsage', 'gpuTemperature', 'audioVolume', 'audioOutputSwitch'];
+let firstCall: number | undefined;
+
+export function simulatedAnswer(server: SimulatedServer, method: string, path: string, body: unknown, options: SimulatedApiOptions): SimulatedAnswer {
+  const now = options.now?.() ?? Date.now();
+  const startedAt = options.startedAt ?? (firstCall ??= now);
+  const url = new URL(path, 'http://simulation');
+  const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const route = `${method.toUpperCase()} /${parts.join('/')}`;
+  const id = parts[parts.length - 1];
+
+  if (route === 'GET /api/catalog') return ok(DEMO_CATALOG);
+  if (route === 'GET /api/data') return ok({ values: data(url.searchParams.get('keys') ?? '', now, server) });
+  if (route === 'GET /api/dashboards') return ok(server.dashboards().map(summary));
+  if (method === 'GET' && parts.length === 3 && parts[0] === 'api' && parts[1] === 'dashboards') {
+    const dashboard = server.dashboard(id);
+    if (!dashboard) return noDashboard(id);
+    server.setPhoneDashboard(id);
+    return ok(dashboard);
+  }
+  if (route === 'GET /api/admin/dashboards') {
+    const dashboards = server.dashboards().map(d => ({ ...summary(d), file: `${d.id}.json` }));
+    return ok({ dashboards, problems: [], folder: 'Simulation (this browser)' });
+  }
+  if (parts.length === 4 && parts[0] === 'api' && parts[1] === 'admin' && parts[2] === 'dashboards' && id !== 'folder') {
+    if (method === 'PUT') return put(server, id, body);
+    if (method === 'DELETE') return server.remove(id) ? { status: 204 } : noDashboard(id);
+  }
+  if (route === 'GET /api/admin/status') return ok(status(server, options.version, startedAt, now));
+  if (route === 'GET /api/admin/devices') {
+    const device = {
+      id: PHONE_ID,
+      name: PHONE_NAME,
+      dashboardId: server.phoneDashboardId(),
+      pairedAt: new Date(startedAt).toISOString(),
+      connected: true,
+      address: PHONE_ADDRESS,
+      app: options.version,
+      protocol: PROTOCOL_VERSION,
+    };
+    return ok({ devices: [device], file: 'devices.json' });
+  }
+  if (route === 'POST /api/admin/viewer-token') return ok({ token: 'demo' });
+  // "Open the folder" buttons: nothing to open in a browser.
+  if (method === 'POST' && parts[parts.length - 1] === 'open') return { status: 204, notice: OPEN_NOTICE };
+  return NOT_FOUND;
+}
+
+const ok = (body: unknown): SimulatedAnswer => ({ status: 200, body });
+
+const noDashboard = (id: string): SimulatedAnswer => ({ status: 404, body: { error: `No dashboard with id '${id}'.` } });
+
+const summary = (dashboard: Dashboard): DashboardSummary => ({
+  id: dashboard.id,
+  name: dashboard.name,
+  profile: dashboard.profile,
+  pages: dashboard.pages.length,
+});
+
+function put(server: SimulatedServer, id: string, body: unknown): SimulatedAnswer {
+  const problems = (list: string[]): SimulatedAnswer => ({ status: 400, body: { error: 'The dashboard has problems; nothing was saved.', problems: list } });
+  const dashboard = body as Dashboard | null;
+  if (dashboard?.id !== id) return problems([`id: '${String(dashboard?.id)}' is not the id in the address ('${id}').`]);
+  const result = server.save(dashboard);
+  if ('problems' in result) return problems(result.problems);
+  server.setPhoneDashboard(id);
+  return ok({ id, file: `${id}.json`, created: result.created });
+}
+
+/** The values of the keys asked for: names, or a prefix ending in '*', separated by commas. */
+function data(keys: string, now: number, server: SimulatedServer): Record<string, DataValue> {
+  const all = demoValues(Math.floor(now / 1000), server.audio());
+  const wanted = keys.split(',').map(key => key.trim()).filter(Boolean);
+  const values: Record<string, DataValue> = {};
+  for (const [key, value] of Object.entries(all)) {
+    if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
+  }
+  return values;
+}
+
+function status(server: SimulatedServer, version: string, startedAt: number, now: number) {
+  return {
+    version: `${version} (simulation)`,
+    startedAt: new Date(startedAt).toISOString(),
+    uptimeSeconds: Math.max(0, Math.floor((now - startedAt) / 1000)),
+    platform: 'simulation',
+    elevated: false,
+    dataFolder: 'This browser',
+    listening: [],
+    local: [],
+    network: [NETWORK],
+    devices: [{ deviceId: PHONE_ID, device: PHONE_NAME, address: PHONE_ADDRESS, connectedAt: new Date(startedAt).toISOString(), app: version, protocol: PROTOCOL_VERSION }],
+    features: FEATURES.map(feature => ({ feature, state: 'available' })),
+    dashboards: { count: server.dashboards().length, problems: [] },
+    usb: { state: 'off', port: 0, adb: null, message: null, devices: [], manualCommand: '' },
+    protocol: PROTOCOL_VERSION,
+    minProtocol: PROTOCOL_VERSION,
+  };
+}
