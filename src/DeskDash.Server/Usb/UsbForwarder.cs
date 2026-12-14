@@ -4,13 +4,17 @@ namespace DeskDash.Server.Usb;
 /// Phones on a USB cable (Android, USB debugging on): while "Usb:AutoForward" is on, watches the devices adb sees
 /// and runs "adb reverse" for each phone that is ready, so the phone reaches this server at localhost:port, also
 /// without Wi-Fi. The forward goes away when the cable is unplugged and is set again when it is plugged back in.
-/// Turning the setting off removes the forwards of the phones still connected and stops watching.
+/// Turning the setting off removes the forwards of the phones still connected and stops watching; so does stopping
+/// the server (a hosted service for that alone).
 /// Off by default: it starts the adb server, a program of its own (shared with Android Studio, Expo...).
 /// </summary>
-public sealed class UsbForwarder : IDisposable
+public sealed class UsbForwarder : IHostedService, IDisposable
 {
     /// <summary>How long to wait before trying again when adb is missing or failed.</summary>
     public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long stopping the server waits for the forwards to be removed.</summary>
+    public static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(5);
 
     private readonly IAdb _adb;
     private readonly Func<int?> _port;
@@ -107,6 +111,41 @@ public sealed class UsbForwarder : IDisposable
         lock (_gate)
         {
             return _loop;
+        }
+    }
+
+    /// <summary>Nothing to start: <see cref="Configure"/> does it once the settings are read.</summary>
+    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// When the server stops: removes the forwards it made, as turning the setting off does, so a phone's
+    /// localhost:port does not lead to whatever listens on the port later. Waits at most <see cref="StopLimit"/>; the
+    /// next start sets them again.
+    /// </summary>
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        bool enabled;
+        string? adbPath;
+        lock (_gate)
+        {
+            enabled = _enabled;
+            adbPath = _adbPath;
+        }
+
+        if (enabled)
+        {
+            Configure(false, adbPath);
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(StopLimit);
+        try
+        {
+            await Idle().WaitAsync(limit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogInformation("USB: stopped before the forwards were removed");
         }
     }
 

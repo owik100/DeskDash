@@ -3,7 +3,7 @@ using DeskDash.Core.Platform;
 namespace DeskDash.Platform.Fake;
 
 /// <summary>
-/// Made-up metrics that move over time (CPU and GPU follow slow waves), with two GPUs.
+/// Made-up metrics that move over time (CPU and GPU follow slow waves), with two GPUs (the second without a temperature sensor).
 /// Set <see cref="Fixed"/> to return exact values in tests.
 /// </summary>
 public sealed class FakeSystemMetricsSource : ISystemMetricsSource
@@ -50,7 +50,7 @@ public sealed class FakeSystemMetricsSource : ISystemMetricsSource
             Gpus:
             [
                 new GpuMetrics(0, "Fake GPU", Usage: Wave(t, period: 30, min: 0, max: 99), Temperature: 35 + Wave(t, period: 30, min: 0, max: 40)),
-                new GpuMetrics(1, "Fake Integrated GPU", Usage: 2, Temperature: null),
+                new GpuMetrics(1, "Fake Integrated GPU", Usage: 2, Temperature: null, HasTemperature: false),
             ]);
     }
 

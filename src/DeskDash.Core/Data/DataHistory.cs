@@ -18,6 +18,8 @@ public sealed class DataHistory
     /// <summary>
     /// Writes the current value of every number key for this second (a second written again keeps the newer value).
     /// A key without a value, or with a stale one, gets nothing: the chart shows a gap there.
+    /// When the clock was set back, the readings now "in the future" are dropped: kept, they would stay until the clock
+    /// caught up again and break the order the charts read them in.
     /// </summary>
     public void Sample(IDataStore store, DateTimeOffset now)
     {
@@ -38,7 +40,7 @@ public sealed class DataHistory
                     _keys[info.Key] = readings;
                 }
 
-                readings.RemoveAll(r => r.Second <= oldest);
+                readings.RemoveAll(r => r.Second <= oldest || r.Second > second);
                 if (store.Get(info.Key) is { Stale: false, Value: JsonValue json } && json.TryGetValue<double>(out var number))
                 {
                     if (readings.Count > 0 && readings[^1].Second == second)

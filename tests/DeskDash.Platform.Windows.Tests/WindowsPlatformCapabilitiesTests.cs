@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using DeskDash.Core.Platform;
 using DeskDash.Platform.Windows;
+using DeskDash.Platform.Windows.Hardware;
 using FluentAssertions;
 using Xunit;
 
@@ -48,12 +50,89 @@ namespace DeskDash.Platform.Windows.Tests
         }
 
         [Fact]
+        public void Gpu_FollowsWhatTheCardsReport()
+        {
+            var nvidiaAndIntel = new WindowsPlatformCapabilities(false, gpus: [new("RTX", true, true), new("Intel UHD", true, false)]);
+            nvidiaAndIntel.GetStatus(PlatformFeature.GpuUsage).Should().Be(CapabilityStatus.Available);
+            nvidiaAndIntel.GetStatus(PlatformFeature.GpuTemperature).Should().Be(CapabilityStatus.Available);
+
+            var intelOnly = new WindowsPlatformCapabilities(false, gpus: [new("Intel UHD", true, false)]);
+            intelOnly.GetStatus(PlatformFeature.GpuUsage).Should().Be(CapabilityStatus.Available);
+            intelOnly.GetStatus(PlatformFeature.GpuTemperature).Should().Match<CapabilityStatus>(s =>
+                s.State == CapabilityState.Unsupported && s.Reason!.Contains("temperature sensor"));
+
+            var none = new WindowsPlatformCapabilities(false, gpus: []);
+            none.GetStatus(PlatformFeature.GpuUsage).Should().Be(CapabilityStatus.Unsupported("No graphics card found"));
+            none.GetStatus(PlatformFeature.GpuTemperature).Should().Be(CapabilityStatus.Unsupported("No graphics card found"));
+        }
+
+        [Fact]
+        public void Audio_NeedsAnOutputDevice()
+        {
+            var audio = new StubAudio();
+            new WindowsPlatformCapabilities(false, audio: audio).GetStatus(PlatformFeature.AudioVolume).Should().Be(CapabilityStatus.Available);
+
+            audio.Default = null;
+            var capabilities = new WindowsPlatformCapabilities(false, audio: audio);
+            foreach (var feature in new[] { PlatformFeature.AudioVolume, PlatformFeature.AudioOutputSwitch })
+            {
+                var status = capabilities.GetStatus(feature);
+                status.State.Should().Be(CapabilityState.NeedsSetup);
+                status.Reason.Should().Be("No audio output device");
+                status.Steps.Should().ContainSingle().Which.Should().Contain("headphones");
+            }
+
+            audio.Failure = new COMException("device gone");
+            new WindowsPlatformCapabilities(false, audio: audio).GetStatus(PlatformFeature.AudioVolume)
+                .Should().Be(CapabilityStatus.Available, "a failed look does not block audio");
+        }
+
+        [Fact]
+        public void Audio_IsLookedAtOnceASecond()
+        {
+            var audio = new StubAudio();
+            var capabilities = new WindowsPlatformCapabilities(false, audio: audio);
+
+            for (var i = 0; i < 8; i++)
+            {
+                capabilities.GetStatus(i % 2 == 0 ? PlatformFeature.AudioVolume : PlatformFeature.AudioOutputSwitch);
+            }
+
+            audio.Looks.Should().Be(1);
+        }
+
+        [Fact]
         public void ReportsPlatformAndElevation()
         {
             var capabilities = new WindowsPlatformCapabilities(isElevated: true);
 
             capabilities.Platform.Should().Be("windows");
             capabilities.IsElevated.Should().BeTrue();
+        }
+
+        private sealed class StubAudio : IAudioController
+        {
+            public AudioDevice? Default { get; set; } = new("id", "Speakers", true);
+
+            public Exception? Failure { get; set; }
+
+            public int Looks { get; private set; }
+
+            public AudioDevice? GetDefaultOutputDevice()
+            {
+                Looks++;
+                return Failure is { } failure ? throw failure : Default;
+            }
+
+            public IReadOnlyList<AudioDevice> GetOutputDevices() => Default is { } d ? [d] : [];
+
+            public AudioVolume? GetVolume() => throw new NotSupportedException();
+
+            public void SetVolume(int level) => throw new NotSupportedException();
+
+            public void SetMute(bool muted) => throw new NotSupportedException();
+
+            public void SetDefaultOutputDevice(string deviceId) => throw new NotSupportedException();
         }
     }
 }

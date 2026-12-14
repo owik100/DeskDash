@@ -115,6 +115,27 @@ namespace DeskDash.Server.Tests.Usb
         }
 
         [Fact]
+        public async Task StoppingTheServer_RemovesTheForwards()
+        {
+            _usb.Configure(true, null);
+            _adb.Send(Ready("R1"));
+            await WaitUntil(() => _usb.Status.Devices.Any(d => d.Forwarded));
+
+            await _usb.StopAsync(TestContext.Current.CancellationToken);
+
+            _adb.Calls.Should().Equal("reverse R1 5267", "remove R1 5267");
+            _usb.Status.State.Should().Be(UsbState.Off);
+        }
+
+        [Fact]
+        public async Task StoppingTheServer_WhileOff_DoesNothing()
+        {
+            await _usb.StopAsync(TestContext.Current.CancellationToken);
+
+            _adb.Calls.Should().BeEmpty();
+        }
+
+        [Fact]
         public async Task WhenTheAdbServerStops_ItSaysSo()
         {
             _usb.Configure(true, null);

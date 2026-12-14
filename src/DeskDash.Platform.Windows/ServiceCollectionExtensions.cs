@@ -30,11 +30,15 @@ public static class ServiceCollectionExtensions
             return sensors;
         });
 
-        services.AddSingleton<IPlatformCapabilities>(sp =>
-            new WindowsPlatformCapabilities(WindowsElevation.IsElevated(), sp.GetRequiredService<LhmWebSensors>()));
-        services.AddSingleton<ISystemMetricsSource>(sp => new WindowsSystemMetricsSource(
+        services.AddSingleton<IPlatformCapabilities>(sp => new WindowsPlatformCapabilities(
+            WindowsElevation.IsElevated(),
+            sp.GetRequiredService<LhmWebSensors>(),
+            sp.GetRequiredService<WindowsSystemMetricsSource>().Gpus,
+            sp.GetRequiredService<IAudioController>()));
+        services.AddSingleton(sp => new WindowsSystemMetricsSource(
             sp.GetRequiredService<ILogger<WindowsSystemMetricsSource>>(),
             sp.GetRequiredService<LhmWebSensors>()));
+        services.AddSingleton<ISystemMetricsSource>(sp => sp.GetRequiredService<WindowsSystemMetricsSource>());
         services.AddSingleton<IAudioController, WindowsAudioController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         return services;

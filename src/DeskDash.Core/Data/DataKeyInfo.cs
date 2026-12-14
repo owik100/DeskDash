@@ -33,6 +33,10 @@ public enum DataCost
 /// changed with a slider or a switch, or shown as a number, without a ring, a chart or levels.
 /// </param>
 /// <param name="ChoicesKey">The key of the list the value is chosen from, e.g. "audio.devices" for "audio.device".</param>
+/// <param name="Unsupported">
+/// Why this key never has a value on this machine although its feature works (a graphics card without a temperature
+/// sensor): the catalog marks it unsupported with this reason.
+/// </param>
 public sealed record DataKeyInfo(
     string Key,
     DataValueType Type,
@@ -44,4 +48,5 @@ public sealed record DataKeyInfo(
     string? MaxKey = null,
     bool Constant = false,
     string? SetBy = null,
-    string? ChoicesKey = null);
+    string? ChoicesKey = null,
+    string? Unsupported = null);

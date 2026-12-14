@@ -47,6 +47,26 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Fact]
+        public void ACardWithoutASensor_HasThatKeyUnsupported()
+        {
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5,
+            [
+                new GpuMetrics(0, "RTX", 1, 40),
+                new GpuMetrics(1, "Intel UHD", 1, null, HasTemperature: false),
+                new GpuMetrics(2, "Old", null, null, HasUsage: false, HasTemperature: false),
+            ]);
+
+            var keys = new SystemMetricsProvider(_source).Keys.ToDictionary(k => k.Key, k => k.Unsupported);
+
+            keys["gpu.0.usage"].Should().BeNull();
+            keys["gpu.0.temp"].Should().BeNull();
+            keys["gpu.1.usage"].Should().BeNull();
+            keys["gpu.1.temp"].Should().Be("GPU 1, Intel UHD has no temperature sensor DeskDash can read");
+            keys["gpu.2.usage"].Should().Be("GPU 2, Old does not report its usage");
+            keys["gpu.1.name"].Should().BeNull();
+        }
+
+        [Fact]
         public void Collect_PublishesAllValues()
         {
             _source.Fixed = new SystemMetrics(12.34, 55.55, 43, 1_000, 2_000, [new GpuMetrics(0, "RTX", 7.25, 41)]);
@@ -167,6 +187,17 @@ namespace DeskDash.Core.Tests.Providers
             keys["cpu.usage"].State.Should().Be(CapabilityState.Available);
             keys["cpu.temp"].Should().Be(CapabilityStatus.NeedsSetup("Requires administrator rights"));
             keys["clock.time"].State.Should().Be(CapabilityState.Available);
+        }
+
+        [Fact]
+        public void AKeyMarkedUnsupported_IsUnsupported_ThoughItsFeatureWorks()
+        {
+            var capabilities = new FakePlatformCapabilities();
+            var store = new DataStore(TimeProvider.System);
+            store.Register([new("gpu.1.temp", DataValueType.Number, "Intel temp", Feature: PlatformFeature.GpuTemperature, Unsupported: "No sensor")]);
+
+            new CatalogService(store, capabilities, new ActionDispatcher([], capabilities)).GetKeys()
+                .Single().Status.Should().Be(CapabilityStatus.Unsupported("No sensor"));
         }
 
         [Fact]

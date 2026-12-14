@@ -129,6 +129,8 @@ public static class ServiceCollectionExtensions
             var server = sp.GetRequiredService<IServer>();
             return new UsbForwarder(sp.GetRequiredService<IAdb>(), () => ServerPort.Of(server), sp.GetRequiredService<ILogger<UsbForwarder>>());
         });
+        // Only to remove the forwards when the server stops.
+        services.AddHostedService(sp => sp.GetRequiredService<UsbForwarder>());
         return services;
     }
 

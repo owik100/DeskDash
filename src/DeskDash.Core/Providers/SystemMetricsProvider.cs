@@ -7,7 +7,8 @@ namespace DeskDash.Core.Providers;
 /// <summary>
 /// cpu.*, ram.* and gpu.N.* from <see cref="ISystemMetricsSource"/>, every second.
 /// The GPU keys are created for the adapters found at startup; their descriptions name the card
-/// ("Usage of GPU 0, NVIDIA GeForce RTX 4060: ..."), so a computer with two GPUs shows which is which.
+/// ("Usage of GPU 0, NVIDIA GeForce RTX 4060: ..."), so a computer with two GPUs shows which is which. A card that
+/// can't report its usage or temperature (no sensor) has that key marked unsupported, with the card's name.
 /// </summary>
 public sealed class SystemMetricsProvider : IDataProvider
 {
@@ -31,8 +32,10 @@ public sealed class SystemMetricsProvider : IDataProvider
             var i = gpu.Index;
             var card = string.IsNullOrWhiteSpace(gpu.Name) ? $"GPU {i}" : $"GPU {i}, {gpu.Name.Trim()}";
             keys.Add(new($"gpu.{i}.name", DataValueType.String, $"Name of {card}", Feature: PlatformFeature.GpuUsage));
-            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"Usage of {card}: its busiest engine, as in Task Manager", "%", 0, Feature: PlatformFeature.GpuUsage));
-            keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of {card}", "°C", 0, Feature: PlatformFeature.GpuTemperature));
+            keys.Add(new($"gpu.{i}.usage", DataValueType.Number, $"Usage of {card}: its busiest engine, as in Task Manager", "%", 0, Feature: PlatformFeature.GpuUsage,
+                Unsupported: gpu.HasUsage ? null : $"{card} does not report its usage"));
+            keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of {card}", "°C", 0, Feature: PlatformFeature.GpuTemperature,
+                Unsupported: gpu.HasTemperature ? null : $"{card} has no temperature sensor DeskDash can read"));
         }
 
         Keys = keys;

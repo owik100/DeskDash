@@ -75,7 +75,7 @@ public sealed class DeskHub : Hub<IDeskClient>
         }
 
         var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
-        var given = string.IsNullOrWhiteSpace(hello.Device) ? "unnamed" : hello.Device.Trim();
+        var given = NameForLog(hello.Device);
         if (_access.Identify(hello.Token) is not { } identity)
         {
             _logger.LogWarning("{Device} from {Address} refused: not paired ({ConnectionId})", given, address, Context.ConnectionId);
@@ -97,6 +97,33 @@ public sealed class DeskHub : Hub<IDeskClient>
 
         _logger.LogInformation("{Device} connected as {Role} ({ConnectionId})", device, identity.Role, Context.ConnectionId);
         return new WelcomeMessage(hello.Protocol, ServerInfo.Version);
+    }
+
+    /// <summary>
+    /// The name a client gave in Hello, for the log (and for the preview, which is not paired): at most
+    /// <see cref="DeviceRegistry.MaxNameLength"/> characters, line breaks and other control characters as spaces, so a
+    /// client that is not paired can't fill the log or write lines of its own into it.
+    /// </summary>
+    public static string NameForLog(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "unnamed";
+        }
+
+        var clean = new string(name.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+        if (clean.Length <= DeviceRegistry.MaxNameLength)
+        {
+            return clean;
+        }
+
+        var cut = DeviceRegistry.MaxNameLength;
+        if (char.IsHighSurrogate(clean[cut - 1]))
+        {
+            cut--; // not half an emoji
+        }
+
+        return clean[..cut].TrimEnd() + "…";
     }
 
     /// <summary>The app's version as it gave it, for the admin panel: trimmed and short, or null.</summary>

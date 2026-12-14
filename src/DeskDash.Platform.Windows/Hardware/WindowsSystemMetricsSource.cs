@@ -30,6 +30,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     private readonly Lock _gate = new();
 
     private bool _cpuTemperatureMissingLogged;
+    private bool _disposed;
 
     /// <param name="webSensors">Where to get the CPU temperature without administrator rights; null: nowhere.</param>
     public WindowsSystemMetricsSource(ILogger<WindowsSystemMetricsSource> logger, LhmWebSensors? webSensors = null)
@@ -77,20 +78,31 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             _logger.LogWarning("GPU performance counters are not available; GPU usage comes from LibreHardwareMonitor where it can");
         }
 
-        _gpus = FindGpus();
+        _gpus = FindGpus().Select(WithSensors).ToList();
         foreach (var (gpu, index) in _gpus.Select((g, i) => (g, i)))
         {
             _logger.LogInformation(
                 "GPU {Index}: {Name} (usage: {UsageSource}, temperature: {TemperatureSource})",
                 index,
                 gpu.Name,
-                gpu.Luid is not null && _gpuCounters is not null ? "Windows counters" : gpu.Lhm is not null ? "LibreHardwareMonitor" : "none",
-                gpu.Lhm is not null ? "LibreHardwareMonitor" : "none");
+                gpu.Luid is not null && _gpuCounters is not null ? "Windows counters" : gpu.HasUsage ? "LibreHardwareMonitor" : "none",
+                gpu.HasTemperature ? "LibreHardwareMonitor" : "none");
         }
     }
 
-    /// <summary>A GPU as reported in gpu.N: its adapter in Windows and the same card in LibreHardwareMonitor, if found.</summary>
-    private sealed record GpuSlot(string Name, long? Luid, IHardware? Lhm);
+    /// <summary>
+    /// A GPU as reported in gpu.N: its adapter in Windows and the same card in LibreHardwareMonitor, if found, and what
+    /// it can report at all.
+    /// </summary>
+    private sealed record GpuSlot(string Name, long? Luid, IHardware? Lhm)
+    {
+        public bool HasUsage { get; init; }
+
+        public bool HasTemperature { get; init; }
+    }
+
+    /// <summary>What each GPU can report, in gpu.N order: the platform's capabilities come from it.</summary>
+    public IReadOnlyList<GpuSupport> Gpus => _gpus.Select(g => new GpuSupport(g.Name, g.HasUsage, g.HasTemperature)).ToList();
 
     public SystemMetrics Read()
     {
@@ -110,10 +122,17 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         }
     }
 
+    /// <summary>Safe to call twice: the container disposes it once for each of its two registrations.</summary>
     public void Dispose()
     {
         lock (_gate)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             _computer?.Close();
             _cpuCounter?.Dispose();
             _gpuCounters?.Dispose();
@@ -198,6 +217,27 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         return adapters.Select((a, i) => new GpuSlot(a.Name, a.Luid, match[i] is { } g ? lhm[g] : null)).ToList();
     }
 
+    /// <summary>Usage from the Windows counters or a load sensor; temperature from a temperature sensor, if the card has one.</summary>
+    private GpuSlot WithSensors(GpuSlot gpu)
+    {
+        bool load = false, temperature = false;
+        if (gpu.Lhm is { } lhm)
+        {
+            try
+            {
+                lhm.Update();
+                load = lhm.Sensors.Any(s => s.SensorType == SensorType.Load);
+                temperature = lhm.Sensors.Any(s => s.SensorType == SensorType.Temperature);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not read GPU {Name} from LibreHardwareMonitor", gpu.Name);
+            }
+        }
+
+        return gpu with { HasUsage = (gpu.Luid is not null && _gpuCounters is not null) || load, HasTemperature = temperature };
+    }
+
     private List<GpuMetrics> ReadGpus()
     {
         var usageByLuid = _gpuCounters?.Read();
@@ -227,7 +267,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
                 }
             }
 
-            gpus.Add(new GpuMetrics(index, gpu.Name, usage, temperature));
+            gpus.Add(new GpuMetrics(index, gpu.Name, usage, temperature, gpu.HasUsage, gpu.HasTemperature));
         }
 
         return gpus;

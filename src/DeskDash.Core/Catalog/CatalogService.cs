@@ -27,9 +27,12 @@ public sealed class CatalogService
     }
 
     public IReadOnlyList<CatalogKey> GetKeys() =>
-        _store.Keys
-            .Select(info => new CatalogKey(info, info.Feature is { } feature ? _capabilities.GetStatus(feature) : CapabilityStatus.Available))
-            .ToList();
+        _store.Keys.Select(info => new CatalogKey(info, StatusOf(info))).ToList();
+
+    private CapabilityStatus StatusOf(DataKeyInfo info) =>
+        info.Unsupported is { } reason ? CapabilityStatus.Unsupported(reason)
+        : info.Feature is { } feature ? _capabilities.GetStatus(feature)
+        : CapabilityStatus.Available;
 
     public IReadOnlyList<CatalogAction> GetActions() =>
         _actions.Actions.Select(info => new CatalogAction(info, _actions.GetStatus(info))).ToList();

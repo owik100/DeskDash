@@ -22,4 +22,6 @@ public sealed record SystemMetrics(
 /// <param name="Name">Adapter name, e.g. "NVIDIA GeForce RTX 3070".</param>
 /// <param name="Usage">Usage of the busiest engine (3D, video, copy, ...), 0-100 %, as Task Manager shows it.</param>
 /// <param name="Temperature">Core temperature in °C.</param>
-public sealed record GpuMetrics(int Index, string Name, double? Usage, double? Temperature);
+/// <param name="HasUsage">Whether the card reports its usage at all (a counter or sensor for it exists).</param>
+/// <param name="HasTemperature">Whether the card has a temperature sensor that can be read (most Intel graphics don't).</param>
+public sealed record GpuMetrics(int Index, string Name, double? Usage, double? Temperature, bool HasUsage = true, bool HasTemperature = true);

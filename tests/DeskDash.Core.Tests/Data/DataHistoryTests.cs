@@ -69,5 +69,32 @@ namespace DeskDash.Core.Tests.Data
             readings.Should().HaveCount((int)DataHistory.Length.TotalSeconds);
             readings.Select(r => r.Second).Should().OnlyHaveUniqueItems().And.BeInAscendingOrder();
         }
+
+        [Fact]
+        public void WhenTheClockGoesBack_TheReadingsAfterIt_AreDropped()
+        {
+            Publish("cpu.usage", 1);
+            SampleSeconds(5);
+            var back = _time.Now - TimeSpan.FromHours(1);
+
+            Publish("cpu.usage", 2);
+            _history.Sample(_store, back);
+            _history.Sample(_store, back + TimeSpan.FromSeconds(1));
+
+            _history.Get("cpu.usage").Should().Equal(
+                new HistoryReading(back.ToUnixTimeSeconds(), 2), new HistoryReading(back.ToUnixTimeSeconds() + 1, 2));
+        }
+
+        [Fact]
+        public void WhenTheClockGoesForward_TheOldReadingsGo()
+        {
+            Publish("cpu.usage", 1);
+            SampleSeconds(5);
+            var ahead = _time.Now + TimeSpan.FromHours(1);
+
+            _history.Sample(_store, ahead);
+
+            _history.Get("cpu.usage").Should().Equal(new HistoryReading(ahead.ToUnixTimeSeconds(), 1));
+        }
     }
 }
