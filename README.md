@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the editor of the admin panel">
+  <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the preview of the admin panel's editor">
 </p>
 
 ---
