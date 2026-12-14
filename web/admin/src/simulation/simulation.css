@@ -1,0 +1,139 @@
+/* The web simulation's parts (simulation/parts.tsx); not in the panel the server ships. */
+
+.sim-bar {
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 13px;
+}
+
+.sim-bar-in {
+  max-width: var(--bar);
+  margin: 0 auto;
+  padding: 6px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sim-bar a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.sim-bar .ghost.quiet {
+  margin-left: auto;
+  color: inherit;
+  border-color: color-mix(in srgb, var(--bg) 40%, transparent);
+}
+
+.sim-body {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.sim-body > .content {
+  margin: 0;
+  min-width: 0;
+}
+
+.sim-phone {
+  position: sticky;
+  top: 72px;
+  flex: none;
+  padding: 26px 24px 48px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+
+.sim-phone-body {
+  box-sizing: content-box;
+  border: 10px solid #1c1b19;
+  border-radius: 34px;
+  overflow: hidden;
+  background: #1c1b19;
+}
+
+.sim-phone-screen {
+  display: block;
+  border: 0;
+  transform-origin: top left;
+}
+
+.sim-phone p {
+  max-width: 300px;
+  align-self: center;
+}
+
+.sim-note {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* The editor needs its room: its phone goes under it unless the window fits both. */
+@media (max-width: 1720px) {
+  .shell.wide .sim-body {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .shell.wide .sim-phone {
+    position: static;
+    padding: 0 24px 48px;
+  }
+}
+
+@media (max-width: 1200px) {
+  .sim-body {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .sim-phone {
+    position: static;
+    padding: 0 24px 48px;
+  }
+}
+
+.sim-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(560px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13px;
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--text) 25%, transparent);
+}
+
+.sim-notice .link {
+  color: inherit;
+}
+
+.sim-callout {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-color: var(--accent);
+}
+
+.sim-callout a.primary {
+  display: inline-block;
+  text-decoration: none;
+  padding: 9px 18px;
+  font-size: 15px;
+}

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { SIMULATION } from '@/constants/simulation';
 import { useDemo } from '@/hooks/use-app-start';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
+import { browserServer } from '@/lib/demo/browser-server';
 import { DEMO_DASHBOARD, DEMO_SUMMARY } from '@/lib/demo/demo-data';
 import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
 import type { Dashboard, DashboardSummary, DeviceInfo, ErrorBody } from '@/lib/protocol/types';
@@ -38,6 +40,12 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      if (demo && SIMULATION) {
+        // The web simulation: the dashboard opened or saved last in the panel beside it.
+        const dashboard = browserServer().phoneDashboard();
+        setState(dashboard ? { status: 'ready', dashboard } : { status: 'none' });
+        return;
+      }
       if (demo) {
         setState({ status: 'ready', dashboard: DEMO_DASHBOARD });
         return;
@@ -127,6 +135,10 @@ export function useDashboardList(): { items: DashboardSummary[]; assigned?: stri
     return () => controller.abort();
   }, [serverUrl, version, authHeaders, paired, demo]);
 
+  if (demo && SIMULATION) {
+    const server = browserServer();
+    return { items: server.dashboards().map(d => ({ id: d.id, name: d.name, profile: d.profile, pages: d.pages.length })), assigned: server.phoneDashboardId() };
+  }
   if (demo) return { items: [DEMO_SUMMARY] };
   return list && list.url === serverUrl ? { items: list.items, assigned: list.assigned } : null;
 }

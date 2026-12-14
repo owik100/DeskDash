@@ -2,6 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 
 import type { HistoryPoint } from '@protocol/client';
 import type { PaletteName } from '@theme';
+import { edition } from '@edition';
 
 import type { AdminDashboards, AdminDevices, AdminStatus, FeatureStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
@@ -39,6 +40,9 @@ function pairDevice() {
   window.location.hash = '#/devices';
 }
 
+/** The simulation's way to the editor; none in the panel the server ships. */
+const EditorCallout = edition.simulation?.EditorCallout;
+
 export function StatusPage() {
   const status = useAdmin<AdminStatus>('/api/admin/status', 5_000);
   const devices = useAdmin<AdminDevices>('/api/admin/devices', 5_000);
@@ -51,6 +55,7 @@ export function StatusPage() {
       <header className="page-head">
         <h1>Status</h1>
       </header>
+      {EditorCallout && <EditorCallout />}
       {status.error && <ErrorNote error={status.error} />}
       {status.loading && !data && !status.error && <Loading />}
       {data && devices.data && <GettingStarted pairedDevices={devices.data.devices.length} cpuTemperature={cpuTemperature} />}
@@ -318,7 +323,7 @@ function LiveMeters({ cpuTemperature }: { cpuTemperature: FeatureStatus | undefi
 
   return (
     <section>
-      <h2>This PC now</h2>
+      <h2>{edition.liveHeading ?? 'This PC now'}</h2>
       <div className="card meters" style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}>
         {shown.map(meter => (
           <Meter

@@ -25,6 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { SIMULATION } from '@/constants/simulation';
 import { useAppStart } from '@/hooks/use-app-start';
 import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { useServerUrl } from '@/hooks/use-server-url';
@@ -71,7 +72,7 @@ function DashboardContent() {
   // In the demo, Back leaves the demo (to the start screen, or the own dashboards) instead of closing the app.
   useFocusEffect(
     useCallback(() => {
-      if (!demo) return;
+      if (!demo || SIMULATION) return;
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
         setDemo(false);
         return true;
@@ -312,6 +313,8 @@ function DemoBadge() {
   const { setDemo } = useAppStart();
 
   function explain() {
+    // The web simulation has no way out of the demo, and nothing to pair with.
+    if (SIMULATION) return;
     Alert.alert('Demo', 'The readings here are made up. Pair the app with DeskDash on your PC to see its own.', [
       { text: 'Leave demo', style: 'destructive', onPress: () => setDemo(false) },
       { text: 'Keep looking', style: 'cancel' },

@@ -35,7 +35,7 @@ import {
 import { PhonePreview } from '../editor/PhonePreview';
 import { presetsFrom } from '../editor/presets';
 import { WidgetPanel } from '../editor/WidgetPanel';
-import { setLeaveGuard } from '../leave-guard';
+import { isLeaving, setLeaveGuard } from '../leave-guard';
 import { useAdmin } from '../use-admin';
 import '../editor/editor.css';
 
@@ -133,7 +133,9 @@ export function EditorPage() {
 
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!isLeaving()) event.preventDefault();
+    };
     window.addEventListener('beforeunload', warn);
     const stopGuard = setLeaveGuard(() => window.confirm('Leave the editor? Unsaved changes are lost.'));
     return () => {

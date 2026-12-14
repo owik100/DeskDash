@@ -1,5 +1,7 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { edition } from '@edition';
+
 import { useMissingAdminKey } from './api';
 import { Intro } from './intro';
 import { useConnection } from './desk';
@@ -29,13 +31,18 @@ const SECTIONS: Section[] = [
   { id: 'logs', label: 'Logs', page: () => <LogsPage />, wide: true },
 ];
 
+/** The web simulation's parts (simulation/parts.tsx); undefined in the panel the server ships. */
+const simulation = edition.simulation;
+/** Pages that work with the PC itself: in the simulation, a note in their place. */
+const NOT_SIMULATED = ['devices', 'settings', 'logs'];
+
 /**
  * The section in the address (#/dashboards), so a reload stays on the same page. Every change of the address asks the
  * page with unsaved changes first (see leave-guard): a click in the menu, the browser's Back and Forward, a typed
  * address. When the user stays, the address goes back to the page shown.
  */
 function useSection(): Section {
-  const read = () => SECTIONS.find(s => `#/${s.id}` === window.location.hash) ?? SECTIONS[0];
+  const read = () => SECTIONS.find(s => `#/${s.id}` === window.location.hash) ?? SECTIONS.find(s => s.id === edition.startSection) ?? SECTIONS[0];
   const [section, setSection] = useState(read);
   const shown = useRef(section);
   useEffect(() => {
@@ -58,10 +65,19 @@ function useSection(): Section {
 
 export function App() {
   const section = useSection();
+  const page = simulation && NOT_SIMULATED.includes(section.id) ? <simulation.Note section={section.id} label={section.label} /> : section.page();
+  const main = (
+    <main className="content">
+      <MissingKeyBanner />
+      {/* A new boundary for every page, so leaving a broken page clears its error. */}
+      <PageBoundary key={section.id}>{page}</PageBoundary>
+    </main>
+  );
 
   return (
     <div className={section.wide ? 'shell wide' : 'shell'}>
       <Intro />
+      {simulation && <simulation.Bar />}
       <header className="topbar">
         <div className="topbar-in">
           <a className="brand" href="#/status">
@@ -81,11 +97,15 @@ export function App() {
           </div>
         </div>
       </header>
-      <main className="content">
-        <MissingKeyBanner />
-        {/* A new boundary for every page, so leaving a broken page clears its error. */}
-        <PageBoundary key={section.id}>{section.page()}</PageBoundary>
-      </main>
+      {/* The simulation's phone beside the page (under it on a narrow window). */}
+      {simulation ? (
+        <div className="sim-body">
+          {main}
+          <simulation.Phone />
+        </div>
+      ) : (
+        main
+      )}
     </div>
   );
 }

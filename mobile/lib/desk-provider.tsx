@@ -2,8 +2,10 @@ import Constants from 'expo-constants';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { SIMULATION } from '@/constants/simulation';
 import { useDemo } from '@/hooks/use-app-start';
 import { usePairing } from '@/hooks/use-pairing';
+import { browserServer } from '@/lib/demo/browser-server';
 import { DEMO_URL } from '@/lib/demo/demo-data';
 import { DemoHub } from '@/lib/demo/demo-hub';
 import { useServerUrl } from '@/hooks/use-server-url';
@@ -27,7 +29,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   const token = pairing?.token ?? null;
   const demo = useDemo();
   const client = useMemo(() => {
-    if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), app: APP_VERSION, token: () => 'demo', createHub: () => new DemoHub() });
+    if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), app: APP_VERSION, token: () => 'demo', createHub: () => new DemoHub(SIMULATION ? { server: browserServer() } : {}) });
     if (!serverUrl || !loaded) return null;
     const source = tokenSource(serverUrl, token);
     return source ? new DeskClient({ url: serverUrl, device: deviceName(), app: APP_VERSION, token: source }) : null;

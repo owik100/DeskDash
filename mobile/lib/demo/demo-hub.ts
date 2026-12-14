@@ -1,12 +1,25 @@
 import { PROTOCOL_VERSION, type HubLike } from '../protocol/client.ts';
 import type { ActionResult, DataMessage, DataValue, HistoryMessage, JsonValue, WelcomeMessage } from '../protocol/types';
-import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_SERVER, demoDataValue, demoValues, initialAudio, type DemoAudio } from './demo-data.ts';
+import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_SERVER, demoDataValue, demoValues, initialAudio, levelsOf, type DemoAudio } from './demo-data.ts';
+import type { SimulatedServer } from './simulation.ts';
 
 export interface DemoHubOptions {
   /** The time in ms; Date.now by default (the tests pass their own). */
   now?: () => number;
   /** How often values change, in ms. */
   tickMs?: number;
+  /**
+   * The web simulation's server: the audio and the dashboards (whose levels mark the values) are its, shared with
+   * the other hubs on it, and its changes are sent at once. Left out (the app's demo): a sound card of its own.
+   */
+  server?: SimulatedServer;
+  /** The server version Hello answers with; DEMO_SERVER by default. */
+  version?: string;
+  /**
+   * Whether a new phone dashboard on the server is a DashboardsChanged: yes for the phone (it shows that one), no for
+   * the panel, whose editor opening a dashboard sets it; two editors in two tabs would answer each other forever.
+   */
+  phoneEvents?: boolean;
 }
 
 /** Seconds of history sent after a Subscribe, as the server keeps. */
@@ -25,18 +38,39 @@ export class DemoHub implements HubLike {
   private readonly subscribed = new Set<string>();
   /** What each subscribed key last got, as JSON, so a tick sends only changes. */
   private readonly sent = new Map<string, string>();
-  private audio: DemoAudio = initialAudio();
+  private readonly server?: SimulatedServer;
+  private readonly version: string;
+  private readonly phoneEvents: boolean;
+  private ownAudio: DemoAudio = initialAudio();
+  private stopListening: (() => void) | undefined;
   private timer: ReturnType<typeof setInterval> | undefined;
   private running = false;
 
   constructor(options: DemoHubOptions = {}) {
     this.now = options.now ?? Date.now;
     this.tickMs = options.tickMs ?? 1000;
+    this.server = options.server;
+    this.version = options.version ?? DEMO_SERVER;
+    this.phoneEvents = options.phoneEvents ?? true;
+  }
+
+  private get audio(): DemoAudio {
+    return this.server?.audio() ?? this.ownAudio;
+  }
+
+  private set audio(audio: DemoAudio) {
+    if (this.server) this.server.setAudio(audio);
+    else this.ownAudio = audio;
   }
 
   async start(): Promise<void> {
     this.running = true;
     this.timer = setInterval(() => this.send([...this.subscribed], false), this.tickMs);
+    this.stopListening = this.server?.onChange(change => {
+      if (change === 'dashboards' || (change === 'phone' && this.phoneEvents)) this.emit('dashboardschanged', undefined);
+      // New audio, or new levels: the values that changed go out now, not at the next tick.
+      this.later(() => this.send([...this.subscribed], false));
+    });
   }
 
   async stop(): Promise<void> {
@@ -44,6 +78,8 @@ export class DemoHub implements HubLike {
     this.running = false;
     clearInterval(this.timer);
     this.timer = undefined;
+    this.stopListening?.();
+    this.stopListening = undefined;
     this.subscribed.clear();
     this.sent.clear();
     this.closeCallbacks.forEach(callback => callback());
@@ -52,7 +88,7 @@ export class DemoHub implements HubLike {
   async invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
     switch (method) {
       case 'Hello':
-        return { protocol: PROTOCOL_VERSION, server: DEMO_SERVER } satisfies WelcomeMessage as T;
+        return { protocol: PROTOCOL_VERSION, server: this.version } satisfies WelcomeMessage as T;
       case 'Subscribe': {
         const keys = (args[0] as string[]).filter(key => !this.subscribed.has(key));
         keys.forEach(key => this.subscribed.add(key));
@@ -114,10 +150,11 @@ export class DemoHub implements HubLike {
     if (!this.running || keys.length === 0) return;
     const ms = this.now();
     const now = demoValues(Math.floor(ms / 1000), this.audio);
+    const levels = this.server && levelsOf(this.server.dashboards());
     const values: Record<string, DataValue> = {};
     for (const key of keys) {
       if (!this.subscribed.has(key)) continue;
-      const value = demoDataValue(key, key in now ? now[key] : null);
+      const value = demoDataValue(key, key in now ? now[key] : null, levels);
       const json = JSON.stringify(value);
       if (!all && this.sent.get(key) === json) continue;
       this.sent.set(key, json);
