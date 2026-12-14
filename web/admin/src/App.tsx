@@ -42,7 +42,7 @@ const NOT_SIMULATED = ['devices', 'settings', 'logs'];
  * address. When the user stays, the address goes back to the page shown.
  */
 function useSection(): Section {
-  const read = () => SECTIONS.find(s => `#/${s.id}` === window.location.hash) ?? SECTIONS.find(s => s.id === edition.startSection) ?? SECTIONS[0];
+  const read = () => SECTIONS.find(s => `#/${s.id}` === window.location.hash) ?? SECTIONS[0];
   const [section, setSection] = useState(read);
   const shown = useRef(section);
   useEffect(() => {

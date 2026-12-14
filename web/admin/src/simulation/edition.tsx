@@ -20,8 +20,7 @@ export const edition: Edition = {
   send: simulatedSend(server, version, showNotice),
   createHub: () => new DemoHub({ server, version, phoneEvents: false }),
   embedUrl: `${import.meta.env.BASE_URL}phone/embed`,
-  // A visitor lands in the editor with a ready dashboard; nothing here reads their own PC.
-  startSection: 'editor',
+  // Nothing here reads the visitor's own PC.
   liveHeading: 'The simulated PC now',
   simulation: { Bar: SimulationBar, Note: SimulationNote, Phone: PhoneFrame, EditorCallout },
 };
