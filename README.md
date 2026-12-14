@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with CPU, GPU, RAM and sound output widgets, and the selected widget's options next to it">
+  <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the editor of the admin panel">
 </p>
 
 ---
@@ -91,6 +91,10 @@ A device pairs once and stays paired through restarts and updates.
 ### Customization
 
 In the admin panel, open **Editor**. Pick a widget from the list, drag it onto the grid, pull its corner to resize it, and set its title, colour and warning levels on the right. Click **Save**, and the device updates by itself. Choose which dashboard a device shows in **Devices**, or on the device in Settings.
+
+<p align="center">
+  <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with CPU, GPU, RAM, volume and sound output widgets, and the options of the selected widget next to it">
+</p>
 
 ### CPU temperature
 
