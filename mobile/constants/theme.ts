@@ -121,12 +121,12 @@ export interface ThemeTokens {
 export const Themes: Record<Scheme, ThemeTokens> = {
   light: {
     scheme: 'light',
-    bg: '#e7e6e3',
-    card: '#fbfbfa',
-    line: '#d7d5d0',
+    bg: '#f6f5f2',
+    card: '#ffffff',
+    line: '#e3e1dc',
     text: '#1c1b19',
-    muted: '#6d6a64',
-    track: '#e2e0dc',
+    muted: '#6a6761',
+    track: '#ebe9e4',
     accent: '#1c1b19',
     warning: '#d38406',
     critical: '#d42325',
