@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the preview of the admin panel's editor">
+  <img src=".github/readme/dashboard.png" width="330" alt="A DeskDash dashboard on a phone: CPU and GPU usage on rings with charts, CPU and GPU temperature, RAM usage with a chart, and the sound output with volume and mute">
 </p>
 
 ---
@@ -33,6 +33,10 @@
 Put a spare Android phone or tablet next to your monitor and keep an eye on your PC without leaving what you're doing: how hot the CPU and GPU run while you play, how much memory a build eats, which speakers the sound goes to. Switch the output or change the volume with a tap instead of hunting through Windows settings.
 
 DeskDash has two parts: a small program on your Windows PC that collects the readings, and the app on your device that shows them. You decide what goes on the screen, and where.
+
+<p align="center">
+  <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the preview of the admin panel's editor">
+</p>
 
 > **DeskDash is under active development.** Version 0.1 covers PC monitoring and sound. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
 
