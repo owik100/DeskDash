@@ -145,6 +145,9 @@ export const DEMO_CATALOG: Catalog = {
     { key: 'gpu.0.name', type: 'string', description: 'Name of the first GPU', cost: 'cheap', state: 'available' },
     reading('gpu.0.usage', 'First GPU usage', '%'),
     reading('gpu.0.temp', 'First GPU temperature', '°C'),
+    reading('gpu.0.memory.usage', 'Video memory in use on the first GPU', '%'),
+    { ...reading('gpu.0.memory.used', 'Video memory in use on the first GPU', 'B'), maxKey: 'gpu.0.memory.total' },
+    { ...reading('gpu.0.memory.total', 'Video memory of the first GPU', 'B'), constant: true },
     reading('net.down', 'Download speed of the network', 'bit/s'),
     reading('net.up', 'Upload speed of the network', 'bit/s'),
     { key: 'net.adapter', type: 'string', description: 'The network card the speed is measured on', cost: 'cheap', state: 'available' },
@@ -193,9 +196,15 @@ export const DEMO_DEVICES = [
 export const initialAudio = (): DemoAudio => ({ volume: 40, muted: false, device: 'speakers' });
 
 const RAM_TOTAL = 32 * 1024 ** 3;
+const GPU_MEMORY = 8 * 1024 ** 3;
+
+/** Video memory in use at a GPU usage (%): 1.5 GB for the screen, up to about 6 GB under full load. */
+function gpuMemory(usage: number): number {
+  return Math.round(1.5 * 1024 ** 3 + (usage / 100) * 4.5 * 1024 ** 3);
+}
 
 /** Keys with a reading every second: the ones with a last minute of history. */
-export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
+export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
 
 /**
  * The download speed at second `t`: about 2 Mb/s with some wobble, and a burst of about 80 Mb/s from second 30 to 40 of
@@ -245,6 +254,10 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'gpu.0.name': 'Demo GPU',
     'gpu.0.usage': Math.round(gpu),
     'gpu.0.temp': Math.round(48 + 0.3 * gpu),
+    // Video memory: 1.5 GB for the screen, and more as the GPU gets busier.
+    'gpu.0.memory.usage': Math.round((gpuMemory(gpu) * 100) / GPU_MEMORY),
+    'gpu.0.memory.used': gpuMemory(gpu),
+    'gpu.0.memory.total': GPU_MEMORY,
     'net.down': networkDown(t),
     'net.up': Math.round(clamp(320_000 + 120_000 * Math.sin(t / 5.3) + 60_000 * Math.sin(t / 1.7), 0, Infinity)),
     'net.adapter': 'Ethernet',

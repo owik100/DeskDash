@@ -306,3 +306,26 @@ describe('the demo disk', () => {
     assert.ok(minute.some(v => (v['disk.c.active'] as number) > 30), 'busy now and then');
   });
 });
+
+describe('the demo video memory', () => {
+  test('the catalog has the memory of the demo GPU up to its total', () => {
+    const key = (k: string) => DEMO_CATALOG.keys.find(c => c.key === k);
+    assert.equal(key('gpu.0.memory.usage')?.unit, '%');
+    assert.equal(key('gpu.0.memory.used')?.maxKey, 'gpu.0.memory.total');
+    assert.equal(key('gpu.0.memory.total')?.constant, true);
+    for (const k of ['gpu.0.memory.usage', 'gpu.0.memory.used']) assert.ok(DEMO_HISTORY_KEYS.includes(k), k);
+  });
+
+  test('more memory in use when the GPU is busier', () => {
+    const minute = Array.from({ length: 60 }, (_, i) => demoValues(1_800_000_000 + i, initialAudio()));
+    for (const v of minute) {
+      const used = v['gpu.0.memory.used'] as number;
+      assert.equal(v['gpu.0.memory.total'], 8 * 1024 ** 3);
+      assert.ok(Number.isInteger(used) && used > 0 && used < (v['gpu.0.memory.total'] as number), String(used));
+      assert.equal(v['gpu.0.memory.usage'], Math.round((used * 100) / (v['gpu.0.memory.total'] as number)));
+    }
+    const busiest = minute.reduce((a, b) => ((a['gpu.0.usage'] as number) > (b['gpu.0.usage'] as number) ? a : b));
+    const calmest = minute.reduce((a, b) => ((a['gpu.0.usage'] as number) < (b['gpu.0.usage'] as number) ? a : b));
+    assert.ok((busiest['gpu.0.memory.used'] as number) > (calmest['gpu.0.memory.used'] as number));
+  });
+});

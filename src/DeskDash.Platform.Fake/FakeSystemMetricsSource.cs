@@ -49,7 +49,8 @@ public sealed class FakeSystemMetricsSource : ISystemMetricsSource
             RamTotalBytes: RamTotal,
             Gpus:
             [
-                new GpuMetrics(0, "Fake GPU", Usage: Wave(t, period: 30, min: 0, max: 99), Temperature: 35 + Wave(t, period: 30, min: 0, max: 40)),
+                new GpuMetrics(0, "Fake GPU", Usage: Wave(t, period: 30, min: 0, max: 99), Temperature: 35 + Wave(t, period: 30, min: 0, max: 40),
+                    MemoryUsedBytes: (long)((1.5 + Wave(t, period: 30, min: 0, max: 5)) * 1024 * 1024 * 1024), MemoryTotalBytes: 8L * 1024 * 1024 * 1024, HasMemory: true),
                 new GpuMetrics(1, "Fake Integrated GPU", Usage: 2, Temperature: null, HasTemperature: false),
             ]);
     }

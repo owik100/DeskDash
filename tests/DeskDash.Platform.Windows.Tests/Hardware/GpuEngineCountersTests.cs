@@ -72,6 +72,21 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         }
 
         [Fact]
+        public void DedicatedMemory_PerAdapter_SummedOverItsPhysicalParts()
+        {
+            var memory = GpuEngineCounters.DedicatedMemoryPerAdapter(
+            [
+                new("luid_0x00000000_0x00012ba3_phys_0", 100),
+                new("luid_0x00000000_0x00012ba3_phys_1", 50),
+                new("luid_0x00000001_0x00000002_phys_0", 7),
+                new("luid_0x00000000_0x00000003_phys_0", double.NaN),
+                new("_Total", 1),
+            ]);
+
+            memory.Should().BeEquivalentTo(new Dictionary<long, double> { [0x12ba3] = 150, [(1L << 32) | 2] = 7 });
+        }
+
+        [Fact]
         public void NoInstances_NoUsage()
         {
             GpuEngineCounters.BusiestEnginePerAdapter([]).Should().BeEmpty();

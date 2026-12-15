@@ -24,6 +24,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     private readonly Computer? _computer;
     private readonly PerformanceCounter? _cpuCounter;
     private readonly GpuEngineCounters? _gpuCounters;
+    private readonly GpuEngineCounters? _gpuMemoryCounters;
     private readonly List<GpuSlot> _gpus;
 
     // LibreHardwareMonitor and PerformanceCounter are not thread-safe.
@@ -78,15 +79,22 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             _logger.LogWarning("GPU performance counters are not available; GPU usage comes from LibreHardwareMonitor where it can");
         }
 
+        _gpuMemoryCounters = GpuEngineCounters.TryOpen(GpuEngineCounters.DedicatedMemoryPath);
+        if (_gpuMemoryCounters is null)
+        {
+            _logger.LogWarning("GPU memory performance counters are not available; video memory will be unavailable");
+        }
+
         _gpus = FindGpus().Select(WithSensors).ToList();
         foreach (var (gpu, index) in _gpus.Select((g, i) => (g, i)))
         {
             _logger.LogInformation(
-                "GPU {Index}: {Name} (usage: {UsageSource}, temperature: {TemperatureSource})",
+                "GPU {Index}: {Name} (usage: {UsageSource}, temperature: {TemperatureSource}, memory: {MemorySource})",
                 index,
                 gpu.Name,
                 gpu.Luid is not null && _gpuCounters is not null ? "Windows counters" : gpu.HasUsage ? "LibreHardwareMonitor" : "none",
-                gpu.HasTemperature ? "LibreHardwareMonitor" : "none");
+                gpu.HasTemperature ? "LibreHardwareMonitor" : "none",
+                gpu.HasMemory ? $"Windows counters, {gpu.DedicatedMemory / (1024 * 1024)} MB" : "none");
         }
     }
 
@@ -94,15 +102,20 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     /// A GPU as reported in gpu.N: its adapter in Windows and the same card in LibreHardwareMonitor, if found, and what
     /// it can report at all.
     /// </summary>
-    private sealed record GpuSlot(string Name, long? Luid, IHardware? Lhm)
+    private sealed record GpuSlot(string Name, long? Luid, IHardware? Lhm, ulong DedicatedMemory = 0)
     {
         public bool HasUsage { get; init; }
 
         public bool HasTemperature { get; init; }
+
+        /// <summary>Why it has no video memory keys; null when it has them.</summary>
+        public string? NoMemoryReason { get; init; }
+
+        public bool HasMemory => NoMemoryReason is null;
     }
 
     /// <summary>What each GPU can report, in gpu.N order: the platform's capabilities come from it.</summary>
-    public IReadOnlyList<GpuSupport> Gpus => _gpus.Select(g => new GpuSupport(g.Name, g.HasUsage, g.HasTemperature)).ToList();
+    public IReadOnlyList<GpuSupport> Gpus => _gpus.Select(g => new GpuSupport(g.Name, g.HasUsage, g.HasTemperature, g.HasMemory)).ToList();
 
     public SystemMetrics Read()
     {
@@ -136,6 +149,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             _computer?.Close();
             _cpuCounter?.Dispose();
             _gpuCounters?.Dispose();
+            _gpuMemoryCounters?.Dispose();
         }
     }
 
@@ -210,11 +224,17 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
 
         if (adapters.Count == 0)
         {
-            return lhm.Select(h => new GpuSlot(h.Name, null, h)).ToList();
+            var reason = GpuAdapters.NoMemoryReason(null, _gpuMemoryCounters is not null);
+            return lhm.Select(h => new GpuSlot(h.Name, null, h) { NoMemoryReason = reason }).ToList();
         }
 
         var match = GpuAdapters.Match(adapters, lhm.Select(h => new LhmGpu(h.Name, VendorOf(h.HardwareType))).ToList());
-        return adapters.Select((a, i) => new GpuSlot(a.Name, a.Luid, match[i] is { } g ? lhm[g] : null)).ToList();
+        return adapters
+            .Select((a, i) => new GpuSlot(a.Name, a.Luid, match[i] is { } g ? lhm[g] : null, a.DedicatedMemory)
+            {
+                NoMemoryReason = GpuAdapters.NoMemoryReason(a, _gpuMemoryCounters is not null),
+            })
+            .ToList();
     }
 
     /// <summary>Usage from the Windows counters or a load sensor; temperature from a temperature sensor, if the card has one.</summary>
@@ -241,6 +261,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     private List<GpuMetrics> ReadGpus()
     {
         var usageByLuid = _gpuCounters?.Read();
+        var memoryByLuid = _gpuMemoryCounters?.ReadDedicatedMemory();
         var gpus = new List<GpuMetrics>(_gpus.Count);
         for (var index = 0; index < _gpus.Count; index++)
         {
@@ -267,7 +288,13 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
                 }
             }
 
-            gpus.Add(new GpuMetrics(index, gpu.Name, usage, temperature, gpu.HasUsage, gpu.HasTemperature));
+            // A card's own memory counter is there while the card is: missing only when the reading failed.
+            long? memoryUsed = gpu.HasMemory && gpu.Luid is { } id && memoryByLuid?.TryGetValue(id, out var bytes) == true ? (long)bytes : null;
+            gpus.Add(new GpuMetrics(index, gpu.Name, usage, temperature, gpu.HasUsage, gpu.HasTemperature,
+                MemoryUsedBytes: memoryUsed,
+                MemoryTotalBytes: gpu.HasMemory ? (long)gpu.DedicatedMemory : null,
+                HasMemory: gpu.HasMemory,
+                NoMemoryReason: gpu.NoMemoryReason));
         }
 
         return gpus;

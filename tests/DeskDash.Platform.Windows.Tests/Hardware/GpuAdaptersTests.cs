@@ -15,6 +15,25 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         private static readonly GpuAdapter BasicRender = new("Microsoft Basic Render Driver", 0x1414, 0x008C, 0x142D7, 0, 2, 0x105);
 
         [Fact]
+        public void HasOwnMemory_AGraphicsCard_NotAnIntegratedGpu()
+        {
+            Nvidia.HasOwnMemory.Should().BeTrue();
+            Intel.HasOwnMemory.Should().BeFalse("its 128 MB is a slice of the computer's memory");
+            (Intel with { DedicatedMemory = 1024 * MB }).HasOwnMemory.Should().BeTrue();
+            (Intel with { DedicatedMemory = 990 * MB }).HasOwnMemory.Should().BeTrue("a 1 GB card reports a little less (GT 710, GT 730)");
+            (Intel with { DedicatedMemory = 512 * MB }).HasOwnMemory.Should().BeFalse("the most an integrated GPU sets aside");
+        }
+
+        [Fact]
+        public void NoMemoryReason_SaysWhyACardHasNoMemoryKeys()
+        {
+            GpuAdapters.NoMemoryReason(Nvidia, countersOpen: true).Should().BeNull();
+            GpuAdapters.NoMemoryReason(Intel, countersOpen: true).Should().Contain("integrated GPU");
+            GpuAdapters.NoMemoryReason(Nvidia, countersOpen: false).Should().Be("does not report its video memory: the Windows memory counters are off");
+            GpuAdapters.NoMemoryReason(null, countersOpen: true).Should().Be("does not report its video memory: Windows did not list it among its graphics adapters");
+        }
+
+        [Fact]
         public void Order_KeepsRealGpus_DropsVirtualScreensAndSoftware()
         {
             GpuAdapters.Order([Intel, Parsec, BasicRender, Nvidia]).Should().Equal(Nvidia, Intel);

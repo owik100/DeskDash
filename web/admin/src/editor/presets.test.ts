@@ -22,6 +22,9 @@ const catalog = {
     key('gpu.0.temp', 'number', { unit: '°C' }),
     key('gpu.0.usage', 'number', { unit: '%' }),
     key('gpu.0.name', 'string'),
+    key('gpu.0.memory.usage', 'number', { unit: '%' }),
+    key('gpu.0.memory.used', 'number', { unit: 'B', maxKey: 'gpu.0.memory.total' }),
+    key('gpu.0.memory.total', 'number', { unit: 'B', constant: true }),
     key('audio.volume', 'number', { unit: '%' }),
     key('audio.devices', 'list'),
     key('audio.device', 'object'),
@@ -53,6 +56,9 @@ describe('presetsFrom', () => {
         'CPU › Temperature',
         'GPU 0 · RTX 4060 › Usage',
         'GPU 0 · RTX 4060 › Temperature',
+        'GPU 0 · RTX 4060 › Memory',
+        'GPU 0 · RTX 4060 › Memory used',
+        'GPU 0 · RTX 4060 › Memory total',
         'GPU 0 · RTX 4060 › Name',
         'Audio › Volume',
         'Audio › Output',
@@ -70,6 +76,17 @@ describe('presetsFrom', () => {
         'Other › disk.free',
       ],
     );
+  });
+
+  it('a card\'s video memory: a ring with the GBs under it, and the GBs on their own with titles', () => {
+    assert.deepEqual(byId.get('gpu.0.memory.usage')!.widget, {
+      kind: 'gauge',
+      title: 'GPU 0 memory',
+      bind: { value: 'gpu.0.memory.usage', detail1: 'gpu.0.memory.used', detail2: 'gpu.0.memory.total' },
+      config: { warning: 90, critical: 98 },
+    });
+    assert.equal(byId.get('gpu.0.memory.used')!.widget.title, 'GPU 0 memory used');
+    assert.equal(byId.get('gpu.0.memory.total')!.widget.title, 'GPU 0 memory total');
   });
 
   it('every other ready-made widget of a drive has a title with its letter', () => {
@@ -129,7 +146,11 @@ describe('presetsFrom', () => {
   it('finds ready-made widgets by name, heading, data, description or kind', () => {
     const found = (query: string) => searchPresets(presets, query).map(p => p.id);
     assert.deepEqual(found('gpu temp'), ['gpu.0.temp']);
-    assert.deepEqual(found('RTX'), ['gpu.0.usage', 'gpu.0.temp', 'gpu.0.name'], 'the card name is in the heading');
+    assert.deepEqual(
+      found('RTX'),
+      ['gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'gpu.0.memory.total', 'gpu.0.name'],
+      'the card name is in the heading',
+    );
     assert.deepEqual(found('slider'), ['audio.volume']);
     assert.deepEqual(found('About disk.free'), ['disk.free'], 'the description');
     assert.equal(found('').length, presets.length);

@@ -20,6 +20,15 @@ internal readonly record struct GpuAdapter(
     public const uint VendorAmd = 0x1002;
     public const uint VendorIntel = 0x8086;
 
+    /// <summary>
+    /// Whether it has video memory of its own, as a graphics card does: an integrated GPU reports a small slice of the
+    /// computer's memory (0–512 MB), whose "100 % in use" would say nothing. A 1 GB card reports a little less than
+    /// 1024 MB, so the line is lower.
+    /// </summary>
+    public bool HasOwnMemory => DedicatedMemory >= OwnMemoryFrom;
+
+    internal const ulong OwnMemoryFrom = 768UL * 1024 * 1024;
+
     /// <summary>A GPU that renders: not Remote Desktop, not software, not a virtual screen.</summary>
     public bool IsGpu =>
         (Flags & (DxgiFlagRemote | DxgiFlagSoftware)) == 0 &&
@@ -42,6 +51,16 @@ internal readonly record struct LhmGpu(string Name, uint VendorId);
 internal static partial class GpuAdapters
 {
     private const int KmtQueryAdapterType = 15; // KMTQAITYPE_ADAPTERTYPE
+
+    /// <summary>
+    /// Why a GPU has no video memory keys, after its name; null when it has them. <paramref name="adapter"/> is null for a
+    /// card only LibreHardwareMonitor found.
+    /// </summary>
+    public static string? NoMemoryReason(GpuAdapter? adapter, bool countersOpen) =>
+        adapter is not { } a ? "does not report its video memory: Windows did not list it among its graphics adapters"
+        : !a.HasOwnMemory ? Core.Providers.SystemMetricsProvider.NoOwnMemory
+        : !countersOpen ? "does not report its video memory: the Windows memory counters are off"
+        : null;
 
     /// <summary>The adapters Windows reports, in DXGI order. Empty when DXGI is not available.</summary>
     public static List<GpuAdapter> Enumerate()

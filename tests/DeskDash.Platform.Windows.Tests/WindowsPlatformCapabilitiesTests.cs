@@ -54,7 +54,8 @@ namespace DeskDash.Platform.Windows.Tests
         [Fact]
         public void Gpu_FollowsWhatTheCardsReport()
         {
-            var nvidiaAndIntel = new WindowsPlatformCapabilities(false, gpus: [new("RTX", true, true), new("Intel UHD", true, false)]);
+            var nvidiaAndIntel = new WindowsPlatformCapabilities(false, gpus: [new("RTX", true, true, Memory: true), new("Intel UHD", true, false)]);
+            nvidiaAndIntel.GetStatus(PlatformFeature.GpuMemory).Should().Be(CapabilityStatus.Available);
             nvidiaAndIntel.GetStatus(PlatformFeature.GpuUsage).Should().Be(CapabilityStatus.Available);
             nvidiaAndIntel.GetStatus(PlatformFeature.GpuTemperature).Should().Be(CapabilityStatus.Available);
 
@@ -62,6 +63,8 @@ namespace DeskDash.Platform.Windows.Tests
             intelOnly.GetStatus(PlatformFeature.GpuUsage).Should().Be(CapabilityStatus.Available);
             intelOnly.GetStatus(PlatformFeature.GpuTemperature).Should().Match<CapabilityStatus>(s =>
                 s.State == CapabilityState.Unsupported && s.Reason!.Contains("temperature sensor"));
+            intelOnly.GetStatus(PlatformFeature.GpuMemory).Should().Match<CapabilityStatus>(s =>
+                s.State == CapabilityState.Unsupported && s.Reason!.Contains("memory of its own"));
 
             var none = new WindowsPlatformCapabilities(false, gpus: []);
             none.GetStatus(PlatformFeature.GpuUsage).Should().Be(CapabilityStatus.Unsupported("No graphics card found"));

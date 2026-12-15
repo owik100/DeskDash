@@ -24,4 +24,21 @@ public sealed record SystemMetrics(
 /// <param name="Temperature">Core temperature in °C.</param>
 /// <param name="HasUsage">Whether the card reports its usage at all (a counter or sensor for it exists).</param>
 /// <param name="HasTemperature">Whether the card has a temperature sensor that can be read (most Intel graphics don't).</param>
-public sealed record GpuMetrics(int Index, string Name, double? Usage, double? Temperature, bool HasUsage = true, bool HasTemperature = true);
+/// <param name="MemoryUsedBytes">Its own video memory in use (Task Manager's "Dedicated GPU memory"), in bytes.</param>
+/// <param name="MemoryTotalBytes">Its own video memory, in bytes.</param>
+/// <param name="HasMemory">Whether it has memory of its own that can be read (an integrated GPU uses the computer's).</param>
+/// <param name="NoMemoryReason">
+/// Without memory: why, after the card's name ("does not report its video memory: ..."); null for the usual reason,
+/// an integrated GPU.
+/// </param>
+public sealed record GpuMetrics(
+    int Index,
+    string Name,
+    double? Usage,
+    double? Temperature,
+    bool HasUsage = true,
+    bool HasTemperature = true,
+    long? MemoryUsedBytes = null,
+    long? MemoryTotalBytes = null,
+    bool HasMemory = false,
+    string? NoMemoryReason = null);

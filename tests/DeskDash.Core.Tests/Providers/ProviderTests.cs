@@ -85,6 +85,49 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Fact]
+        public void GpuMemory_KeysPerCard_UpToItsTotal_UnsupportedWithoutMemoryOfItsOwn()
+        {
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5,
+            [
+                new GpuMetrics(0, "RTX", 1, 40, MemoryUsedBytes: 2, MemoryTotalBytes: 8, HasMemory: true),
+                new GpuMetrics(1, "Intel UHD", 1, null, HasTemperature: false),
+                new GpuMetrics(2, "RTX", 1, 40, NoMemoryReason: "does not report its video memory: the Windows memory counters are off"),
+            ]);
+
+            var keys = new SystemMetricsProvider(_source).Keys.ToDictionary(k => k.Key);
+            keys["gpu.2.memory.usage"].Unsupported.Should().Be("GPU 2, RTX does not report its video memory: the Windows memory counters are off", "the platform knows why");
+
+            keys["gpu.0.memory.usage"].Should().Match<DataKeyInfo>(k => k.Unit == "%" && k.Feature == PlatformFeature.GpuMemory && k.Unsupported == null);
+            keys["gpu.0.memory.used"].Should().Match<DataKeyInfo>(k => k.Unit == "B" && k.MaxKey == "gpu.0.memory.total");
+            keys["gpu.0.memory.total"].Should().Match<DataKeyInfo>(k => k.Unit == "B" && k.Constant);
+            keys["gpu.0.memory.usage"].Description.Should().Contain("GPU 0, RTX");
+            keys["gpu.1.memory.used"].Unsupported.Should().Be("GPU 1, Intel UHD has no video memory of its own DeskDash can read: an integrated GPU uses the computer's memory");
+        }
+
+        [Fact]
+        public void GpuMemory_Values_UsageWithinZeroAndHundred()
+        {
+            const long Gb = 1024L * 1024 * 1024;
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5,
+            [
+                new GpuMetrics(0, "RTX", 1, 40, MemoryUsedBytes: 2 * Gb, MemoryTotalBytes: 8 * Gb, HasMemory: true),
+                new GpuMetrics(1, "Odd", 1, 40, MemoryUsedBytes: 9 * Gb, MemoryTotalBytes: 8 * Gb, HasMemory: true),
+                new GpuMetrics(2, "No counter now", 1, 40, MemoryUsedBytes: null, MemoryTotalBytes: 8 * Gb, HasMemory: true),
+            ]);
+            var (provider, store) = Create();
+
+            provider.Collect(store);
+
+            Number(store, "gpu.0.memory.usage").Should().Be(25);
+            Number(store, "gpu.0.memory.used").Should().Be(2 * Gb);
+            Number(store, "gpu.0.memory.total").Should().Be(8 * Gb);
+            Number(store, "gpu.1.memory.usage").Should().Be(100, "a driver can count a little over the total");
+            store.Get("gpu.2.memory.usage")!.Value.Should().BeNull();
+            store.Get("gpu.2.memory.used")!.Value.Should().BeNull();
+            Number(store, "gpu.2.memory.total").Should().Be(8 * Gb);
+        }
+
+        [Fact]
         public void Collect_UnavailableValuesArePublishedAsNull()
         {
             _source.Fixed = new SystemMetrics(10, null, 40, 1, 2, [new GpuMetrics(0, "iGPU", 3, null)]);

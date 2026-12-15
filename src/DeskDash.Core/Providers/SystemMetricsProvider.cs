@@ -5,7 +5,7 @@ using DeskDash.Core.Platform;
 namespace DeskDash.Core.Providers;
 
 /// <summary>
-/// cpu.*, ram.* and gpu.N.* from <see cref="ISystemMetricsSource"/>, every second.
+/// cpu.*, ram.* and gpu.N.* (usage, temperature, video memory) from <see cref="ISystemMetricsSource"/>, every second.
 /// The GPU keys are created for the adapters found at startup; their descriptions name the card
 /// ("Usage of GPU 0, NVIDIA GeForce RTX 4060: ..."), so a computer with two GPUs shows which is which. A card that
 /// can't report its usage or temperature (no sensor) has that key marked unsupported, with the card's name.
@@ -36,10 +36,19 @@ public sealed class SystemMetricsProvider : IDataProvider
                 Unsupported: gpu.HasUsage ? null : $"{card} does not report its usage"));
             keys.Add(new($"gpu.{i}.temp", DataValueType.Number, $"Temperature of {card}", "°C", 0, Feature: PlatformFeature.GpuTemperature,
                 Unsupported: gpu.HasTemperature ? null : $"{card} has no temperature sensor DeskDash can read"));
+            var noMemory = gpu.HasMemory ? null : $"{card} {gpu.NoMemoryReason ?? NoOwnMemory}";
+            keys.Add(new($"gpu.{i}.memory.usage", DataValueType.Number, $"Video memory in use on {card}", "%", 0, Feature: PlatformFeature.GpuMemory, Unsupported: noMemory));
+            keys.Add(new($"gpu.{i}.memory.used", DataValueType.Number, $"Video memory in use on {card}", "B", 0, Feature: PlatformFeature.GpuMemory,
+                MaxKey: $"gpu.{i}.memory.total", Unsupported: noMemory));
+            keys.Add(new($"gpu.{i}.memory.total", DataValueType.Number, $"Video memory of {card}", "B", 0, Feature: PlatformFeature.GpuMemory,
+                Constant: true, Unsupported: noMemory));
         }
 
         Keys = keys;
     }
+
+    /// <summary>Why a card has no video memory keys, unless the platform says otherwise.</summary>
+    public const string NoOwnMemory = "has no video memory of its own DeskDash can read: an integrated GPU uses the computer's memory";
 
     public string Name => "system";
 
@@ -70,6 +79,11 @@ public sealed class SystemMetricsProvider : IDataProvider
             values[$"{prefix}.name"] = gpu.Name;
             values[$"{prefix}.usage"] = gpu.Usage;
             values[$"{prefix}.temp"] = gpu.Temperature;
+            values[$"{prefix}.memory.usage"] = gpu is { MemoryUsedBytes: { } used, MemoryTotalBytes: > 0 and var total }
+                ? Math.Clamp(used * 100.0 / total, 0, 100)
+                : null;
+            values[$"{prefix}.memory.used"] = gpu.MemoryUsedBytes;
+            values[$"{prefix}.memory.total"] = gpu.MemoryTotalBytes;
         }
 
         store.Publish(values);

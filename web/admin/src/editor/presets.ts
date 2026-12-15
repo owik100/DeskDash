@@ -75,13 +75,16 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   reading('cpu.usage', 'Usage', 'CPU');
   reading('cpu.temp', 'Temperature', 'CPU temp');
 
-  const gpus = [...keys.keys()]
-    .map(k => /^gpu\.(\d+)\.(usage|temp)$/.exec(k))
-    .filter((m): m is RegExpExecArray => m !== null)
-    .sort((a, b) => Number(a[1]) - Number(b[1]) || a[2].localeCompare(b[2]) * -1);
-  for (const [key, index, what] of gpus) {
-    if (what === 'usage') reading(key, 'Usage', `GPU ${index}`);
-    else reading(key, 'Temperature', `GPU ${index} temp`);
+  // Each card: its usage, temperature and video memory.
+  const gpus = [...new Set([...keys.keys()].map(k => /^gpu\.(\d+)\./.exec(k)?.[1]).filter((i): i is string => i !== undefined))].sort(
+    (a, b) => Number(a) - Number(b),
+  );
+  for (const index of gpus) {
+    reading(`gpu.${index}.usage`, 'Usage', `GPU ${index}`);
+    reading(`gpu.${index}.temp`, 'Temperature', `GPU ${index} temp`);
+    reading(`gpu.${index}.memory.usage`, 'Memory', `GPU ${index} memory`);
+    reading(`gpu.${index}.memory.used`, 'Memory used', `GPU ${index} memory used`);
+    reading(`gpu.${index}.memory.total`, 'Memory total', `GPU ${index} memory total`);
   }
 
   reading('ram.usage', 'RAM usage', 'RAM');
@@ -116,8 +119,9 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   for (const info of catalog.keys) {
     if (used.has(info.key) || info.type === 'list') continue;
     const group = groupOf(info.key);
-    // Under its area by the rest of the key, starting with a capital ("name" → "Name"); under Other by the key.
-    const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|net)\./, '');
+    // Under its area by the rest of the key, starting with a capital, dots as spaces ("memory.used" → "Memory used");
+    // under Other by the key.
+    const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|net)\./, '').replaceAll('.', ' ');
     const label = group === 'Other' ? info.key : rest.charAt(0).toUpperCase() + rest.slice(1);
     // A drive's other data is titled with its letter ("C: free"): several drives' cards look alike otherwise.
     const drive = /^disk\.([a-z])\./.exec(info.key);
@@ -250,12 +254,14 @@ const DETAIL_SLOTS = ['detail1', 'detail2'];
 
 /**
  * The extra data a new widget of the key starts with: RAM usage with the GBs that make the percentage clear, the
- * download with the upload, a drive's space with what is free and its activity with read and write. A
+ * download with the upload, a card's video memory with its GBs, a drive's space with what is free and its activity with read and write. A
  * CPU or GPU starts without its temperature (user's decision 2026-12-11): that is other data, added when wanted.
  */
 function extraFor(key: string): string[] {
   if (key === 'ram.usage') return ['ram.used', 'ram.total'];
   if (key === 'net.down') return ['net.up'];
+  const gpu = /^gpu\.(\d+)\.memory\.usage$/.exec(key);
+  if (gpu) return [`gpu.${gpu[1]}.memory.used`, `gpu.${gpu[1]}.memory.total`];
   const disk = /^disk\.([a-z])\.(usage|active)$/.exec(key);
   if (disk) return disk[2] === 'usage' ? [`disk.${disk[1]}.free`] : [`disk.${disk[1]}.read`, `disk.${disk[1]}.write`];
   return [];
@@ -265,7 +271,7 @@ function extraFor(key: string): string[] {
 const LEVELS: { match: RegExp; warning: number; critical: number }[] = [
   { match: /^cpu\.usage$/, warning: 80, critical: 95 },
   { match: /^ram\.usage$/, warning: 85, critical: 95 },
-  { match: /^gpu\.\d+\.usage$/, warning: 90, critical: 98 },
+  { match: /^gpu\.\d+\.(memory\.)?usage$/, warning: 90, critical: 98 },
   { match: /^(cpu|gpu\.\d+)\.temp$/, warning: 80, critical: 90 },
   { match: /^disk\.[a-z]\.usage$/, warning: 85, critical: 95 },
 ];

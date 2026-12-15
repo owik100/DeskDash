@@ -12,6 +12,7 @@ public enum PlatformFeature
     AudioOutputSwitch,
     Network,
     Disks,
+    GpuMemory,
 }
 
 public enum CapabilityState
