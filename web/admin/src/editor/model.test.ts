@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it, test } from 'node:test';
 
-import type { Dashboard, DashboardWidget } from '@protocol/types';
+import type { CatalogKey, Dashboard, DashboardWidget } from '@protocol/types';
+import { findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 import {
   addHeadWidget,
@@ -19,6 +20,7 @@ import {
   moveWidgets,
   newDashboard,
   nextHeadKind,
+  optionShown,
   placeAll,
   removeHeadWidget,
   removePage,
@@ -54,6 +56,30 @@ const gauge = (id: string, position?: DashboardWidget['position']): DashboardWid
   kind: 'gauge',
   bind: { value: 'cpu.usage' },
   ...(position ? { position } : {}),
+});
+
+describe('which options the panel shows', () => {
+  const option = (kind: string, name: string) => findWidgetKind(kind)!.options.find(o => o.name === name)!;
+  const speed = { key: 'net.down', type: 'number', description: '', unit: 'bit/s', precision: 0, cost: 'cheap', state: 'available' } as CatalogKey;
+  const cpu = { ...speed, key: 'cpu.usage', unit: '%' } as CatalogKey;
+  const chart: DashboardWidget = { id: 'w', kind: 'chart', bind: { value: 'net.down' } };
+
+  it('the speed unit only for data in bit/s', () => {
+    assert.equal(optionShown(option('chart', 'rate'), chart, speed), true);
+    assert.equal(optionShown(option('chart', 'rate'), chart, cpu), false);
+    assert.equal(optionShown(option('chart', 'rate'), chart, undefined), false);
+  });
+
+  it('no warning levels for a network speed: a fast download is not a problem', () => {
+    for (const name of ['warning', 'critical']) {
+      assert.equal(optionShown(option('gauge', name), chart, speed), false, name);
+      assert.equal(optionShown(option('gauge', name), chart, cpu), true, name);
+    }
+    const withLevels: DashboardWidget = { ...chart, config: { warning: 1, critical: 2, sound: true } };
+    for (const name of ['blink', 'sound', 'soundAfter', 'thresholds']) {
+      assert.equal(optionShown(option('chart', name), withLevels, speed), false, name);
+    }
+  });
 });
 
 describe('ids', () => {
@@ -227,8 +253,14 @@ describe('changing the kind', () => {
     'audio.devices': { type: 'list' },
     'host.name': { type: 'string' },
     'ram.total': { type: 'number', constant: true },
+    'net.down': { type: 'number', unit: 'bit/s' },
   };
   const kinds = (w: DashboardWidget) => kindChoices(w, key => info[key]).map(k => k.kind);
+
+  it('offers no ring for a speed, which has no top to fill up to, but keeps a gauge a widget already is', () => {
+    assert.deepEqual(kinds({ id: 'n', kind: 'value', bind: { value: 'net.down' } }), ['chart', 'value']);
+    assert.deepEqual(kinds({ id: 'n', kind: 'gauge', bind: { value: 'net.down' } }), ['gauge', 'chart', 'value']);
+  });
 
   it('offers the kinds that take the same data', () => {
     assert.deepEqual(kinds(gauge('a')), ['gauge', 'chart', 'value']);

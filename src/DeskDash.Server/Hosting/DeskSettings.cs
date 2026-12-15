@@ -12,13 +12,15 @@ namespace DeskDash.Server.Hosting;
 /// <param name="UsbAutoForward">Phones on a USB cable are set up automatically (adb reverse); see UsbForwarder.</param>
 /// <param name="AdbPath">The adb program or its folder; "" finds it (PATH, Android SDK).</param>
 /// <param name="LogsToFile">The log goes to logs\ in the data folder too (see FileLoggerProvider).</param>
+/// <param name="NetworkAdapter">The id of the network card net.down and net.up measure; "" adds up the connected physical ones.</param>
 public sealed record DeskSettings(
     int Port,
     Uri? LibreHardwareMonitorDataUrl,
     double HttpLeaseSeconds,
     bool UsbAutoForward,
     string AdbPath,
-    bool LogsToFile)
+    bool LogsToFile,
+    string NetworkAdapter = "")
 {
     /// <summary>
     /// The longest HTTP lease, an hour: a lease only keeps sources awake between polls, and a much larger number
@@ -33,13 +35,14 @@ public sealed record DeskSettings(
         DemandSeconds,
         UsbAutoForward: false,
         AdbPath: "",
-        LogsToFile: true);
+        LogsToFile: true,
+        NetworkAdapter: "");
 
     private const double DemandSeconds = 30;
 
     /// <summary>
     /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl" }, "Demand": { "HttpLeaseSeconds" },
-    /// "Usb": { "AutoForward", "AdbPath" }, "Logs": { "WriteToFile" }. Other sections
+    /// "Usb": { "AutoForward", "AdbPath" }, "Logs": { "WriteToFile" }, "Network": { "Adapter" }. Other sections
     /// are not read here; an old settings.json with "Thresholds" (now set per widget in the dashboards) still works,
     /// the section is simply not used.
     /// </summary>
@@ -120,7 +123,9 @@ public sealed record DeskSettings(
         }
 
         problems = errors;
-        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile);
+        var networkAdapter = configuration["Network:Adapter"] ?? fallback.NetworkAdapter;
+
+        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim());
     }
 
     public static bool IsHttpUrl(string text, out Uri url) =>

@@ -47,6 +47,13 @@
           "bind": { "value": "ram.usage" },
           "position": { "row": 4, "column": 0, "rowSpan": 2, "columnSpan": 4 },
           "config": { "warning": 85, "critical": 95 }
+        },
+        {
+          "id": "network",
+          "kind": "chart",
+          "title": "Network",
+          "bind": { "value": "net.down", "detail1": "net.up" },
+          "position": { "row": 6, "column": 0, "rowSpan": 2, "columnSpan": 4 }
         }
       ]
     },

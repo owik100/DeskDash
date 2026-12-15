@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { Palette, Themes } from '../constants/theme.ts';
+import { AreaAccents, Palette, Themes } from '../constants/theme.ts';
 
 import {
   detailLabel,
   detailText,
   numberParts,
   numberText,
+  widgetRate,
   widgetDetails,
   autoRange,
   chartAutoRange,
@@ -66,6 +67,8 @@ describe('extra data on a widget', () => {
     assert.equal(detailText({ v: 1200 }, { unit: 'rpm' }), '1200 rpm');
     assert.equal(detailText({ v: 13_314_398_617 }, { unit: 'B' }), '12.4 GB');
     assert.equal(detailText({ v: 512 }, { unit: 'B' }), '512 B');
+    assert.equal(detailText({ v: 16_000 }, { unit: 'bit/s', precision: 0 }, 'bytes'), '2.0 KB/s');
+    assert.equal(detailText({ v: 16_000 }, { unit: 'bit/s', precision: 0 }), '16.0 Kb/s');
     assert.equal(detailText({ v: 'Speakers' }, undefined), 'Speakers');
     assert.equal(detailText({ v: true }, undefined), 'On');
     assert.equal(detailText({ v: { id: '{0.0.0}', name: 'Speakers (Realtek)' } }, undefined), 'Speakers (Realtek)');
@@ -337,5 +340,42 @@ describe('setupNote', () => {
     assert.equal(setupNote({ v: 50 }, key), undefined);
     assert.equal(setupNote(undefined, { ...key, state: 'available' }), undefined);
     assert.equal(setupNote(undefined, undefined), undefined);
+  });
+});
+
+describe('network speeds', () => {
+  test('bits per second scale by 1000, with one decimal from Kb/s', () => {
+    assert.equal(numberText(950, 'bit/s'), '950 b/s');
+    assert.equal(numberText(12_400, 'bit/s'), '12.4 Kb/s');
+    assert.equal(numberText(85_300_000, 'bit/s'), '85.3 Mb/s');
+    assert.equal(numberText(1_000_000_000, 'bit/s'), '1.0 Gb/s');
+    // Just under a unit rounds up into the next one, not to four digits in this one.
+    assert.equal(numberText(999_960, 'bit/s'), '1.0 Mb/s');
+    assert.equal(numberText(1_048_535, 'B'), '1.0 MB');
+    assert.equal(numberText(999.6, 'bit/s'), '1.0 Kb/s');
+    assert.deepEqual(numberParts(85_300_000, 'bit/s'), { text: '85.3', unit: 'Mb/s' });
+  });
+
+  test('in bytes: an eighth, scaled by 1024 like memory', () => {
+    assert.equal(numberText(8_000, 'bit/s', 0, 'bytes'), '1000 B/s');
+    assert.equal(numberText(8 * 1024 * 1024 * 10, 'bit/s', 0, 'bytes'), '10.0 MB/s');
+    assert.deepEqual(numberParts(8 * 1536, 'bit/s', 0, 'bytes'), { text: '1.5', unit: 'KB/s' });
+  });
+
+  test('the rate means nothing for other units', () => {
+    assert.equal(numberText(50, '%', 0, 'bytes'), '50%');
+    assert.equal(numberText(1536, 'B', 0, 'bytes'), '1.5 KB');
+  });
+
+  test('the network has an area color of its own, so Auto is the same in the editor and on the phone', () => {
+    assert.equal(AreaAccents.find(a => a.match('net.down'))?.color, 'lime');
+    assert.equal(AreaAccents.find(a => a.match('net.up'))?.color, 'lime');
+  });
+
+  test('a widget shows bits unless it says bytes', () => {
+    const widget = (config?: DashboardWidget['config']): DashboardWidget => ({ id: 'w', kind: 'chart', bind: { value: 'net.down' }, config });
+    assert.equal(widgetRate(widget({ rate: 'bytes' })), 'bytes');
+    assert.equal(widgetRate(widget()), 'bits');
+    assert.equal(widgetRate(widget({ rate: 'nonsense' })), 'bits');
   });
 });

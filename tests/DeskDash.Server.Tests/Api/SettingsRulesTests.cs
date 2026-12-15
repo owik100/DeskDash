@@ -16,6 +16,8 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "demand": { "httpLeaseSeconds": 2.5 } }""")]
         [InlineData("""{ "usb": { "autoForward": true, "adbPath": "" } }""")]
         [InlineData("""{ "Usb": { "AdbPath": "D:/Android/platform-tools" } }""")]
+        [InlineData("""{ "Network": { "Adapter": "" } }""")]
+        [InlineData("""{ "network": { "adapter": "0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a01" } }""")]
         [InlineData("""{ "logs": { "writeToFile": false } }""")]
         public void Valid(string json)
         {
@@ -38,6 +40,8 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "thresholds": { "cpu.usage": { "warning": 80, "critical": 95 } } }""", "Unknown setting 'thresholds'")]
         [InlineData("""{ "usb": { "autoForward": "yes" } }""", "Usb.AutoForward must be true or false")]
         [InlineData("""{ "usb": { "adbPath": null } }""", "Usb.AdbPath must be text")]
+        [InlineData("""{ "network": { "adapter": 5 } }""", "Network.Adapter must be text: a network card's id, or empty for automatic.")]
+        [InlineData("""{ "network": { "card": "" } }""", "card")]
         [InlineData("""{ "usb": { "serial": "R1" } }""", "Unknown setting 'Usb.serial'")]
         [InlineData("""{ "logs": { "writeToFile": "no" } }""", "Logs.WriteToFile must be true or false")]
         public void Invalid(string json, string error)

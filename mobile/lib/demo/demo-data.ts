@@ -101,6 +101,19 @@ export const DEMO_DASHBOARD: Dashboard = {
         },
       ],
     },
+    {
+      id: 'net',
+      name: 'Network',
+      widgets: [
+        {
+          id: 'network',
+          kind: 'chart',
+          title: 'Network',
+          bind: { value: 'net.down', detail1: 'net.up' },
+          position: { row: 0, column: 0, rowSpan: 2, columnSpan: 4 },
+        },
+      ],
+    },
   ],
 };
 
@@ -132,6 +145,9 @@ export const DEMO_CATALOG: Catalog = {
     { key: 'gpu.0.name', type: 'string', description: 'Name of the first GPU', cost: 'cheap', state: 'available' },
     reading('gpu.0.usage', 'First GPU usage', '%'),
     reading('gpu.0.temp', 'First GPU temperature', '°C'),
+    reading('net.down', 'Download speed of the network', 'bit/s'),
+    reading('net.up', 'Upload speed of the network', 'bit/s'),
+    { key: 'net.adapter', type: 'string', description: 'The network card the speed is measured on', cost: 'cheap', state: 'available' },
     { ...reading('audio.volume', 'Volume of the default output device', '%'), setBy: 'audio.setVolume' },
     { key: 'audio.muted', type: 'bool', description: 'Whether the default output device is muted', setBy: 'audio.setMute', cost: 'cheap', state: 'available' },
     {
@@ -171,7 +187,17 @@ export const initialAudio = (): DemoAudio => ({ volume: 40, muted: false, device
 const RAM_TOTAL = 32 * 1024 ** 3;
 
 /** Keys with a reading every second: the ones with a last minute of history. */
-export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'ram.usage', 'ram.used'];
+export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'ram.usage', 'ram.used', 'net.down', 'net.up'];
+
+/**
+ * The download speed at second `t`: about 2 Mb/s with some wobble, and a burst of about 80 Mb/s from second 30 to 40 of
+ * every minute (like the fake platform), so the Network chart has something to show.
+ */
+function networkDown(t: number): number {
+  const second = ((t % 60) + 60) % 60;
+  const burst = second >= 30 && second < 40 ? 78_000_000 + 4_000_000 * Math.sin(t / 1.3) : 0;
+  return Math.round(clamp(2_000_000 + 700_000 * Math.sin(t / 4.1) + 300_000 * Math.sin(t / 1.1), 0, Infinity) + burst);
+}
 
 /**
  * Every demo value at second `t` (Unix seconds). A function of the time only, so the last minute (History) and the
@@ -193,6 +219,9 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'gpu.0.name': 'Demo GPU',
     'gpu.0.usage': Math.round(gpu),
     'gpu.0.temp': Math.round(48 + 0.3 * gpu),
+    'net.down': networkDown(t),
+    'net.up': Math.round(clamp(320_000 + 120_000 * Math.sin(t / 5.3) + 60_000 * Math.sin(t / 1.7), 0, Infinity)),
+    'net.adapter': 'Ethernet',
     'audio.volume': audio.volume,
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },

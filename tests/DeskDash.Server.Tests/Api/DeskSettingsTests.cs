@@ -20,6 +20,16 @@ namespace DeskDash.Server.Tests.Api
         }
 
         [Fact]
+        public void NetworkAdapter_IsReadFromItsSection_Trimmed_AndAutomaticWhenMissing()
+        {
+            var settings = DeskSettings.Read(Layers("""{ "Network": { "Adapter": " 0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a01 " } }"""), DeskSettings.Defaults, out var problems);
+
+            settings.NetworkAdapter.Should().Be("0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a01");
+            problems.Should().BeEmpty();
+            DeskSettings.Read(Layers("{}"), DeskSettings.Defaults, out _).NetworkAdapter.Should().Be("");
+        }
+
+        [Fact]
         public void Usb_IsReadFromItsSection()
         {
             var settings = DeskSettings.Read(Layers("""{ "Usb": { "AutoForward": true, "AdbPath": " C:sdk " } }"""), DeskSettings.Defaults, out var problems);

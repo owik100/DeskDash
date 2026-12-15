@@ -18,6 +18,7 @@ import {
   type BindSlot,
   type CellSize,
   type WidgetKind,
+  type WidgetOption,
 } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 /** As the server's DashboardRules. */
@@ -332,6 +333,32 @@ export function resetWidget(widget: DashboardWidget, start?: NewWidget): Dashboa
 /** The options of the warning levels section: the levels and what happens at them. */
 export const LEVEL_OPTIONS: readonly string[] = ['warning', 'critical', 'blink', 'sound', 'soundAfter'];
 
+/**
+ * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
+ * is not needed yet. The phone still reads them from a file, so a hand-set unit keeps working.
+ */
+const HIDDEN_OPTIONS = new Set(['unit']);
+
+/**
+ * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
+ * sound's time only when the sound is on, a chart's warning lines only with a level; options for numbers only
+ * when the data is a number; an option for one unit (the speed's bits or bytes) only for data in it; no levels for a
+ * network speed, where a fast download is no problem (user's decision 2026-12-15).
+ */
+export function optionShown(option: WidgetOption, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
+  if (HIDDEN_OPTIONS.has(option.name)) return false;
+  if (option.forUnit !== undefined && info?.unit !== option.forUnit) return false;
+  if (info?.unit === 'bit/s' && (LEVEL_OPTIONS.includes(option.name) || option.name === 'thresholds')) return false;
+  // Levels, chart and sound mean nothing for text or on/off (e.g. a GPU's name) or for steady numbers (ram.total, the
+  // volume); unknown data keeps them.
+  if (option.numbersOnly && info !== undefined && (info.type !== 'number' || isSteady(info))) return false;
+  const c = widget.config;
+  if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
+  if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
+  if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
+  return true;
+}
+
 /** The widget without warning levels: the levels and their blinking and sound leave its config. */
 export function withoutLevels(widget: DashboardWidget): DashboardWidget {
   const config = Object.fromEntries(Object.entries(widget.config ?? {}).filter(([name]) => !LEVEL_OPTIONS.includes(name)));
@@ -348,7 +375,7 @@ export function setBind(widget: DashboardWidget, slot: string, target: string | 
 }
 
 /** What the editor needs to know about a data key. */
-export type KeyInfo = Pick<CatalogKey, 'type' | 'constant' | 'setBy' | 'choicesKey'>;
+export type KeyInfo = Pick<CatalogKey, 'type' | 'constant' | 'setBy' | 'choicesKey' | 'unit'>;
 
 /** The bind slot of a choice widget's list (lib/protocol/widget-kinds.ts). */
 const CHOICES_SLOT = 'options';
@@ -385,6 +412,8 @@ function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: strin
   if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
   const info = widget.bind.value ? infoOf(widget.bind.value) : undefined;
   if (kind.showsChange && isSteady(info)) return false;
+  // A speed has no top to fill a ring up to (a 1 Gb/s card rarely gets near it): a chart or a number shows it.
+  if (kind.kind === 'gauge' && info?.unit === 'bit/s') return false;
   return kind.binds.every(slot => {
     const target = widget.bind[slot.name];
     if (!target) return !slot.required || catalogBind(slot, info) !== undefined;

@@ -39,7 +39,8 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
     public CapabilityStatus GetStatus(PlatformFeature feature) => feature switch
     {
         PlatformFeature.CpuUsage or
-        PlatformFeature.RamUsage => CapabilityStatus.Available,
+        PlatformFeature.RamUsage or
+        PlatformFeature.Network => CapabilityStatus.Available,
 
         PlatformFeature.GpuUsage => Gpu(g => g.Usage, "No graphics card here reports its usage"),
         PlatformFeature.GpuTemperature => Gpu(g => g.Temperature, "No graphics card here has a temperature sensor DeskDash can read"),

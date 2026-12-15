@@ -47,6 +47,7 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('gpu.'), color: 'jade' },
   { match: key => key.startsWith('ram.'), color: 'violet' },
   { match: key => key.startsWith('audio.'), color: 'sky' },
+  { match: key => key.startsWith('net.'), color: 'lime' },
 ];
 
 /**

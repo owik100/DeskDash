@@ -9,7 +9,7 @@ import { useCatalogKey } from '@/lib/catalog';
 import { CHART_BESIDE_GAP, CHART_UNDER_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
-import { dataRange, numberParts, numberText, widgetDetails, widgetTitle } from '@/lib/widget-logic';
+import { dataRange, numberParts, numberText, widgetDetails, widgetRate, widgetTitle, type Rate } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
@@ -60,7 +60,8 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const ringSize = layout.ring;
 
   // At the data's precision, bytes as KB…TB, as in every widget.
-  const reading = number === null ? null : numberParts(number, unit, info?.precision);
+  const rate = widgetRate(widget);
+  const reading = number === null ? null : numberParts(number, unit, info?.precision, rate);
   const center = (
     <View style={styles.reading}>
       <Text style={[styles.number, { color: theme.text, fontWeight: shape.numberWeight, fontSize: Math.round(ringSize * 0.27) }]}>
@@ -110,12 +111,13 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             min={min}
             max={max}
             unit={unit}
-            precision={info?.precision}>
-            {layout.details === 'column' && <DetailsLine keys={details} mainKey={dataKey} width={layout.chartWidth} />}
+            precision={info?.precision}
+            rate={rate}>
+            {layout.details === 'column' && <DetailsLine keys={details} mainKey={dataKey} width={layout.chartWidth} rate={rate} />}
           </ChartBlock>
         )}
       </View>
-      {layout.details === 'bottom' && <DetailsLine keys={details} mainKey={dataKey} width={innerWidth} />}
+      {layout.details === 'bottom' && <DetailsLine keys={details} mainKey={dataKey} width={innerWidth} rate={rate} />}
     </WidgetCard>
   );
 }
@@ -134,6 +136,7 @@ function ChartBlock({
   max,
   unit,
   precision,
+  rate,
   children,
 }: {
   points: Parameters<typeof Sparkline>[0]['points'];
@@ -147,6 +150,7 @@ function ChartBlock({
   max: number | undefined;
   unit: string;
   precision: number | undefined;
+  rate: Rate;
   children?: ReactNode;
 }) {
   const theme = useTheme();
@@ -158,7 +162,7 @@ function ChartBlock({
       {footer && (
         <Text style={[styles.footer, { color: theme.muted }]} numberOfLines={1}>
           {values.length > 1
-            ? `min ${numberText(Math.min(...values), unit, precision)} · max ${numberText(Math.max(...values), unit, precision)}`
+            ? `min ${numberText(Math.min(...values), unit, precision, rate)} · max ${numberText(Math.max(...values), unit, precision, rate)}`
             : 'last minute'}
         </Text>
       )}

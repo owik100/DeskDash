@@ -17,6 +17,7 @@ import {
   setupNote,
   thresholdGuides,
   widgetDetails,
+  widgetRate,
   widgetLevels,
   widgetTitle,
 } from '@/lib/widget-logic';
@@ -87,8 +88,9 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
     details.length > 0 && inner.width >= DETAILS_FROM && inner.height - readingHeight - DETAILS_HEIGHT >= CHART_WITH_DETAILS;
   const chartHeight = Math.max(0, inner.height - readingHeight - (showDetails ? DETAILS_HEIGHT : 0));
   // Bytes as KB…TB (ram.used), anything else at the data's precision.
-  const show = (v: number) => numberText(v, unit, info?.precision);
-  const reading = number === null ? null : numberParts(number, unit, info?.precision);
+  const rate = widgetRate(widget);
+  const show = (v: number) => numberText(v, unit, info?.precision, rate);
+  const reading = number === null ? null : numberParts(number, unit, info?.precision, rate);
   const spread =
     inner.width >= SPREAD_FROM && values.length > 1
       ? `min ${show(Math.min(...values))} · max ${show(Math.max(...values))}`
@@ -138,7 +140,7 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             guides={guides}
           />
         )}
-        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} />}
+        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} rate={rate} />}
       </View>
     </WidgetCard>
   );

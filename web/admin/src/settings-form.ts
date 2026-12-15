@@ -9,7 +9,7 @@
  * Add it back (an "Advanced" section) with the first on-demand module (weather, OBS...). The server still reads it
  * from settings.json, and the panel leaves it out of PUT, so a value set by hand stays.
  */
-import type { SettingsChange, SettingsValues } from './admin-types.ts';
+import type { NetworkAdapter, SettingsChange, SettingsValues } from './admin-types.ts';
 
 /** Where the LibreHardwareMonitor app serves its sensors by default (Options → Remote Web Server). */
 export const DEFAULT_LHM_URL = 'http://localhost:8085/data.json';
@@ -20,6 +20,8 @@ export interface SettingsForm {
   dataUrl: string;
   usbAutoForward: boolean;
   adbPath: string;
+  /** The network card's id; "" for automatic. */
+  networkAdapter: string;
 }
 
 /** Field name ("port", "dataUrl") to what is wrong with it. */
@@ -31,6 +33,7 @@ export function formFrom(settings: SettingsValues): SettingsForm {
     dataUrl: settings.libreHardwareMonitor.dataUrl,
     usbAutoForward: settings.usb.autoForward,
     adbPath: settings.usb.adbPath,
+    networkAdapter: settings.network.adapter,
   };
 }
 
@@ -74,6 +77,7 @@ export function toSettings(form: SettingsForm): SettingsChange {
     server: { port: parseNumber(form.port) ?? 0 },
     libreHardwareMonitor: { dataUrl: form.dataUrl.trim() },
     usb: { autoForward: form.usbAutoForward, adbPath: form.adbPath.trim() },
+    network: { adapter: form.networkAdapter.trim() },
   };
 }
 
@@ -83,7 +87,8 @@ export function isChanged(form: SettingsForm, saved: SettingsForm): boolean {
     form.dataUrl.trim() !== saved.dataUrl.trim() ||
     !sameNumber(form.port, saved.port) ||
     form.usbAutoForward !== saved.usbAutoForward ||
-    form.adbPath.trim() !== saved.adbPath.trim()
+    form.adbPath.trim() !== saved.adbPath.trim() ||
+    form.networkAdapter.trim() !== saved.networkAdapter.trim()
   );
 }
 
@@ -96,4 +101,19 @@ function sameNumber(a: string, b: string): boolean {
 /** Whether saving changes where phones connect (the port), so they need the new address after a restart. */
 export function changesTheAddress(form: SettingsForm, saved: SettingsForm): boolean {
   return !sameNumber(form.port, saved.port);
+}
+
+/**
+ * The "Network card" list: automatic first, then the cards as "Name — Device" (" (not connected)" when down). A saved
+ * card that is not listed any more stays as "<id> (not found)", so saving the page does not quietly switch to another.
+ */
+export function adapterChoices(adapters: readonly NetworkAdapter[], saved: string): { value: string; label: string }[] {
+  const choices = [{ value: '', label: 'Automatic (connected network cards)' }];
+  for (const adapter of adapters) {
+    const name = adapter.description ? `${adapter.name} — ${adapter.description}` : adapter.name;
+    choices.push({ value: adapter.id, label: adapter.connected ? name : `${name} (not connected)` });
+  }
+  const id = saved.trim();
+  if (id !== '' && !adapters.some(a => a.id === id)) choices.push({ value: id, label: `${id} (not found)` });
+  return choices;
 }

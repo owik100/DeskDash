@@ -1,6 +1,6 @@
 import type { ThemeTokens } from '../constants/theme.ts';
 import type { CatalogKey, DashboardWidget, DataValue, JsonValue, WidgetStatus } from './protocol/types';
-import { isPaletteName, isWidgetColor, optionBoolean, optionNumber } from './protocol/widget-kinds.ts';
+import { isPaletteName, isWidgetColor, optionBoolean, optionNumber, optionString } from './protocol/widget-kinds.ts';
 
 // Small pure helpers of the widgets. No React here: tested under Node (widget-logic.test.ts).
 
@@ -45,39 +45,67 @@ export function detailLabel(mainKey: string | undefined, key: string): string {
 }
 
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+const BIT_RATE_UNITS = ['b/s', 'Kb/s', 'Mb/s', 'Gb/s', 'Tb/s'];
+const BYTE_RATE_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s', 'TB/s'];
+
+/** How a speed in bit/s is shown: bits (Mb/s, as the network card and the internet provider count) or bytes (MB/s). */
+export type Rate = 'bits' | 'bytes';
+
+/** The widget's "Speed in" option: bytes only when it says so. */
+export function widgetRate(widget: DashboardWidget): Rate {
+  return optionString(widget, 'rate') === 'bytes' ? 'bytes' : 'bits';
+}
+
+/** A number scaled through units (1536 by 1024 → 1.5 in the second): whole in the first unit, else one decimal, always. */
+function scaled(value: number, step: number, units: readonly string[]): { text: string; unit: string } {
+  let n = value;
+  let i = 0;
+  while (Math.abs(n) >= step && i < units.length - 1) {
+    n /= step;
+    i++;
+  }
+  // Just under the next unit rounds up to it (999.96 Kb → 1.0 Mb), not to four digits in this one.
+  const rounded = i === 0 ? Math.round(n) : Math.round(n * 10) / 10;
+  if (Math.abs(rounded) >= step && i < units.length - 1) {
+    n /= step;
+    i++;
+  }
+  // Whole in the smallest unit; from the next one up with one decimal, always shown (12.0 GB), so the width does not jump.
+  return { text: i === 0 ? String(Math.round(n)) : n.toFixed(1), unit: units[i] };
+}
 
 /**
  * A number and the unit to show it with: bytes (unit "B", e.g. ram.used) scaled to KB…TB with one decimal
- * (13314398617 → 12.4 GB), anything else at the data's precision with its own unit. Every widget shows numbers so.
+ * (13314398617 → 12.4 GB); a speed (unit "bit/s", e.g. net.down) to Kb/s…Gb/s by 1000 (85300000 → 85.3 Mb/s), or with
+ * rate "bytes" an eighth of it to KB/s…GB/s by 1024 like memory; anything else at the data's precision with its own
+ * unit. Every widget shows numbers so.
  */
-export function numberParts(value: number, unit: string, precision?: number): { text: string; unit: string } {
-  if (unit !== 'B') return { text: formatNumber(value, precision), unit };
-  let n = value;
-  let i = 0;
-  while (Math.abs(n) >= 1024 && i < BYTE_UNITS.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  // Bytes whole; KB and up with one decimal, always shown (12.0 GB), so the width does not jump.
-  return { text: i === 0 ? String(Math.round(n)) : n.toFixed(1), unit: BYTE_UNITS[i] };
+export function numberParts(value: number, unit: string, precision?: number, rate?: Rate): { text: string; unit: string } {
+  if (unit === 'B') return scaled(value, 1024, BYTE_UNITS);
+  if (unit === 'bit/s') return rate === 'bytes' ? scaled(value / 8, 1024, BYTE_RATE_UNITS) : scaled(value, 1000, BIT_RATE_UNITS);
+  return { text: formatNumber(value, precision), unit };
 }
 
 /** A number with its unit as one text: "54°C", "54%", but "1200 rpm" and "12.4 GB" (a unit in letters gets a space). */
-export function numberText(value: number, unit: string, precision?: number): string {
-  const parts = numberParts(value, unit, precision);
+export function numberText(value: number, unit: string, precision?: number, rate?: Rate): string {
+  const parts = numberParts(value, unit, precision, rate);
   if (!parts.unit) return parts.text;
   return /^[A-Za-z]/.test(parts.unit) ? `${parts.text} ${parts.unit}` : `${parts.text}${parts.unit}`;
 }
 
 /** A detail's value as short text: a number with its unit (bytes as KB…TB), text as is, On/Off, — without one. */
-export function detailText(value: DataValue | undefined, info: Pick<CatalogKey, 'unit' | 'precision'> | undefined): string {
+export function detailText(
+  value: DataValue | undefined,
+  info: Pick<CatalogKey, 'unit' | 'precision'> | undefined,
+  rate?: Rate,
+): string {
   const v = value?.v;
   if (v === undefined || v === null) return '—';
   if (typeof v === 'boolean') return v ? 'On' : 'Off';
   if (typeof v === 'string') return v;
   // An item such as the audio output { id, name }: its name.
   if (typeof v === 'object') return toOption(v)?.label ?? '—';
-  return numberText(v, info?.unit ?? '', info?.precision);
+  return numberText(v, info?.unit ?? '', info?.precision, rate);
 }
 
 /** An item of a list a "select" widget offers: { id, name } from the server, or a plain string or number. */

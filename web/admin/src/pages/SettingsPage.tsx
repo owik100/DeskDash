@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { AdminSettings, AdminStatus, UsbStatus } from '../admin-types';
+import type { AdminSettings, AdminStatus, NetworkAdapter, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading, SetupSteps } from '../components';
 import { setLeaveGuard } from '../leave-guard';
 import { showSetupAgain } from './StatusPage';
 import { useAdmin } from '../use-admin';
 import { usbDeviceText } from '../usb-pairing';
-import { DEFAULT_LHM_URL, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
+import { DEFAULT_LHM_URL, adapterChoices, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
 
 const STATE_LABELS = { available: 'Available', needsSetup: 'Needs setup', unsupported: 'Unsupported' } as const;
 
@@ -220,6 +220,8 @@ export function SettingsPage() {
             </div>
           </section>
 
+          <NetworkSection form={form} update={update} />
+
           {/* The port the server really listens on: Server.Port may differ while Visual Studio sets the address. */}
           <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
 
@@ -249,6 +251,44 @@ export function SettingsPage() {
       )}
 
     </>
+  );
+}
+
+/** Which network card the Network widgets measure (net.down, net.up): automatic, or one chosen card. */
+function NetworkSection({ form, update }: { form: SettingsForm; update: (change: Partial<SettingsForm>) => void }) {
+  const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
+  const [error, setError] = useState<AdminError>();
+
+  useEffect(() => {
+    let live = true;
+    adminFetch<NetworkAdapter[]>('/api/admin/network/adapters').then(
+      list => live && setAdapters(list),
+      (reason: unknown) => live && reason instanceof AdminError && setError(reason),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return (
+    <section>
+      <h2>Network</h2>
+      <div className="card setting-rows">
+        <Setting
+          id="networkAdapter"
+          label="Network card"
+          description="Automatic adds up the physical cards that are connected (Ethernet, Wi-Fi), without virtual ones such as VPN or Hyper-V.">
+          <select id="networkAdapter" className="input" value={form.networkAdapter} onChange={e => update({ networkAdapter: e.target.value })}>
+            {adapterChoices(adapters, form.networkAdapter).map(choice => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+        </Setting>
+        {error && <ErrorNote error={error} />}
+      </div>
+    </section>
   );
 }
 

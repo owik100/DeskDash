@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Platform;
+using DeskDash.Core.Providers;
 using DeskDash.Server.Hosting;
 using DeskDash.Server.Transports.SignalR;
 using DeskDash.Server.Usb;
@@ -45,6 +46,10 @@ public static class AdminEndpoints
             .Produces<AdminSettingsDto>()
             .Produces<ProblemsDto>(StatusCodes.Status400BadRequest)
             .Produces<ErrorDto>(StatusCodes.Status409Conflict);
+
+        group.MapGet("/network/adapters", GetNetworkAdapters)
+            .WithName("GetNetworkAdapters")
+            .WithSummary("The network cards Network.Adapter can name: physical ones, and virtual ones while they carry traffic");
 
         group.MapGet("/dashboards", GetDashboards)
             .WithName("GetAdminDashboards")
@@ -148,6 +153,19 @@ public static class AdminEndpoints
         return Results.Accepted();
     }
 
+    /// <summary>
+    /// Physical cards, and virtual ones (a VPN) only while connected with traffic: Windows lists many silent ones (WAN
+    /// miniports, Teredo, 6to4) that would bury the real card. Physical first, then connected, then by name.
+    /// </summary>
+    private static IReadOnlyList<NetworkAdapterDto> GetNetworkAdapters(NetworkProvider network) =>
+        network.Adapters()
+            .Where(a => a.IsHardware || (a.IsConnected && (a.BytesReceived > 0 || a.BytesSent > 0)))
+            .OrderByDescending(a => a.IsHardware)
+            .ThenByDescending(a => a.IsConnected)
+            .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(a => new NetworkAdapterDto(a.Id, a.Name, a.Description, a.IsConnected, a.IsHardware))
+            .ToList();
+
     private static AdminSettingsDto GetSettings(IConfiguration configuration, LiveSettings live, ListenSettings running, SettingsFile file) =>
         SettingsOf(configuration, live, running, file);
 
@@ -214,7 +232,8 @@ public static class AdminEndpoints
             new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? ""),
             new DemandSettingsDto(current.HttpLeaseSeconds),
             new UsbSettingsDto(current.UsbAutoForward, current.AdbPath),
-            new LogsSettingsDto(current.LogsToFile));
+            new LogsSettingsDto(current.LogsToFile),
+            new NetworkSettingsDto(current.NetworkAdapter));
 
         var restart = running.Override is null && current.Port != running.Port;
         return new AdminSettingsDto(

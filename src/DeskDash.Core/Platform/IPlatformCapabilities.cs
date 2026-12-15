@@ -10,6 +10,7 @@ public enum PlatformFeature
     GpuTemperature,
     AudioVolume,
     AudioOutputSwitch,
+    Network,
 }
 
 public enum CapabilityState

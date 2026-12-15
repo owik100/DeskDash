@@ -1,3 +1,4 @@
+using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Windows.Hardware;
 using DeskDash.Server.Logs;
@@ -21,6 +22,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
     private readonly LhmWebSensors? _lhm;
     private readonly UsbForwarder? _usb;
     private readonly LogSwitch? _logs;
+    private readonly NetworkProvider? _network;
     private readonly ILogger<LiveSettings> _logger;
     private readonly Lock _gate = new();
     private IDisposable? _watch;
@@ -42,6 +44,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _lhm = services.GetService<LhmWebSensors>(); // Windows only
         _usb = services.GetService<UsbForwarder>();
         _logs = services.GetService<LogSwitch>();
+        _network = services.GetService<NetworkProvider>();
         _logger = logger;
         _fileError = file.Check();
         _current = DeskSettings.Read(configuration, DeskSettings.Defaults, out _problems);
@@ -135,6 +138,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _demand.LeaseDuration = TimeSpan.FromSeconds(settings.HttpLeaseSeconds);
         _lhm?.SetDataUrl(settings.LibreHardwareMonitorDataUrl);
         _usb?.Configure(settings.UsbAutoForward, settings.AdbPath);
+        _network?.SetAdapter(settings.NetworkAdapter);
         if (_logs is not null)
         {
             _logs.WriteToFile = settings.LogsToFile;
@@ -164,6 +168,11 @@ public sealed class LiveSettings : IHostedService, IDisposable
         if (after.Port != before.Port)
         {
             _logger.LogInformation("Settings: the server will listen on port {Port} after a restart", after.Port);
+        }
+
+        if (after.NetworkAdapter != before.NetworkAdapter)
+        {
+            _logger.LogInformation("Settings: network card is now {Adapter}", after.NetworkAdapter.Length == 0 ? "automatic" : after.NetworkAdapter);
         }
 
         // The LibreHardwareMonitor address change is logged by LhmWebSensors itself.

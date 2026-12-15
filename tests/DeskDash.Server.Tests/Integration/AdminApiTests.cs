@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using DeskDash.Core.Platform;
+using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
 using DeskDash.Server.Api.Admin;
@@ -335,7 +336,8 @@ namespace DeskDash.Server.Tests.Integration
 
             settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
-            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb", "logs");
+            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb", "logs", "network");
+            settings["settings"]!["network"]!.ToJsonString().Should().Be("""{"adapter":""}""");
             settings["settings"]!["logs"]!.ToJsonString().Should().Be("""{"writeToFile":true}""");
             settings["settings"]!["usb"]!.ToJsonString().Should().Be("""{"autoForward":false,"adbPath":""}""");
             settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
@@ -364,6 +366,39 @@ namespace DeskDash.Server.Tests.Integration
             file["Server"]!.ToJsonString().Should().Be("""{"Port":6000}""");
 
             _server.Services.GetRequiredService<DemandTracker>().LeaseDuration.Should().Be(TimeSpan.FromSeconds(12));
+        }
+
+        [Fact]
+        public async Task Settings_NetworkAdapter_IsWritten_AndAppliesAtOnce()
+        {
+            var response = await _admin.PutAsync("/api/admin/settings", JsonBody("""
+                { "network": { "adapter": "0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a02" } }
+                """), Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Json(response))["settings"]!["network"]!["adapter"]!.GetValue<string>().Should().Be("0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a02");
+            JsonNode.Parse(File.ReadAllText(SettingsFile))!["Network"]!.ToJsonString().Should().Be("""{"Adapter":"0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a02"}""");
+            _server.Services.GetRequiredService<NetworkProvider>().Adapter.Should().Be("0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a02");
+        }
+
+        [Fact]
+        public async Task NetworkAdapters_ListsTheCards_HardwareAndConnectedFirst()
+        {
+            var adapters = (await Json(await _admin.GetAsync("/api/admin/network/adapters", Ct))).AsArray();
+
+            adapters.Select(a => a!["name"]!.GetValue<string>()).Should().Equal("Ethernet", "Wi-Fi");
+            adapters[0]!.ToJsonString().Should().Be("""{"id":"0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a01","name":"Ethernet","description":"Fake Gigabit Ethernet","connected":true,"hardware":true}""");
+            adapters[1]!["connected"]!.GetValue<bool>().Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task NetworkAdapters_IsAnAdminCall()
+        {
+            using var client = _server.CreateClient();
+
+            var response = await client.GetAsync("/api/admin/network/adapters", Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]

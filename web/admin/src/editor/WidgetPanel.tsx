@@ -1,22 +1,17 @@
 import { Fragment, useState } from 'react';
 
 import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
-import { WidgetKinds, findWidgetKind, isSteady, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
+import { WidgetKinds, findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField } from './fields';
 import { KindPicture } from './icons';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
-import { LEVEL_OPTIONS, catalogBind, kindChoices, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
+import { LEVEL_OPTIONS, catalogBind, kindChoices, optionShown, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
 import { SetupNote } from '../components';
 import { DataPicker } from './DataPicker';
 import { groupedKeys, startLevels } from './presets';
 
-/**
- * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
- * is not needed yet. The phone still reads them from a file, so a hand-set unit keeps working.
- */
-const HIDDEN_OPTIONS = new Set(['unit']);
 
 const STATE_NOTE = { available: '', needsSetup: ' (needs setup)', unsupported: ' (not on this PC)' } as const;
 
@@ -62,7 +57,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
   const reset = resetWidget(widget, start);
 
   // Options in two parts: the widget's look, then the optional warning levels section (a checkbox first).
-  const visible = kind ? kind.options.filter(o => shown(o, widget, info)) : [];
+  const visible = kind ? kind.options.filter(o => optionShown(o, widget, info)) : [];
   // Which items of a list show (a choice's devices) right under the data, before the extra data; the rest after it.
   const isList = (o: WidgetOption) => o.type === 'hiddenItems' || o.type === 'pickedItems';
   const listOptions = visible.filter(isList);
@@ -369,23 +364,6 @@ function rangeDefault(widget: DashboardWidget, option: WidgetOption, info: Catal
   const range = dataRange(info);
   if (!range || widget.kind !== 'chart') return undefined;
   return option.name === 'min' ? range.min : range.max;
-}
-
-/**
- * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
- * sound's time only when the sound is on, a chart's warning lines only with a level; options for numbers only
- * when the data is a number.
- */
-function shown(option: WidgetOption, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
-  if (HIDDEN_OPTIONS.has(option.name)) return false;
-  // Levels, chart and sound mean nothing for text or on/off (e.g. a GPU's name) or for steady numbers (ram.total, the
-  // volume); unknown data keeps them.
-  if (option.numbersOnly && info !== undefined && (info.type !== 'number' || isSteady(info))) return false;
-  const c = widget.config;
-  if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
-  if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
-  if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
-  return true;
 }
 
 /** Number options shown side by side: a range, and the warning and critical levels. */

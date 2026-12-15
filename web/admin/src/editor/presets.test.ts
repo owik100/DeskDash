@@ -26,6 +26,9 @@ const catalog = {
     key('audio.devices', 'list'),
     key('audio.device', 'object'),
     key('disk.free', 'number', { unit: '%' }),
+    key('net.down', 'number', { unit: 'bit/s' }),
+    key('net.up', 'number', { unit: 'bit/s' }),
+    key('net.adapter', 'string'),
   ],
   actions: [action('audio.setVolume'), action('audio.setDefaultDevice')],
 };
@@ -45,9 +48,17 @@ describe('presetsFrom', () => {
         'GPU 0 · RTX 4060 › Name',
         'Audio › Volume',
         'Audio › Output',
+        'Network › Download',
+        'Network › Upload',
+        'Network › Adapter',
         'Other › disk.free',
       ],
     );
+  });
+
+  it('a speed is a value with an arrow in its title; the download shows the upload too', () => {
+    assert.deepEqual(byId.get('net.down')!.widget, { kind: 'value', title: '↓ Download', bind: { value: 'net.down', detail1: 'net.up' } });
+    assert.deepEqual(byId.get('net.up')!.widget, { kind: 'value', title: '↑ Upload', bind: { value: 'net.up' } });
   });
 
   it('sets the usual form, the data, the actions and fitting options', () => {
@@ -107,14 +118,14 @@ describe('presetsFrom', () => {
 
 describe('groupedKeys', () => {
   it('lists keys under their headings in the order of the ready-made list, Other last', () => {
-    const keys = ['audio.volume', 'disk.free', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
+    const keys = ['audio.volume', 'disk.free', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
     assert.deepEqual(
       groupedKeys(keys, { '0': 'NVIDIA GeForce RTX 4060' }).map(g => `${g.group}: ${g.keys.map(k => k.key).join(', ')}`),
-      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Other: disk.free'],
+      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Network: net.down', 'Other: disk.free'],
     );
     assert.deepEqual(
       groupedKeys(keys, {}, 'gpu.1.temp').map(g => g.group),
-      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Other'],
+      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Network', 'Other'],
       'for extra data the area of the main data first',
     );
   });

@@ -93,7 +93,14 @@ public sealed record SettingsValuesDto(
     LhmSettingsDto LibreHardwareMonitor,
     DemandSettingsDto Demand,
     UsbSettingsDto Usb,
-    LogsSettingsDto Logs);
+    LogsSettingsDto Logs,
+    NetworkSettingsDto Network);
+
+/// <summary>The id of the network card the speed is measured on; "" adds up the connected physical cards.</summary>
+public sealed record NetworkSettingsDto(string Adapter);
+
+/// <summary>A network card the panel offers for Network.Adapter.</summary>
+public sealed record NetworkAdapterDto(string Id, string Name, string Description, bool Connected, bool Hardware);
 
 /// <summary>Whether the log also goes to logs\ in the data folder.</summary>
 public sealed record LogsSettingsDto(bool WriteToFile);

@@ -10,7 +10,7 @@ namespace DeskDash.Server.Api.Admin;
 /// ignoring case, as the server reads them; a name the server doesn't know is refused, so a typo isn't lost silently.
 /// <code>
 /// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 },
-///   "usb": { "autoForward": false, "adbPath": "" }, "logs": { "writeToFile": true } }
+///   "usb": { "autoForward": false, "adbPath": "" }, "logs": { "writeToFile": true }, "network": { "adapter": "" } }
 /// </code>
 /// </summary>
 public static class SettingsRules
@@ -26,6 +26,8 @@ public static class SettingsRules
     public const string AdbPath = "AdbPath";
     public const string Logs = "Logs";
     public const string WriteToFile = "WriteToFile";
+    public const string Network = "Network";
+    public const string Adapter = "Adapter";
 
     private static readonly Dictionary<string, string[]> Sections = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -34,6 +36,7 @@ public static class SettingsRules
         [Demand] = [HttpLeaseSeconds],
         [Usb] = [AutoForward, AdbPath],
         [Logs] = [WriteToFile],
+        [Network] = [Adapter],
     };
 
     public static IReadOnlyList<string> Validate(JsonObject settings)
@@ -91,6 +94,11 @@ public static class SettingsRules
             {
                 errors.Add("Usb.AdbPath must be text: the adb program or its folder, or empty to find it.");
             }
+        }
+
+        if (Section(settings, Network) is { } network && Has(network, Adapter) && Get(network, Adapter)?.GetValueKind() != JsonValueKind.String)
+        {
+            errors.Add("Network.Adapter must be text: a network card's id, or empty for automatic.");
         }
 
         if (Section(settings, Logs) is { } logs && Has(logs, WriteToFile) &&

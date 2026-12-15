@@ -43,6 +43,8 @@ interface OptionBase {
   numbersOnly?: boolean;
   /** Short text in the editor's empty field, e.g. "none"; "auto" when left out. */
   empty?: string;
+  /** Shown only when the widget's main data has this unit, e.g. "bit/s" for the speed's unit. */
+  forUnit?: string;
 }
 
 /** A palette name ("jade", fits both themes) or a #hex color. */
@@ -155,7 +157,7 @@ const accent: ColorOption = {
   name: 'accent',
   label: 'Accent',
   help: 'A palette color (fits the light and dark theme) or a #hex color.',
-  otherwise: "The color of the data's area: CPU, GPU, RAM, audio",
+  otherwise: "The color of the data's area: CPU, GPU, RAM, audio, network",
 };
 
 /**
@@ -211,6 +213,19 @@ const soundAfter: NumberOption = {
   step: 1,
 };
 
+/** A speed in bits (Mb/s, as the network card and the internet provider count) or in bytes (MB/s, as downloads show). */
+const rate: ChoiceOption = {
+  type: 'choice',
+  name: 'rate',
+  label: 'Speed in',
+  default: 'bits',
+  forUnit: 'bit/s',
+  choices: [
+    { value: 'bits', label: 'Mb/s (bits)' },
+    { value: 'bytes', label: 'MB/s (bytes)' },
+  ],
+};
+
 /** The small chart of a gauge and a value; each kind says where it goes. */
 const chart: BooleanOption = {
   type: 'boolean',
@@ -239,6 +254,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
       },
       { type: 'number', name: 'max', label: 'Full at', default: 100 },
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
+      rate,
       { ...chart, help: "Under or beside the ring, when the card has room; it uses the ring's range." },
       warning,
       critical,
@@ -258,6 +274,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     options: [
       accent,
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
+      rate,
       { type: 'number', name: 'min', label: 'Chart from', otherwise: '0–100 for percentages and temperatures, 0 up to the total for memory, else around the readings' },
       { type: 'number', name: 'max', label: 'Chart to', otherwise: '0–100 for percentages and temperatures, 0 up to the total for memory, else around the readings' },
       {
@@ -294,6 +311,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     options: [
       accent,
       { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
+      rate,
       {
         ...chart,
         // Off unless turned on (user's decision 2026-12-11): the big number is what this kind is for.

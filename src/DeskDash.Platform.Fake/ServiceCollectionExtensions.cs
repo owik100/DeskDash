@@ -10,6 +10,8 @@ public static class ServiceCollectionExtensions
     {
         services.AddSingleton<FakeSystemMetricsSource>(sp => new FakeSystemMetricsSource(TimeProvider.System));
         services.AddSingleton<ISystemMetricsSource>(sp => sp.GetRequiredService<FakeSystemMetricsSource>());
+        services.AddSingleton<FakeNetworkSource>(sp => new FakeNetworkSource(TimeProvider.System));
+        services.AddSingleton<INetworkSource>(sp => sp.GetRequiredService<FakeNetworkSource>());
         services.AddSingleton<FakeAudioController>();
         services.AddSingleton<IAudioController>(sp => sp.GetRequiredService<FakeAudioController>());
         services.AddSingleton<FakePlatformCapabilities>();

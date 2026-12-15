@@ -99,12 +99,15 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     bind: { options: 'audio.devices', value: 'audio.device', set: 'audio.setDefaultDevice' },
   });
 
+  reading('net.down', 'Download', '↓ Download');
+  reading('net.up', 'Upload', '↑ Upload');
+
   // The rest under its area, named by the key; lists have no widget of their own yet.
   for (const info of catalog.keys) {
     if (used.has(info.key) || info.type === 'list') continue;
     const group = groupOf(info.key);
     // Under its area by the rest of the key, starting with a capital ("name" → "Name"); under Other by the key.
-    const rest = info.key.replace(/^(gpu\.\d+|cpu|ram|audio)\./, '');
+    const rest = info.key.replace(/^(gpu\.\d+|cpu|ram|audio|net)\./, '');
     const label = group === 'Other' ? info.key : rest.charAt(0).toUpperCase() + rest.slice(1);
     add(info.key, label, readingWidget(info));
   }
@@ -118,7 +121,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     .map(item => item.preset);
 }
 
-/** The heading a key is listed under: "CPU", "GPU 0 · RTX 4060" (by the card names of gpuNames), "Memory", "Audio" or "Other". */
+/** The heading a key is listed under: "CPU", "GPU 0 · RTX 4060" (by the card names of gpuNames), "Memory", "Audio", "Network" or "Other". */
 export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>> = {}): string {
   const gpu = /^gpu\.(\d+)\./.exec(key);
   if (gpu) {
@@ -128,6 +131,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('cpu.')) return 'CPU';
   if (key.startsWith('ram.')) return 'Memory';
   if (key.startsWith('audio.')) return 'Audio';
+  if (key.startsWith('net.')) return 'Network';
   return 'Other';
 }
 
@@ -138,7 +142,7 @@ export interface KeyGroup<K> {
 }
 
 /**
- * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, then any
+ * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Network, then any
  * other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
@@ -155,7 +159,8 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
     if (key.startsWith('cpu.')) return 0;
     if (key.startsWith('ram.')) return 2;
     if (key.startsWith('audio.')) return 3;
-    return 4;
+    if (key.startsWith('net.')) return 4;
+    return 5;
   };
   const groups = new Map<string, { group: string; rank: number; keys: K[] }>();
   for (const k of keys) {
@@ -207,7 +212,8 @@ const DETAIL_SLOTS = ['detail1', 'detail2'];
  * CPU or GPU starts without its temperature (user's decision 2026-12-11): that is other data, added when wanted.
  */
 function extraFor(key: string): string[] {
-  return key === 'ram.usage' ? ['ram.used', 'ram.total'] : [];
+  if (key === 'ram.usage') return ['ram.used', 'ram.total'];
+  return key === 'net.down' ? ['net.up'] : [];
 }
 
 /** Warning and critical levels a new widget of the key starts with; everything else starts without. */

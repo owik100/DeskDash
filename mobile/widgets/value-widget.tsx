@@ -7,7 +7,7 @@ import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogKey } from '@/lib/catalog';
 import type { DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
-import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, numberParts, setupNote, toOption, widgetDetails, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, numberParts, setupNote, toOption, widgetDetails, widgetRate, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
@@ -45,7 +45,8 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const unit = optionString(widget, 'unit') ?? info?.unit ?? '';
   const number = typeof value?.v === 'number' ? value.v : null;
   // Bytes as KB…TB (ram.used), anything else at the data's precision.
-  const parts = number === null ? null : numberParts(number, unit, info?.precision);
+  const rate = widgetRate(widget);
+  const parts = number === null ? null : numberParts(number, unit, info?.precision, rate);
   const note = setupNote(value, info);
 
   // The data's own range (0–100 %), else around the readings.
@@ -96,7 +97,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
         ) : (
           showChart && <Sparkline points={history} width={inner.width} height={SPARK_HEIGHT} color={color} {...range} />
         )}
-        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} />}
+        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} rate={rate} />}
       </View>
     </WidgetCard>
   );

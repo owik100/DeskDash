@@ -3,6 +3,7 @@ using DeskDash.Core.Catalog;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Data;
 using DeskDash.Core.Devices;
+using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Fake;
@@ -42,6 +43,9 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IDataProvider, SystemMetricsProvider>();
         services.AddSingleton<IDataProvider, AudioProvider>();
+        services.AddSingleton(sp => new NetworkProvider(sp.GetRequiredService<INetworkSource>(), sp.GetRequiredService<TimeProvider>(),
+            DeskSettings.Read(configuration, DeskSettings.Defaults, out _).NetworkAdapter));
+        services.AddSingleton<IDataProvider>(sp => sp.GetRequiredService<NetworkProvider>());
 
         services.AddSingleton<IDataStore>(sp =>
         {

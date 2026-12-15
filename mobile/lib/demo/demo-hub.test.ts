@@ -248,3 +248,33 @@ describe('two editors on the simulation', () => {
     assert.ok(gets <= 2, `the editors reloaded ${gets} times`);
   });
 });
+
+describe('the demo network', () => {
+  test('the catalog has the speeds in bit/s and the card', () => {
+    const key = (k: string) => DEMO_CATALOG.keys.find(c => c.key === k);
+    assert.equal(key('net.down')?.unit, 'bit/s');
+    assert.equal(key('net.up')?.unit, 'bit/s');
+    assert.equal(key('net.adapter')?.type, 'string');
+    assert.ok(DEMO_HISTORY_KEYS.includes('net.down') && DEMO_HISTORY_KEYS.includes('net.up'));
+  });
+
+  test('a calm line with a download burst every minute', () => {
+    const minute = Array.from({ length: 60 }, (_, i) => demoValues(1_800_000_000 + i, initialAudio()));
+    const down = minute.map(v => v['net.down'] as number);
+    const up = minute.map(v => v['net.up'] as number);
+    for (const n of [...down, ...up]) assert.ok(Number.isInteger(n) && n >= 0, String(n));
+    assert.ok(down.some(n => n > 50_000_000), 'a burst above 50 Mb/s');
+    assert.ok(down.some(n => n < 10_000_000), 'calm below 10 Mb/s');
+    assert.equal(minute[0]['net.adapter'], 'Ethernet');
+  });
+
+  test('the dashboard has a Network page with the chart', () => {
+    const page = DEMO_DASHBOARD.pages.find(p => p.id === 'net');
+    assert.equal(page?.name, 'Network');
+    const chart = page?.widgets.find(w => w.id === 'network');
+    assert.equal(chart?.kind, 'chart');
+    assert.deepEqual(chart?.bind, { value: 'net.down', detail1: 'net.up' });
+    assert.deepEqual(chart?.position, { row: 0, column: 0, rowSpan: 2, columnSpan: 4 });
+    assert.deepEqual(widgetProblems(chart!), []);
+  });
+});

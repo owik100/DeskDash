@@ -100,6 +100,20 @@ describe('reading options', () => {
   });
 });
 
+describe('the speed unit', () => {
+  test('gauge, chart and value offer bits or bytes, only for data in bit/s', () => {
+    for (const kind of ['gauge', 'chart', 'value']) {
+      const rate = findWidgetKind(kind)?.options.find(o => o.name === 'rate');
+      assert.ok(rate && rate.type === 'choice', kind);
+      assert.equal(rate.forUnit, 'bit/s');
+      assert.equal(rate.default, 'bits');
+      assert.deepEqual(rate.choices.map(c => c.value), ['bits', 'bytes']);
+    }
+    assert.equal(optionProblem(findWidgetKind('chart')!.options.find(o => o.name === 'rate')!, 'bytes'), undefined);
+    assert.ok(optionProblem(findWidgetKind('chart')!.options.find(o => o.name === 'rate')!, 'kbps'));
+  });
+});
+
 describe('widgetProblems', () => {
   test('a complete widget has none', () => {
     const slider = widget('slider', { step: 2 }, { value: 'audio.volume', set: 'audio.setVolume' });

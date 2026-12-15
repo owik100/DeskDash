@@ -159,6 +159,21 @@ export interface SettingsValues {
   usb: { autoForward: boolean; adbPath: string };
   /** The log also goes to logs\ in the data folder (the Logs tab switches it). */
   logs: { writeToFile: boolean };
+  /** The id of the network card net.down and net.up measure; "" adds up the connected physical cards. */
+  network: { adapter: string };
+}
+
+/** A network card the Settings page offers (GET /api/admin/network/adapters). */
+export interface NetworkAdapter {
+  /** Stays the same across restarts: what settings.json keeps. */
+  id: string;
+  /** As Windows shows it, e.g. "Wi-Fi". */
+  name: string;
+  /** The device, e.g. "Intel(R) Wi-Fi 6 AX201". */
+  description: string;
+  connected: boolean;
+  /** A physical card; virtual ones (a VPN) are listed only while they carry traffic. */
+  hardware: boolean;
 }
 
 /** One log line (GET /api/admin/logs). */
