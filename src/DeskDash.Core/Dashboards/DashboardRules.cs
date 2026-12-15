@@ -46,6 +46,11 @@ public static partial class DashboardRules
             errors.Add($"style: '{dashboard.Style}' is not a valid style name (lowercase letters, digits, '-').");
         }
 
+        if (dashboard.Head is { } head && !KindRegex().IsMatch(head.Kind))
+        {
+            errors.Add($"head.kind: '{head.Kind}' is not a valid kind name (lowercase letters, digits, '-').");
+        }
+
         var gridValid = true;
         foreach (var (name, value, max) in new[] { ("columns", dashboard.Columns, MaxColumns), ("rows", dashboard.Rows, MaxRows) })
         {

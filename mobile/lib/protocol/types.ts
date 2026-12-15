@@ -148,7 +148,17 @@ export interface Dashboard {
    * the app does not know shows as Basic.
    */
   style?: string;
+  /**
+   * A micro widget in the top bar, right after the connection dot, showing data of the device itself (first kind:
+   * "battery"). The app hides a kind it does not know. Left out = empty slot.
+   */
+  head?: DashboardHead;
   pages: DashboardPage[];
+}
+
+export interface DashboardHead {
+  /** What it shows, e.g. "battery" (mobile/lib/protocol/head-kinds.ts). */
+  kind: string;
 }
 
 export interface DashboardPage {

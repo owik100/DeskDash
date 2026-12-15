@@ -23,6 +23,12 @@ const MAPPING = {
   'square.and.arrow.up': 'share',
   'arrow.up.right.square': 'open-in-new',
   'square.grid.2x2': 'dashboard',
+  'battery.0percent': 'battery-1-bar',
+  'battery.25percent': 'battery-2-bar',
+  'battery.50percent': 'battery-4-bar',
+  'battery.75percent': 'battery-5-bar',
+  'battery.100percent': 'battery-full',
+  'battery.100percent.bolt': 'battery-charging-full',
 } as const satisfies IconMapping;
 
 /**

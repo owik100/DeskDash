@@ -67,7 +67,7 @@ Open **PowerShell** (Start, type `PowerShell`, Enter), paste this line and press
 irm https://raw.githubusercontent.com/owik100/DeskDash/master/scripts/install.ps1 | iex
 ```
 
-The command downloads the newest [DeskDash for Windows](https://github.com/owik100/DeskDash/releases?q=Windows&expanded=true), checks that the download is intact, installs it for your Windows user, adds it to the Start menu and to the programs started at login, and starts it. Look for the DeskDash icon next to the clock (it may hide under the `^` arrow).
+The command downloads the newest [DeskDash for Windows](https://github.com/owik100/DeskDash/releases?q=Windows&expanded=true), checks that the download is intact, installs it for your Windows user, adds it to the Start menu and to the programs started at login, and starts it. The first time, it also opens the admin panel in your browser; it shows the panel's address (`http://localhost:5267/admin/`) every time. Look for the DeskDash icon next to the clock (it may hide under the `^` arrow).
 
 To **update**, run the same line again. Your settings, paired devices and dashboards stay.
 

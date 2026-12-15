@@ -80,8 +80,19 @@ export function newDashboard(name: string, profile: string, takenIds: ReadonlySe
     profile,
     columns: grid.columns,
     rows: grid.rows,
+    // The device's battery in the top bar from the start; None in the editor takes it away.
+    head: { kind: 'battery' },
     pages: [{ id: 'page-1', name: 'Page 1', widgets: [] }],
   };
+}
+
+/** Selection id of the head slot in the phone's top bar ('@' cannot start a widget id, so it never clashes with one). */
+export const HEAD_SLOT = '@head';
+
+/** The dashboard with this head kind in the slot; undefined (None) removes the key, so the file stays as it was. */
+export function setHead(dashboard: Dashboard, kind: string | undefined): Dashboard {
+  const { head: _old, ...rest } = dashboard;
+  return kind === undefined ? rest : { ...rest, head: { kind } };
 }
 
 const position = (row: number, column: number, rowSpan: number, columnSpan: number) => ({

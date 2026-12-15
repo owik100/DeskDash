@@ -16,6 +16,7 @@ export const DEMO_DASHBOARD: Dashboard = {
   profile: 'phone-portrait',
   columns: 4,
   rows: 8,
+  head: { kind: 'battery' },
   pages: [
     {
       id: 'pc',

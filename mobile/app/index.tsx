@@ -22,6 +22,7 @@ import {
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HeadSlot } from '@/components/head-slot';
 import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -36,7 +37,7 @@ import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
 import { loadProblem, refusalProblem } from '@/lib/load-problem';
 import { isNotPaired } from '@/lib/protocol/pair';
-import type { Dashboard, DashboardPage } from '@/lib/protocol/types';
+import type { Dashboard, DashboardHead, DashboardPage } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
 import { connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
@@ -239,7 +240,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   if (!page) {
     return (
       <>
-        <TopBar />
+        <TopBar head={dashboard.head} />
         <Message text="This dashboard has no pages." />
       </>
     );
@@ -252,7 +253,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
     <DashboardIdContext.Provider value={dashboard.id}>
       <CriticalSounds dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
-        <TopBar>
+        <TopBar head={dashboard.head}>
           {pages.length > 1 ? <PageBar pages={pages} index={index} onSelect={go} /> : <PageName name={page.name} />}
         </TopBar>
         <View style={styles.fill} onLayout={measure}>
@@ -272,11 +273,11 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
 }
 
 /**
- * The only line above the grid: the gear to the settings, the connection dot, and the pages. No dashboard name and
- * no tab bar, so the widgets get the screen. In the demo the DEMO badge stands in for the gear: the settings are
- * about a real PC, and the badge (or Back) is the way out.
+ * The only line above the grid: the gear to the settings, the connection dot, the head slot, and the pages. No
+ * dashboard name and no tab bar, so the widgets get the screen. In the demo the DEMO badge stands in for the gear:
+ * the settings are about a real PC, and the badge (or Back) is the way out.
  */
-function TopBar({ children }: { children?: ReactNode }) {
+function TopBar({ children, head }: { children?: ReactNode; head?: DashboardHead }) {
   const theme = useTheme();
   const connection = useConnection();
   const { demo } = useAppStart();
@@ -301,6 +302,7 @@ function TopBar({ children }: { children?: ReactNode }) {
         </Pressable>
       )}
       <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connectionLightText(light)}`} />
+      <HeadSlot head={head} />
       {demo && <DemoBadge />}
       {children}
     </View>

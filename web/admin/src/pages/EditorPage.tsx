@@ -10,6 +10,7 @@ import { ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
 import { AddWidgetPanel } from '../editor/AddWidgetPanel';
 import { Field } from '../editor/fields';
+import { HeadSlotPanel } from '../editor/HeadSlotPanel';
 import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useCatalog, useGpuNames } from '../editor/live';
 import {
@@ -21,6 +22,7 @@ import {
   changeKind,
   changeProfile,
   editorProblems,
+  HEAD_SLOT,
   movePage,
   moveWidgets,
   newDashboard,
@@ -29,6 +31,7 @@ import {
   removeWidget,
   renamePage,
   sameJson,
+  setHead,
   updateWidget,
   type NewWidget,
 } from '../editor/model';
@@ -115,7 +118,9 @@ export function EditorPage() {
         setDraft(placed);
         setLoadError(undefined);
         setPageIndex(i => Math.min(i, placed.pages.length - 1));
-        setSelected(s => (s && placed.pages.some(p => p.widgets.some(w => w.id === s)) ? s : undefined));
+        setSelected(s =>
+          s === HEAD_SLOT || (s && placed.pages.some(p => p.widgets.some(w => w.id === s))) ? s : undefined,
+        );
       })
       .catch(failure => {
         if (current) setLoadError(toError(failure));
@@ -148,6 +153,7 @@ export function EditorPage() {
   const currentPage = draft ? Math.min(pageIndex, draft.pages.length - 1) : 0;
   const selectedWidget = page?.widgets.find(w => w.id === selected);
   const selectedId = selectedWidget?.id;
+  const headSelected = selected === HEAD_SLOT;
 
   // Delete removes the selected widget, as its Remove button does; not while typing in a field.
   useEffect(() => {
@@ -431,7 +437,7 @@ export function EditorPage() {
           </div>
 
           <aside className="editor-side">
-            {selectedWidget && (
+            {(selectedWidget || headSelected) && (
               <button type="button" className="ghost back" onClick={() => setSelected(undefined)}>
                 ← Add a widget
               </button>
@@ -459,7 +465,9 @@ export function EditorPage() {
               {saveError && <ErrorNote error={saveError} />}
             </section>
 
-            {selectedWidget ? (
+            {headSelected ? (
+              <HeadSlotPanel head={draft.head} onChange={kind => edit(d => setHead(d, kind))} />
+            ) : selectedWidget ? (
               <>
                 <WidgetPanel
                   widget={selectedWidget}

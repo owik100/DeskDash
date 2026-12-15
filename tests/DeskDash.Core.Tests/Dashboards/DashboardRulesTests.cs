@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using DeskDash.Core.Dashboards;
 using FluentAssertions;
 using Xunit;
@@ -191,6 +192,23 @@ namespace DeskDash.Core.Tests.Dashboards
             Read("""{ "id": "d", "name": "D", "style": "paper", "pages": [ { "id": "p", "name": "P" } ] }""").Dashboard!.Style.Should().Be("paper");
         }
 
+        [Fact]
+        public void Head_IsKept_AlsoAKindTheServerDoesNotKnow()
+        {
+            Read("""{ "id": "d", "name": "D", "head": { "kind": "battery" }, "pages": [ { "id": "p", "name": "P" } ] }""")
+                .Dashboard!.Head!.Kind.Should().Be("battery");
+            Read("""{ "id": "d", "name": "D", "head": { "kind": "wifi" }, "pages": [ { "id": "p", "name": "P" } ] }""")
+                .Dashboard!.Head!.Kind.Should().Be("wifi");
+        }
+
+        [Fact]
+        public void Head_LeftOut_IsNull_AndNotWritten()
+        {
+            var dashboard = Read("""{ "id": "d", "name": "D", "pages": [ { "id": "p", "name": "P" } ] }""").Dashboard!;
+            dashboard.Head.Should().BeNull();
+            JsonSerializer.Serialize(dashboard, DashboardJson.Options).Should().NotContain("head");
+        }
+
         [Theory]
         [InlineData("""{ "id": "PC", "name": "D", "pages": [ { "id": "p", "name": "P" } ] }""", "id: 'PC' is not a valid id")]
         [InlineData("""{ "id": "d", "name": " ", "pages": [ { "id": "p", "name": "P" } ] }""", "name: must not be empty")]
@@ -198,6 +216,7 @@ namespace DeskDash.Core.Tests.Dashboards
         [InlineData("""{ "id": "d", "name": "D", "rows": -1, "pages": [ { "id": "p", "name": "P" } ] }""", "rows: -1 is out of range 1–12")]
         [InlineData("""{ "id": "d", "name": "D", "profile": "Phone Portrait", "pages": [ { "id": "p", "name": "P" } ] }""", "profile:")]
         [InlineData("""{ "id": "d", "name": "D", "style": "Neon!", "pages": [ { "id": "p", "name": "P" } ] }""", "style: 'Neon!' is not a valid style name")]
+        [InlineData("""{ "id": "d", "name": "D", "head": { "kind": "Battery!" }, "pages": [ { "id": "p", "name": "P" } ] }""", "head.kind: 'Battery!' is not a valid kind name")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ { "id": "p", "name": "P", "widgets": [ { "id": "w", "kind": "Gauge" } ] } ] }""", "kind 'Gauge'")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ null ] }""", "pages[0]: is null")]
         public void Fields_AreChecked(string json, string error)

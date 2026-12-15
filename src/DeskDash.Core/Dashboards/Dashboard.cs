@@ -35,7 +35,20 @@ public sealed record Dashboard
     /// </summary>
     public string Style { get; init; } = DashboardRules.DefaultStyle;
 
+    /// <summary>Optional micro widget in the top bar, right after the connection dot. Left out when there is none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DashboardHead? Head { get; init; }
+
     public required IReadOnlyList<DashboardPage> Pages { get; init; }
+}
+
+/// <summary>
+/// A micro widget in the top bar showing data of the device itself (first kind: "battery"). The server checks only the
+/// form of <see cref="Kind"/>; the app hides a kind it does not know, so a new kind needs no new server.
+/// </summary>
+public sealed record DashboardHead
+{
+    public required string Kind { get; init; }
 }
 
 /// <summary>A page (tab) of a dashboard. Clients render and subscribe to the active page only.</summary>

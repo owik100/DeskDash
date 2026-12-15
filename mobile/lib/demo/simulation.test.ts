@@ -49,6 +49,14 @@ describe('SimulatedServer', () => {
     assert.equal(server.dashboard('mine')?.name, 'Mine again');
   });
 
+  test('keeps the head slot', () => {
+    const server = new SimulatedServer({ store: memoryStore() });
+
+    server.save(mine({ head: { kind: 'battery' } }));
+
+    assert.deepEqual(server.dashboard('mine')?.head, { kind: 'battery' });
+  });
+
   test('refuses what the editor could not save, and stores nothing', () => {
     const store = memoryStore();
     const server = new SimulatedServer({ store });

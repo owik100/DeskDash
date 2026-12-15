@@ -4,8 +4,9 @@
 
 .DESCRIPTION
     Puts the program in %LOCALAPPDATA%\Programs\DeskDash, adds DeskDash to the Start menu and to the programs Windows
-    starts at login (the tray, which starts the server), and starts it. Run it again to update: the running copy is
-    closed first. Your settings, paired phones, dashboards and logs stay in %APPDATA%\DeskDash.
+    starts at login (the tray, which starts the server), and starts it. Then it shows the admin panel's address, and on
+    a first install opens the panel in the browser. Run it again to update: the running copy is closed first. Your
+    settings, paired phones, dashboards and logs stay in %APPDATA%\DeskDash.
 
     One command (the newest release of DeskDash for Windows on GitHub, tag server-v...):
         irm https://raw.githubusercontent.com/owik100/DeskDash/master/scripts/install.ps1 | iex
@@ -27,6 +28,8 @@ param(
     [switch]$NoShortcut,
     # Don't start it now.
     [switch]$NoStart,
+    # Don't open the admin panel in the browser after a first install (its address is still shown).
+    [switch]$NoBrowser,
     # Remove the program, its Start menu entry and its login entry (your data stays).
     [switch]$Uninstall,
     # With -Uninstall: also remove %APPDATA%\DeskDash (settings, paired phones, dashboards, logs).
@@ -44,6 +47,7 @@ $RunValue = 'DeskDash'
 $Destination = [IO.Path]::GetFullPath($Destination)
 $TrayExe = Join-Path $Destination 'DeskDash.Tray.exe'
 $Shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'DeskDash.lnk'
+$DataFolder = Join-Path $env:APPDATA 'DeskDash'
 
 function Write-Step([string]$Text) { Write-Host "DeskDash: $Text" }
 
@@ -125,6 +129,25 @@ function Get-PackageInto([string]$work) {
     return @{ Work = $work; Files = $files }
 }
 
+# The port of the running server, from the running.json it writes once it listens (in the data folder); null when no
+# server answers within the time. A server started elsewhere (e.g. from Visual Studio) counts: the tray uses it too.
+function Wait-ServerPort([int]$Seconds) {
+    $running = Join-Path $DataFolder 'running.json'
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    do {
+        if (Test-Path $running) {
+            try {
+                $server = Get-Content $running -Raw | ConvertFrom-Json
+                if ($server.port -and (Get-Process -Id $server.processId -ErrorAction SilentlyContinue)) { return [int]$server.port }
+            } catch {
+                # being written: read it again
+            }
+        }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
+    return $null
+}
+
 if ($Uninstall) {
     Stop-Installed
     $entry = (Get-ItemProperty $RunKey -Name $RunValue -ErrorAction SilentlyContinue).$RunValue
@@ -141,6 +164,7 @@ if ($Uninstall) {
     return
 }
 
+$firstInstall = -not (Test-Path $TrayExe)
 $package = Get-Package
 try {
     Stop-Installed
@@ -172,7 +196,27 @@ if (-not $NoAutostart) {
     Write-Step 'starts at login (turn it off in the tray menu: Run at login)'
 }
 
-if (-not $NoStart) {
-    Start-Process -FilePath $TrayExe -WorkingDirectory $Destination
-    Write-Step 'started: look for its icon next to the clock'
+if ($NoStart) {
+    Write-Step 'not started: start it from the Start menu, then open the admin panel from its icon next to the clock'
+    return
+}
+
+Start-Process -FilePath $TrayExe -WorkingDirectory $Destination
+Write-Step 'started: look for its icon next to the clock'
+
+$port = Wait-ServerPort 30
+if (-not $port) {
+    Write-Step 'the server is still starting: open the admin panel from the icon next to the clock (Open admin panel)'
+    return
+}
+
+$panel = "http://localhost:$port/admin/"
+Write-Step "admin panel: $panel (or the icon next to the clock: Open admin panel)"
+if ($firstInstall -and -not $NoBrowser) {
+    # With the admin key, as the tray opens it: the browser gets the key's cookie and the link drops it from the address.
+    $keyFile = Join-Path $DataFolder 'admin.key'
+    $key = if (Test-Path $keyFile) { (Get-Content $keyFile -Raw).Trim() } else { '' }
+    $link = if ($key) { $panel + '?key=' + [Uri]::EscapeDataString($key) } else { $panel }
+    Start-Process $link
+    Write-Step 'opened the admin panel in your browser: pair your phone there (Devices, Pair a device)'
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, test } from 'node:test';
 
 import type { Dashboard, DashboardWidget } from '@protocol/types';
 
@@ -17,6 +17,8 @@ import {
   placeAll,
   removePage,
   resetWidget,
+  sameJson,
+  setHead,
   setOption,
   setTitle,
   slug,
@@ -59,10 +61,11 @@ describe('ids', () => {
     assert.equal(uniqueId('cpu', new Set()), 'cpu');
   });
 
-  it('a new dashboard has the grid of its profile and one page', () => {
+  it('a new dashboard has the grid of its profile, one page, and the battery in the head slot', () => {
     const d = newDashboard('My desk', 'phone-landscape', new Set(['my-desk']));
     assert.equal(d.id, 'my-desk-2');
     assert.deepEqual([d.columns, d.rows, d.pages.length], [8, 4, 1]);
+    assert.deepEqual(d.head, { kind: 'battery' });
   });
 });
 
@@ -360,4 +363,14 @@ describe('changing the kind', () => {
     const result = changeKind(dashboard(full), 0, 'g0', 'gauge');
     assert.equal(result.ok, false);
   });
+});
+
+test('setHead sets the kind, and None removes the key', () => {
+  const d = setHead(newDashboard('D', 'phone-portrait', new Set()), undefined);
+  assert.equal('head' in d, false);
+  const withHead = setHead(d, 'battery');
+  assert.deepEqual(withHead.head, { kind: 'battery' });
+  const back = setHead(withHead, undefined);
+  assert.equal('head' in back, false);
+  assert.ok(sameJson(back, d));
 });
