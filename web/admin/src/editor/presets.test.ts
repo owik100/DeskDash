@@ -29,6 +29,14 @@ const catalog = {
     key('net.down', 'number', { unit: 'bit/s' }),
     key('net.up', 'number', { unit: 'bit/s' }),
     key('net.adapter', 'string'),
+    key('disk.c.usage', 'number', { unit: '%' }),
+    key('disk.c.used', 'number', { unit: 'B', maxKey: 'disk.c.total' }),
+    key('disk.c.free', 'number', { unit: 'B' }),
+    key('disk.c.total', 'number', { unit: 'B', constant: true }),
+    key('disk.c.name', 'string'),
+    key('disk.c.read', 'number', { unit: 'B/s' }),
+    key('disk.c.write', 'number', { unit: 'B/s' }),
+    key('disk.c.active', 'number', { unit: '%' }),
   ],
   actions: [action('audio.setVolume'), action('audio.setDefaultDevice')],
 };
@@ -51,9 +59,36 @@ describe('presetsFrom', () => {
         'Network › Download',
         'Network › Upload',
         'Network › Adapter',
+        'Disk C: › Usage',
+        'Disk C: › Activity',
+        'Disk C: › Used',
+        'Disk C: › Free',
+        'Disk C: › Total',
+        'Disk C: › Name',
+        'Disk C: › Read',
+        'Disk C: › Write',
         'Other › disk.free',
       ],
     );
+  });
+
+  it('every other ready-made widget of a drive has a title with its letter', () => {
+    const titles = ['used', 'free', 'total', 'name', 'read', 'write'].map(what => byId.get('disk.c.' + what)!.widget.title);
+    assert.deepEqual(titles, ['C: used', 'C: free', 'C: total', 'C: name', 'C: read', 'C: write']);
+  });
+
+  it('a drive: its space on a ring with the free space, its activity with read and write', () => {
+    assert.deepEqual(byId.get('disk.c.usage')!.widget, {
+      kind: 'gauge',
+      title: 'C:',
+      bind: { value: 'disk.c.usage', detail1: 'disk.c.free' },
+      config: { warning: 85, critical: 95 },
+    });
+    assert.deepEqual(byId.get('disk.c.active')!.widget, {
+      kind: 'value',
+      title: 'C: activity',
+      bind: { value: 'disk.c.active', detail1: 'disk.c.read', detail2: 'disk.c.write' },
+    });
   });
 
   it('a speed is a value with an arrow in its title; the download shows the upload too', () => {
@@ -96,7 +131,7 @@ describe('presetsFrom', () => {
     assert.deepEqual(found('gpu temp'), ['gpu.0.temp']);
     assert.deepEqual(found('RTX'), ['gpu.0.usage', 'gpu.0.temp', 'gpu.0.name'], 'the card name is in the heading');
     assert.deepEqual(found('slider'), ['audio.volume']);
-    assert.deepEqual(found('About disk'), ['disk.free'], 'the description');
+    assert.deepEqual(found('About disk.free'), ['disk.free'], 'the description');
     assert.equal(found('').length, presets.length);
     assert.deepEqual(found('fan'), []);
   });
@@ -118,14 +153,14 @@ describe('presetsFrom', () => {
 
 describe('groupedKeys', () => {
   it('lists keys under their headings in the order of the ready-made list, Other last', () => {
-    const keys = ['audio.volume', 'disk.free', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
+    const keys = ['audio.volume', 'disk.free', 'disk.c.usage', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
     assert.deepEqual(
       groupedKeys(keys, { '0': 'NVIDIA GeForce RTX 4060' }).map(g => `${g.group}: ${g.keys.map(k => k.key).join(', ')}`),
-      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Network: net.down', 'Other: disk.free'],
+      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Network: net.down', 'Disk C:: disk.c.usage', 'Other: disk.free'],
     );
     assert.deepEqual(
       groupedKeys(keys, {}, 'gpu.1.temp').map(g => g.group),
-      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Network', 'Other'],
+      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Network', 'Disk C:', 'Other'],
       'for extra data the area of the main data first',
     );
   });

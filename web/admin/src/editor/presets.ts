@@ -61,10 +61,10 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   };
 
   /** A reading in the form that suits its data, with the extra data that goes with it when the PC has it. */
-  const reading = (key: string, label: string, title?: string) => {
+  const reading = (key: string, label: string, title?: string, kind?: 'value') => {
     const info = keys.get(key);
     if (!info) return;
-    const widget = readingWidget(info, title);
+    const widget = kind ? { kind, ...(title ? { title } : {}), bind: { value: key } } : readingWidget(info, title);
     extraFor(key)
       .filter(extra => keys.has(extra))
       .slice(0, DETAIL_SLOTS.length)
@@ -102,14 +102,26 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   reading('net.down', 'Download', '↓ Download');
   reading('net.up', 'Upload', '↑ Upload');
 
+  // Each drive: its space on a ring, its activity as a number with read and write under it.
+  const drives = [...keys.keys()]
+    .map(k => /^disk\.([a-z])\.usage$/.exec(k)?.[1])
+    .filter((letter): letter is string => letter !== undefined)
+    .sort();
+  for (const letter of drives) {
+    reading(`disk.${letter}.usage`, 'Usage', `${letter.toUpperCase()}:`);
+    reading(`disk.${letter}.active`, 'Activity', `${letter.toUpperCase()}: activity`, 'value');
+  }
+
   // The rest under its area, named by the key; lists have no widget of their own yet.
   for (const info of catalog.keys) {
     if (used.has(info.key) || info.type === 'list') continue;
     const group = groupOf(info.key);
     // Under its area by the rest of the key, starting with a capital ("name" → "Name"); under Other by the key.
-    const rest = info.key.replace(/^(gpu\.\d+|cpu|ram|audio|net)\./, '');
+    const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|net)\./, '');
     const label = group === 'Other' ? info.key : rest.charAt(0).toUpperCase() + rest.slice(1);
-    add(info.key, label, readingWidget(info));
+    // A drive's other data is titled with its letter ("C: free"): several drives' cards look alike otherwise.
+    const drive = /^disk\.([a-z])\./.exec(info.key);
+    add(info.key, label, readingWidget(info, drive ? `${drive[1].toUpperCase()}: ${rest}` : undefined));
   }
 
   // Under their headings, in the order the headings first came.
@@ -121,7 +133,10 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     .map(item => item.preset);
 }
 
-/** The heading a key is listed under: "CPU", "GPU 0 · RTX 4060" (by the card names of gpuNames), "Memory", "Audio", "Network" or "Other". */
+/**
+ * The heading a key is listed under: "CPU", "GPU 0 · RTX 4060" (by the card names of gpuNames), "Memory", "Audio",
+ * "Network", "Disk C:" or "Other".
+ */
 export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>> = {}): string {
   const gpu = /^gpu\.(\d+)\./.exec(key);
   if (gpu) {
@@ -132,6 +147,8 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('ram.')) return 'Memory';
   if (key.startsWith('audio.')) return 'Audio';
   if (key.startsWith('net.')) return 'Network';
+  const disk = /^disk\.([a-z])\./.exec(key);
+  if (disk) return `Disk ${disk[1].toUpperCase()}:`;
   return 'Other';
 }
 
@@ -142,7 +159,8 @@ export interface KeyGroup<K> {
 }
 
 /**
- * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Network, then any
+ * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Network, the
+ * drives by letter, then any
  * other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
@@ -160,7 +178,9 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
     if (key.startsWith('ram.')) return 2;
     if (key.startsWith('audio.')) return 3;
     if (key.startsWith('net.')) return 4;
-    return 5;
+    const disk = /^disk\.([a-z])\./.exec(key);
+    if (disk) return 5 + disk[1].charCodeAt(0) / 1000;
+    return 6;
   };
   const groups = new Map<string, { group: string; rank: number; keys: K[] }>();
   for (const k of keys) {
@@ -208,12 +228,16 @@ function matches(text: string, query: string): boolean {
 const DETAIL_SLOTS = ['detail1', 'detail2'];
 
 /**
- * The extra data a new widget of the key starts with: only RAM usage, with the GBs that make the percentage clear. A
+ * The extra data a new widget of the key starts with: RAM usage with the GBs that make the percentage clear, the
+ * download with the upload, a drive's space with what is free and its activity with read and write. A
  * CPU or GPU starts without its temperature (user's decision 2026-12-11): that is other data, added when wanted.
  */
 function extraFor(key: string): string[] {
   if (key === 'ram.usage') return ['ram.used', 'ram.total'];
-  return key === 'net.down' ? ['net.up'] : [];
+  if (key === 'net.down') return ['net.up'];
+  const disk = /^disk\.([a-z])\.(usage|active)$/.exec(key);
+  if (disk) return disk[2] === 'usage' ? [`disk.${disk[1]}.free`] : [`disk.${disk[1]}.read`, `disk.${disk[1]}.write`];
+  return [];
 }
 
 /** Warning and critical levels a new widget of the key starts with; everything else starts without. */
@@ -222,6 +246,7 @@ const LEVELS: { match: RegExp; warning: number; critical: number }[] = [
   { match: /^ram\.usage$/, warning: 85, critical: 95 },
   { match: /^gpu\.\d+\.usage$/, warning: 90, critical: 98 },
   { match: /^(cpu|gpu\.\d+)\.temp$/, warning: 80, critical: 90 },
+  { match: /^disk\.[a-z]\.usage$/, warning: 85, critical: 95 },
 ];
 
 /** The warning and critical levels a widget of the key starts with (e.g. 80/95 for cpu.usage); none for other keys. */

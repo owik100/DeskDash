@@ -64,9 +64,9 @@ describe('the Auto color', () => {
     assert.equal(autoAccent('cpu.usage', 'basic'), 'var(--iris)');
     assert.equal(autoAccent('net.down', 'neon'), 'var(--lime)');
     // No area: Basic takes the text ink (white on dark), Neon its blue accent.
-    assert.equal(autoAccent('disk.free', 'basic'), 'var(--ink)');
-    assert.equal(autoAccent('disk.free', undefined), 'var(--ink)');
-    assert.equal(autoAccent('disk.free', 'neon'), 'var(--accent)');
+    assert.equal(autoAccent('media.title', 'basic'), 'var(--ink)');
+    assert.equal(autoAccent('media.title', undefined), 'var(--ink)');
+    assert.equal(autoAccent('media.title', 'neon'), 'var(--accent)');
     assert.equal(autoAccent(undefined, 'basic'), 'var(--ink)');
   });
 });
@@ -87,10 +87,21 @@ describe('which options the panel shows', () => {
     for (const name of ['warning', 'critical']) {
       assert.equal(optionShown(option('gauge', name), chart, speed), false, name);
       assert.equal(optionShown(option('gauge', name), chart, cpu), true, name);
+      assert.equal(optionShown(option('gauge', name), chart, { ...speed, key: 'disk.c.read', unit: 'B/s' } as CatalogKey), false, name);
     }
     const withLevels: DashboardWidget = { ...chart, config: { warning: 1, critical: 2, sound: true } };
     for (const name of ['blink', 'sound', 'soundAfter', 'thresholds']) {
       assert.equal(optionShown(option('chart', name), withLevels, speed), false, name);
+    }
+  });
+
+  it('no range for data that goes up to its total (disk or memory in use): the phone measures it against the total', () => {
+    const used = { key: 'disk.c.used', type: 'number', unit: 'B', maxKey: 'disk.c.total' } as CatalogKey;
+    for (const kind of ['gauge', 'chart']) {
+      for (const name of ['min', 'max']) {
+        assert.equal(optionShown(option(kind, name), chart, used), false, kind + ' ' + name);
+        assert.equal(optionShown(option(kind, name), chart, cpu), true, kind + ' ' + name);
+      }
     }
   });
 });
@@ -267,12 +278,14 @@ describe('changing the kind', () => {
     'host.name': { type: 'string' },
     'ram.total': { type: 'number', constant: true },
     'net.down': { type: 'number', unit: 'bit/s' },
+    'disk.c.read': { type: 'number', unit: 'B/s' },
   };
   const kinds = (w: DashboardWidget) => kindChoices(w, key => info[key]).map(k => k.kind);
 
   it('offers no ring for a speed, which has no top to fill up to, but keeps a gauge a widget already is', () => {
     assert.deepEqual(kinds({ id: 'n', kind: 'value', bind: { value: 'net.down' } }), ['chart', 'value']);
     assert.deepEqual(kinds({ id: 'n', kind: 'gauge', bind: { value: 'net.down' } }), ['gauge', 'chart', 'value']);
+    assert.deepEqual(kinds({ id: 'd', kind: 'value', bind: { value: 'disk.c.read' } }), ['chart', 'value']);
   });
 
   it('offers the kinds that take the same data', () => {

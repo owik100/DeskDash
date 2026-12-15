@@ -1,5 +1,6 @@
 using DeskDash.Core.Platform;
 using DeskDash.Platform.Windows.Audio;
+using DeskDash.Platform.Windows.Disks;
 using DeskDash.Platform.Windows.Hardware;
 using DeskDash.Platform.Windows.Network;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,6 +42,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<LhmWebSensors>()));
         services.AddSingleton<ISystemMetricsSource>(sp => sp.GetRequiredService<WindowsSystemMetricsSource>());
         services.AddSingleton<INetworkSource, WindowsNetworkSource>();
+        services.AddSingleton<IDiskSource, WindowsDiskSource>();
         services.AddSingleton<IAudioController, WindowsAudioController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         return services;

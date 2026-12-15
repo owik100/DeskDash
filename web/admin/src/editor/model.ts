@@ -344,6 +344,11 @@ export function autoAccent(key: string | undefined, style: string | undefined): 
   return widgetStyle(style).colors?.dark?.accent !== undefined ? 'var(--accent)' : 'var(--ink)';
 }
 
+/** A speed (network in bit/s, disk in B/s): no top to fill a ring to, and warning levels mean nothing for it. */
+function isSpeed(unit: string | undefined): boolean {
+  return unit === 'bit/s' || unit === 'B/s';
+}
+
 export const LEVEL_OPTIONS: readonly string[] = ['warning', 'critical', 'blink', 'sound', 'soundAfter'];
 
 /**
@@ -361,7 +366,9 @@ const HIDDEN_OPTIONS = new Set(['unit']);
 export function optionShown(option: WidgetOption, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
   if (HIDDEN_OPTIONS.has(option.name)) return false;
   if (option.forUnit !== undefined && info?.unit !== option.forUnit) return false;
-  if (info?.unit === 'bit/s' && (LEVEL_OPTIONS.includes(option.name) || option.name === 'thresholds')) return false;
+  if (isSpeed(info?.unit) && (LEVEL_OPTIONS.includes(option.name) || option.name === 'thresholds')) return false;
+  // Data that goes up to its total (disk.c.used, ram.used) is measured from 0 to that total; an own range would only skew it.
+  if (info?.maxKey !== undefined && (option.name === 'min' || option.name === 'max')) return false;
   // Levels, chart and sound mean nothing for text or on/off (e.g. a GPU's name) or for steady numbers (ram.total, the
   // volume); unknown data keeps them.
   if (option.numbersOnly && info !== undefined && (info.type !== 'number' || isSteady(info))) return false;
@@ -426,7 +433,7 @@ function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: strin
   const info = widget.bind.value ? infoOf(widget.bind.value) : undefined;
   if (kind.showsChange && isSteady(info)) return false;
   // A speed has no top to fill a ring up to (a 1 Gb/s card rarely gets near it): a chart or a number shows it.
-  if (kind.kind === 'gauge' && info?.unit === 'bit/s') return false;
+  if (kind.kind === 'gauge' && isSpeed(info?.unit)) return false;
   return kind.binds.every(slot => {
     const target = widget.bind[slot.name];
     if (!target) return !slot.required || catalogBind(slot, info) !== undefined;

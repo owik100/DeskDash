@@ -367,6 +367,17 @@ describe('network speeds', () => {
     assert.equal(numberText(1536, 'B', 0, 'bytes'), '1.5 KB');
   });
 
+  test('a disk speed in bytes per second, scaled by 1024', () => {
+    assert.equal(numberText(512, 'B/s'), '512 B/s');
+    assert.equal(numberText(1536, 'B/s'), '1.5 KB/s');
+    assert.equal(numberText(250 * 1024 * 1024, 'B/s'), '250.0 MB/s');
+    assert.equal(numberText(1_048_535, 'B/s'), '1.0 MB/s');
+  });
+
+  test('disks have the teal area color', () => {
+    assert.equal(AreaAccents.find(a => a.match('disk.c.usage'))?.color, 'teal');
+  });
+
   test('the network has an area color of its own, so Auto is the same in the editor and on the phone', () => {
     assert.equal(AreaAccents.find(a => a.match('net.down'))?.color, 'lime');
     assert.equal(AreaAccents.find(a => a.match('net.up'))?.color, 'lime');

@@ -17,6 +17,7 @@ namespace DeskDash.Platform.Windows.Tests
         [InlineData(PlatformFeature.AudioVolume)]
         [InlineData(PlatformFeature.AudioOutputSwitch)]
         [InlineData(PlatformFeature.Network)]
+        [InlineData(PlatformFeature.Disks)]
         public void FeaturesWithoutAdmin_AreAlwaysAvailable(PlatformFeature feature)
         {
             new WindowsPlatformCapabilities(isElevated: false).GetStatus(feature).State

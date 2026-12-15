@@ -40,7 +40,8 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
     {
         PlatformFeature.CpuUsage or
         PlatformFeature.RamUsage or
-        PlatformFeature.Network => CapabilityStatus.Available,
+        PlatformFeature.Network or
+        PlatformFeature.Disks => CapabilityStatus.Available,
 
         PlatformFeature.GpuUsage => Gpu(g => g.Usage, "No graphics card here reports its usage"),
         PlatformFeature.GpuTemperature => Gpu(g => g.Temperature, "No graphics card here has a temperature sensor DeskDash can read"),

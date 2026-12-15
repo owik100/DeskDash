@@ -157,7 +157,7 @@ const accent: ColorOption = {
   name: 'accent',
   label: 'Accent',
   help: 'A palette color (fits the light and dark theme) or a #hex color.',
-  otherwise: "The color of the data's area: CPU, GPU, RAM, audio, network",
+  otherwise: "The color of the data's area: CPU, GPU, RAM, audio, network, disks",
 };
 
 /**

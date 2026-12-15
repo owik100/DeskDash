@@ -76,12 +76,13 @@ function scaled(value: number, step: number, units: readonly string[]): { text: 
 
 /**
  * A number and the unit to show it with: bytes (unit "B", e.g. ram.used) scaled to KB…TB with one decimal
- * (13314398617 → 12.4 GB); a speed (unit "bit/s", e.g. net.down) to Kb/s…Gb/s by 1000 (85300000 → 85.3 Mb/s), or with
- * rate "bytes" an eighth of it to KB/s…GB/s by 1024 like memory; anything else at the data's precision with its own
- * unit. Every widget shows numbers so.
+ * (13314398617 → 12.4 GB), a disk speed (unit "B/s") the same way to KB/s…GB/s; a network speed (unit "bit/s", e.g.
+ * net.down) to Kb/s…Gb/s by 1000 (85300000 → 85.3 Mb/s), or with rate "bytes" an eighth of it to KB/s…GB/s by 1024
+ * like memory; anything else at the data's precision with its own unit. Every widget shows numbers so.
  */
 export function numberParts(value: number, unit: string, precision?: number, rate?: Rate): { text: string; unit: string } {
   if (unit === 'B') return scaled(value, 1024, BYTE_UNITS);
+  if (unit === 'B/s') return scaled(value, 1024, BYTE_RATE_UNITS);
   if (unit === 'bit/s') return rate === 'bytes' ? scaled(value / 8, 1024, BYTE_RATE_UNITS) : scaled(value, 1000, BIT_RATE_UNITS);
   return { text: formatNumber(value, precision), unit };
 }

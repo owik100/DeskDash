@@ -148,6 +148,14 @@ export const DEMO_CATALOG: Catalog = {
     reading('net.down', 'Download speed of the network', 'bit/s'),
     reading('net.up', 'Upload speed of the network', 'bit/s'),
     { key: 'net.adapter', type: 'string', description: 'The network card the speed is measured on', cost: 'cheap', state: 'available' },
+    reading('disk.c.usage', 'Space in use on C: (Windows)', '%'),
+    { ...reading('disk.c.used', 'Space in use on C: (Windows)', 'B'), maxKey: 'disk.c.total' },
+    reading('disk.c.free', 'Free space on C: (Windows)', 'B'),
+    { ...reading('disk.c.total', 'Size of C: (Windows)', 'B'), constant: true },
+    { key: 'disk.c.name', type: 'string', description: 'Name of drive C:', cost: 'cheap', state: 'available' },
+    reading('disk.c.read', 'Read speed of C: (Windows)', 'B/s'),
+    reading('disk.c.write', 'Write speed of C: (Windows)', 'B/s'),
+    reading('disk.c.active', 'Active time of C: (Windows): how much of the time it is busy, as in Task Manager', '%'),
     { ...reading('audio.volume', 'Volume of the default output device', '%'), setBy: 'audio.setVolume' },
     { key: 'audio.muted', type: 'bool', description: 'Whether the default output device is muted', setBy: 'audio.setMute', cost: 'cheap', state: 'available' },
     {
@@ -187,7 +195,7 @@ export const initialAudio = (): DemoAudio => ({ volume: 40, muted: false, device
 const RAM_TOTAL = 32 * 1024 ** 3;
 
 /** Keys with a reading every second: the ones with a last minute of history. */
-export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'ram.usage', 'ram.used', 'net.down', 'net.up'];
+export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
 
 /**
  * The download speed at second `t`: about 2 Mb/s with some wobble, and a burst of about 80 Mb/s from second 30 to 40 of
@@ -198,6 +206,24 @@ function networkDown(t: number): number {
   const burst = second >= 30 && second < 40 ? 78_000_000 + 4_000_000 * Math.sin(t / 1.3) : 0;
   return Math.round(clamp(2_000_000 + 700_000 * Math.sin(t / 4.1) + 300_000 * Math.sin(t / 1.1), 0, Infinity) + burst);
 }
+
+/** Drive C: of 1 TB, three quarters full and filling slowly; busy in bursts of reading every 40 s. */
+function demoDisk(t: number): Record<string, JsonValue> {
+  const free = Math.round(DISK_TOTAL * (0.25 - 0.01 * ((t / 600) % 1)));
+  const burst = Math.max(0, Math.sin((2 * Math.PI * t) / 40));
+  return {
+    'disk.c.usage': Math.round(((DISK_TOTAL - free) * 1000) / DISK_TOTAL) / 10,
+    'disk.c.used': DISK_TOTAL - free,
+    'disk.c.free': free,
+    'disk.c.total': DISK_TOTAL,
+    'disk.c.name': 'Windows',
+    'disk.c.read': Math.round(burst * 180 * 1024 * 1024),
+    'disk.c.write': Math.round((0.5 + 0.5 * Math.sin(t / 3.7)) * 12 * 1024 * 1024),
+    'disk.c.active': Math.round(3 + burst * 70),
+  };
+}
+
+const DISK_TOTAL = 1000 * 1024 ** 3;
 
 /**
  * Every demo value at second `t` (Unix seconds). A function of the time only, so the last minute (History) and the
@@ -222,6 +248,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'net.down': networkDown(t),
     'net.up': Math.round(clamp(320_000 + 120_000 * Math.sin(t / 5.3) + 60_000 * Math.sin(t / 1.7), 0, Infinity)),
     'net.adapter': 'Ethernet',
+    ...demoDisk(t),
     'audio.volume': audio.volume,
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },

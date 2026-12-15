@@ -278,3 +278,31 @@ describe('the demo network', () => {
     assert.deepEqual(widgetProblems(chart!), []);
   });
 });
+
+describe('the demo disk', () => {
+  test('the catalog has drive C: with its space and activity', () => {
+    const key = (k: string) => DEMO_CATALOG.keys.find(c => c.key === k);
+    assert.equal(key('disk.c.usage')?.unit, '%');
+    assert.equal(key('disk.c.used')?.maxKey, 'disk.c.total');
+    assert.equal(key('disk.c.free')?.unit, 'B');
+    assert.equal(key('disk.c.total')?.constant, true);
+    assert.equal(key('disk.c.name')?.type, 'string');
+    assert.equal(key('disk.c.read')?.unit, 'B/s');
+    assert.equal(key('disk.c.write')?.unit, 'B/s');
+    assert.equal(key('disk.c.active')?.unit, '%');
+    for (const k of ['disk.c.active', 'disk.c.read', 'disk.c.write']) assert.ok(DEMO_HISTORY_KEYS.includes(k), k);
+  });
+
+  test('values that add up', () => {
+    const minute = Array.from({ length: 60 }, (_, i) => demoValues(1_800_000_000 + i, initialAudio()));
+    for (const v of minute) {
+      assert.equal(v['disk.c.name'], 'Windows');
+      assert.equal((v['disk.c.used'] as number) + (v['disk.c.free'] as number), v['disk.c.total']);
+      const usage = v['disk.c.usage'] as number;
+      const active = v['disk.c.active'] as number;
+      assert.ok(usage >= 0 && usage <= 100 && active >= 0 && active <= 100, String([usage, active]));
+      for (const k of ['disk.c.read', 'disk.c.write']) assert.ok(Number.isInteger(v[k]) && (v[k] as number) >= 0, k);
+    }
+    assert.ok(minute.some(v => (v['disk.c.active'] as number) > 30), 'busy now and then');
+  });
+});

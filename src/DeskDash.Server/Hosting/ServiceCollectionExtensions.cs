@@ -46,6 +46,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp => new NetworkProvider(sp.GetRequiredService<INetworkSource>(), sp.GetRequiredService<TimeProvider>(),
             DeskSettings.Read(configuration, DeskSettings.Defaults, out _).NetworkAdapter));
         services.AddSingleton<IDataProvider>(sp => sp.GetRequiredService<NetworkProvider>());
+        services.AddSingleton<IDataProvider>(sp => new DiskSpaceProvider(sp.GetRequiredService<IDiskSource>()));
+        services.AddSingleton<IDataProvider>(sp => new DiskActivityProvider(sp.GetRequiredService<IDiskSource>()));
 
         services.AddSingleton<IDataStore>(sp =>
         {

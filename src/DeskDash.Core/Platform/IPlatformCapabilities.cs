@@ -11,6 +11,7 @@ public enum PlatformFeature
     AudioVolume,
     AudioOutputSwitch,
     Network,
+    Disks,
 }
 
 public enum CapabilityState
