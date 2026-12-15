@@ -1,8 +1,10 @@
+import { areaOf, type Area } from './presets';
+
 /**
  * Small line icons of the areas in the widget list, drawn here (no icon library): 24 × 24, stroked in the text
  * color, so they follow the theme.
  */
-const PATHS: Record<string, string> = {
+const PATHS: Record<Area, string> = {
   // A chip with pins on every side.
   cpu: 'M7 7h10v10H7z M10 10h4v4h-4z M9 3v4 M15 3v4 M9 17v4 M15 17v4 M3 9h4 M3 15h4 M17 9h4 M17 15h4',
   // A graphics card: the board, its fan, the bracket.
@@ -11,13 +13,17 @@ const PATHS: Record<string, string> = {
   memory: 'M3 7h18v9H3z M6 10h3v3H6z M10.5 10h3v3h-3z M15 10h3v3h-3z M6 16v2 M10 16v2 M14 16v2 M18 16v2',
   // A speaker with two waves.
   audio: 'M4 9h4l5-4v14l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11',
+  // Download and upload: an arrow down beside an arrow up, as the speeds are shown (↓ ↑).
+  network: 'M8 4v15 M4 15l4 4l4-4 M16 20V5 M12 9l4-4l4 4',
+  // A drive: its case seen from the front, with the activity light and a slot.
+  disk: 'M3 13h18v6H3z M3 13l3-8h12l3 8 M17 16h.01 M7 16h6',
   // Four squares: everything else.
   other: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
 };
 
-/** The icon of a heading in the widget list: "CPU", "GPU 0 · RTX 4060", "Memory", "Audio", anything else. */
+/** The icon of a heading in the widget list by its area (presets.ts areaOf): CPU, a GPU, Memory, Audio, Network, a drive, else. */
 export function AreaIcon({ group }: { group: string }) {
-  const name = group === 'CPU' ? 'cpu' : group.startsWith('GPU') ? 'gpu' : group === 'Memory' ? 'memory' : group === 'Audio' ? 'audio' : 'other';
+  const name = areaOf(group);
   return (
     <svg
       className="area-icon"

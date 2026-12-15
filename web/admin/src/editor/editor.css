@@ -456,13 +456,60 @@
 }
 
 .preset-group h3 {
+  margin: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* A heading of the list: a button that opens and closes its widgets. */
+.preset-heading {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 14px 0 6px;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset-heading:hover:not(:disabled) {
+  color: var(--text);
+}
+
+/* While searching every heading is open and stays so. */
+.preset-heading:disabled {
+  cursor: default;
+}
+
+.preset-heading-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.preset-heading .chevron {
+  flex: none;
+  transition: transform 0.15s;
+}
+
+.preset-heading[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.preset-group .presets {
+  margin-bottom: 8px;
 }
 
 .area-icon {

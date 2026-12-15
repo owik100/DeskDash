@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
-import { groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels } from './presets.ts';
+import { areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels } from './presets.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
   key: k,
@@ -188,5 +188,19 @@ describe('shortCardName', () => {
     assert.equal(shortCardName('NVIDIA GeForce RTX 4060'), 'RTX 4060');
     assert.equal(shortCardName('AMD Radeon RX 7800 XT'), 'RX 7800 XT');
     assert.equal(shortCardName('Intel(R) UHD Graphics 770'), 'UHD Graphics 770');
+  });
+});
+
+describe('the headings of the widget list', () => {
+  it('have the icon of their area', () => {
+    const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Network', 'Disk C:', 'Disk D:', 'Other'].map(areaOf);
+    assert.deepEqual(areas, ['cpu', 'gpu', 'gpu', 'memory', 'audio', 'network', 'disk', 'disk', 'other']);
+  });
+
+  it('are closed at the start; a search opens every heading it finds something under', () => {
+    assert.equal(groupExpanded('CPU', '', new Set()), false);
+    assert.equal(groupExpanded('CPU', '', new Set(['CPU'])), true);
+    assert.equal(groupExpanded('CPU', 'temp', new Set()), true);
+    assert.equal(groupExpanded('CPU', '   ', new Set()), false, 'spaces are no search');
   });
 });

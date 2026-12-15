@@ -152,6 +152,27 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   return 'Other';
 }
 
+/** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'network' | 'disk' | 'other';
+
+export function areaOf(group: string): Area {
+  if (group === 'CPU') return 'cpu';
+  if (group.startsWith('GPU')) return 'gpu';
+  if (group === 'Memory') return 'memory';
+  if (group === 'Audio') return 'audio';
+  if (group === 'Network') return 'network';
+  if (group.startsWith('Disk ')) return 'disk';
+  return 'other';
+}
+
+/**
+ * Whether a heading of the widget list shows its widgets: closed at the start, so the list stays short as the data
+ * grows; open when the user opened it, and every heading open while searching, as the search shows what it found.
+ */
+export function groupExpanded(group: string, query: string, open: ReadonlySet<string>): boolean {
+  return query.trim() !== '' || open.has(group);
+}
+
 /** Keys under one heading. */
 export interface KeyGroup<K> {
   group: string;

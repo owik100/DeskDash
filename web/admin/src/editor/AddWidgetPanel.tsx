@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { SetupNote } from '../components';
 import { AreaIcon } from './icons';
 import type { NewWidget } from './model';
-import { searchPresets, type Preset } from './presets';
+import { groupExpanded, searchPresets, type Preset } from './presets';
+
+/** The headings the user opened, kept while the panel comes and goes (a widget selected and let go) until a reload. */
+let opened = new Set<string>();
 
 /**
  * The ready-made widgets by area, one line per piece of data, with a search on top ("gpu temp", "volume"). A click adds
  * it to the open page at the first free place, in the form that usually suits it; the Kind field of the widget changes
- * the form. Enter in the search adds the only one found; Escape clears it.
+ * the form. Enter in the search adds the only one found; Escape clears it. The headings start closed (a click opens one);
+ * a search opens all it finds something under.
  */
 export function AddWidgetPanel({
   presets,
@@ -25,6 +29,13 @@ export function AddWidgetPanel({
   const [query, setQuery] = useState('');
   // The ready-made widget whose setup steps are open (its badge clicked).
   const [setupOf, setSetupOf] = useState<string>();
+  const [open, setOpen] = useState<ReadonlySet<string>>(opened);
+  const toggle = (group: string) => {
+    const next = new Set(open);
+    if (!next.delete(group)) next.add(group);
+    opened = next;
+    setOpen(next);
+  };
   const found = searchPresets(presets, query);
   const groups = [...new Set(found.map(p => p.group))];
 
@@ -59,43 +70,68 @@ export function AddWidgetPanel({
         />
       )}
       {presets.length > 0 && found.length === 0 && <p className="muted">Nothing matches.</p>}
-      {groups.map(group => (
-        <div key={group} className="preset-group">
-          <h3>
-            <AreaIcon group={group} />
-            {group}
-          </h3>
-          <ul className="presets">
-            {found
-              .filter(p => p.group === group)
-              .map(p => (
-                <li key={p.id}>
-                  <div className="preset-row">
-                    <button type="button" className="preset" title={p.description} onClick={() => onAdd(p.widget)}>
-                      <span className="preset-label">{p.label}</span>
-                      {p.state === 'unsupported' && (
-                        <span className="badge unsupported" title={p.reason}>
-                          Not on this PC
-                        </span>
-                      )}
-                    </button>
-                    {p.state === 'needsSetup' && (
-                      <button
-                        type="button"
-                        className="badge needsSetup badge-button"
-                        title="How to set it up"
-                        aria-expanded={setupOf === p.id}
-                        onClick={() => setSetupOf(open => (open === p.id ? undefined : p.id))}>
-                        Needs setup
+      {groups.map(group => {
+        const expanded = groupExpanded(group, query, open);
+        const items = found.filter(p => p.group === group);
+        return (
+          <div key={group} className="preset-group">
+            <h3>
+              <button
+                type="button"
+                className="preset-heading"
+                aria-expanded={expanded}
+                disabled={query.trim() !== ''}
+                onClick={() => toggle(group)}>
+                <AreaIcon group={group} />
+                <span className="preset-heading-name">{group}</span>
+                <span className="preset-count">{items.length}</span>
+                <svg
+                  className="chevron"
+                  viewBox="0 0 24 24"
+                  width={14}
+                  height={14}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden>
+                  <path d="M9 6l6 6l-6 6" />
+                </svg>
+              </button>
+            </h3>
+            {expanded && (
+              <ul className="presets">
+                {items.map(p => (
+                  <li key={p.id}>
+                    <div className="preset-row">
+                      <button type="button" className="preset" title={p.description} onClick={() => onAdd(p.widget)}>
+                        <span className="preset-label">{p.label}</span>
+                        {p.state === 'unsupported' && (
+                          <span className="badge unsupported" title={p.reason}>
+                            Not on this PC
+                          </span>
+                        )}
                       </button>
-                    )}
-                  </div>
-                  {setupOf === p.id && <SetupNote reason={p.reason} steps={p.steps} open />}
-                </li>
-              ))}
-          </ul>
-        </div>
-      ))}
+                      {p.state === 'needsSetup' && (
+                        <button
+                          type="button"
+                          className="badge needsSetup badge-button"
+                          title="How to set it up"
+                          aria-expanded={setupOf === p.id}
+                          onClick={() => setSetupOf(current => (current === p.id ? undefined : p.id))}>
+                          Needs setup
+                        </button>
+                      )}
+                    </div>
+                    {setupOf === p.id && <SetupNote reason={p.reason} steps={p.steps} open />}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }
