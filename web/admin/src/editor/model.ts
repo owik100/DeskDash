@@ -7,6 +7,8 @@
  */
 import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
+import { AreaAccents } from '../../../../mobile/constants/theme.ts';
+import { widgetStyle } from '../../../../mobile/constants/widget-styles.ts';
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
 import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/head-kinds.ts';
 import {
@@ -331,6 +333,17 @@ export function resetWidget(widget: DashboardWidget, start?: NewWidget): Dashboa
 }
 
 /** The options of the warning levels section: the levels and what happens at them. */
+/**
+ * The Auto color of a widget as a CSS variable, the one the phone uses (widgets/widget-props.ts widgetAccent): the
+ * color of the data's area (CPU, GPU, network...); without one the dashboard style's accent, which in Basic is the text
+ * ink (white on dark, see --ink in theme.ts) and in Neon its blue.
+ */
+export function autoAccent(key: string | undefined, style: string | undefined): string {
+  const area = AreaAccents.find(a => a.match(key ?? ''));
+  if (area) return `var(--${area.color})`;
+  return widgetStyle(style).colors?.dark?.accent !== undefined ? 'var(--accent)' : 'var(--ink)';
+}
+
 export const LEVEL_OPTIONS: readonly string[] = ['warning', 'critical', 'blink', 'sound', 'soundAfter'];
 
 /**

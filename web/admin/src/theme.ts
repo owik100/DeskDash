@@ -34,6 +34,8 @@ function apply(): void {
   for (const name of ['bg', 'card', 'line', 'text', 'muted', 'track', 'accent', 'warning', 'critical', 'ok'] as const) {
     style.setProperty(`--${name}`, tokens[name]);
   }
+  // The Basic style's accent, the text ink: the Auto color of a widget whose data has no area (editor/model.ts autoAccent).
+  style.setProperty('--ink', Themes[current].accent);
   for (const name of Object.keys(NeonPalette) as PaletteName[]) {
     style.setProperty(`--${name}`, NeonPalette[name][current]);
   }

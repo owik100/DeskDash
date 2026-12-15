@@ -8,6 +8,7 @@ import {
   addHeadWidget,
   addPage,
   addWidget,
+  autoAccent,
   changeData,
   changeKind,
   changeProfile,
@@ -56,6 +57,18 @@ const gauge = (id: string, position?: DashboardWidget['position']): DashboardWid
   kind: 'gauge',
   bind: { value: 'cpu.usage' },
   ...(position ? { position } : {}),
+});
+
+describe('the Auto color', () => {
+  it('is the color the phone uses: the data\'s area, else the style\'s own accent', () => {
+    assert.equal(autoAccent('cpu.usage', 'basic'), 'var(--iris)');
+    assert.equal(autoAccent('net.down', 'neon'), 'var(--lime)');
+    // No area: Basic takes the text ink (white on dark), Neon its blue accent.
+    assert.equal(autoAccent('disk.free', 'basic'), 'var(--ink)');
+    assert.equal(autoAccent('disk.free', undefined), 'var(--ink)');
+    assert.equal(autoAccent('disk.free', 'neon'), 'var(--accent)');
+    assert.equal(autoAccent(undefined, 'basic'), 'var(--ink)');
+  });
 });
 
 describe('which options the panel shows', () => {

@@ -511,6 +511,7 @@ export function EditorPage() {
                   catalog={catalog}
                   gpuNames={gpuNames}
                   start={presets.find(p => p.id === selectedWidget.bind.value)?.widget}
+                  style={draft.style}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}
                   onKind={kind => {
                     const result = changeKind(draft, currentPage, selectedWidget.id, kind, k => catalog?.keys.find(c => c.key === k));

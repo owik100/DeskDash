@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { AreaAccents } from '@theme';
 import type { Catalog, DashboardWidget, DataValue } from '@protocol/types';
 import { isPaletteName, isWidgetColor } from '@protocol/widget-kinds';
 
 import { adminFetch } from '../api';
+import { autoAccent } from './model';
 import { desk } from '../desk';
 
 /** The live value of a key from the panel's hub connection; subscribed while a component shows it. */
@@ -77,9 +77,8 @@ export function cssColor(color: string | undefined, fallback: string): string {
   return isPaletteName(color) ? `var(--${color})` : color;
 }
 
-/** The widget's accent, as on the phone: config.accent, else the color of the data's area, else the brand color. */
-export function accentOf(widget: DashboardWidget): string {
-  const area = AreaAccents.find(a => a.match(widget.bind.value ?? ''));
+/** The widget's accent, as on the phone: config.accent, else its Auto color (autoAccent) in the dashboard's style. */
+export function accentOf(widget: DashboardWidget, style: string | undefined): string {
   const configured = widget.config?.accent;
-  return cssColor(typeof configured === 'string' ? configured : undefined, area ? `var(--${area.color})` : 'var(--accent)');
+  return cssColor(typeof configured === 'string' ? configured : undefined, autoAccent(widget.bind.value, style));
 }

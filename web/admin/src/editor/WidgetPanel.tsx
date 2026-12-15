@@ -30,6 +30,8 @@ interface Props {
   gpuNames: Readonly<Record<string, string>>;
   /** The ready-made widget for its data, which "Reset widget" brings back. */
   start: NewWidget | undefined;
+  /** The dashboard's widget style (basic, neon): the Auto color depends on it for data without an area. */
+  style: string | undefined;
   onChange: (widget: DashboardWidget) => void;
   /** Turns the widget into another kind; returns why it cannot. */
   onKind: (kind: string) => string | undefined;
@@ -45,7 +47,7 @@ interface Props {
 /** The groups of the options, one shown at a time; Look and Warnings only when the widget has such options. */
 type Tab = 'data' | 'look' | 'warnings';
 
-export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind, onData, onRemove }: Props) {
+export function WidgetPanel({ widget, catalog, gpuNames, start, style, onChange, onKind, onData, onRemove }: Props) {
   // Kept while another widget is selected, so the same group of several widgets can be gone through.
   const [tab, setTab] = useState<Tab>('data');
   const kind = findWidgetKind(widget.kind);
@@ -87,6 +89,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
           key={row[0].name}
           option={row[0]}
           widget={widget}
+          style={style}
           fallback={shownDefault(row[0])}
           onChange={value => onChange(setOption(widget, row[0].name, value))}
         />
@@ -97,6 +100,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, onChange, onKind
               key={option.name}
               option={option}
               widget={widget}
+              style={style}
               fallback={shownDefault(option)}
               hideHint
               onChange={value => onChange(setOption(widget, option.name, value))}
@@ -402,12 +406,15 @@ function pairHint(row: WidgetOption[]): string | undefined {
 function OptionField({
   option,
   widget,
+  style,
   hideHint,
   fallback,
   onChange,
 }: {
   option: WidgetOption;
   widget: DashboardWidget;
+  /** The dashboard's widget style, for the Auto color. */
+  style: string | undefined;
   /** In a range row the hint is shown once under both fields. */
   hideHint?: boolean;
   /** For a number without its own default: what an empty field means for this widget, shown as the placeholder. */
@@ -425,7 +432,7 @@ function OptionField({
             value={typeof raw === 'string' ? raw : undefined}
             onChange={onChange}
             defaultLabel="Auto"
-            defaultColor={accentOf({ ...widget, config: undefined })}
+            defaultColor={accentOf({ ...widget, config: undefined }, style)}
           />
         </Field>
       );
