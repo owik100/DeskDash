@@ -22,7 +22,7 @@ import {
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { HeadSlot } from '@/components/head-slot';
+import { HeadWidgets } from '@/components/head-widgets';
 import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -36,8 +36,9 @@ import { DashboardIdContext } from '@/lib/dashboard-context';
 import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
 import { loadProblem, refusalProblem } from '@/lib/load-problem';
+import { pageBarMode, pageIndicator } from '@/lib/page-indicator';
 import { isNotPaired } from '@/lib/protocol/pair';
-import type { Dashboard, DashboardHead, DashboardPage } from '@/lib/protocol/types';
+import type { Dashboard, DashboardPage, HeadWidget } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
 import { connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
@@ -254,7 +255,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
       <CriticalSounds dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
         <TopBar head={dashboard.head}>
-          {pages.length > 1 ? <PageBar pages={pages} index={index} onSelect={go} /> : <PageName name={page.name} />}
+          <PageTitle pages={pages} index={index} onSelect={go} />
         </TopBar>
         <View style={styles.fill} onLayout={measure}>
           {area && (
@@ -273,11 +274,12 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
 }
 
 /**
- * The only line above the grid: the gear to the settings, the connection dot, the head slot, and the pages. No
- * dashboard name and no tab bar, so the widgets get the screen. In the demo the DEMO badge stands in for the gear:
- * the settings are about a real PC, and the badge (or Back) is the way out.
+ * The only line above the grid: the gear to the settings, the connection dot, the open page's name and indicator,
+ * and the mini widgets at the right edge. No dashboard name and no tab bar, so the widgets get the screen. In the
+ * demo the DEMO badge stands in for the gear: the settings are about a real PC, and the badge (or Back) is the way
+ * out.
  */
-function TopBar({ children, head }: { children?: ReactNode; head?: DashboardHead }) {
+function TopBar({ children, head }: { children?: ReactNode; head?: HeadWidget[] }) {
   const theme = useTheme();
   const connection = useConnection();
   const { demo } = useAppStart();
@@ -302,9 +304,9 @@ function TopBar({ children, head }: { children?: ReactNode; head?: DashboardHead
         </Pressable>
       )}
       <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connectionLightText(light)}`} />
-      <HeadSlot head={head} />
       {demo && <DemoBadge />}
-      {children}
+      <View style={styles.titleSlot}>{children}</View>
+      <HeadWidgets head={head} />
     </View>
   );
 }
@@ -336,43 +338,86 @@ function DemoBadge() {
   );
 }
 
-function PageName({ name }: { name: string }) {
+/**
+ * The pages above the grid: the names of all of them, the open one standing out (a tap opens one), while they fit
+ * beside the mini widgets; when they don't, the open page's name and its place among the pages: a dot per page (a tap
+ * opens it) up to MAX_PAGE_DOTS pages, a counter above that (pageBarMode, pageIndicator). One page: its name only.
+ * The names stay laid out, hidden, while they don't fit, so a rename or a turn of the phone is measured again.
+ */
+function PageTitle({ pages, index, onSelect }: { pages: DashboardPage[]; index: number; onSelect: (i: number) => void }) {
   const theme = useTheme();
-  return (
+  const [namesWidth, setNamesWidth] = useState<number>();
+  const [available, setAvailable] = useState<number>();
+  const mode = pageBarMode(pages.length, namesWidth, available);
+  const indicator = pageIndicator(pages.length, index);
+  const name = (
     <Text style={[styles.pageName, { color: theme.muted }]} numberOfLines={1}>
-      {name.toUpperCase()}
+      {pages[index]?.name.toUpperCase()}
     </Text>
   );
-}
 
-/** Names of the pages; the open one stands out. Scrolls sideways when they do not fit. */
-function PageBar({ pages, index, onSelect }: { pages: DashboardPage[]; index: number; onSelect: (i: number) => void }) {
-  const theme = useTheme();
+  if (mode === 'single') return <View style={styles.title}>{name}</View>;
 
+  const shown = mode === 'names';
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.bar}
-      contentContainerStyle={styles.barContent}>
-      {pages.map((p, i) => {
-        const active = i === index;
-        return (
-          <Pressable
-            key={p.id}
-            onPress={() => onSelect(i)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            style={[
-              styles.chip,
-              { borderColor: theme.line },
-              active && { backgroundColor: theme.card, borderColor: theme.accent },
-            ]}>
-            <Text style={[styles.chipText, { color: active ? theme.text : theme.muted }]}>{p.name}</Text>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View
+      style={styles.title}
+      onLayout={e => {
+        const width = e.nativeEvent.layout.width;
+        setAvailable(old => (old === width ? old : width));
+      }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={shown ? styles.bar : styles.measure}
+        accessibilityRole="tablist"
+        importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}
+        accessibilityElementsHidden={!shown}
+        contentContainerStyle={styles.barContent}
+        onContentSizeChange={width => setNamesWidth(old => (old === width ? old : width))}>
+        {pages.map((p, i) => {
+          const active = i === index;
+          return (
+            <Pressable
+              key={p.id}
+              onPress={() => onSelect(i)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={[
+                styles.chip,
+                { borderColor: theme.line },
+                active && { backgroundColor: theme.card, borderColor: theme.accent },
+              ]}>
+              <Text style={[styles.chipText, { color: active ? theme.text : theme.muted }]}>{p.name}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {!shown && name}
+      {!shown && indicator.kind === 'dots' && (
+        <View style={styles.dots} accessibilityRole="tablist">
+          {pages.map((p, i) => (
+            <Pressable
+              key={p.id}
+              onPress={() => onSelect(i)}
+              hitSlop={{ top: 10, bottom: 10, left: 3, right: 3 }}
+              accessibilityRole="tab"
+              accessibilityLabel={p.name}
+              accessibilityState={{ selected: i === index }}
+              style={[styles.pageDot, { backgroundColor: i === index ? theme.text : theme.line }]}
+            />
+          ))}
+        </View>
+      )}
+      {!shown && indicator.kind === 'counter' && (
+        <Text
+          style={[styles.counter, { color: theme.muted }]}
+          accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
+        >
+          {indicator.text}
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -435,11 +480,18 @@ const styles = StyleSheet.create({
   gear: { padding: 2 },
   pressed: { opacity: 0.5 },
   dot: { width: 8, height: 8, borderRadius: 4, marginRight: 4 },
-  pageName: { flex: 1, fontSize: 12, fontWeight: '600', letterSpacing: 1.2 },
-  bar: { flex: 1, marginRight: -PADDING },
-  barContent: { gap: 8, paddingRight: PADDING },
+  titleSlot: { flex: 1, minWidth: 0 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bar: { flex: 1 },
+  barContent: { gap: 8 },
+  // The names laid out but not shown, only to be measured (PageTitle).
+  measure: { position: 'absolute', left: 0, right: 0, opacity: 0, pointerEvents: 'none' },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   chipText: { fontSize: 14, fontWeight: '600' },
+  pageName: { flexShrink: 1, fontSize: 12, fontWeight: '600', letterSpacing: 1.2 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pageDot: { width: 7, height: 7, borderRadius: 3.5 },
+  counter: { fontSize: 12, fontVariant: ['tabular-nums'] },
   message: { marginTop: 24, fontSize: 15, lineHeight: 21 },
   problem: { marginTop: 24, gap: 10 },
   problemTitle: { fontSize: 18, fontWeight: '700' },

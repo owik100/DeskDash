@@ -193,12 +193,20 @@ namespace DeskDash.Core.Tests.Dashboards
         }
 
         [Fact]
-        public void Head_IsKept_AlsoAKindTheServerDoesNotKnow()
+        public void Head_IsKept_WithConfig_AndKindsTheServerDoesNotKnow()
+        {
+            var result = Read("""{ "id": "d", "name": "D", "head": [ { "kind": "clock", "config": { "format": "12h" } }, { "kind": "wifi" } ], "pages": [ { "id": "p", "name": "P" } ] }""");
+
+            result.Errors.Should().BeEmpty();
+            result.Dashboard!.Head!.Select(h => h.Kind).Should().Equal("clock", "wifi");
+            result.Dashboard.Head![0].Config!["format"]!.GetValue<string>().Should().Be("12h");
+        }
+
+        [Fact]
+        public void Head_ObjectForm_IsRefused()
         {
             Read("""{ "id": "d", "name": "D", "head": { "kind": "battery" }, "pages": [ { "id": "p", "name": "P" } ] }""")
-                .Dashboard!.Head!.Kind.Should().Be("battery");
-            Read("""{ "id": "d", "name": "D", "head": { "kind": "wifi" }, "pages": [ { "id": "p", "name": "P" } ] }""")
-                .Dashboard!.Head!.Kind.Should().Be("wifi");
+                .Errors.Should().NotBeEmpty();
         }
 
         [Fact]
@@ -216,7 +224,9 @@ namespace DeskDash.Core.Tests.Dashboards
         [InlineData("""{ "id": "d", "name": "D", "rows": -1, "pages": [ { "id": "p", "name": "P" } ] }""", "rows: -1 is out of range 1–12")]
         [InlineData("""{ "id": "d", "name": "D", "profile": "Phone Portrait", "pages": [ { "id": "p", "name": "P" } ] }""", "profile:")]
         [InlineData("""{ "id": "d", "name": "D", "style": "Neon!", "pages": [ { "id": "p", "name": "P" } ] }""", "style: 'Neon!' is not a valid style name")]
-        [InlineData("""{ "id": "d", "name": "D", "head": { "kind": "Battery!" }, "pages": [ { "id": "p", "name": "P" } ] }""", "head.kind: 'Battery!' is not a valid kind name")]
+        [InlineData("""{ "id": "d", "name": "D", "head": [ { "kind": "Clock!" } ], "pages": [ { "id": "p", "name": "P" } ] }""", "head[0].kind: 'Clock!' is not a valid kind name")]
+        [InlineData("""{ "id": "d", "name": "D", "head": [ { "kind": "clock" }, { "kind": "clock" }, { "kind": "clock" }, { "kind": "clock" }, { "kind": "clock" } ], "pages": [ { "id": "p", "name": "P" } ] }""", "head: 5 mini widgets; at most 4 are allowed.")]
+        [InlineData("""{ "id": "d", "name": "D", "head": [ null ], "pages": [ { "id": "p", "name": "P" } ] }""", "head[0]: is null.")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ { "id": "p", "name": "P", "widgets": [ { "id": "w", "kind": "Gauge" } ] } ] }""", "kind 'Gauge'")]
         [InlineData("""{ "id": "d", "name": "D", "pages": [ null ] }""", "pages[0]: is null")]
         public void Fields_AreChecked(string json, string error)

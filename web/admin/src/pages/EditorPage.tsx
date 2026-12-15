@@ -10,7 +10,7 @@ import { ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
 import { AddWidgetPanel } from '../editor/AddWidgetPanel';
 import { Field } from '../editor/fields';
-import { HeadSlotPanel } from '../editor/HeadSlotPanel';
+import { HeadWidgetPanel } from '../editor/HeadWidgetPanel';
 import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useCatalog, useGpuNames } from '../editor/live';
 import {
@@ -22,16 +22,19 @@ import {
   changeKind,
   changeProfile,
   editorProblems,
-  HEAD_SLOT,
+  addHeadWidget,
+  headIndexOf,
+  headSelection,
   movePage,
   moveWidgets,
   newDashboard,
+  nextHeadKind,
   placeAll,
   removePage,
   removeWidget,
   renamePage,
   sameJson,
-  setHead,
+  selectionAfter,
   updateWidget,
   type NewWidget,
 } from '../editor/model';
@@ -118,9 +121,7 @@ export function EditorPage() {
         setDraft(placed);
         setLoadError(undefined);
         setPageIndex(i => Math.min(i, placed.pages.length - 1));
-        setSelected(s =>
-          s === HEAD_SLOT || (s && placed.pages.some(p => p.widgets.some(w => w.id === s))) ? s : undefined,
-        );
+        setSelected(s => selectionAfter(placed, s));
       })
       .catch(failure => {
         if (current) setLoadError(toError(failure));
@@ -153,7 +154,7 @@ export function EditorPage() {
   const currentPage = draft ? Math.min(pageIndex, draft.pages.length - 1) : 0;
   const selectedWidget = page?.widgets.find(w => w.id === selected);
   const selectedId = selectedWidget?.id;
-  const headSelected = selected === HEAD_SLOT;
+  const headIndex = headIndexOf(selected);
 
   // Delete removes the selected widget, as its Remove button does; not while typing in a field.
   useEffect(() => {
@@ -207,6 +208,22 @@ export function EditorPage() {
 
   function edit(change: (d: Dashboard) => Dashboard) {
     setDraft(d => (d ? change(d) : d));
+  }
+
+  /** A change from the mini widget panel; the selection follows a moved widget and clears when it is removed. */
+  function changeHead(next: Dashboard) {
+    const before = draft?.head ?? [];
+    const after = next.head ?? [];
+    setDraft(next);
+    if (headIndex === undefined) return;
+    if (after.length < before.length) {
+      setSelected(undefined);
+      return;
+    }
+    const moved = [headIndex - 1, headIndex + 1].find(
+      j => j >= 0 && j < before.length && sameJson(after[j], before[headIndex]) && sameJson(after[headIndex], before[j]),
+    );
+    if (moved !== undefined) setSelected(headSelection(moved));
   }
 
   function onLayout(layout: Layout) {
@@ -374,9 +391,29 @@ export function EditorPage() {
                 setSelected(undefined);
               }}
               onSelect={setSelected}
+              onAddHead={() => {
+                const kind = nextHeadKind(draft);
+                if (kind === undefined) return;
+                edit(d => addHeadWidget(d, kind));
+                setSelected(headSelection((draft.head ?? []).length));
+              }}
               onLayout={onLayout}
             />
             <div className="page-tools">
+              <select
+                className="input"
+                aria-label="Open page"
+                value={currentPage}
+                onChange={event => {
+                  setPageIndex(Number(event.target.value));
+                  setSelected(undefined);
+                }}>
+                {draft.pages.map((p, i) => (
+                  <option key={p.id} value={i}>
+                    {p.name || '—'}
+                  </option>
+                ))}
+              </select>
               <input
                 className="input"
                 aria-label="Page name"
@@ -437,7 +474,7 @@ export function EditorPage() {
           </div>
 
           <aside className="editor-side">
-            {(selectedWidget || headSelected) && (
+            {(selectedWidget || headIndex !== undefined) && (
               <button type="button" className="ghost back" onClick={() => setSelected(undefined)}>
                 ← Add a widget
               </button>
@@ -465,8 +502,8 @@ export function EditorPage() {
               {saveError && <ErrorNote error={saveError} />}
             </section>
 
-            {headSelected ? (
-              <HeadSlotPanel head={draft.head} onChange={kind => edit(d => setHead(d, kind))} />
+            {headIndex !== undefined ? (
+              <HeadWidgetPanel dashboard={draft} index={headIndex} onChange={changeHead} />
             ) : selectedWidget ? (
               <>
                 <WidgetPanel

@@ -149,16 +149,18 @@ export interface Dashboard {
    */
   style?: string;
   /**
-   * A micro widget in the top bar, right after the connection dot, showing data of the device itself (first kind:
-   * "battery"). The app hides a kind it does not know. Left out = empty slot.
+   * Mini widgets at the right edge of the top bar, at most 4, in order (kinds: "clock", "battery"). The app hides a
+   * kind it does not know. Left out or empty = none.
    */
-  head?: DashboardHead;
+  head?: HeadWidget[];
   pages: DashboardPage[];
 }
 
-export interface DashboardHead {
-  /** What it shows, e.g. "battery" (mobile/lib/protocol/head-kinds.ts). */
+export interface HeadWidget {
+  /** What it shows, e.g. "clock" (mobile/lib/protocol/head-kinds.ts). */
   kind: string;
+  /** Settings of the kind, e.g. a clock's `{ "format": "12h" }`. Kept as they are, unknown ones too. */
+  config?: { [key: string]: JsonValue };
 }
 
 export interface DashboardPage {

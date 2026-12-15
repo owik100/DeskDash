@@ -232,7 +232,7 @@
   background: var(--jade);
 }
 
-/* The head slot after the connection dot: as tall as the gear, as wide as its content. */
+/* A mini widget at the right edge of the bar (and the dashed '+'): as tall as the gear, as wide as its content. */
 .phone-head-slot {
   flex: none;
   display: inline-flex;
@@ -270,12 +270,31 @@
   border-color: var(--accent);
 }
 
+.phone-title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .phone-pages {
   flex: 1;
   min-width: 0;
   display: flex;
   gap: 6px;
   overflow-x: auto;
+}
+
+/* The names laid out but not shown, only to be measured while they don't fit (PhonePreview PageTitle). */
+.phone-pages.measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .phone-pages button {
@@ -293,6 +312,54 @@
   background: var(--card);
   border-color: var(--accent);
   color: var(--text);
+}
+
+.phone-page-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.phone-page-dots {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.phone-page-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.phone-page-dots button.on {
+  background: var(--text);
+}
+
+.phone-page-count {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.phone-head-widgets {
+  flex: none;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phone-clock-suffix {
+  font-size: 10px;
 }
 
 .phone-grid {

@@ -35,20 +35,28 @@ public sealed record Dashboard
     /// </summary>
     public string Style { get; init; } = DashboardRules.DefaultStyle;
 
-    /// <summary>Optional micro widget in the top bar, right after the connection dot. Left out when there is none.</summary>
+    /// <summary>
+    /// Mini widgets at the right edge of the top bar, in order, at most <see cref="DashboardRules.MaxHeadWidgets"/>.
+    /// Left out when there are none.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public DashboardHead? Head { get; init; }
+    public IReadOnlyList<HeadWidget>? Head { get; init; }
 
     public required IReadOnlyList<DashboardPage> Pages { get; init; }
 }
 
 /// <summary>
-/// A micro widget in the top bar showing data of the device itself (first kind: "battery"). The server checks only the
-/// form of <see cref="Kind"/>; the app hides a kind it does not know, so a new kind needs no new server.
+/// A mini widget in the top bar showing data of the device itself, e.g. "clock", "battery". The server checks only the
+/// form of <see cref="Kind"/> and passes <see cref="Config"/> on as it is; the app skips a kind it does not know, so a
+/// new kind needs no new server.
 /// </summary>
-public sealed record DashboardHead
+public sealed record HeadWidget
 {
     public required string Kind { get; init; }
+
+    /// <summary>Settings for the client (e.g. { "format": "12h" } for the clock), passed on as they are.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonObject? Config { get; init; }
 }
 
 /// <summary>A page (tab) of a dashboard. Clients render and subscribe to the active page only.</summary>

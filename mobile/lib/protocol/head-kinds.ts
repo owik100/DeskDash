@@ -1,18 +1,27 @@
 /**
- * The kinds of the head slot, the micro widget in the dashboard's top bar: what each is, for the phone (which draws
- * it) and the admin panel (the editor's choice). The server keeps any kind of a valid form, so a kind the app does
- * not know is not in this list and the app shows nothing for it. No React here: tested under Node (head-kinds.test.ts).
+ * The kinds of the head's mini widgets, the small widgets at the right edge of the dashboard's top bar: what each is,
+ * for the phone (which draws them) and the admin panel (the editor's choice). The dashboard keeps them as a list,
+ * `head: [{ kind, config? }]`. The server keeps any kind of a valid form, so a kind the app does not know is not in
+ * this list and the app shows nothing for it. No React here: tested under Node (head-kinds.test.ts).
  */
 
 export interface HeadKind {
-  /** Name in the dashboard file: `head: { kind }`. */
+  /** Name in the dashboard file: `head: [{ kind }]`. */
   kind: string;
   /** For the editor's choice. */
   name: string;
   description: string;
 }
 
+/** Most mini widgets a dashboard keeps (the server refuses more). */
+export const MAX_HEAD_WIDGETS = 4;
+
 export const HeadKinds: readonly HeadKind[] = [
+  {
+    kind: 'clock',
+    name: 'Clock',
+    description: "The device's time, 24-hour or 12-hour.",
+  },
   {
     kind: 'battery',
     name: 'Device battery',

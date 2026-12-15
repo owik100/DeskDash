@@ -1,5 +1,5 @@
 /**
- * What the head slot's battery widget shows: the rounded percent, its color and the icon. Pure, so it is tested under
+ * What the battery mini widget shows: the rounded percent, its color and the icon. Pure, so it is tested under
  * Node (battery-badge.test.ts); the phone reads the level with expo-battery and the editor shows SAMPLE_BATTERY.
  */
 

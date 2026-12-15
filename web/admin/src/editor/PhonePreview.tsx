@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ReactGridLayout, { noCompactor, type Compactor, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 
-import type { Dashboard, DashboardHead, DashboardWidget } from '@protocol/types';
+import type { Dashboard, DashboardWidget, HeadWidget } from '@protocol/types';
 import { findHeadKind } from '@protocol/head-kinds';
 import { findWidgetKind, widgetProblems } from '@protocol/widget-kinds';
 
@@ -10,7 +10,9 @@ import { edition } from '@edition';
 
 import { useScheme } from '../theme';
 import { SAMPLE_BATTERY, batteryBadge } from '../../../../mobile/lib/battery-badge.ts';
-import { HEAD_SLOT, gridOf } from './model';
+import { clockFormatOf, clockText, msToNextMinute } from '../../../../mobile/lib/clock-text.ts';
+import { pageBarMode, pageIndicator } from '../../../../mobile/lib/page-indicator.ts';
+import { gridOf, headSelection, nextHeadKind } from './model';
 
 /** Screen widths in the editor; cells keep about the proportions they have on a phone (85 × 68 px upright). */
 const SCREEN = { portrait: { width: 380, cellRatio: 0.8 }, landscape: { width: 800, cellRatio: 0.72 } };
@@ -29,6 +31,7 @@ interface Props {
   selectedId: string | undefined;
   onSelectPage: (index: number) => void;
   onSelect: (id: string | undefined) => void;
+  onAddHead: () => void;
   onLayout: (layout: Layout) => void;
 }
 
@@ -37,7 +40,7 @@ interface Props {
  * phone app draws them (the app built for the browser, at /preview, in a frame under the grid, sent the dashboard as
  * it is being edited; it takes no clicks). Drag a widget to move it, its corner to resize it.
  */
-export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, onSelect, onLayout }: Props) {
+export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, onSelect, onAddHead, onLayout }: Props) {
   const grid = gridOf(dashboard);
   const screen = grid.landscape ? SCREEN.landscape : SCREEN.portrait;
   const gridWidth = screen.width - 2 * PADDING;
@@ -45,6 +48,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, o
   const rowHeight = Math.round(cellWidth * screen.cellRatio);
   const gridHeight = grid.rows * rowHeight + (grid.rows - 1) * GAP;
   const page = dashboard.pages[pageIndex];
+  const head = dashboard.head ?? [];
 
   const layout = useMemo<Layout>(
     () =>
@@ -70,25 +74,27 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, o
     <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
       <div className="phone-screen" style={{ padding: PADDING }}>
         <div className="phone-head">
-          {/* As on the phone: the gear to the settings and the connection dot, then the pages; no dashboard name. */}
+          {/* As on the phone: the gear to the settings and the connection dot, then the pages (their names, or the open one's name with dots when they don't fit), and the mini widgets at the right edge; no dashboard name. */}
           <span className="phone-gear" aria-hidden>
             ⚙
           </span>
           <span className="phone-dot" aria-hidden />
-          <HeadSlot head={dashboard.head} selected={selectedId === HEAD_SLOT} onSelect={() => onSelect(HEAD_SLOT)} />
-          <span className="phone-pages" role="tablist" aria-label="Pages">
-            {dashboard.pages.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                role="tab"
-                aria-selected={i === pageIndex}
-                className={i === pageIndex ? 'on' : undefined}
-                onClick={() => onSelectPage(i)}>
-                {p.name || '—'}
-              </button>
+          <PageTitle dashboard={dashboard} pageIndex={pageIndex} onSelectPage={onSelectPage} />
+          <div className="phone-head-widgets">
+            {head.map((w, i) => (
+              <HeadWidgetButton
+                key={i}
+                widget={w}
+                selected={selectedId === headSelection(i)}
+                onSelect={() => onSelect(headSelection(i))}
+              />
             ))}
-          </span>
+            {nextHeadKind(dashboard) !== undefined && (
+              <button type="button" className="phone-head-slot empty" aria-label="Add a mini widget" onClick={onAddHead}>
+                +
+              </button>
+            )}
+          </div>
         </div>
         <div
           className="phone-grid"
@@ -140,29 +146,117 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, o
 }
 
 /**
- * The head slot as the editor draws it: a dashed frame with "+" when empty, else the kind's widget with sample values
- * (the phone shows the device's own). A kind this version does not know shows its name, so it can still be cleared.
+ * The pages in the bar, as the phone shows them (mobile/app/index.tsx PageTitle): the names of all of them while they
+ * fit, the open one standing out; else the open page's name with a dot per page, or a counter above MAX_PAGE_DOTS
+ * (pageBarMode, pageIndicator); one page: its name only. A click opens a page. The names stay laid out, hidden, while
+ * they don't fit, so they are measured again after a rename or a change of the frame.
  */
-function HeadSlot({ head, selected, onSelect }: { head: DashboardHead | undefined; selected: boolean; onSelect: () => void }) {
-  const kind = findHeadKind(head?.kind);
+function PageTitle({
+  dashboard,
+  pageIndex,
+  onSelectPage,
+}: {
+  dashboard: Dashboard;
+  pageIndex: number;
+  onSelectPage: (index: number) => void;
+}) {
+  const title = useRef<HTMLDivElement>(null);
+  const names = useRef<HTMLSpanElement>(null);
+  const [widths, setWidths] = useState<{ names: number; available: number }>();
+  const pages = dashboard.pages;
+  const mode = pageBarMode(pages.length, widths?.names, widths?.available);
+  const indicator = pageIndicator(pages.length, pageIndex);
+  const shown = mode === 'names';
+
+  // After every render (names, frame width): cheap, and only a changed measure renders again.
+  useLayoutEffect(() => {
+    if (!title.current || !names.current) return;
+    const next = { names: names.current.scrollWidth, available: title.current.clientWidth };
+    setWidths(old => (old && old.names === next.names && old.available === next.available ? old : next));
+  });
+
+  const name = <span className="phone-page-name">{pages[pageIndex]?.name || '—'}</span>;
+
+  return (
+    <div className="phone-title" ref={title}>
+      {mode !== 'single' && (
+        <span ref={names} className={`phone-pages${shown ? '' : ' measure'}`} role="tablist" aria-label="Pages" aria-hidden={!shown || undefined}>
+          {pages.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={i === pageIndex}
+              tabIndex={shown ? undefined : -1}
+              className={i === pageIndex ? 'on' : undefined}
+              onClick={() => onSelectPage(i)}>
+              {p.name || '—'}
+            </button>
+          ))}
+        </span>
+      )}
+      {!shown && name}
+      {!shown && indicator.kind === 'dots' && (
+        <span className="phone-page-dots">
+          {pages.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              className={i === pageIndex ? 'on' : undefined}
+              title={p.name}
+              aria-current={i === pageIndex ? 'page' : undefined}
+              aria-label={`Open page ${p.name}`}
+              onClick={() => onSelectPage(i)}
+            />
+          ))}
+        </span>
+      )}
+      {!shown && indicator.kind === 'counter' && <span className="phone-page-count">{indicator.text}</span>}
+    </div>
+  );
+}
+
+/**
+ * A mini widget of the top bar as the editor draws it: the clock with the browser's time, the battery with sample
+ * values (the phone shows the device's own). A kind this version does not know shows its name, so it can be removed.
+ */
+function HeadWidgetButton({ widget, selected, onSelect }: { widget: HeadWidget; selected: boolean; onSelect: () => void }) {
+  const kind = findHeadKind(widget.kind);
   const badge = kind?.kind === 'battery' ? batteryBadge(SAMPLE_BATTERY.level, SAMPLE_BATTERY.charging) : null;
-  const label = head ? `Head slot: ${kind?.name ?? head.kind}` : 'Head slot: empty, click to choose';
   return (
     <button
       type="button"
-      className={`phone-head-slot${head ? '' : ' empty'}${selected ? ' selected' : ''}`}
-      aria-label={label}
+      className={`phone-head-slot${selected ? ' selected' : ''}`}
+      aria-label={`Mini widget: ${kind?.name ?? widget.kind}`}
       aria-pressed={selected}
       onClick={onSelect}>
-      {!head ? '+' : badge ? (
+      {kind?.kind === 'clock' ? (
+        <ClockText config={widget.config} />
+      ) : badge ? (
         <>
           <BatteryGlyph level={SAMPLE_BATTERY.level} />
           {badge.text}
         </>
       ) : (
-        head.kind
+        widget.kind
       )}
     </button>
+  );
+}
+
+/** The browser's time, drawn again on each full minute. */
+function ClockText({ config }: { config: HeadWidget['config'] }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(new Date()), msToNextMinute(now));
+    return () => clearTimeout(timer);
+  }, [now]);
+  const { time, suffix } = clockText(now, clockFormatOf(config));
+  return (
+    <>
+      {time}
+      {suffix && <span className="phone-clock-suffix">{suffix}</span>}
+    </>
   );
 }
 

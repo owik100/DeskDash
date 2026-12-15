@@ -49,12 +49,14 @@ describe('SimulatedServer', () => {
     assert.equal(server.dashboard('mine')?.name, 'Mine again');
   });
 
-  test('keeps the head slot', () => {
+  test('keeps the head widgets with their config', () => {
     const server = new SimulatedServer({ store: memoryStore() });
 
-    server.save(mine({ head: { kind: 'battery' } }));
+    const head = [{ kind: 'clock', config: { format: '12h' } }, { kind: 'battery' }];
 
-    assert.deepEqual(server.dashboard('mine')?.head, { kind: 'battery' });
+    server.save(mine({ head }));
+
+    assert.deepEqual(server.dashboard('mine')?.head, head);
   });
 
   test('refuses what the editor could not save, and stores nothing', () => {

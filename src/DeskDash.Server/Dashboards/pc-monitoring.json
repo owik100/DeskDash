@@ -2,7 +2,7 @@
   "id": "pc-monitoring",
   "name": "PC Monitoring",
   "profile": "phone-portrait",
-  "head": { "kind": "battery" },
+  "head": [ { "kind": "clock" }, { "kind": "battery" } ],
   "pages": [
     {
       "id": "pc",

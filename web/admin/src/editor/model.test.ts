@@ -4,25 +4,32 @@ import { describe, it, test } from 'node:test';
 import type { Dashboard, DashboardWidget } from '@protocol/types';
 
 import {
+  addHeadWidget,
   addPage,
   addWidget,
   changeData,
   changeKind,
   changeProfile,
   editorProblems,
+  headIndexOf,
+  headSelection,
   kindChoices,
   movePage,
+  moveHeadWidget,
   moveWidgets,
   newDashboard,
+  nextHeadKind,
   placeAll,
+  removeHeadWidget,
   removePage,
   resetWidget,
   sameJson,
-  setHead,
+  selectionAfter,
   setOption,
   setTitle,
   slug,
   uniqueId,
+  updateHeadWidget,
   withoutLevels,
   type KeyInfo,
   type NewWidget,
@@ -61,11 +68,11 @@ describe('ids', () => {
     assert.equal(uniqueId('cpu', new Set()), 'cpu');
   });
 
-  it('a new dashboard has the grid of its profile, one page, and the battery in the head slot', () => {
+  it('a new dashboard has the grid of its profile, one page, and a clock and the battery in the top bar', () => {
     const d = newDashboard('My desk', 'phone-landscape', new Set(['my-desk']));
     assert.equal(d.id, 'my-desk-2');
     assert.deepEqual([d.columns, d.rows, d.pages.length], [8, 4, 1]);
-    assert.deepEqual(d.head, { kind: 'battery' });
+    assert.deepEqual(d.head, [{ kind: 'clock' }, { kind: 'battery' }]);
   });
 });
 
@@ -365,12 +372,38 @@ describe('changing the kind', () => {
   });
 });
 
-test('setHead sets the kind, and None removes the key', () => {
-  const d = setHead(newDashboard('D', 'phone-portrait', new Set()), undefined);
-  assert.equal('head' in d, false);
-  const withHead = setHead(d, 'battery');
-  assert.deepEqual(withHead.head, { kind: 'battery' });
-  const back = setHead(withHead, undefined);
-  assert.equal('head' in back, false);
-  assert.ok(sameJson(back, d));
+test('mini widgets: add, update, move, remove, and the selection that follows', () => {
+  const bare = removeHeadWidget(removeHeadWidget(newDashboard('D', 'phone-portrait', new Set()), 0), 0);
+  assert.equal('head' in bare, false);
+  assert.deepEqual(newDashboard('D', 'phone-portrait', new Set()).head, [{ kind: 'clock' }, { kind: 'battery' }]);
+  assert.equal(nextHeadKind(bare), 'clock');
+  const one = addHeadWidget(bare, 'battery');
+  assert.equal(nextHeadKind(one), 'clock');
+  assert.deepEqual(moveHeadWidget(addHeadWidget(one, 'clock'), 1, -1).head, [{ kind: 'clock' }, { kind: 'battery' }]);
+  assert.deepEqual(moveHeadWidget(one, 0, -1), one);
+  assert.deepEqual(moveHeadWidget(one, 0, 1), one);
+  assert.ok(sameJson(removeHeadWidget(one, 0), bare));
+  assert.deepEqual(updateHeadWidget(one, 0, { kind: 'battery', config: { x: 1 } }).head, [{ kind: 'battery', config: { x: 1 } }]);
+  assert.equal(headIndexOf(headSelection(2)), 2);
+  assert.equal(headIndexOf('cpu'), undefined);
+  assert.equal(headIndexOf(undefined), undefined);
+  assert.equal(selectionAfter(one, '@head:0'), '@head:0');
+  assert.equal(selectionAfter(one, '@head:1'), undefined);
+  assert.equal(selectionAfter(bare, '@head:0'), undefined);
+  const full = ['a', 'b', 'c', 'd'].reduce((d, kind) => addHeadWidget(d, kind), bare);
+  assert.equal(nextHeadKind(full), undefined);
+});
+
+test('mini widgets: an undo leaves the dashboard equal to what it was (the key keeps its place)', () => {
+  const d = newDashboard('D', 'phone-portrait', new Set());
+  assert.ok(sameJson(moveHeadWidget(moveHeadWidget(d, 0, 1), 1, -1), d));
+  assert.ok(sameJson(addHeadWidget(removeHeadWidget(d, 1), 'battery'), d));
+});
+
+test('selectionAfter keeps a widget that is still on some page', () => {
+  const d = newDashboard('D', 'phone-portrait', new Set());
+  const withWidget = { ...d, pages: [{ ...d.pages[0], widgets: [{ id: 'cpu' } as DashboardWidget] }] };
+  assert.equal(selectionAfter(withWidget, 'cpu'), 'cpu');
+  assert.equal(selectionAfter(withWidget, 'gone'), undefined);
+  assert.equal(selectionAfter(withWidget, undefined), undefined);
 });

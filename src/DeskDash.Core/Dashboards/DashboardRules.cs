@@ -17,6 +17,7 @@ public static partial class DashboardRules
     public const int MaxRows = 12;
     public const int MaxNameLength = 100;
     public const int MaxBindSlots = 20;
+    public const int MaxHeadWidgets = 4;
     public const string DefaultProfile = "phone-portrait";
     public const string DefaultStyle = "basic";
 
@@ -46,9 +47,25 @@ public static partial class DashboardRules
             errors.Add($"style: '{dashboard.Style}' is not a valid style name (lowercase letters, digits, '-').");
         }
 
-        if (dashboard.Head is { } head && !KindRegex().IsMatch(head.Kind))
+        if (dashboard.Head is { } head)
         {
-            errors.Add($"head.kind: '{head.Kind}' is not a valid kind name (lowercase letters, digits, '-').");
+            if (head.Count > MaxHeadWidgets)
+            {
+                errors.Add($"head: {head.Count} mini widgets; at most {MaxHeadWidgets} are allowed.");
+            }
+
+            for (var h = 0; h < head.Count; h++)
+            {
+                if (head[h] is null)
+                {
+                    // JSON null in a list: the serializer checks nullability of properties, not of list items.
+                    errors.Add($"head[{h}]: is null.");
+                }
+                else if (!KindRegex().IsMatch(head[h].Kind))
+                {
+                    errors.Add($"head[{h}].kind: '{head[h].Kind}' is not a valid kind name (lowercase letters, digits, '-').");
+                }
+            }
         }
 
         var gridValid = true;

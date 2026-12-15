@@ -5,9 +5,10 @@
  * Runtime imports from the phone app use relative paths, not the @protocol alias: node --test does not know the
  * aliases of Vite and TypeScript. The files are the same ones.
  */
-import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, JsonValue } from '@protocol/types';
+import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
+import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/head-kinds.ts';
 import {
   WidgetKinds,
   findWidgetKind,
@@ -80,19 +81,67 @@ export function newDashboard(name: string, profile: string, takenIds: ReadonlySe
     profile,
     columns: grid.columns,
     rows: grid.rows,
-    // The device's battery in the top bar from the start; None in the editor takes it away.
-    head: { kind: 'battery' },
+    // The clock and the device's battery in the top bar from the start; the editor takes them away one by one.
+    head: [{ kind: 'clock' }, { kind: 'battery' }],
     pages: [{ id: 'page-1', name: 'Page 1', widgets: [] }],
   };
 }
 
-/** Selection id of the head slot in the phone's top bar ('@' cannot start a widget id, so it never clashes with one). */
-export const HEAD_SLOT = '@head';
+/** Selection id of the mini widget at this index of `head` ('@' cannot start a widget id, so it never clashes with one). */
+export function headSelection(index: number): string {
+  return '@head:' + index;
+}
 
-/** The dashboard with this head kind in the slot; undefined (None) removes the key, so the file stays as it was. */
-export function setHead(dashboard: Dashboard, kind: string | undefined): Dashboard {
-  const { head: _old, ...rest } = dashboard;
-  return kind === undefined ? rest : { ...rest, head: { kind } };
+/** The index in `head` that a selection id points at, or undefined for anything else (a widget id, none). */
+export function headIndexOf(selected: string | undefined): number | undefined {
+  const match = selected === undefined ? null : /^@head:(\d+)$/.exec(selected);
+  return match ? Number(match[1]) : undefined;
+}
+
+/** The first kind of the app that is not in the top bar yet; undefined when it holds the most, or every kind is there. */
+export function nextHeadKind(dashboard: Dashboard): string | undefined {
+  const head = dashboard.head ?? [];
+  if (head.length >= MAX_HEAD_WIDGETS) return undefined;
+  return HeadKinds.find(k => !head.some(w => w.kind === k.kind))?.kind;
+}
+
+/** The dashboard with `head` as given; an empty list removes the key, so the file stays as it was without one. */
+function withHead(dashboard: Dashboard, head: HeadWidget[]): Dashboard {
+  if (head.length === 0) {
+    const { head: _old, ...rest } = dashboard;
+    return rest;
+  }
+  // `{ ...dashboard, head }` keeps the key where it was, so an undo compares equal as JSON.
+  return { ...dashboard, head };
+}
+
+export function addHeadWidget(dashboard: Dashboard, kind: string): Dashboard {
+  return withHead(dashboard, [...(dashboard.head ?? []), { kind }]);
+}
+
+export function updateHeadWidget(dashboard: Dashboard, index: number, widget: HeadWidget): Dashboard {
+  return withHead(dashboard, (dashboard.head ?? []).map((w, i) => (i === index ? widget : w)));
+}
+
+export function removeHeadWidget(dashboard: Dashboard, index: number): Dashboard {
+  return withHead(dashboard, (dashboard.head ?? []).filter((_, i) => i !== index));
+}
+
+/** One place left or right; stays as it was at the ends. */
+export function moveHeadWidget(dashboard: Dashboard, index: number, delta: -1 | 1): Dashboard {
+  const head = [...(dashboard.head ?? [])];
+  const target = index + delta;
+  if (index < 0 || index >= head.length || target < 0 || target >= head.length) return dashboard;
+  [head[index], head[target]] = [head[target], head[index]];
+  return withHead(dashboard, head);
+}
+
+/** The selection that still makes sense for this dashboard: a widget on some page, or a mini widget that exists. */
+export function selectionAfter(dashboard: Dashboard, selected: string | undefined): string | undefined {
+  if (selected === undefined) return undefined;
+  const head = headIndexOf(selected);
+  if (head !== undefined) return head < (dashboard.head?.length ?? 0) ? selected : undefined;
+  return dashboard.pages.some(p => p.widgets.some(w => w.id === selected)) ? selected : undefined;
 }
 
 const position = (row: number, column: number, rowSpan: number, columnSpan: number) => ({
