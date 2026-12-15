@@ -1,4 +1,10 @@
-import { BatteryState, usePowerState } from 'expo-battery';
+import {
+  addBatteryLevelListener,
+  addBatteryStateListener,
+  BatteryState,
+  getBatteryLevelAsync,
+  getBatteryStateAsync,
+} from 'expo-battery';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 
@@ -60,10 +66,47 @@ function ClockHead({ config }: { config: HeadWidget['config'] }) {
   );
 }
 
+/**
+ * The device's battery level and state. Not expo-battery's usePowerState: on Android its level event comes only when
+ * the battery turns low or okay again, so the percent stood still while charging. The state event comes with every
+ * battery broadcast from Android (each percent, too), so the level is read again with it, and when the app comes back.
+ */
+function useDeviceBattery(): { batteryLevel: number; batteryState: BatteryState } {
+  const [batteryLevel, setBatteryLevel] = useState(-1);
+  const [batteryState, setBatteryState] = useState(BatteryState.UNKNOWN);
+
+  useEffect(() => {
+    let live = true;
+    const readLevel = () => {
+      getBatteryLevelAsync().then(level => live && setBatteryLevel(level), () => {});
+    };
+    readLevel();
+    getBatteryStateAsync().then(state => live && setBatteryState(state), () => {});
+    const level = addBatteryLevelListener(event => setBatteryLevel(event.batteryLevel));
+    const state = addBatteryStateListener(event => {
+      setBatteryState(event.batteryState);
+      readLevel();
+    });
+    const app = AppState.addEventListener('change', next => {
+      if (next !== 'active') return;
+      readLevel();
+      getBatteryStateAsync().then(value => live && setBatteryState(value), () => {});
+    });
+    return () => {
+      live = false;
+      level.remove();
+      state.remove();
+      app.remove();
+    };
+  }, []);
+
+  return { batteryLevel, batteryState };
+}
+
 /** The device's battery: the percent and an icon, with a bolt while it charges. */
 function BatteryHead() {
   const theme = useTheme();
-  const power = usePowerState();
+  const power = useDeviceBattery();
   const known = power.batteryLevel >= 0;
   const sample = SIMULATION && !known;
   const level = sample ? SAMPLE_BATTERY.level : power.batteryLevel;
