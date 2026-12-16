@@ -241,7 +241,7 @@ public sealed class DeviceRegistry
             stream.Flush(flushToDisk: true);
         }
 
-        File.Move(temp, Path, overwrite: true);
+        Runtime.FileReplace.Move(temp, Path);
         _devices = devices;
     }
 
