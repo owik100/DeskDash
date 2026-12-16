@@ -5,14 +5,20 @@ import { appText, connectedBy, currentStep, memoryText, protocolText, setupSteps
 
 describe('setup steps', () => {
   it('starts at installing the app, with the server already done', () => {
-    const steps = setupSteps({ pairedDevices: 0, cpuTemperature: 'needsSetup', cpuTemperatureSkipped: false });
+    const steps = setupSteps({ pairedDevices: 0, cpuTemperature: 'needsSetup', cpuTemperatureSkipped: false, appInstalled: false });
     assert.deepEqual(steps.map(s => s.done), [true, false, false, false]);
     assert.equal(currentStep(steps)?.id, 'install');
   });
 
   it('counts install and pair as done once a device is paired', () => {
-    const steps = setupSteps({ pairedDevices: 1, cpuTemperature: 'needsSetup', cpuTemperatureSkipped: false });
+    const steps = setupSteps({ pairedDevices: 1, cpuTemperature: 'needsSetup', cpuTemperatureSkipped: false, appInstalled: false });
     assert.equal(currentStep(steps)?.id, 'cpuTemperature');
+  });
+
+  it('the app step ticks when the user says the app is installed, before any pairing; pairing comes next', () => {
+    const steps = setupSteps({ pairedDevices: 0, cpuTemperature: 'needsSetup', cpuTemperatureSkipped: false, appInstalled: true });
+    assert.deepEqual(steps.map(s => s.done), [true, true, false, false]);
+    assert.equal(currentStep(steps)?.id, 'pair');
   });
 
   it('is finished when the CPU temperature is read, skipped, or impossible here', () => {
@@ -21,7 +27,7 @@ describe('setup steps', () => {
       { cpuTemperature: 'needsSetup' as const, cpuTemperatureSkipped: true },
       { cpuTemperature: 'unsupported' as const, cpuTemperatureSkipped: false },
     ]) {
-      assert.equal(currentStep(setupSteps({ pairedDevices: 2, ...cpu })), undefined);
+      assert.equal(currentStep(setupSteps({ pairedDevices: 2, appInstalled: false, ...cpu })), undefined);
     }
   });
 });

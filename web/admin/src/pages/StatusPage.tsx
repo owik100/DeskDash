@@ -16,17 +16,19 @@ import { useAdmin } from '../use-admin';
 import { PAIR_ON_OPEN } from './DevicesPage';
 
 /**
- * Kept in this browser: the user chose to skip the first setup, or its CPU temperature step; or asked for the setup
- * again in Settings, so it shows even when every step is done (until closed).
+ * Kept in this browser: the user chose to skip the first setup, or its CPU temperature step, or said the app is
+ * installed; or asked for the setup again in Settings, so it shows even when every step is done (until closed).
  */
 const SETUP_SKIPPED = 'deskdash.setup.skipped';
 const CPU_TEMPERATURE_SKIPPED = 'deskdash.setup.cpuTemperatureSkipped';
+const APP_INSTALLED = 'deskdash.setup.appInstalled';
 const SETUP_ASKED = 'deskdash.setup.asked';
 
 /** Settings → Show the setup again: the Status page shows its steps, also when they are all done. */
 export function showSetupAgain(): void {
   localStorage.removeItem(SETUP_SKIPPED);
   localStorage.removeItem(CPU_TEMPERATURE_SKIPPED);
+  localStorage.removeItem(APP_INSTALLED);
   localStorage.setItem(SETUP_ASKED, '1');
 }
 
@@ -144,9 +146,10 @@ function GettingStarted({ pairedDevices, cpuTemperature }: { pairedDevices: numb
   const [asked, setAsked] = useState(() => localStorage.getItem(SETUP_ASKED) === '1');
   const [justSkipped, setJustSkipped] = useState(false);
   const [cpuSkipped, setCpuSkipped] = useState(() => localStorage.getItem(CPU_TEMPERATURE_SKIPPED) === '1');
+  const [appInstalled, setAppInstalled] = useState(() => localStorage.getItem(APP_INSTALLED) === '1');
   const [cpuHelp, setCpuHelp] = useState(false);
 
-  const steps = setupSteps({ pairedDevices, cpuTemperature: cpuTemperature?.state, cpuTemperatureSkipped: cpuSkipped });
+  const steps = setupSteps({ pairedDevices, cpuTemperature: cpuTemperature?.state, cpuTemperatureSkipped: cpuSkipped, appInstalled });
   const current = currentStep(steps);
   if (!current && !asked) return null;
 
@@ -249,6 +252,17 @@ function GettingStarted({ pairedDevices, cpuTemperature }: { pairedDevices: numb
               </>
             )}
           </div>
+          {!step.done && step.id === 'install' && (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                localStorage.setItem(APP_INSTALLED, '1');
+                setAppInstalled(true);
+              }}>
+              OK, app installed
+            </button>
+          )}
           {!step.done && step.id === 'pair' && (
             <button type="button" className="primary" onClick={pairDevice}>
               Pair a device

@@ -19,14 +19,20 @@ export interface SetupStep {
 }
 
 /**
- * The first setup, each step done by what the server reports, not by a click: the server answers (it is running), a
- * device is paired (so it has the app, too), the CPU temperature is read or its step was skipped.
+ * The first setup, each step done by what the server reports: the server answers (it is running), a device is paired
+ * (so it has the app, too), the CPU temperature is read. Two steps can also be ticked by a click, as the server can't
+ * see them: the app installed (before any pairing), the CPU temperature skipped.
  */
-export function setupSteps(state: { pairedDevices: number; cpuTemperature: 'available' | 'needsSetup' | 'unsupported' | undefined; cpuTemperatureSkipped: boolean }): SetupStep[] {
+export function setupSteps(state: {
+  pairedDevices: number;
+  cpuTemperature: 'available' | 'needsSetup' | 'unsupported' | undefined;
+  cpuTemperatureSkipped: boolean;
+  appInstalled: boolean;
+}): SetupStep[] {
   const paired = state.pairedDevices > 0;
   return [
     { id: 'server', done: true },
-    { id: 'install', done: paired },
+    { id: 'install', done: paired || state.appInstalled },
     { id: 'pair', done: paired },
     // Nothing to set up where the system can't give it at all.
     { id: 'cpuTemperature', done: state.cpuTemperature !== 'needsSetup' || state.cpuTemperatureSkipped, optional: true },
