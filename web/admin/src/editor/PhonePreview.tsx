@@ -12,12 +12,16 @@ import { useScheme } from '../theme';
 import { SAMPLE_BATTERY, batteryBadge } from '../../../../mobile/lib/battery-badge.ts';
 import { clockFormatOf, clockText, msToNextMinute } from '../../../../mobile/lib/clock-text.ts';
 import { pageBarMode, pageIndicator } from '../../../../mobile/lib/page-indicator.ts';
+import { AreaIcon } from './icons';
 import { gridOf, headSelection, nextHeadKind } from './model';
+import { keyGroup } from './presets';
 
 /** Screen widths in the editor; cells keep about the proportions they have on a phone (85 × 68 px upright). */
 const SCREEN = { portrait: { width: 380, cellRatio: 0.8 }, landscape: { width: 800, cellRatio: 0.72 } };
 const PADDING = 12;
 const GAP = 8;
+/** Above the grid: the bar with the pages and the mini widgets (its min-height and its margin in the CSS). */
+const HEAD_HEIGHT = 30 + 10;
 
 /** Widgets stay where they are put; moving onto another one is refused (no pushing), as the phone has no scrolling. */
 const COMPACTOR: Compactor = { ...noCompactor, preventCollision: true };
@@ -29,6 +33,10 @@ interface Props {
   dashboard: Dashboard;
   pageIndex: number;
   selectedId: string | undefined;
+  /** Whether the phone app answers the embed's address; undefined while it is being asked (see EditorPage). */
+  previewBuilt: boolean | undefined;
+  /** The simple preview: only when the app is not built; the widgets show as just their names, for editing to work. */
+  simple: boolean;
   onSelectPage: (index: number) => void;
   onSelect: (id: string | undefined) => void;
   onAddHead: () => void;
@@ -40,7 +48,7 @@ interface Props {
  * phone app draws them (the app built for the browser, at /preview, in a frame under the grid, sent the dashboard as
  * it is being edited; it takes no clicks). Drag a widget to move it, its corner to resize it.
  */
-export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, onSelect, onAddHead, onLayout }: Props) {
+export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout }: Props) {
   const grid = gridOf(dashboard);
   const screen = grid.landscape ? SCREEN.landscape : SCREEN.portrait;
   const gridWidth = screen.width - 2 * PADDING;
@@ -69,6 +77,25 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, o
       }),
     [page.widgets, grid.columns, grid.rows],
   );
+
+  // The phone app is not built and the simple preview is not on: the server answers the embed with its "build the
+  // preview" page, and the grid and pages of the editor would be drawn over nothing of the app, so the phone shows
+  // only that page.
+  if (previewBuilt === false && !simple) {
+    return (
+      <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
+        <div className="phone-screen phone-screen-bare" style={{ height: HEAD_HEIGHT + gridHeight + 2 * PADDING }}>
+          <iframe
+            className="phone-screen-fill"
+            src={EMBED_URL}
+            title="The phone preview is not built yet"
+            tabIndex={-1}
+            aria-hidden
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
@@ -114,8 +141,8 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, o
               />
             ))}
           </div>
-          {/* Over the cells: the app draws its own (app/embed.tsx). */}
-          <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />
+          {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
+          {!simple && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
           <ReactGridLayout
             key={page.id}
             layout={layout}
@@ -135,7 +162,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, onSelectPage, o
                   event.stopPropagation();
                   onSelect(w.id);
                 }}>
-                <TileFrame widget={w} />
+                {simple ? <SimpleTile widget={w} /> : <TileFrame widget={w} />}
               </div>
             ))}
           </ReactGridLayout>
@@ -295,15 +322,40 @@ function AppFrame({ dashboard, pageIndex, width, height }: { dashboard: Dashboar
   }, [ready, dashboard, pageIndex, scheme]);
 
   return (
-    <iframe
-      ref={frame}
-      className="app-frame"
-      src={EMBED_URL}
-      title="The page as the phone shows it"
-      tabIndex={-1}
-      aria-hidden
-      style={{ width, height }}
-    />
+    <>
+      <iframe
+        ref={frame}
+        className="app-frame"
+        src={EMBED_URL}
+        title="The page as the phone shows it"
+        tabIndex={-1}
+        aria-hidden
+        style={{ width, height }}
+      />
+      {/* Until the app says it is ready the frame is blank, so a quiet loading mark over it; it takes no clicks. */}
+      {!ready && (
+        <div className="preview-loading" role="status">
+          <span className="preview-loading-spinner" aria-hidden />
+          <span className="muted small">Loading…</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * The tile in the simple preview (the phone app not built, see EditorPage): the area's icon and the name the app
+ * would show on the card (the widget's title, or the kind's name), so widgets are still told apart and edited.
+ */
+function SimpleTile({ widget }: { widget: DashboardWidget }) {
+  const kind = findWidgetKind(widget.kind);
+  const problems = widgetProblems(widget);
+  return (
+    <div className="tile-simple">
+      <AreaIcon group={keyGroup(widget.bind.value ?? '')} />
+      <span className="tile-simple-name">{widget.title?.trim() || kind?.name || widget.kind}</span>
+      {problems.length > 0 && <ProblemMark problems={problems} />}
+    </div>
   );
 }
 

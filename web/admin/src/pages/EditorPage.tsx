@@ -4,6 +4,8 @@ import type { Layout } from 'react-grid-layout';
 import type { Dashboard } from '@protocol/types';
 import { WidgetStyles, widgetStyle } from '@widget-styles';
 
+import { edition } from '@edition';
+
 import type { AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
@@ -89,6 +91,25 @@ export function EditorPage() {
   const requested = useRef(requestedDashboard());
   useEffect(() => sessionStorage.removeItem(CREATE_IN_EDITOR), []);
 
+  // The phone app may not be built: the server then answers the embed with its "build the preview" page. The phone
+  // shows only that, with a button to the simple preview (widgets as their names, so editing still works); the
+  // button is shown only then.
+  const [previewBuilt, setPreviewBuilt] = useState<boolean>();
+  const [simple, setSimple] = useState(false);
+  useEffect(() => {
+    let current = true;
+    fetch(edition.embedUrl, { cache: 'no-store' })
+      .then(response => {
+        if (current) setPreviewBuilt(response.ok);
+      })
+      .catch(() => {
+        if (current) setPreviewBuilt(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
+
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AdminError>();
   const [savedAt, setSavedAt] = useState<number>();
@@ -157,6 +178,9 @@ export function EditorPage() {
 
   const page = draft?.pages[Math.min(pageIndex, draft.pages.length - 1)];
   const currentPage = draft ? Math.min(pageIndex, draft.pages.length - 1) : 0;
+  // While the phone app is not built and the simple preview is off, the page tools are off too: without the app
+  // (or its names) the pages show nothing. The simple preview is the way to edit.
+  const previewOff = previewBuilt === false && !simple;
   const selectedWidget = page?.widgets.find(w => w.id === selected);
   const selectedId = selectedWidget?.id;
   const headIndex = headIndexOf(selected);
@@ -391,6 +415,8 @@ export function EditorPage() {
               dashboard={draft}
               pageIndex={currentPage}
               selectedId={selected}
+              previewBuilt={previewBuilt}
+              simple={simple}
               onSelectPage={i => {
                 setPageIndex(i);
                 setSelected(undefined);
@@ -404,10 +430,23 @@ export function EditorPage() {
               }}
               onLayout={onLayout}
             />
+            {previewBuilt === false && (
+              <div className="preview-fallback" role="note">
+                <span className="muted">
+                  {simple
+                    ? 'Simple preview: the widgets as their names, for editing without the phone app.'
+                    : 'The phone app is not built: the preview shows its build page.'}
+                </span>
+                <button type="button" className="ghost" onClick={() => setSimple(v => !v)}>
+                  {simple ? 'Back to the build page' : 'Simple preview'}
+                </button>
+              </div>
+            )}
             <div className="page-tools">
               <select
                 className="input"
                 aria-label="Open page"
+                disabled={previewOff}
                 value={currentPage}
                 onChange={event => {
                   setPageIndex(Number(event.target.value));
@@ -425,13 +464,14 @@ export function EditorPage() {
                 value={page.name}
                 maxLength={100}
                 aria-invalid={!page.name.trim()}
+                disabled={previewOff}
                 onChange={event => edit(d => renamePage(d, currentPage, event.target.value))}
               />
               <button
                 type="button"
                 className="ghost"
                 title="Move the page left"
-                disabled={currentPage === 0}
+                disabled={previewOff || currentPage === 0}
                 onClick={() => {
                   edit(d => movePage(d, currentPage, -1));
                   setPageIndex(currentPage - 1);
@@ -442,7 +482,7 @@ export function EditorPage() {
                 type="button"
                 className="ghost"
                 title="Move the page right"
-                disabled={currentPage === draft.pages.length - 1}
+                disabled={previewOff || currentPage === draft.pages.length - 1}
                 onClick={() => {
                   edit(d => movePage(d, currentPage, 1));
                   setPageIndex(currentPage + 1);
@@ -452,7 +492,7 @@ export function EditorPage() {
               <button
                 type="button"
                 className="ghost"
-                disabled={draft.pages.length >= MAX_PAGES}
+                disabled={previewOff || draft.pages.length >= MAX_PAGES}
                 onClick={() => {
                   const result = addPage(draft);
                   if (result.ok) {
@@ -466,7 +506,7 @@ export function EditorPage() {
               <button
                 type="button"
                 className="danger"
-                disabled={draft.pages.length <= 1}
+                disabled={previewOff || draft.pages.length <= 1}
                 onClick={() => {
                   if (page.widgets.length > 0 && !window.confirm(`Delete the page "${page.name}" and its ${page.widgets.length} widgets?`)) return;
                   edit(d => removePage(d, currentPage));
