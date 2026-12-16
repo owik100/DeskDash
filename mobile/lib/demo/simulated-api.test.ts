@@ -89,10 +89,13 @@ describe('simulatedAnswer', () => {
     const body = ask(fresh(), 'GET', '/api/data?keys=gpu.*').body as { values: Record<string, { v: unknown }> };
 
     assert.deepEqual(Object.keys(body.values).sort(), [
+      'gpu.0.fan.percent',
+      'gpu.0.fan.rpm',
       'gpu.0.memory.total',
       'gpu.0.memory.usage',
       'gpu.0.memory.used',
       'gpu.0.name',
+      'gpu.0.power',
       'gpu.0.temp',
       'gpu.0.usage',
     ]);

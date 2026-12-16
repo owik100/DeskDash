@@ -89,12 +89,14 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         foreach (var (gpu, index) in _gpus.Select((g, i) => (g, i)))
         {
             _logger.LogInformation(
-                "GPU {Index}: {Name} (usage: {UsageSource}, temperature: {TemperatureSource}, memory: {MemorySource})",
+                "GPU {Index}: {Name} (usage: {UsageSource}, temperature: {TemperatureSource}, memory: {MemorySource}, power: {PowerSource}, fan: {FanSource})",
                 index,
                 gpu.Name,
                 gpu.Luid is not null && _gpuCounters is not null ? "Windows counters" : gpu.HasUsage ? "LibreHardwareMonitor" : "none",
                 gpu.HasTemperature ? "LibreHardwareMonitor" : "none",
-                gpu.HasMemory ? $"Windows counters, {gpu.DedicatedMemory / (1024 * 1024)} MB" : "none");
+                gpu.HasMemory ? $"Windows counters, {gpu.DedicatedMemory / (1024 * 1024)} MB" : "none",
+                gpu.HasPower ? "LibreHardwareMonitor" : "none",
+                gpu.HasFanRpm || gpu.HasFanPercent ? "LibreHardwareMonitor" : "none");
         }
     }
 
@@ -108,6 +110,12 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
 
         public bool HasTemperature { get; init; }
 
+        public bool HasPower { get; init; }
+
+        public bool HasFanRpm { get; init; }
+
+        public bool HasFanPercent { get; init; }
+
         /// <summary>Why it has no video memory keys; null when it has them.</summary>
         public string? NoMemoryReason { get; init; }
 
@@ -115,7 +123,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     }
 
     /// <summary>What each GPU can report, in gpu.N order: the platform's capabilities come from it.</summary>
-    public IReadOnlyList<GpuSupport> Gpus => _gpus.Select(g => new GpuSupport(g.Name, g.HasUsage, g.HasTemperature, g.HasMemory)).ToList();
+    public IReadOnlyList<GpuSupport> Gpus => _gpus.Select(g => new GpuSupport(g.Name, g.HasUsage, g.HasTemperature, g.HasMemory, g.HasPower, g.HasFanRpm || g.HasFanPercent)).ToList();
 
     public SystemMetrics Read()
     {
@@ -237,17 +245,24 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             .ToList();
     }
 
-    /// <summary>Usage from the Windows counters or a load sensor; temperature from a temperature sensor, if the card has one.</summary>
+    /// <summary>
+    /// Usage from the Windows counters or a load sensor; temperature, power and fan from their sensors, if the card has
+    /// them.
+    /// </summary>
     private GpuSlot WithSensors(GpuSlot gpu)
     {
         bool load = false, temperature = false;
+        GpuSensorSupport cooling = default;
         if (gpu.Lhm is { } lhm)
         {
             try
             {
                 lhm.Update();
+                // Twice: some cards give their readings only from the second sample on.
+                lhm.Update();
                 load = lhm.Sensors.Any(s => s.SensorType == SensorType.Load);
                 temperature = lhm.Sensors.Any(s => s.SensorType == SensorType.Temperature);
+                cooling = SensorSelection.GpuSupport(lhm.Sensors.Select(s => (s.SensorType, s.Value.HasValue)));
             }
             catch (Exception ex)
             {
@@ -255,7 +270,14 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             }
         }
 
-        return gpu with { HasUsage = (gpu.Luid is not null && _gpuCounters is not null) || load, HasTemperature = temperature };
+        return gpu with
+        {
+            HasUsage = (gpu.Luid is not null && _gpuCounters is not null) || load,
+            HasTemperature = temperature,
+            HasPower = cooling.Power,
+            HasFanRpm = cooling.FanRpm,
+            HasFanPercent = cooling.FanPercent,
+        };
     }
 
     private List<GpuMetrics> ReadGpus()
@@ -269,7 +291,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             double? usage = gpu.Luid is { } luid && usageByLuid is not null
                 ? usageByLuid.GetValueOrDefault(luid) // not in the counters: no process uses it
                 : null;
-            double? temperature = null;
+            double? temperature = null, power = null, fanRpm = null, fanPercent = null;
 
             if (gpu.Lhm is { } lhm)
             {
@@ -277,6 +299,9 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
                 {
                     lhm.Update();
                     temperature = SensorSelection.GpuTemperature(Readings(lhm, SensorType.Temperature));
+                    power = gpu.HasPower ? SensorSelection.GpuPower(Readings(lhm, SensorType.Power)) : null;
+                    fanRpm = gpu.HasFanRpm ? SensorSelection.GpuFan(Readings(lhm, SensorType.Fan)) : null;
+                    fanPercent = gpu.HasFanPercent ? SensorSelection.GpuFan(Readings(lhm, SensorType.Control)) : null;
                     if (usage is null)
                     {
                         usage = SensorSelection.GpuUsage(Readings(lhm, SensorType.Load));
@@ -294,7 +319,13 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
                 MemoryUsedBytes: memoryUsed,
                 MemoryTotalBytes: gpu.HasMemory ? (long)gpu.DedicatedMemory : null,
                 HasMemory: gpu.HasMemory,
-                NoMemoryReason: gpu.NoMemoryReason));
+                NoMemoryReason: gpu.NoMemoryReason,
+                PowerWatts: power,
+                HasPower: gpu.HasPower,
+                FanRpm: fanRpm,
+                HasFanRpm: gpu.HasFanRpm,
+                FanPercent: fanPercent,
+                HasFanPercent: gpu.HasFanPercent));
         }
 
         return gpus;

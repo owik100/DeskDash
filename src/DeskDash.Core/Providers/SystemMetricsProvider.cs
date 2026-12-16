@@ -5,7 +5,7 @@ using DeskDash.Core.Platform;
 namespace DeskDash.Core.Providers;
 
 /// <summary>
-/// cpu.*, ram.* and gpu.N.* (usage, temperature, video memory) from <see cref="ISystemMetricsSource"/>, every second.
+/// cpu.*, ram.* and gpu.N.* (usage, temperature, video memory, power, fan) from <see cref="ISystemMetricsSource"/>, every second.
 /// The GPU keys are created for the adapters found at startup; their descriptions name the card
 /// ("Usage of GPU 0, NVIDIA GeForce RTX 4060: ..."), so a computer with two GPUs shows which is which. A card that
 /// can't report its usage or temperature (no sensor) has that key marked unsupported, with the card's name.
@@ -42,6 +42,12 @@ public sealed class SystemMetricsProvider : IDataProvider
                 MaxKey: $"gpu.{i}.memory.total", Unsupported: noMemory));
             keys.Add(new($"gpu.{i}.memory.total", DataValueType.Number, $"Video memory of {card}", "B", 0, Feature: PlatformFeature.GpuMemory,
                 Constant: true, Unsupported: noMemory));
+            keys.Add(new($"gpu.{i}.power", DataValueType.Number, $"Power drawn by {card}", "W", 0, Feature: PlatformFeature.GpuPower,
+                Unsupported: gpu.HasPower ? null : $"{card} does not report its power draw"));
+            keys.Add(new($"gpu.{i}.fan.rpm", DataValueType.Number, $"Fan speed of {card} (its fastest fan; 0 while the fans stop on a cool card)", "rpm", 0,
+                Feature: PlatformFeature.GpuFan, Unsupported: gpu.HasFanRpm ? null : $"{card} has no fan speed DeskDash can read"));
+            keys.Add(new($"gpu.{i}.fan.percent", DataValueType.Number, $"How fast the fan of {card} is set to run", "%", 0,
+                Feature: PlatformFeature.GpuFan, Unsupported: gpu.HasFanPercent ? null : $"{card} does not report how fast its fan is set to run"));
         }
 
         Keys = keys;
@@ -84,6 +90,9 @@ public sealed class SystemMetricsProvider : IDataProvider
                 : null;
             values[$"{prefix}.memory.used"] = gpu.MemoryUsedBytes;
             values[$"{prefix}.memory.total"] = gpu.MemoryTotalBytes;
+            values[$"{prefix}.power"] = gpu.PowerWatts;
+            values[$"{prefix}.fan.rpm"] = gpu.FanRpm;
+            values[$"{prefix}.fan.percent"] = gpu.FanPercent is { } percent ? Math.Clamp(percent, 0, 100) : null;
         }
 
         store.Publish(values);

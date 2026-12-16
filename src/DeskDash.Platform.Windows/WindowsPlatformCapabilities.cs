@@ -46,6 +46,8 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
         PlatformFeature.GpuUsage => Gpu(g => g.Usage, "No graphics card here reports its usage"),
         PlatformFeature.GpuTemperature => Gpu(g => g.Temperature, "No graphics card here has a temperature sensor DeskDash can read"),
         PlatformFeature.GpuMemory => Gpu(g => g.Memory, "No graphics card here has video memory of its own DeskDash can read"),
+        PlatformFeature.GpuPower => Gpu(g => g.Power, "No graphics card here reports its power draw"),
+        PlatformFeature.GpuFan => Gpu(g => g.Fan, "No graphics card here reports its fan"),
 
         PlatformFeature.AudioVolume or
         PlatformFeature.AudioOutputSwitch => Audio(),

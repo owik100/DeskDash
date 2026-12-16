@@ -31,6 +31,12 @@ public sealed record SystemMetrics(
 /// Without memory: why, after the card's name ("does not report its video memory: ..."); null for the usual reason,
 /// an integrated GPU.
 /// </param>
+/// <param name="PowerWatts">Power the card draws, in watts.</param>
+/// <param name="HasPower">Whether the card reports its power draw (many cheaper cards don't measure it).</param>
+/// <param name="FanRpm">Speed of its fastest fan, in revolutions per minute; 0 while the fans stop on a cool card.</param>
+/// <param name="HasFanRpm">Whether the card reports its fan speed.</param>
+/// <param name="FanPercent">How fast its fan is set to run, 0-100 % (0 while it stops).</param>
+/// <param name="HasFanPercent">Whether the card reports that setting.</param>
 public sealed record GpuMetrics(
     int Index,
     string Name,
@@ -41,4 +47,10 @@ public sealed record GpuMetrics(
     long? MemoryUsedBytes = null,
     long? MemoryTotalBytes = null,
     bool HasMemory = false,
-    string? NoMemoryReason = null);
+    string? NoMemoryReason = null,
+    double? PowerWatts = null,
+    bool HasPower = false,
+    double? FanRpm = null,
+    bool HasFanRpm = false,
+    double? FanPercent = null,
+    bool HasFanPercent = false);

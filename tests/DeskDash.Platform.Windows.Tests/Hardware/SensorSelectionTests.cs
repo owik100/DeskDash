@@ -1,5 +1,6 @@
 using DeskDash.Platform.Windows.Hardware;
 using FluentAssertions;
+using LibreHardwareMonitor.Hardware;
 using Xunit;
 
 namespace DeskDash.Platform.Windows.Tests.Hardware
@@ -122,6 +123,52 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         public void GpuTemperature_NoSensors_IsNull()
         {
             SensorSelection.GpuTemperature([]).Should().BeNull();
+        }
+
+        // ---------- GPU power and fan ----------
+
+        [Fact]
+        public void GpuPower_PrefersThePackage_ThenTheBoard_ThenAny()
+        {
+            SensorSelection.GpuPower(Sensors(("GPU Core", 90), ("GPU Package", 160), ("GPU SoC", 12))).Should().Be(160);
+            SensorSelection.GpuPower(Sensors(("GPU Core", 90), ("GPU Board Power", 140))).Should().Be(140);
+            SensorSelection.GpuPower(Sensors(("GPU Total", 150), ("GPU Core", 90))).Should().Be(150);
+            SensorSelection.GpuPower(Sensors(("GPU Core", 90))).Should().Be(90);
+        }
+
+        [Fact]
+        public void GpuPower_OnAmdWithoutPackage_TakesThePptOfTheWholeChip_NotTheCore()
+        {
+            SensorSelection.GpuPower(Sensors(("GPU Core", 60), ("GPU SoC", 10), ("GPU PPT", 120))).Should().Be(120);
+            SensorSelection.GpuPower(Sensors(("GPU Core", 60), ("GPU Power", 110))).Should().Be(110);
+            SensorSelection.GpuPower([]).Should().BeNull();
+        }
+
+        [Fact]
+        public void GpuSupport_AFanCountsWhenListed_EvenBeforeItHasAValue()
+        {
+            // Read once at startup: a fan that has no value yet must not stay "not supported" until a restart.
+            var support = SensorSelection.GpuSupport([(SensorType.Fan, false), (SensorType.Control, false)]);
+
+            support.Should().Be(new GpuSensorSupport(Power: false, FanRpm: true, FanPercent: true));
+        }
+
+        [Fact]
+        public void GpuSupport_PowerCountsOnlyWithAValue()
+        {
+            // Intel graphics list "GPU Power" but measure it only for programs with admin rights.
+            SensorSelection.GpuSupport([(SensorType.Power, false)]).Power.Should().BeFalse();
+            SensorSelection.GpuSupport([(SensorType.Power, false), (SensorType.Power, true)]).Power.Should().BeTrue();
+            SensorSelection.GpuSupport([(SensorType.Temperature, true), (SensorType.Load, true)])
+                .Should().Be(new GpuSensorSupport(false, false, false));
+        }
+
+        [Fact]
+        public void GpuFan_IsTheFastestFan()
+        {
+            SensorSelection.GpuFan(Sensors(("GPU Fan 1", 1450), ("GPU Fan 2", 1510))).Should().Be(1510);
+            SensorSelection.GpuFan(Sensors(("GPU Fan", 0))).Should().Be(0, "stopped while cool");
+            SensorSelection.GpuFan([]).Should().BeNull();
         }
     }
 }

@@ -328,6 +328,32 @@ describe('the demo disk', () => {
   });
 });
 
+describe('the demo GPU power and fan', () => {
+  test('the catalog has the power in watts and the fan in rpm and percent, with a minute of history', () => {
+    const key = (k: string) => DEMO_CATALOG.keys.find(c => c.key === k);
+    assert.equal(key('gpu.0.power')?.unit, 'W');
+    assert.equal(key('gpu.0.fan.rpm')?.unit, 'rpm');
+    assert.equal(key('gpu.0.fan.percent')?.unit, '%');
+    for (const k of ['gpu.0.power', 'gpu.0.fan.rpm', 'gpu.0.fan.percent']) assert.ok(DEMO_HISTORY_KEYS.includes(k), k);
+  });
+
+  test('more power when the GPU is busier; the fan stops while it is calm and spins up under load', () => {
+    const minutes = Array.from({ length: 180 }, (_, i) => demoValues(1_800_000_000 + i, initialAudio()));
+    for (const v of minutes) {
+      const [watts, rpm, percent] = ['gpu.0.power', 'gpu.0.fan.rpm', 'gpu.0.fan.percent'].map(k => v[k] as number);
+      assert.ok(Number.isInteger(watts) && watts > 0 && watts < 200, String(watts));
+      assert.ok(Number.isInteger(rpm) && rpm >= 0 && rpm < 3500, String(rpm));
+      assert.ok(Number.isInteger(percent) && percent >= 0 && percent <= 100, String(percent));
+      assert.equal(rpm === 0, percent === 0, 'a stopped fan is 0 in both');
+    }
+    const busiest = minutes.reduce((a, b) => ((a['gpu.0.usage'] as number) > (b['gpu.0.usage'] as number) ? a : b));
+    const calmest = minutes.reduce((a, b) => ((a['gpu.0.usage'] as number) < (b['gpu.0.usage'] as number) ? a : b));
+    assert.ok((busiest['gpu.0.power'] as number) > (calmest['gpu.0.power'] as number));
+    assert.equal(calmest['gpu.0.fan.rpm'], 0, 'stopped while calm');
+    assert.ok((busiest['gpu.0.fan.rpm'] as number) > 0, 'spinning under load');
+  });
+});
+
 describe('the demo video memory', () => {
   test('the catalog has the memory of the demo GPU up to its total', () => {
     const key = (k: string) => DEMO_CATALOG.keys.find(c => c.key === k);

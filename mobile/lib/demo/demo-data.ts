@@ -156,6 +156,9 @@ export const DEMO_CATALOG: Catalog = {
     reading('gpu.0.memory.usage', 'Video memory in use on the first GPU', '%'),
     { ...reading('gpu.0.memory.used', 'Video memory in use on the first GPU', 'B'), maxKey: 'gpu.0.memory.total' },
     { ...reading('gpu.0.memory.total', 'Video memory of the first GPU', 'B'), constant: true },
+    reading('gpu.0.power', 'Power drawn by the first GPU', 'W'),
+    reading('gpu.0.fan.rpm', 'Fan speed of the first GPU (0 while the fans stop on a cool card)', 'rpm'),
+    reading('gpu.0.fan.percent', 'How fast the fan of the first GPU is set to run', '%'),
     reading('net.down', 'Download speed of the network', 'bit/s'),
     reading('net.up', 'Upload speed of the network', 'bit/s'),
     { key: 'net.adapter', type: 'string', description: 'The network card the speed is measured on', cost: 'cheap', state: 'available' },
@@ -214,8 +217,21 @@ function gpuMemory(usage: number): number {
   return Math.round(1.5 * 1024 ** 3 + (usage / 100) * 4.5 * 1024 ** 3);
 }
 
+/** Below this GPU usage (%) the demo card's fan stops, as most cards' fans do while they are cool. */
+const FAN_FROM = 35;
+
+/** Power and fan of the demo GPU at a usage (%): about 12 W idle, more with the load; the fan from FAN_FROM up. */
+function demoGpuCooling(usage: number): Record<string, JsonValue> {
+  const spinning = usage >= FAN_FROM;
+  return {
+    'gpu.0.power': Math.round(12 + usage * 1.7),
+    'gpu.0.fan.rpm': spinning ? Math.round(1000 + (usage - FAN_FROM) * 35) : 0,
+    'gpu.0.fan.percent': spinning ? Math.round(30 + (usage - FAN_FROM)) : 0,
+  };
+}
+
 /** Keys with a reading every second: the ones with a last minute of history. */
-export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'net.ping.time', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
+export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'gpu.0.power', 'gpu.0.fan.rpm', 'gpu.0.fan.percent', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'net.ping.time', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
 
 /**
  * The download speed at second `t`: about 2 Mb/s with some wobble, and a burst of about 80 Mb/s from second 30 to 40 of
@@ -269,6 +285,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'gpu.0.memory.usage': Math.round((gpuMemory(gpu) * 100) / GPU_MEMORY),
     'gpu.0.memory.used': gpuMemory(gpu),
     'gpu.0.memory.total': GPU_MEMORY,
+    ...demoGpuCooling(gpu),
     'net.down': networkDown(t),
     'net.up': Math.round(clamp(320_000 + 120_000 * Math.sin(t / 5.3) + 60_000 * Math.sin(t / 1.7), 0, Infinity)),
     'net.adapter': 'Ethernet',

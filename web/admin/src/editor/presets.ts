@@ -75,7 +75,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   reading('cpu.usage', 'Usage', 'CPU');
   reading('cpu.temp', 'Temperature', 'CPU temp');
 
-  // Each card: its usage, temperature and video memory.
+  // Each card: its usage, temperature, video memory, power and fan.
   const gpus = [...new Set([...keys.keys()].map(k => /^gpu\.(\d+)\./.exec(k)?.[1]).filter((i): i is string => i !== undefined))].sort(
     (a, b) => Number(a) - Number(b),
   );
@@ -85,6 +85,9 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     reading(`gpu.${index}.memory.usage`, 'Memory', `GPU ${index} memory`);
     reading(`gpu.${index}.memory.used`, 'Memory used', `GPU ${index} memory used`);
     reading(`gpu.${index}.memory.total`, 'Memory total', `GPU ${index} memory total`);
+    reading(`gpu.${index}.power`, 'Power', `GPU ${index} power`);
+    reading(`gpu.${index}.fan.percent`, 'Fan', `GPU ${index} fan`);
+    reading(`gpu.${index}.fan.rpm`, 'Fan speed', `GPU ${index} fan speed`);
   }
 
   reading('ram.usage', 'RAM usage', 'RAM');
@@ -266,6 +269,8 @@ function extraFor(key: string): string[] {
   if (key === 'net.ping.time') return ['net.ping.loss'];
   const gpu = /^gpu\.(\d+)\.memory\.usage$/.exec(key);
   if (gpu) return [`gpu.${gpu[1]}.memory.used`, `gpu.${gpu[1]}.memory.total`];
+  const fan = /^gpu\.(\d+)\.fan\.percent$/.exec(key);
+  if (fan) return [`gpu.${fan[1]}.fan.rpm`];
   const disk = /^disk\.([a-z])\.(usage|active)$/.exec(key);
   if (disk) return disk[2] === 'usage' ? [`disk.${disk[1]}.free`] : [`disk.${disk[1]}.read`, `disk.${disk[1]}.write`];
   return [];
@@ -284,7 +289,7 @@ const LEVELS: { match: RegExp; warning: number; critical: number }[] = [
 ];
 
 /** Keys whose new value widget starts with its chart: the jumps are what the reading is about. */
-const WITH_CHART = /^net\.ping\.time$/;
+const WITH_CHART = /^(net\.ping\.time|gpu\.\d+\.power)$/;
 
 /** The warning and critical levels a widget of the key starts with (e.g. 80/95 for cpu.usage); none for other keys. */
 export function startLevels(key: string): { warning: number; critical: number } | undefined {

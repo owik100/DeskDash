@@ -46,6 +46,10 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
                 gpu.Name.Should().NotBeNullOrWhiteSpace();
                 if (gpu.Usage is { } usage) usage.Should().BeInRange(0, 100);
                 if (gpu.Temperature is { } temperature) temperature.Should().BeInRange(1, 120);
+                if (gpu.PowerWatts is { } watts) watts.Should().BeInRange(0, 1000);
+                if (gpu.FanRpm is { } rpm) rpm.Should().BeInRange(0, 10_000, "0 while the fan stops on a cool card");
+                if (gpu.FanPercent is { } percent) percent.Should().BeInRange(0, 100);
+                if (!gpu.HasPower) gpu.PowerWatts.Should().BeNull();
             }
         }
 

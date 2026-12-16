@@ -32,7 +32,7 @@ const NETWORK = 'http://192.168.1.20:5267';
 const PHONE_ADDRESS = '192.168.1.31';
 const OPEN_NOTICE = 'Opening folders works in DeskDash on your PC. Here, the dashboards are kept in your browser.';
 const NOT_FOUND: SimulatedAnswer = { status: 404, body: { error: 'Not part of the simulation.' } };
-const FEATURES = ['cpuUsage', 'cpuTemperature', 'ramUsage', 'gpuUsage', 'gpuTemperature', 'audioVolume', 'audioOutputSwitch', 'network', 'disks', 'gpuMemory'];
+const FEATURES = ['cpuUsage', 'cpuTemperature', 'ramUsage', 'gpuUsage', 'gpuTemperature', 'audioVolume', 'audioOutputSwitch', 'network', 'disks', 'gpuMemory', 'gpuPower', 'gpuFan'];
 let firstCall: number | undefined;
 
 export function simulatedAnswer(server: SimulatedServer, method: string, path: string, body: unknown, options: SimulatedApiOptions): SimulatedAnswer {

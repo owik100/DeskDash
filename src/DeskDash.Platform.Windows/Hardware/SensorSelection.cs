@@ -1,7 +1,12 @@
+using LibreHardwareMonitor.Hardware;
+
 namespace DeskDash.Platform.Windows.Hardware;
 
 /// <summary>A sensor value read from LibreHardwareMonitor, reduced to what the selection rules need.</summary>
 internal readonly record struct SensorReading(string Name, double Value);
+
+/// <summary>Which of a card's power and fan readings it reports (decided once, at startup).</summary>
+internal readonly record struct GpuSensorSupport(bool Power, bool FanRpm, bool FanPercent);
 
 /// <summary>
 /// Rules for picking one value out of the many sensors LibreHardwareMonitor reports.
@@ -62,6 +67,45 @@ internal static class SensorSelection
 
         return sensor?.Value;
     }
+
+    /// <summary>
+    /// What a card reports, from its sensors (type, and whether it has a value now). A fan counts when it is listed:
+    /// support is decided once at startup, when a fan may have no value yet, and a missing value later shows as "—".
+    /// Power counts only with a value: Intel graphics list "GPU Power" but measure it only for programs with admin rights.
+    /// </summary>
+    public static GpuSensorSupport GpuSupport(IEnumerable<(SensorType Type, bool HasValue)> sensors)
+    {
+        bool power = false, fanRpm = false, fanPercent = false;
+        foreach (var (type, hasValue) in sensors)
+        {
+            power |= type == SensorType.Power && hasValue;
+            fanRpm |= type == SensorType.Fan;
+            fanPercent |= type == SensorType.Control;
+        }
+
+        return new GpuSensorSupport(power, fanRpm, fanPercent);
+    }
+
+    /// <summary>
+    /// GPU power: the whole card or chip ("GPU Package", AMD "GPU PPT", "GPU Board Power", "GPU Total", "GPU Power") >
+    /// first power sensor (e.g. only "GPU Core").
+    /// </summary>
+    public static double? GpuPower(IReadOnlyList<SensorReading> powers)
+    {
+        SensorReading? sensor =
+            Find(powers, s => Contains(s, "Package")) ??
+            Find(powers, s => Contains(s, "PPT")) ??
+            Find(powers, s => Contains(s, "Board")) ??
+            Find(powers, s => Contains(s, "Total")) ??
+            Find(powers, s => Equals(s, "GPU Power")) ??
+            (powers.Count > 0 ? powers[0] : null);
+
+        return sensor?.Value;
+    }
+
+    /// <summary>GPU fan: the fastest of its fans (in rpm, or the highest % setting); null without any.</summary>
+    public static double? GpuFan(IReadOnlyList<SensorReading> fans) =>
+        fans.Count > 0 ? fans.Max(s => s.Value) : null;
 
     private static SensorReading? Find(IReadOnlyList<SensorReading> sensors, Func<SensorReading, bool> match)
     {

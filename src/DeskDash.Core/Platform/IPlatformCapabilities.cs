@@ -13,6 +13,8 @@ public enum PlatformFeature
     Network,
     Disks,
     GpuMemory,
+    GpuPower,
+    GpuFan,
 }
 
 public enum CapabilityState

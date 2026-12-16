@@ -128,6 +128,61 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Fact]
+        public void GpuPowerAndFan_KeysPerCard_InWattsRpmAndPercent_UnsupportedWithoutTheirSensor()
+        {
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5,
+            [
+                new GpuMetrics(0, "RTX 4070", 1, 40, PowerWatts: 180, HasPower: true, FanRpm: 1500, HasFanRpm: true, FanPercent: 45, HasFanPercent: true),
+                new GpuMetrics(1, "RTX 4060", 1, 40, FanRpm: 0, HasFanRpm: true, FanPercent: 0, HasFanPercent: true),
+            ]);
+
+            var keys = new SystemMetricsProvider(_source).Keys.ToDictionary(k => k.Key);
+
+            keys["gpu.0.power"].Should().Match<DataKeyInfo>(k => k.Unit == "W" && k.Precision == 0 && k.Feature == PlatformFeature.GpuPower && k.Unsupported == null);
+            keys["gpu.0.fan.rpm"].Should().Match<DataKeyInfo>(k => k.Unit == "rpm" && k.Precision == 0 && k.Feature == PlatformFeature.GpuFan && k.Unsupported == null);
+            keys["gpu.0.fan.percent"].Should().Match<DataKeyInfo>(k => k.Unit == "%" && k.Feature == PlatformFeature.GpuFan && k.Unsupported == null);
+            keys["gpu.0.power"].Description.Should().Contain("GPU 0, RTX 4070");
+            keys["gpu.1.power"].Unsupported.Should().Be("GPU 1, RTX 4060 does not report its power draw");
+            keys["gpu.1.fan.rpm"].Unsupported.Should().BeNull();
+        }
+
+        [Fact]
+        public void GpuFan_WithoutSensors_IsUnsupported_EachOnItsOwn()
+        {
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5,
+            [
+                new GpuMetrics(0, "Intel UHD", 1, null, HasTemperature: false),
+                new GpuMetrics(1, "Odd", 1, 40, FanPercent: 30, HasFanPercent: true),
+            ]);
+
+            var keys = new SystemMetricsProvider(_source).Keys.ToDictionary(k => k.Key);
+
+            keys["gpu.0.fan.rpm"].Unsupported.Should().Be("GPU 0, Intel UHD has no fan speed DeskDash can read");
+            keys["gpu.0.fan.percent"].Unsupported.Should().Be("GPU 0, Intel UHD does not report how fast its fan is set to run");
+            keys["gpu.1.fan.rpm"].Unsupported.Should().NotBeNull();
+            keys["gpu.1.fan.percent"].Unsupported.Should().BeNull();
+        }
+
+        [Fact]
+        public void GpuPowerAndFan_Values_AStoppedFanIsZero_NotMissing()
+        {
+            _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5,
+            [
+                new GpuMetrics(0, "RTX 4070", 1, 40, PowerWatts: 180.4, HasPower: true, FanRpm: 1500, HasFanRpm: true, FanPercent: 45, HasFanPercent: true),
+                new GpuMetrics(1, "RTX 4060", 1, 40, FanRpm: 0, HasFanRpm: true, FanPercent: 0, HasFanPercent: true),
+            ]);
+            var (provider, store) = Create();
+
+            provider.Collect(store);
+
+            Number(store, "gpu.0.power").Should().Be(180);
+            Number(store, "gpu.0.fan.rpm").Should().Be(1500);
+            Number(store, "gpu.0.fan.percent").Should().Be(45);
+            Number(store, "gpu.1.fan.rpm").Should().Be(0, "a card's fan stops when it is cool: that is a reading");
+            store.Get("gpu.1.power")!.Value.Should().BeNull();
+        }
+
+        [Fact]
         public void Collect_UnavailableValuesArePublishedAsNull()
         {
             _source.Fixed = new SystemMetrics(10, null, 40, 1, 2, [new GpuMetrics(0, "iGPU", 3, null)]);

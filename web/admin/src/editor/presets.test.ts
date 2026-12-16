@@ -89,6 +89,34 @@ describe('presetsFrom', () => {
     assert.equal(byId.get('gpu.0.memory.total')!.widget.title, 'GPU 0 memory total');
   });
 
+  it('a card\'s power and fan: the watts as a number with its chart, the fan on a ring with its speed under it', () => {
+    const card = presetsFrom(
+      {
+        keys: [
+          key('gpu.0.usage', 'number', { unit: '%' }),
+          key('gpu.0.power', 'number', { unit: 'W', state: 'unsupported', reason: 'GPU 0, RTX 4060 does not report its power draw' }),
+          key('gpu.0.fan.rpm', 'number', { unit: 'rpm' }),
+          key('gpu.0.fan.percent', 'number', { unit: '%' }),
+        ],
+        actions: [],
+      },
+      { '0': 'NVIDIA GeForce RTX 4060' },
+    );
+    assert.deepEqual(
+      card.map(p => `${p.group} › ${p.label}`),
+      ['GPU 0 · RTX 4060 › Usage', 'GPU 0 · RTX 4060 › Power', 'GPU 0 · RTX 4060 › Fan', 'GPU 0 · RTX 4060 › Fan speed'],
+    );
+    const of = (id: string) => card.find(p => p.id === id)!;
+    assert.deepEqual(of('gpu.0.power').widget, { kind: 'value', title: 'GPU 0 power', bind: { value: 'gpu.0.power' }, config: { chart: true } });
+    assert.equal(of('gpu.0.power').state, 'unsupported', 'listed greyed out on a card that does not measure it');
+    assert.deepEqual(of('gpu.0.fan.percent').widget, {
+      kind: 'gauge',
+      title: 'GPU 0 fan',
+      bind: { value: 'gpu.0.fan.percent', detail1: 'gpu.0.fan.rpm' },
+    });
+    assert.deepEqual(of('gpu.0.fan.rpm').widget, { kind: 'value', title: 'GPU 0 fan speed', bind: { value: 'gpu.0.fan.rpm' } });
+  });
+
   it('every other ready-made widget of a drive has a title with its letter', () => {
     const titles = ['used', 'free', 'total', 'name', 'read', 'write'].map(what => byId.get('disk.c.' + what)!.widget.title);
     assert.deepEqual(titles, ['C: used', 'C: free', 'C: total', 'C: name', 'C: read', 'C: write']);

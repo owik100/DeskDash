@@ -40,6 +40,7 @@ public sealed class FakeSystemMetricsSource : ISystemMetricsSource
         var t = (_time.GetUtcNow() - _start).TotalSeconds;
         var cpu = Wave(t, period: 20, min: 5, max: 85);
         var ramUsage = Wave(t, period: 60, min: 40, max: 60);
+        var gpuUsage = Wave(t, period: 30, min: 0, max: 99);
 
         return new SystemMetrics(
             CpuUsage: cpu,
@@ -49,8 +50,12 @@ public sealed class FakeSystemMetricsSource : ISystemMetricsSource
             RamTotalBytes: RamTotal,
             Gpus:
             [
-                new GpuMetrics(0, "Fake GPU", Usage: Wave(t, period: 30, min: 0, max: 99), Temperature: 35 + Wave(t, period: 30, min: 0, max: 40),
-                    MemoryUsedBytes: (long)((1.5 + Wave(t, period: 30, min: 0, max: 5)) * 1024 * 1024 * 1024), MemoryTotalBytes: 8L * 1024 * 1024 * 1024, HasMemory: true),
+                new GpuMetrics(0, "Fake GPU", Usage: gpuUsage, Temperature: 35 + Wave(t, period: 30, min: 0, max: 40),
+                    MemoryUsedBytes: (long)((1.5 + Wave(t, period: 30, min: 0, max: 5)) * 1024 * 1024 * 1024), MemoryTotalBytes: 8L * 1024 * 1024 * 1024, HasMemory: true,
+                    PowerWatts: 15 + gpuUsage * 1.6, HasPower: true,
+                    // The fans stop while the card is cool, as on most cards today.
+                    FanRpm: gpuUsage < 40 ? 0 : 900 + (gpuUsage - 40) * 20, HasFanRpm: true,
+                    FanPercent: gpuUsage < 40 ? 0 : 30 + (gpuUsage - 40) * 0.8, HasFanPercent: true),
                 new GpuMetrics(1, "Fake Integrated GPU", Usage: 2, Temperature: null, HasTemperature: false),
             ]);
     }
