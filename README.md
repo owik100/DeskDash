@@ -137,7 +137,6 @@ DeskDash is made for your home network: **over Wi-Fi the traffic isn't encrypted
 
 DeskDash gets new widgets and features with every release. Planned, roughly in this order:
 
-- **CPU temperature without extra programs:** a small helper you install from the admin panel, instead of LibreHardwareMonitor.
 - **Online data:** weather, crypto prices, your calendar and YouTube channel stats, next to your PC's readings.
 - **Buttons and actions:** media playback, launching apps and links, keyboard shortcuts, cut, copy and paste, a clock, and OBS (scenes, recording, streaming).
 - **Your own widgets** in HTML.

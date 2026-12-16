@@ -8,9 +8,10 @@ namespace DeskDash.Platform.Windows;
 /// What works on Windows. GPU load and temperature come from vendor APIs (NVAPI, ADL) and work for a normal
 /// user, as do CPU usage, memory and audio; but only for the cards found, and the temperature only where a card has
 /// a sensor (most Intel graphics don't). Audio needs an output device, which can come and go (headphones), so it is
-/// checked each time. The CPU temperature needs the LibreHardwareMonitor kernel driver,
-/// so administrator rights: either the server's own, or those of the LibreHardwareMonitor app, read through
-/// its web server. That one can be started and closed while the server runs, so the state is checked each time.
+/// checked each time. The CPU temperature needs the LibreHardwareMonitor kernel driver, so administrator rights: those
+/// of the LibreHardwareMonitor app, read through its web server (the setup steps lead there), or the server's own when
+/// someone starts it so (read then, never suggested). The app can be started and closed while the server runs, so the
+/// state is checked each time.
 /// </summary>
 public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
 {
@@ -54,12 +55,12 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
 
         PlatformFeature.CpuTemperature => IsElevated || _webSensors?.HasCpuTemperature == true
             ? CapabilityStatus.Available
-            : CapabilityStatus.NeedsSetup(CpuTemperatureSetup(), CpuTemperatureSteps()),
+            : CapabilityStatus.NeedsSetup(LhmSetup(), LhmSteps()),
 
         // Read the same way as the temperature, so it needs the same setup; set up but without a power sensor: unsupported.
         PlatformFeature.CpuPower => IsElevated || _webSensors?.HasCpuPower == true ? CapabilityStatus.Available
             : _webSensors?.HasCpuTemperature == true ? CapabilityStatus.Unsupported("LibreHardwareMonitor reports no power for this CPU")
-            : CapabilityStatus.NeedsSetup(CpuTemperatureSetup(), CpuTemperatureSteps()),
+            : CapabilityStatus.NeedsSetup(LhmSetup(), LhmSteps()),
 
         // Only the app reads the motherboard's fan chip, even when DeskDash runs as administrator.
         PlatformFeature.CpuFan => (_webSensors?.CpuFanState ?? CpuFanState.NoAnswer) switch
@@ -75,7 +76,7 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
             CpuFanState.ChosenMissing => CapabilityStatus.NeedsSetup(
                 $"The chosen CPU fan ({_webSensors!.CpuFanId}) is no longer reported by LibreHardwareMonitor: choose it again",
                 ["Pick it in a CPU fan widget's Source tab, or in Settings → Data sources → CPU fan."]),
-            _ => CapabilityStatus.NeedsSetup(FanSetup(), LhmSteps(administratorHelps: false)),
+            _ => CapabilityStatus.NeedsSetup(LhmSetup(), LhmSteps()),
         },
 
         _ => CapabilityStatus.Unsupported($"Unknown feature: {feature}"),
@@ -123,33 +124,21 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
         }
     }
 
-    private string CpuTemperatureSetup() => _webSensors?.DataUrl is not { } url
-        ? "Requires administrator rights, or the LibreHardwareMonitor web server address in the settings"
-        : "Run DeskDash as administrator, or start the LibreHardwareMonitor app with its web server " +
-          $"(Options → Remote Web Server → Run, port {url.Port})";
-
-    private string FanSetup() => _webSensors?.DataUrl is not { } url
+    /// <summary>
+    /// What is missing for what the LibreHardwareMonitor app gives (CPU temperature, power, fan). Running DeskDash as
+    /// administrator is not suggested: it gives less than the app (no fans) and would trust settings any program can edit.
+    /// </summary>
+    private string LhmSetup() => _webSensors?.DataUrl is not { } url
         ? "Requires the LibreHardwareMonitor web server address in the settings"
         : $"Start the LibreHardwareMonitor app with its web server (Options → Remote Web Server → Run, port {url.Port})";
 
-    /// <summary>How to get the CPU temperature: DeskDash as administrator first, else the LibreHardwareMonitor app.</summary>
-    private IReadOnlyList<string> CpuTemperatureSteps() => LhmSteps(administratorHelps: true);
-
-    /// <param name="administratorHelps">Whether DeskDash as administrator is enough (the CPU sensors), offered first.</param>
-    private IReadOnlyList<string> LhmSteps(bool administratorHelps)
+    /// <summary>How to set up the LibreHardwareMonitor app and its web server.</summary>
+    private IReadOnlyList<string> LhmSteps()
     {
         var port = _webSensors?.DataUrl?.Port ?? LhmWebSensors.DefaultDataUrl.Port;
-        const string Download = "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases";
-        IEnumerable<string> first = administratorHelps
-            ?
-            [
-                "Run DeskDash as administrator: that is enough, the steps below are not needed.",
-                "Or, to keep DeskDash without administrator rights, use LibreHardwareMonitor. Download it: " + Download,
-            ]
-            : ["Download LibreHardwareMonitor: " + Download];
         return
         [
-            .. first,
+            "Download LibreHardwareMonitor: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases",
             "Start it as administrator (right-click → Run as administrator): it needs that to read the CPU sensors.",
             $"In LibreHardwareMonitor: Options → Remote Web Server → Run (port {port}).",
             "To keep it running: Options → Run On Windows Startup, and Start Minimized.",

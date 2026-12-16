@@ -11,6 +11,7 @@ import { desk } from '../desk';
 import { useCatalog, useLiveValue } from '../editor/live';
 import { formatDuration } from '../format';
 import { QrCode } from '../QrCode';
+import { SETTINGS_ADDRESS } from '../sections';
 import { DOWNLOAD_URL, appText, connectedBy, currentStep, memoryText, protocolText, setupSteps, sparkline, type SetupStep } from '../status-view';
 import { useAdmin } from '../use-admin';
 import { PAIR_ON_OPEN } from './DevicesPage';
@@ -246,7 +247,8 @@ function GettingStarted({ pairedDevices, cpuTemperature }: { pairedDevices: numb
             {!step.done && step.id === 'cpuTemperature' && (
               <>
                 <p className="muted small-text">
-                  Windows gives it only to programs with administrator rights; LibreHardwareMonitor can pass it on.
+                  Windows gives it only to programs with administrator rights: LibreHardwareMonitor reads it and passes it
+                  on, so DeskDash runs without them.
                 </p>
                 {cpuHelp && cpuTemperature?.steps && <SetupSteps steps={cpuTemperature.steps} />}
               </>
@@ -377,13 +379,14 @@ function Meter({ spec, sub, needsSetup }: { spec: MeterSpec; sub: string | undef
       </div>
       <div className="meter-sub">
         {needsSetup && number === undefined ? (
-          <a href="#/settings">Needs setup</a>
+          <a href={SETTINGS_ADDRESS.sources}>Needs setup</a>
         ) : value && value.v === null ? (
           'Not available here'
         ) : value?.stale ? (
           'Not updating'
         ) : (
-          (sub ?? ' ')
+          // A no-break space: a plain one collapses, and the row (with the chart under it) would sit a line higher.
+          (sub ?? '\u00a0')
         )}
       </div>
       <svg viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden>

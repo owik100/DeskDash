@@ -30,7 +30,7 @@ namespace DeskDash.Platform.Windows.Tests
             var status = new WindowsPlatformCapabilities(isElevated: false).GetStatus(PlatformFeature.CpuTemperature);
 
             status.State.Should().Be(CapabilityState.NeedsSetup);
-            status.Reason.Should().Contain("administrator");
+            status.Reason.Should().Contain("LibreHardwareMonitor").And.NotContain("administrator", "running DeskDash as administrator isn't suggested");
         }
 
         [Fact]
