@@ -20,6 +20,9 @@ const version = (JSON.parse(readFileSync(path('package.json'), 'utf8')) as { ver
 export default defineConfig(({ mode }) => {
   const simulation = mode === 'simulation';
   return {
+    // Transform every module (also the ones imported from mobile/) with this tsconfig instead of looking for the
+    // nearest one, so a mobile/tsconfig.json that extends expo/tsconfig.base (not installed here) never breaks the build.
+    tsconfig: './tsconfig.json',
     // The server serves the built panel at /admin; GitHub Pages serves the simulation at /DeskDash.
     base: simulation ? '/DeskDash/' : '/admin/',
     define: simulation ? { 'import.meta.env.VITE_DESKDASH_VERSION': JSON.stringify(version) } : {},
