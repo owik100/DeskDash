@@ -112,6 +112,24 @@ describe('SimulatedServer', () => {
     }
   });
 
+  test('stored data from before the microphone: kept, with the microphone as at the start', () => {
+    const stored = JSON.stringify({ version: 1, dashboards: [SIMULATION_START], audio: { volume: 60, muted: true, device: 'headphones' } });
+    const server = new SimulatedServer({ store: memoryStore({ 'deskdash.simulation': stored }) });
+
+    assert.deepEqual(server.audio(), { ...initialAudio(), volume: 60, muted: true, device: 'headphones' });
+  });
+
+  test('a stored microphone that is not one of the demo ones: the microphone as at the start, the rest kept', () => {
+    for (const mic of [{ volume: 50, muted: false, device: 'speakers' }, null, { volume: 50 }]) {
+      const audio = { volume: 60, muted: true, device: 'headphones', mic };
+      const stored = JSON.stringify({ version: 1, dashboards: [SIMULATION_START, mine()], audio });
+      const server = new SimulatedServer({ store: memoryStore({ 'deskdash.simulation': stored }) });
+
+      assert.deepEqual(server.audio(), { ...initialAudio(), volume: 60, muted: true, device: 'headphones' }, JSON.stringify(mic));
+      assert.deepEqual(server.dashboards().map(d => d.id), ['demo', 'mine'], 'the dashboards are not lost');
+    }
+  });
+
   test('a store that throws: works in memory', () => {
     const store: KeyValueStore = {
       getItem: () => {

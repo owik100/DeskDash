@@ -125,6 +125,26 @@ describe('DemoHub', () => {
     assert.deepEqual(seen.get('audio.device')?.v as JsonValue, { id: 'headphones', name: 'Headphones' });
   });
 
+  test('microphone actions change the values the widgets show', async () => {
+    const { client, seen } = await demoClient(['mic.volume', 'mic.muted', 'mic.device', 'mic.devices']);
+
+    assert.deepEqual(await client.action('mic.setVolume', 55.5), { ok: true });
+    assert.deepEqual(await client.action('mic.setMute', true), { ok: true });
+    assert.deepEqual(await client.action('mic.setDefaultDevice', 'headset'), { ok: true });
+    await settle(20);
+
+    assert.equal(seen.get('mic.volume')?.v, 56);
+    assert.equal(seen.get('mic.muted')?.v, true);
+    assert.deepEqual(seen.get('mic.device')?.v as JsonValue, { id: 'headset', name: 'Headset microphone' });
+    assert.equal((seen.get('mic.devices')?.v as JsonValue[]).length, 2);
+
+    assert.deepEqual(await client.action('mic.toggleMute'), { ok: true });
+    await settle(20);
+    assert.equal(seen.get('mic.muted')?.v, false);
+    assert.equal((await client.action('mic.setDefaultDevice', 'speakers')).code, 'invalidArguments', 'an output is no microphone');
+    assert.equal((await client.action('mic.setMute', 'yes')).code, 'invalidArguments');
+  });
+
   test('wrong values and unknown actions are refused, as by the server', async () => {
     const { client } = await demoClient([]);
 

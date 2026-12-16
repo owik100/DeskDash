@@ -65,6 +65,17 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task Microphone_MuteAndSwitch_ShowInItsData()
+        {
+            (await PostAsync("/api/actions/mic.setMute", """{ "value": true }""")).Item1.Should().Be(HttpStatusCode.OK);
+            _server.Microphone.GetVolume()!.IsMuted.Should().BeTrue();
+            await _server.WaitForDataAsync("mic.muted", v => v["mic.muted"]?["v"]?.GetValue<bool>() == true);
+
+            (await PostAsync("/api/actions/mic.setDefaultDevice", """{ "value": "fake-headset" }""")).Item1.Should().Be(HttpStatusCode.OK);
+            await _server.WaitForDataAsync("mic.device", v => v["mic.device"]?["v"]?["id"]?.GetValue<string>() == "fake-headset");
+        }
+
+        [Fact]
         public async Task UnknownAction_Returns404()
         {
             var (status, json) = await PostAsync("/api/actions/audio.nope", "{}");

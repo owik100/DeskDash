@@ -13,6 +13,8 @@ const PATHS: Record<Area, string> = {
   memory: 'M3 7h18v9H3z M6 10h3v3H6z M10.5 10h3v3h-3z M15 10h3v3h-3z M6 16v2 M10 16v2 M14 16v2 M18 16v2',
   // A speaker with two waves.
   audio: 'M4 9h4l5-4v14l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11',
+  // A microphone on its stand.
+  microphone: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M8 21h8',
   // Download and upload: an arrow down beside an arrow up, as the speeds are shown (↓ ↑).
   network: 'M8 4v15 M4 15l4 4l4-4 M16 20V5 M12 9l4-4l4 4',
   // A drive: its case seen from the front, with the activity light and a slot.

@@ -288,6 +288,9 @@ describe('changing the kind', () => {
     'audio.volume': { type: 'number', setBy: 'audio.setVolume' },
     'audio.device': { type: 'object', setBy: 'audio.setDefaultDevice', choicesKey: 'audio.devices' },
     'audio.devices': { type: 'list' },
+    'mic.muted': { type: 'bool', setBy: 'mic.setMute' },
+    'mic.device': { type: 'object', setBy: 'mic.setDefaultDevice', choicesKey: 'mic.devices' },
+    'mic.devices': { type: 'list' },
     'host.name': { type: 'string' },
     'ram.total': { type: 'number', constant: true },
     'net.down': { type: 'number', unit: 'bit/s' },
@@ -344,6 +347,17 @@ describe('changing the kind', () => {
     const choice = changeKind(dashboard([output]), 0, 'o', 'select', key => info[key]);
     assert.ok(choice.ok);
     assert.deepEqual(choice.dashboard.pages[0].widgets[0].bind, { value: 'audio.device', options: 'audio.devices', set: 'audio.setDefaultDevice' });
+  });
+
+  it('offers the microphone as a choice or a swap of two, and its mute as a switch, like the output', () => {
+    const input: DashboardWidget = { id: 'i', kind: 'value', bind: { value: 'mic.device' }, position: at(0, 0, 2, 2) };
+    assert.deepEqual(kinds(input), ['select', 'swap', 'value']);
+    const swap = changeKind(dashboard([input]), 0, 'i', 'swap', key => info[key]);
+    assert.ok(swap.ok);
+    assert.deepEqual(swap.dashboard.pages[0].widgets[0].bind, { value: 'mic.device', options: 'mic.devices', set: 'mic.setDefaultDevice' });
+    const mute = changeKind(dashboard([{ id: 'm', kind: 'value', bind: { value: 'mic.muted' }, position: at(0, 0, 1, 2) }]), 0, 'm', 'toggle', key => info[key]);
+    assert.ok(mute.ok);
+    assert.deepEqual(mute.dashboard.pages[0].widgets[0].bind, { value: 'mic.muted', set: 'mic.setMute' });
   });
 
   it('changing the data fits the widget to it: kind when needed, range, levels, extra data and title', () => {

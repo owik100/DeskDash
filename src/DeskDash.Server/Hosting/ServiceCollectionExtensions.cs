@@ -43,6 +43,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IDataProvider, SystemMetricsProvider>();
         services.AddSingleton<IDataProvider, AudioProvider>();
+        services.AddSingleton<IDataProvider, MicrophoneProvider>();
         services.AddSingleton(sp => new NetworkProvider(sp.GetRequiredService<INetworkSource>(), sp.GetRequiredService<TimeProvider>(),
             DeskSettings.Read(configuration, DeskSettings.Defaults, out _).NetworkAdapter));
         services.AddSingleton<IDataProvider>(sp => sp.GetRequiredService<NetworkProvider>());
@@ -69,6 +70,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, SetMuteAction>();
         services.AddSingleton<IActionHandler, ToggleMuteAction>();
         services.AddSingleton<IActionHandler, SetDefaultDeviceAction>();
+        services.AddSingleton<IActionHandler, MicSetVolumeAction>();
+        services.AddSingleton<IActionHandler, MicSetMuteAction>();
+        services.AddSingleton<IActionHandler, MicToggleMuteAction>();
+        services.AddSingleton<IActionHandler, MicSetDefaultDeviceAction>();
         services.AddSingleton<ActionDispatcher>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.

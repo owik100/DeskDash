@@ -239,6 +239,40 @@ describe('presetsFrom', () => {
     assert.deepEqual(found('fan'), []);
   });
 
+  it('the microphone under its own heading after Audio: its mute as a switch, its volume as a slider, the choice of microphone', () => {
+    const mic = presetsFrom({
+      keys: [
+        key('audio.volume', 'number', { unit: '%' }),
+        key('net.down', 'number', { unit: 'bit/s' }),
+        key('mic.volume', 'number', { unit: '%' }),
+        key('mic.muted', 'bool'),
+        key('mic.device', 'object'),
+        key('mic.devices', 'list'),
+      ],
+      actions: [action('audio.setVolume'), action('mic.setVolume'), action('mic.setMute'), action('mic.setDefaultDevice')],
+    });
+    assert.deepEqual(mic.map(p => `${p.group} › ${p.label}`), [
+      'Audio › Volume',
+      'Microphone › Mute',
+      'Microphone › Volume',
+      'Microphone › Input',
+      'Network › Download',
+    ]);
+    const of = (id: string) => mic.find(p => p.id === id)!.widget;
+    assert.deepEqual(of('mic.muted'), {
+      kind: 'toggle',
+      title: 'Mic',
+      bind: { value: 'mic.muted', set: 'mic.setMute' },
+      config: { onLabel: 'Muted', offLabel: 'On' },
+    });
+    assert.deepEqual(of('mic.volume'), { kind: 'slider', title: 'Mic volume', bind: { value: 'mic.volume', set: 'mic.setVolume' } });
+    assert.deepEqual(of('mic.device'), {
+      kind: 'select',
+      title: 'Mic input',
+      bind: { options: 'mic.devices', value: 'mic.device', set: 'mic.setDefaultDevice' },
+    });
+  });
+
   it('leaves out what needs a missing action, and lists that are used by another widget', () => {
     assert.equal(byId.has('audio.muted'), false);
     assert.equal(byId.has('audio.devices'), false);
@@ -256,14 +290,14 @@ describe('presetsFrom', () => {
 
 describe('groupedKeys', () => {
   it('lists keys under their headings in the order of the ready-made list, Other last', () => {
-    const keys = ['audio.volume', 'disk.free', 'battery.level', 'system.uptime', 'disk.c.usage', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
+    const keys = ['audio.volume', 'mic.muted', 'disk.free', 'battery.level', 'system.uptime', 'disk.c.usage', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
     assert.deepEqual(
       groupedKeys(keys, { '0': 'NVIDIA GeForce RTX 4060' }).map(g => `${g.group}: ${g.keys.map(k => k.key).join(', ')}`),
-      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Network: net.down', 'Disk C:: disk.c.usage', 'System: system.uptime', 'Battery: battery.level', 'Other: disk.free'],
+      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Microphone: mic.muted', 'Network: net.down', 'Disk C:: disk.c.usage', 'System: system.uptime', 'Battery: battery.level', 'Other: disk.free'],
     );
     assert.deepEqual(
       groupedKeys(keys, {}, 'gpu.1.temp').map(g => g.group),
-      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Network', 'Disk C:', 'System', 'Battery', 'Other'],
+      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Microphone', 'Network', 'Disk C:', 'System', 'Battery', 'Other'],
       'for extra data the area of the main data first',
     );
   });
@@ -296,8 +330,8 @@ describe('shortCardName', () => {
 
 describe('the headings of the widget list', () => {
   it('have the icon of their area', () => {
-    const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Network', 'Disk C:', 'Disk D:', 'System', 'Battery', 'Other'].map(areaOf);
-    assert.deepEqual(areas, ['cpu', 'gpu', 'gpu', 'memory', 'audio', 'network', 'disk', 'disk', 'system', 'battery', 'other']);
+    const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Microphone', 'Network', 'Disk C:', 'Disk D:', 'System', 'Battery', 'Other'].map(areaOf);
+    assert.deepEqual(areas, ['cpu', 'gpu', 'gpu', 'memory', 'audio', 'microphone', 'network', 'disk', 'disk', 'system', 'battery', 'other']);
   });
 
   it('are closed at the start; a search opens every heading it finds something under', () => {

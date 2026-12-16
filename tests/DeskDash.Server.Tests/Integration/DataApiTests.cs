@@ -59,7 +59,9 @@ namespace DeskDash.Server.Tests.Integration
             var catalog = await GetJsonAsync("/api/catalog");
 
             var actions = catalog["actions"]!.AsArray().ToDictionary(a => a!["id"]!.GetValue<string>(), a => a!.AsObject());
-            actions.Keys.Should().Equal("audio.setDefaultDevice", "audio.setMute", "audio.setVolume", "audio.toggleMute");
+            actions.Keys.Should().Equal(
+                "audio.setDefaultDevice", "audio.setMute", "audio.setVolume", "audio.toggleMute",
+                "mic.setDefaultDevice", "mic.setMute", "mic.setVolume", "mic.toggleMute");
 
             var setVolume = actions["audio.setVolume"];
             setVolume["value"]!.ToJsonString().Should().Be("""{"type":"number","min":0,"max":100}""");

@@ -1,5 +1,5 @@
 import type { Dashboard } from '../protocol/types';
-import { DEMO_DASHBOARD, DEMO_DEVICES, initialAudio, type DemoAudio } from './demo-data.ts';
+import { DEMO_DASHBOARD, DEMO_DEVICES, DEMO_MICROPHONES, initialAudio, type DemoAudio, type DemoMicrophone } from './demo-data.ts';
 
 /**
  * The simulated server of the web simulation (the public page that shows DeskDash without installing it): the
@@ -128,11 +128,11 @@ export class SimulatedServer {
   }
 
   audio(): DemoAudio {
-    return { ...this.state.audio };
+    return { ...this.state.audio, mic: { ...this.state.audio.mic } };
   }
 
   setAudio(audio: DemoAudio): void {
-    this.state.audio = { ...audio };
+    this.state.audio = { ...audio, mic: { ...audio.mic } };
     this.changed(['audio']);
   }
 
@@ -189,9 +189,12 @@ export class SimulatedServer {
 /** A stored or sent state, if it can be used. */
 function parseState(data: unknown): State | undefined {
   const value = data as Partial<State> | null | undefined;
-  if (value?.version !== 1 || !Array.isArray(value.dashboards) || !isAudio(value.audio)) return undefined;
+  // Saved before the microphone came, or with one the demo no longer has: with the microphone as at the start, the rest kept.
+  const stored = value?.audio && typeof value.audio === 'object' ? (value.audio as Partial<DemoAudio>) : undefined;
+  const audio = stored ? { ...stored, mic: isMicrophone(stored.mic) ? stored.mic : initialAudio().mic } : undefined;
+  if (value?.version !== 1 || !Array.isArray(value.dashboards) || !isAudio(audio)) return undefined;
   if (value.dashboards.some(d => checkDashboard(d).length > 0)) return undefined;
-  return { version: 1, dashboards: structuredClone(value.dashboards), phone: typeof value.phone === 'string' ? value.phone : undefined, audio: { ...value.audio } };
+  return { version: 1, dashboards: structuredClone(value.dashboards), phone: typeof value.phone === 'string' ? value.phone : undefined, audio: { ...audio, mic: { ...audio.mic } } };
 }
 
 function isAudio(value: unknown): value is DemoAudio {
@@ -201,7 +204,19 @@ function isAudio(value: unknown): value is DemoAudio {
     audio.volume >= 0 &&
     audio.volume <= 100 &&
     typeof audio.muted === 'boolean' &&
-    DEMO_DEVICES.some(device => device.id === audio.device)
+    DEMO_DEVICES.some(device => device.id === audio.device) &&
+    isMicrophone(audio.mic)
+  );
+}
+
+function isMicrophone(value: unknown): value is DemoMicrophone {
+  const mic = value as Partial<DemoMicrophone> | null | undefined;
+  return (
+    typeof mic?.volume === 'number' &&
+    mic.volume >= 0 &&
+    mic.volume <= 100 &&
+    typeof mic.muted === 'boolean' &&
+    DEMO_MICROPHONES.some(device => device.id === mic.device)
   );
 }
 

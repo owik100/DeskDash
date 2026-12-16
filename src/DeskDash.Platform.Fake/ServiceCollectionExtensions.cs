@@ -20,6 +20,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPingSource>(sp => sp.GetRequiredService<FakePingSource>());
         services.AddSingleton<FakeAudioController>();
         services.AddSingleton<IAudioController>(sp => sp.GetRequiredService<FakeAudioController>());
+        services.AddSingleton<FakeMicrophoneController>();
+        services.AddSingleton<IMicrophoneController>(sp => sp.GetRequiredService<FakeMicrophoneController>());
         services.AddSingleton<FakePlatformCapabilities>();
         services.AddSingleton<IPlatformCapabilities>(sp => sp.GetRequiredService<FakePlatformCapabilities>());
         services.AddSingleton<FakeFolderOpener>();

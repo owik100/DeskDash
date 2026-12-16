@@ -37,7 +37,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<LhmWebSensors>(),
             sp.GetRequiredService<WindowsSystemMetricsSource>().Gpus,
             sp.GetRequiredService<IAudioController>(),
-            sp.GetRequiredService<IBatterySource>()));
+            sp.GetRequiredService<IBatterySource>(),
+            sp.GetRequiredService<IMicrophoneController>()));
         services.AddSingleton(sp => new WindowsSystemMetricsSource(
             sp.GetRequiredService<ILogger<WindowsSystemMetricsSource>>(),
             sp.GetRequiredService<LhmWebSensors>()));
@@ -47,6 +48,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IBatterySource, Power.WindowsBatterySource>();
         services.AddSingleton<IPingSource>(_ => new SystemPingSource());
         services.AddSingleton<IAudioController, WindowsAudioController>();
+        services.AddSingleton<IMicrophoneController, WindowsMicrophoneController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         return services;
     }

@@ -191,12 +191,28 @@ export const DEMO_CATALOG: Catalog = {
       state: 'available',
     },
     { key: 'audio.devices', type: 'list', description: 'Output devices: [{ id, name }]', cost: 'cheap', state: 'available' },
+    { ...reading('mic.volume', 'Volume of the default microphone', '%'), setBy: 'mic.setVolume' },
+    { key: 'mic.muted', type: 'bool', description: 'Whether the microphone is muted: the default one and the one for calls, when that is another', setBy: 'mic.setMute', cost: 'cheap', state: 'available' },
+    {
+      key: 'mic.device',
+      type: 'object',
+      description: 'Default microphone: { id, name }',
+      setBy: 'mic.setDefaultDevice',
+      choicesKey: 'mic.devices',
+      cost: 'cheap',
+      state: 'available',
+    },
+    { key: 'mic.devices', type: 'list', description: 'Active microphones: [{ id, name }]', cost: 'cheap', state: 'available' },
   ],
   actions: [
     { id: 'audio.setVolume', description: 'Set the volume of the default output device', value: { type: 'number', min: 0, max: 100 }, state: 'available' },
     { id: 'audio.setMute', description: 'Mute or unmute the default output device', value: { type: 'bool' }, state: 'available' },
     { id: 'audio.toggleMute', description: 'Mute or unmute the default output device', state: 'available' },
     { id: 'audio.setDefaultDevice', description: 'Make a device the default output', value: { type: 'string' }, state: 'available' },
+    { id: 'mic.setVolume', description: 'Set the volume of the default microphone', value: { type: 'number', min: 0, max: 100 }, state: 'available' },
+    { id: 'mic.setMute', description: 'Mute or unmute the default microphone', value: { type: 'bool' }, state: 'available' },
+    { id: 'mic.toggleMute', description: 'Mute or unmute the default microphone', state: 'available' },
+    { id: 'mic.setDefaultDevice', description: 'Make a microphone the default', value: { type: 'string' }, state: 'available' },
   ],
 };
 
@@ -204,6 +220,14 @@ export interface DemoAudio {
   volume: number;
   muted: boolean;
   /** Id of the default output, one of DEMO_DEVICES. */
+  device: string;
+  mic: DemoMicrophone;
+}
+
+export interface DemoMicrophone {
+  volume: number;
+  muted: boolean;
+  /** Id of the default microphone, one of DEMO_MICROPHONES. */
   device: string;
 }
 
@@ -213,7 +237,12 @@ export const DEMO_DEVICES = [
   { id: 'monitor', name: 'Monitor (HDMI)' },
 ] as const;
 
-export const initialAudio = (): DemoAudio => ({ volume: 40, muted: false, device: 'speakers' });
+export const DEMO_MICROPHONES = [
+  { id: 'desk-mic', name: 'Desk microphone' },
+  { id: 'headset', name: 'Headset microphone' },
+] as const;
+
+export const initialAudio = (): DemoAudio => ({ volume: 40, muted: false, device: 'speakers', mic: { volume: 70, muted: false, device: 'desk-mic' } });
 
 const RAM_TOTAL = 32 * 1024 ** 3;
 const GPU_MEMORY = 8 * 1024 ** 3;
@@ -288,6 +317,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
   const gpu = clamp(38 + 22 * Math.sin(t / 13) + 6 * Math.sin(t / 2.9), 1, 100);
   const ram = 47 + 4 * Math.sin(t / 40) + 1.5 * Math.sin(t / 7);
   const device = DEMO_DEVICES.find(d => d.id === audio.device) ?? DEMO_DEVICES[0];
+  const mic = DEMO_MICROPHONES.find(d => d.id === audio.mic.device) ?? DEMO_MICROPHONES[0];
   return {
     'cpu.usage': Math.round(cpu),
     // The temperature follows the load a little later.
@@ -317,6 +347,10 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },
     'audio.devices': DEMO_DEVICES.map(d => ({ id: d.id, name: d.name })),
+    'mic.volume': audio.mic.volume,
+    'mic.muted': audio.mic.muted,
+    'mic.device': { id: mic.id, name: mic.name },
+    'mic.devices': DEMO_MICROPHONES.map(d => ({ id: d.id, name: d.name })),
   };
 }
 

@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION, type HubLike } from '../protocol/client.ts';
 import type { ActionResult, DataMessage, DataValue, HistoryMessage, JsonValue, WelcomeMessage } from '../protocol/types';
-import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_SERVER, demoDataValue, demoValues, initialAudio, levelsOf, type DemoAudio } from './demo-data.ts';
+import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_MICROPHONES, DEMO_SERVER, demoDataValue, demoValues, initialAudio, levelsOf, type DemoAudio } from './demo-data.ts';
 import type { SimulatedServer } from './simulation.ts';
 
 export interface DemoHubOptions {
@@ -139,6 +139,21 @@ export class DemoHub implements HubLike {
       case 'audio.setDefaultDevice':
         if (!DEMO_DEVICES.some(device => device.id === value)) return invalid('the id of an output device');
         this.audio = { ...this.audio, device: value as string };
+        return { ok: true };
+      case 'mic.setVolume':
+        if (typeof value !== 'number' || !Number.isFinite(value)) return invalid('a number from 0 to 100');
+        this.audio = { ...this.audio, mic: { ...this.audio.mic, volume: Math.round(Math.min(100, Math.max(0, value))) } };
+        return { ok: true };
+      case 'mic.setMute':
+        if (typeof value !== 'boolean') return invalid('true or false');
+        this.audio = { ...this.audio, mic: { ...this.audio.mic, muted: value } };
+        return { ok: true };
+      case 'mic.toggleMute':
+        this.audio = { ...this.audio, mic: { ...this.audio.mic, muted: !this.audio.mic.muted } };
+        return { ok: true };
+      case 'mic.setDefaultDevice':
+        if (!DEMO_MICROPHONES.some(device => device.id === value)) return invalid('the id of a microphone');
+        this.audio = { ...this.audio, mic: { ...this.audio.mic, device: value as string } };
         return { ok: true };
       default:
         return { ok: false, code: 'unknownAction', error: `Unknown action: ${id}` };

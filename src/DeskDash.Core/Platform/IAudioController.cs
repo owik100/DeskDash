@@ -1,12 +1,12 @@
 namespace DeskDash.Core.Platform;
 
-/// <summary>An audio output device (speakers, headphones, HDMI...).</summary>
+/// <summary>An audio device: an output (speakers, headphones, HDMI...) or a microphone.</summary>
 /// <param name="Id">System device id; stable across restarts.</param>
 /// <param name="Name">Friendly name, e.g. "Speakers (Realtek Audio)".</param>
-/// <param name="IsDefault">Whether it is the current default output device.</param>
+/// <param name="IsDefault">Whether it is the current default device (of its kind: output or input).</param>
 public sealed record AudioDevice(string Id, string Name, bool IsDefault);
 
-/// <summary>Volume state of the default output device.</summary>
+/// <summary>Volume state of the default device (output or microphone).</summary>
 /// <param name="Level">Volume, 0-100.</param>
 public sealed record AudioVolume(int Level, bool IsMuted, string DeviceId, string DeviceName);
 
