@@ -6,7 +6,7 @@ import {
   getBatteryStateAsync,
 } from 'expo-battery';
 import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { SIMULATION } from '@/constants/simulation';
@@ -70,6 +70,8 @@ function ClockHead({ config }: { config: HeadWidget['config'] }) {
  * The device's battery level and state. Not expo-battery's usePowerState: on Android its level event comes only when
  * the battery turns low or okay again, so the percent stood still while charging. The state event comes with every
  * battery broadcast from Android (each percent, too), so the level is read again with it, and when the app comes back.
+ * In the browser (the web simulation) expo-battery has no events: its listeners throw, which blanked the whole app, so
+ * there it is read at the start and when the page comes back only.
  */
 function useDeviceBattery(): { batteryLevel: number; batteryState: BatteryState } {
   const [batteryLevel, setBatteryLevel] = useState(-1);
@@ -82,11 +84,14 @@ function useDeviceBattery(): { batteryLevel: number; batteryState: BatteryState 
     };
     readLevel();
     getBatteryStateAsync().then(state => live && setBatteryState(state), () => {});
-    const level = addBatteryLevelListener(event => setBatteryLevel(event.batteryLevel));
-    const state = addBatteryStateListener(event => {
-      setBatteryState(event.batteryState);
-      readLevel();
-    });
+    const events = Platform.OS !== 'web';
+    const level = events ? addBatteryLevelListener(event => setBatteryLevel(event.batteryLevel)) : undefined;
+    const state = events
+      ? addBatteryStateListener(event => {
+          setBatteryState(event.batteryState);
+          readLevel();
+        })
+      : undefined;
     const app = AppState.addEventListener('change', next => {
       if (next !== 'active') return;
       readLevel();
@@ -94,8 +99,8 @@ function useDeviceBattery(): { batteryLevel: number; batteryState: BatteryState 
     });
     return () => {
       live = false;
-      level.remove();
-      state.remove();
+      level?.remove();
+      state?.remove();
       app.remove();
     };
   }, []);
