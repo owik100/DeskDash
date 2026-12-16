@@ -4,7 +4,8 @@
 #   android-v0.2.0  DeskDash for Android: the .apk signed with the release key from the "release" environment, and its
 #                   checksum. The version is "version" in mobile/app.json.
 # Both at once: push both tags. A tag with a suffix (server-v0.2.0-test) makes a pre-release, for a trial. The CI
-# checks run first; each draft starts with how to install it (.github/release-notes) above the list of changes, and
+# checks run first; each draft starts with how to install it (.github/release-notes) above the changes written for that
+# version (.github/release-notes/changes/windows|android/<version>.md), and
 # is published by hand. Whether the two work together is the protocol's business
 # (DeskProtocol in the server), checked by the CI.
 #
@@ -104,7 +105,8 @@ jobs:
         run: |
           ./.github/scripts/draft-release.ps1 -Tag '${{ github.ref_name }}' -Previous '${{ needs.version.outputs.previous }}' `
             -Title 'DeskDash for Windows ${{ needs.version.outputs.version }}' -Folder artifacts/publish `
-            -Notes .github/release-notes/windows.md -Version '${{ needs.version.outputs.version }}'
+            -Notes .github/release-notes/windows.md -Version '${{ needs.version.outputs.version }}' `
+            -Changes '.github/release-notes/changes/windows/${{ needs.version.outputs.version }}.md'
 
   # DeskDash for Android, as in docs: expo prebuild, Gradle, then apksigner with the release key. The key and its
   # password are secrets of the "release" environment: only this job sees them (and, once the repository is public,
@@ -179,4 +181,5 @@ jobs:
         run: |
           ./.github/scripts/draft-release.ps1 -Tag '${{ github.ref_name }}' -Previous '${{ needs.version.outputs.previous }}' `
             -Title 'DeskDash for Android ${{ needs.version.outputs.version }}' -Folder artifacts/android `
-            -Notes .github/release-notes/android.md -Version '${{ needs.version.outputs.version }}'
+            -Notes .github/release-notes/android.md -Version '${{ needs.version.outputs.version }}' `
+            -Changes '.github/release-notes/changes/android/${{ needs.version.outputs.version }}.md'
