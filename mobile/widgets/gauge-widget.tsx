@@ -6,12 +6,12 @@ import { Sparkline } from '@/components/charts/sparkline';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogKey } from '@/lib/catalog';
-import { CHART_BESIDE_GAP, CHART_UNDER_GAP, FOOTER_HEIGHT, gaugeLayout } from '@/lib/gauge-layout';
+import { CHART_BESIDE_GAP, CHART_UNDER_GAP, FOOTER_HEIGHT, SIDE_GAP, gaugeLayout } from '@/lib/gauge-layout';
 import { useData, useHistory } from '@/lib/use-data';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { dataRange, numberParts, numberText, widgetDetails, widgetRate, widgetTitle, type Rate } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
-import { DetailsLine } from '@/widgets/widget-details';
+import { DetailsColumn, DetailsLine } from '@/widgets/widget-details';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useStatusLook } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
@@ -56,7 +56,7 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   const details = widgetDetails(widget);
   // The biggest ring the room allows; the chart under it, beside it or left out, and where the extra data fits
   // (lib/gauge-layout.ts).
-  const layout = gaugeLayout(innerWidth, innerHeight, showChart, details.length > 0);
+  const layout = gaugeLayout(innerWidth, innerHeight, showChart, details.length);
   const ringSize = layout.ring;
 
   // At the data's precision, bytes as KB…TB, as in every widget.
@@ -100,7 +100,15 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
           layout.chart === 'beside' && styles.row,
           value?.stale && styles.stale,
         ]}>
-        {ring}
+        {layout.details === 'side' ? (
+          // The extra data in the room beside the ring (a wide but low card, 2 × 2), the two together in the middle.
+          <View style={styles.side}>
+            {ring}
+            <DetailsColumn keys={details} mainKey={dataKey} width={layout.sideWidth} stacked={layout.sideStacked} rate={rate} />
+          </View>
+        ) : (
+          ring
+        )}
         {layout.chart !== 'none' && (
           <ChartBlock
             points={history}
@@ -175,6 +183,7 @@ const styles = StyleSheet.create({
   // Ring and chart together in the middle of the room left, the chart right under the ring.
   body: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: CHART_UNDER_GAP },
   row: { flexDirection: 'row', gap: CHART_BESIDE_GAP },
+  side: { flexDirection: 'row', alignItems: 'center', gap: SIDE_GAP },
   stale: { opacity: 0.45 },
   reading: { flexDirection: 'row', alignItems: 'baseline' },
   number: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -0.5 },

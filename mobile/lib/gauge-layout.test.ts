@@ -54,14 +54,14 @@ describe('gaugeLayout', () => {
   });
 
   test("sizes: the chart under takes the width; beside it takes the rest of the width and, with min/max, the ring's height", () => {
-    assert.deepEqual(gaugeLayout(233, 96, true), { ring: 71, chart: 'beside', chartWidth: 150, chartHeight: 71 - 18, footer: true, details: 'none' });
-    assert.deepEqual(gaugeLayout(143, 96, true), { ring: 69, chart: 'under', chartWidth: 143, chartHeight: 24, footer: false, details: 'none' });
-    assert.deepEqual(gaugeLayout(233, 174, true), { ring: 129, chart: 'under', chartWidth: 233, chartHeight: 24, footer: true, details: 'none' });
-    assert.deepEqual(gaugeLayout(341, 114, true), { ring: 114, chart: 'beside', chartWidth: 341 - 114 - 12, chartHeight: 114 - 18, footer: true, details: 'none' });
+    assert.deepEqual(gaugeLayout(233, 96, true), { ring: 71, chart: 'beside', chartWidth: 150, chartHeight: 71 - 18, footer: true, details: 'none', sideWidth: 0, sideStacked: false });
+    assert.deepEqual(gaugeLayout(143, 96, true), { ring: 69, chart: 'under', chartWidth: 143, chartHeight: 24, footer: false, details: 'none', sideWidth: 0, sideStacked: false });
+    assert.deepEqual(gaugeLayout(233, 174, true), { ring: 129, chart: 'under', chartWidth: 233, chartHeight: 24, footer: true, details: 'none', sideWidth: 0, sideStacked: false });
+    assert.deepEqual(gaugeLayout(341, 114, true), { ring: 114, chart: 'beside', chartWidth: 341 - 114 - 12, chartHeight: 114 - 18, footer: true, details: 'none', sideWidth: 0, sideStacked: false });
   });
 
-  test('extra data where it fits: under the chart beside the ring, else at the bottom when the ring keeps most of it', () => {
-    const extra = (phone: string, size: Size) => gaugeLayout(...phones[phone][size], true, true);
+  test('extra data where it fits: under the chart beside the ring, else beside the ring, else at the bottom when the ring keeps most of it', () => {
+    const extra = (phone: string, size: Size) => gaugeLayout(...phones[phone][size], true, 2);
     for (const phone of Object.keys(phones)) {
       assert.equal(extra(phone, '4x2').details, 'column', phone);
       assert.equal(extra(phone, '1x2').details, 'none', `${phone}: too narrow`);
@@ -70,9 +70,39 @@ describe('gaugeLayout', () => {
         assert.notEqual(extra(phone, size).chart, 'none', 'the chart stays');
       }
     }
-    assert.equal(gaugeLayout(152, 114, true, true).details, 'none', 'a 2 × 2 cell: the ring would lose too much');
-    assert.deepEqual(gaugeLayout(341, 114, true, true), { ...gaugeLayout(341, 114, true), chartHeight: 114 - 18 - 18, details: 'column' });
-    assert.deepEqual(gaugeLayout(152, 202, true, false), gaugeLayout(152, 202, true), 'nothing changes without extra data');
+    assert.deepEqual(gaugeLayout(341, 114, true, 1), { ...gaugeLayout(341, 114, true), chartHeight: 114 - 18 - 18, details: 'column' });
+    assert.deepEqual(gaugeLayout(152, 202, true, 0), gaugeLayout(152, 202, true), 'nothing changes without extra data');
+  });
+
+  test('a 2 × 2 gauge with its chart shows its extra data beside the ring on every phone, the ring as big as without it', () => {
+    for (const phone of Object.keys(phones)) {
+      const [width, height] = phones[phone]['2x2'];
+      for (const chart of [true, false]) {
+        const plain = gaugeLayout(width, height, chart);
+        const extra = gaugeLayout(width, height, chart, 2);
+        assert.notEqual(extra.details, 'none', `${phone} chart ${chart}`);
+        if (chart) assert.equal(extra.details, 'side', phone);
+        if (extra.details !== 'side') continue; // without the chart a big phone puts it at the bottom: a bigger ring
+        if (chart) assert.deepEqual({ ...extra, details: 'none', sideWidth: 0, sideStacked: false }, plain, 'with the chart: ring and chart unchanged');
+        else assert.ok(extra.ring >= 0.85 * plain.ring, 'without the chart the ring fills the card; it gives up a little for the column');
+        assert.ok(extra.sideWidth >= 44 && extra.sideWidth <= 120, String(extra.sideWidth));
+        assert.ok(extra.ring + 10 + extra.sideWidth <= width, 'inside the card');
+        assert.equal(extra.sideStacked, true, 'each a label over its value: two of them fit beside the ring');
+      }
+    }
+  });
+
+  test('beside a low ring each extra data takes one line, and none when even that does not fit', () => {
+    assert.deepEqual(
+      [gaugeLayout(110, 40, false, 2).details, gaugeLayout(110, 40, false, 2).sideStacked],
+      ['side', false],
+      'two lines of label and value need 60 px with the space between; one line each, 32',
+    );
+    assert.notEqual(gaugeLayout(110, 24, false, 2).details, 'side', 'not even one line each beside a 24 px ring');
+    assert.equal(gaugeLayout(130, 58, false, 2).sideStacked, false, '58 px: just too low for two stacked');
+    assert.equal(gaugeLayout(130, 60, false, 2).sideStacked, true, '60 px: two stacked with the space between');
+    assert.equal(gaugeLayout(70, 132, true, 2).details, 'none', '1 × 2: no room beside the ring');
+    assert.equal(gaugeLayout(341, 114, false, 2).details, 'side', '4 × 2 without the chart: the ring keeps its size');
   });
 
   test('a big card where the ring reaches its limit either way: the chart beside it, where it gets more room', () => {
@@ -85,7 +115,7 @@ describe('gaugeLayout', () => {
 
   test('the ring fills the room up to a limit; without the chart option, or without room for it, it is alone', () => {
     assert.equal(gaugeLayout(360, 331, true).ring, MAX_RING);
-    assert.deepEqual(gaugeLayout(70, 132, false), { ring: 70, chart: 'none', chartWidth: 0, chartHeight: 0, footer: false, details: 'none' });
+    assert.deepEqual(gaugeLayout(70, 132, false), { ring: 70, chart: 'none', chartWidth: 0, chartHeight: 0, footer: false, details: 'none', sideWidth: 0, sideStacked: false });
     assert.equal(gaugeLayout(116, 60, true).chart, 'none', 'too low for the chart under, too narrow for one beside');
     assert.equal(gaugeLayout(10, 10, true).ring, 24, 'never below the smallest ring');
   });
