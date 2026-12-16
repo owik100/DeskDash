@@ -80,7 +80,7 @@ public sealed record DashboardWidget
     public required string Id { get; init; }
 
     /// <summary>
-    /// The look: "value", "gauge", "slider", "toggle", "select", "swap", "button", "clock", "html", ... The server checks only
+    /// The look: "value", "gauge", "slider", "buttons", "toggle", "select", "swap", "button", "clock", "html", ... The server checks only
     /// its form, so a new kind needs no server change; a client shows kinds it does not know as a placeholder.
     /// </summary>
     public required string Kind { get; init; }

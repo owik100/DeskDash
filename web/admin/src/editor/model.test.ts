@@ -329,8 +329,16 @@ describe('changing the kind', () => {
 
   it('offers a setting (the volume) as a value or a slider, the slider also from a gauge', () => {
     const slider: DashboardWidget = { id: 'v', kind: 'slider', bind: { value: 'audio.volume', set: 'audio.setVolume' } };
-    assert.deepEqual(kinds(slider), ['slider', 'value']);
-    assert.deepEqual(kinds({ id: 'v', kind: 'gauge', bind: { value: 'audio.volume' } }), ['slider', 'gauge', 'value']);
+    assert.deepEqual(kinds(slider), ['slider', 'buttons', 'value']);
+    assert.deepEqual(kinds({ id: 'v', kind: 'gauge', bind: { value: 'audio.volume' } }), ['slider', 'buttons', 'gauge', 'value']);
+
+    // − and +: the same data, action and step; a 2 × 1 card is enough.
+    const stepped = { ...slider, config: { step: 5 }, position: at(0, 0, 2, 2) };
+    const buttons = changeKind(dashboard([stepped]), 0, 'v', 'buttons', key => info[key]);
+    assert.ok(buttons.ok);
+    const changed = buttons.dashboard.pages[0].widgets[0];
+    assert.deepEqual([changed.kind, changed.bind, changed.config], ['buttons', { value: 'audio.volume', set: 'audio.setVolume' }, { step: 5 }]);
+    assert.deepEqual(kinds(changed), ['slider', 'buttons', 'value']);
 
     // Back to a slider: the action comes from the catalog.
     const value = changeKind(dashboard([{ ...slider, kind: 'value', bind: { value: 'audio.volume' }, position: at(0, 0, 2, 4) }]), 0, 'v', 'slider', key => info[key]);

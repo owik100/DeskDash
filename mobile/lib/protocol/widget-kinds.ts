@@ -344,6 +344,23 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'buttons',
+    name: 'Buttons',
+    description: "A number changed with − and + buttons, e.g. the volume: a tap moves it by the step, holding keeps going; within the action's range.",
+    binds: [
+      { name: 'value', label: 'Value', target: 'key', types: ['number'], required: true },
+      { name: 'set', label: 'Sets it', target: 'action', value: 'number', required: true },
+      ...details,
+    ],
+    minSize: { columns: 2, rows: 1 },
+    defaultSize: { columns: 2, rows: 1 },
+    options: [
+      accent,
+      { type: 'number', name: 'step', label: 'Step', default: 1, positive: true, help: 'How much one tap changes it.' },
+      { type: 'text', name: 'unit', label: 'Unit', maxLength: 8, otherwise: "The data's unit" },
+    ],
+  },
+  {
     kind: 'toggle',
     name: 'Switch',
     description: 'On or off, flipped by tapping the card, e.g. mute.',

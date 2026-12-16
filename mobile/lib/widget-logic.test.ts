@@ -19,6 +19,8 @@ import {
   formatNumber,
   setupNote,
   sliderValue,
+  stepValue,
+  buttonsLayout,
   statusLook,
   themeColor,
   thresholdGuides,
@@ -113,6 +115,59 @@ describe('options', () => {
     ]);
     assert.deepEqual(toOptions({ id: 'a' }), []);
     assert.deepEqual(toOptions(undefined), []);
+  });
+});
+
+describe('stepValue', () => {
+  test('a tap moves the value by the step, up or down', () => {
+    assert.equal(stepValue(40, 1, 1, 0, 100), 41);
+    assert.equal(stepValue(40, -1, 1, 0, 100), 39);
+    assert.equal(stepValue(37, 1, 5, 0, 100), 42, 'by the step from where it is, not to the next multiple');
+  });
+
+  test('stays within the range', () => {
+    assert.equal(stepValue(98, 1, 5, 0, 100), 100);
+    assert.equal(stepValue(100, 1, 1, 0, 100), 100);
+    assert.equal(stepValue(2, -1, 5, 0, 100), 0);
+    assert.equal(stepValue(150, -1, 1, 0, 100), 100, 'a value from outside the range comes back to its end');
+  });
+
+  test('without float noise', () => {
+    assert.equal(stepValue(0.1, 1, 0.2, 0, 1), 0.3);
+  });
+});
+
+describe('buttonsLayout', () => {
+  // The space the − and + buttons leave between them for the number, with the gaps (6 px each side).
+  const middle = (width: number, button: number) => width - 2 * button - 12;
+  // Tabular digits are about 0.6 of the font size wide.
+  const fits = (width: number, l: { button: number; numberSize: number }, text: string) =>
+    text.length * 0.6 * l.numberSize <= middle(width, l.button);
+
+  test('the number fits between the buttons on the usual cards, "100%" too', () => {
+    for (const [width, height] of [
+      [152, 30], // 2 × 1 with a title
+      [152, 54], // 2 × 1 without one
+      [152, 88], // 2 × 2
+      [320, 54], // 4 × 1
+      [160, 50], // 2 × 1 lying (landscape)
+    ]) {
+      const layout = buttonsLayout(width, height, '100%');
+      assert.ok(fits(width, layout, '100%'), `${width} × ${height}: ${JSON.stringify(layout)}`);
+      assert.ok(layout.button <= height, 'the buttons are not cut off at the bottom');
+      assert.ok(layout.numberSize >= 12, 'still readable');
+    }
+  });
+
+  test('buttons as big as the card allows, up to 56 px, and the number at most 40', () => {
+    const big = buttonsLayout(320, 200, '42%');
+    assert.equal(big.button, 56);
+    assert.equal(big.numberSize, 40);
+  });
+
+  test('a card squeezed to 1 × 1 still has both buttons inside it', () => {
+    const tiny = buttonsLayout(69, 40, '42%');
+    assert.ok(2 * tiny.button + 12 <= 69);
   });
 });
 

@@ -79,7 +79,7 @@ export function TabIcon({ tab }: { tab: keyof typeof TAB_PATHS }) {
 
 /**
  * A small picture of how a widget kind looks, for the Kind tiles: a ring, a line chart, big digits, a switch, a
- * slider, a list. Colors come from CSS classes (kind-track, kind-accent...), as SVG attributes do not take CSS
+ * slider, − and + buttons, a list. Colors come from CSS classes (kind-track, kind-accent...), as SVG attributes do not take CSS
  * variables.
  */
 export function KindPicture({ kind }: { kind: string }) {
@@ -132,6 +132,18 @@ function picture(kind: string) {
           <path className="kind-track" d="M6 16H42" strokeWidth={4} strokeLinecap="round" />
           <path className="kind-accent" d="M6 16H28" strokeWidth={4} strokeLinecap="round" />
           <circle className="kind-knob-line" cx={28} cy={16} r={5} strokeWidth={2} />
+        </>
+      );
+    case 'buttons':
+      return (
+        <>
+          <rect className="kind-track" x={3} y={8} width={14} height={16} rx={4} strokeWidth={2} />
+          <path className="kind-accent" d="M7 16H13" strokeWidth={2.5} strokeLinecap="round" />
+          <text className="kind-text" x={24} y={20} textAnchor="middle" fontSize={11} fontWeight={700}>
+            42
+          </text>
+          <rect className="kind-track" x={31} y={8} width={14} height={16} rx={4} strokeWidth={2} />
+          <path className="kind-accent" d="M35 16H41M38 13V19" strokeWidth={2.5} strokeLinecap="round" />
         </>
       );
     case 'select':

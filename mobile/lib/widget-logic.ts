@@ -172,6 +172,31 @@ export function sliderValue(share: number, min: number, max: number, step: numbe
   return Math.min(max, Math.max(min, Math.round(stepped * 1e6) / 1e6));
 }
 
+/**
+ * The value after a tap on − (direction -1) or + (1) of a "buttons" widget: by the step from where it is (37 by 5 →
+ * 42), kept within the range, without float noise (0.1 + 0.2).
+ */
+export function stepValue(current: number, direction: 1 | -1, step: number, min: number, max: number): number {
+  const next = Math.round((current + direction * step) * 1e6) / 1e6;
+  return Math.min(max, Math.max(min, next));
+}
+
+/** The gap between a − or + button and the number, each side (px). */
+export const BUTTONS_GAP = 6;
+
+/**
+ * Sizes of a "buttons" widget in the card's inner box: the − and + buttons (square, at most 56 px, a quarter of the
+ * width so the number keeps half, never taller than the box) and the number's font size, so that `text` (the number
+ * with its unit, e.g. "100%") fits between them, at most 40.
+ */
+export function buttonsLayout(width: number, height: number, text: string): { button: number; numberSize: number } {
+  const button = Math.floor(Math.max(16, Math.min(56, height, width / 4)));
+  const middle = width - 2 * button - 2 * BUTTONS_GAP;
+  // Tabular digits are about 0.6 of the font size wide.
+  const byWidth = middle / (Math.max(1, text.length) * 0.6);
+  return { button, numberSize: Math.floor(Math.max(10, Math.min(40, height * 0.8, byWidth))) };
+}
+
 /** A chart range around the readings, with some room above and below, for values without fixed bounds. */
 export function autoRange(values: readonly number[], minSpan = 4): { min: number; max: number } {
   if (values.length === 0) return { min: 0, max: 100 };

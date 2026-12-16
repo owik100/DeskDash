@@ -114,6 +114,30 @@ describe('the speed unit', () => {
   });
 });
 
+describe('the buttons kind', () => {
+  test('sets a number like the slider, with a step of 1 unless set, and fits a 2 × 1 card', () => {
+    const buttons = findWidgetKind('buttons')!;
+    const slider = findWidgetKind('slider')!;
+
+    assert.equal(buttons.name, 'Buttons');
+    assert.deepEqual(buttons.binds, slider.binds, 'the same data and action as the slider');
+    assert.deepEqual(buttons.options.map(o => o.name), ['accent', 'step', 'unit']);
+    assert.equal(buttons.options.find(o => o.name === 'step')!.default, 1);
+    assert.deepEqual(buttons.minSize, { columns: 2, rows: 1 });
+    assert.deepEqual(buttons.defaultSize, { columns: 2, rows: 1 });
+    assert.equal(optionNumber(widget('buttons'), 'step'), 1);
+    assert.equal(optionNumber(widget('buttons', { step: 5 }), 'step'), 5);
+  });
+
+  test('needs its action, and a step above 0', () => {
+    assert.deepEqual(widgetProblems(widget('buttons', { step: 5 }, { value: 'audio.volume', set: 'audio.setVolume' })), []);
+    assert.deepEqual(widgetProblems(widget('buttons', { step: 0 }, { value: 'audio.volume' })), [
+      'Sets it: choose the action.',
+      'Step: must be greater than 0.',
+    ]);
+  });
+});
+
 describe('widgetProblems', () => {
   test('a complete widget has none', () => {
     const slider = widget('slider', { step: 2 }, { value: 'audio.volume', set: 'audio.setVolume' });
