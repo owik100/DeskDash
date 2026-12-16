@@ -24,3 +24,11 @@ export function connectionLight(connection: DeskConnection): ConnectionLight {
 export function connectionLightText(light: ConnectionLight): string {
   return light === 'connected' ? 'Connected' : light === 'connecting' ? 'Connecting' : 'Not connected';
 }
+
+/**
+ * Whether the red frame of the "Connection alert" setting shows: the dot is red (the server is not reached) and the
+ * option is on. Drawn in the app as a frame around the screen (app/index.tsx), where it is easier to see than the dot.
+ */
+export function alertFrameShown(connection: DeskConnection, show: boolean): boolean {
+  return show && connectionLight(connection) === 'down';
+}

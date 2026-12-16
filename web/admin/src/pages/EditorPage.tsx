@@ -32,6 +32,7 @@ import {
   newDashboard,
   nextHeadKind,
   placeAll,
+  previewMode,
   removePage,
   removeWidget,
   renamePage,
@@ -180,7 +181,7 @@ export function EditorPage() {
   const currentPage = draft ? Math.min(pageIndex, draft.pages.length - 1) : 0;
   // While the phone app is not built and the simple preview is off, the page tools are off too: without the app
   // (or its names) the pages show nothing. The simple preview is the way to edit.
-  const previewOff = previewBuilt === false && !simple;
+  const previewOff = previewMode(previewBuilt, simple) === 'build';
   const selectedWidget = page?.widgets.find(w => w.id === selected);
   const selectedId = selectedWidget?.id;
   const headIndex = headIndexOf(selected);

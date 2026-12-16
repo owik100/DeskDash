@@ -28,6 +28,7 @@ import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { SIMULATION } from '@/constants/simulation';
 import { useAppStart } from '@/hooks/use-app-start';
+import { useConnectionAlert } from '@/hooks/use-connection-alert';
 import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
@@ -40,7 +41,7 @@ import { pageBarMode, pageIndicator } from '@/lib/page-indicator';
 import { isNotPaired } from '@/lib/protocol/pair';
 import type { Dashboard, DashboardPage, HeadWidget } from '@/lib/protocol/types';
 import { useDashboard } from '@/lib/use-dashboard';
-import { connectionLight, connectionLightText } from '@/lib/connection-light';
+import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
 
 const PADDING = 12;
@@ -62,6 +63,9 @@ function DashboardContent() {
   useDashboardStyle(state.status === 'ready' ? state.dashboard.style : undefined);
   const needsPairing = useNeedsPairing();
   const connection = useConnection();
+  const { showFrame } = useConnectionAlert();
+  // The red frame (Settings → Connection alert): the dot's red, as a frame around the screen.
+  const alertFrame = alertFrameShown(connection, showFrame);
   // Refused for another reason than pairing (the app and the PC are too far apart in version): no readings will come.
   const refusal = connection.status === 'refused' && !isNotPaired(connection.error) ? connection.error : null;
   const { loaded, demo, setDemo } = useAppStart();
@@ -125,6 +129,9 @@ function DashboardContent() {
           </>
         )}
       </ScrollView>
+      {alertFrame && (
+        <View pointerEvents="none" style={[styles.layer, styles.alertFrame, { borderColor: theme.critical }]} />
+      )}
     </SafeAreaView>
   );
 }
@@ -475,6 +482,8 @@ function Message({ text }: { text: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  // The red frame while the PC is not reached (Settings → Connection alert): over everything, taking no taps.
+  alertFrame: { borderWidth: 8, zIndex: 10 },
   content: { padding: PADDING, flexGrow: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, minHeight: 34 },
   gear: { padding: 2 },

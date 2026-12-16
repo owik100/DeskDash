@@ -9,6 +9,7 @@ import { Intro } from '@/components/intro';
 import { Themes } from '@/constants/theme';
 import { AppStartProvider, useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { ConnectionAlertProvider } from '@/hooks/use-connection-alert';
 import { ScreenSettingsProvider } from '@/hooks/use-screen-settings';
 import { ServerUrlProvider } from '@/hooks/use-server-url';
 import { ThemePreferenceProvider } from '@/hooks/use-theme-preference';
@@ -36,19 +37,21 @@ export default function RootLayout() {
   return (
     <ThemePreferenceProvider>
       <ScreenSettingsProvider>
-        <ServerUrlProvider>
-          <PairingProvider>
-            <AppStartProvider>
-              <DashboardChoiceProvider>
-                <DeskProvider>
-                  <CatalogProvider>
-                    <Shell />
-                  </CatalogProvider>
-                </DeskProvider>
-              </DashboardChoiceProvider>
-            </AppStartProvider>
-          </PairingProvider>
-        </ServerUrlProvider>
+        <ConnectionAlertProvider>
+          <ServerUrlProvider>
+            <PairingProvider>
+              <AppStartProvider>
+                <DashboardChoiceProvider>
+                  <DeskProvider>
+                    <CatalogProvider>
+                      <Shell />
+                    </CatalogProvider>
+                  </DeskProvider>
+                </DashboardChoiceProvider>
+              </AppStartProvider>
+            </PairingProvider>
+          </ServerUrlProvider>
+        </ConnectionAlertProvider>
       </ScreenSettingsProvider>
     </ThemePreferenceProvider>
   );

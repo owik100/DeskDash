@@ -9,6 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useConnectionAlert } from '@/hooks/use-connection-alert';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useScreenSettings } from '@/hooks/use-screen-settings';
@@ -56,6 +57,9 @@ function SettingsForm() {
 
           <ThemedText type="defaultSemiBold" style={styles.label}>Theme</ThemedText>
           <ThemeChooser />
+
+          <ThemedText type="defaultSemiBold" style={styles.label}>Connection alert</ThemedText>
+          <ConnectionAlertSetting />
 
           <View style={styles.footer}>
             <AppFooter protocol />
@@ -115,6 +119,29 @@ function ScreenSetting() {
 function ThemeChooser() {
   const { preference, setPreference } = useThemePreference();
   return <Segments choices={THEME_CHOICES} selected={preference} onSelect={setPreference} />;
+}
+
+/** The red frame around the dashboard while the PC is not reached (app/index.tsx); on at the start. */
+function ConnectionAlertSetting() {
+  const theme = useTheme();
+  const { showFrame, setShowFrame } = useConnectionAlert();
+  return (
+    <View style={styles.switchRow}>
+      <View style={styles.connectionText}>
+        <ThemedText>Red frame when the connection drops</ThemedText>
+        <ThemedText style={[styles.hint, { color: theme.muted }]}>
+          The dashboard gets a red frame while the PC is not reached, like the dot. It goes away when the connection comes back.
+        </ThemedText>
+      </View>
+      <Switch
+        value={showFrame}
+        onValueChange={setShowFrame}
+        trackColor={{ false: theme.track, true: theme.accent }}
+        thumbColor={theme.card}
+        accessibilityLabel="Show a red frame while the connection is down"
+      />
+    </View>
+  );
 }
 
 /**

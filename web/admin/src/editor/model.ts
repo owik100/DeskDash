@@ -37,6 +37,18 @@ export type NewWidget = Omit<DashboardWidget, 'id' | 'position'>;
 
 export type EditResult = { ok: true; dashboard: Dashboard; id: string } | { ok: false; error: string };
 
+/**
+ * What the editor's preview shows: the app while it is built (and while that is being asked), the server's "build the
+ * preview" page while it is not, and the simple preview (the widgets as their names, see PhonePreview) when the user
+ * turns it on. The simple toggle is offered only while the app is not built (EditorPage).
+ */
+export type PreviewMode = 'app' | 'build' | 'simple';
+
+export function previewMode(previewBuilt: boolean | undefined, simple: boolean): PreviewMode {
+  if (previewBuilt === false) return simple ? 'simple' : 'build';
+  return 'app';
+}
+
 /** An id the server accepts (a-z, 0-9, - and _, up to 64) made from a name, e.g. "Mój PC" → "moj-pc". */
 export function slug(text: string, fallback = 'item'): string {
   const ascii = text

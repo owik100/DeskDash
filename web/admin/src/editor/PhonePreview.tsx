@@ -13,7 +13,7 @@ import { SAMPLE_BATTERY, batteryBadge } from '../../../../mobile/lib/battery-bad
 import { clockFormatOf, clockText, msToNextMinute } from '../../../../mobile/lib/clock-text.ts';
 import { pageBarMode, pageIndicator } from '../../../../mobile/lib/page-indicator.ts';
 import { AreaIcon } from './icons';
-import { gridOf, headSelection, nextHeadKind } from './model';
+import { gridOf, headSelection, nextHeadKind, previewMode } from './model';
 import { keyGroup } from './presets';
 
 /** Screen widths in the editor; cells keep about the proportions they have on a phone (85 × 68 px upright). */
@@ -57,6 +57,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
   const gridHeight = grid.rows * rowHeight + (grid.rows - 1) * GAP;
   const page = dashboard.pages[pageIndex];
   const head = dashboard.head ?? [];
+  const mode = previewMode(previewBuilt, simple);
 
   const layout = useMemo<Layout>(
     () =>
@@ -81,7 +82,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
   // The phone app is not built and the simple preview is not on: the server answers the embed with its "build the
   // preview" page, and the grid and pages of the editor would be drawn over nothing of the app, so the phone shows
   // only that page.
-  if (previewBuilt === false && !simple) {
+  if (mode === 'build') {
     return (
       <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
         <div className="phone-screen phone-screen-bare" style={{ height: HEAD_HEIGHT + gridHeight + 2 * PADDING }}>
@@ -142,7 +143,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
             ))}
           </div>
           {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
-          {!simple && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
+          {mode === 'app' && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
           <ReactGridLayout
             key={page.id}
             layout={layout}
@@ -162,7 +163,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
                   event.stopPropagation();
                   onSelect(w.id);
                 }}>
-                {simple ? <SimpleTile widget={w} /> : <TileFrame widget={w} />}
+                {mode === 'simple' ? <SimpleTile widget={w} /> : <TileFrame widget={w} />}
               </div>
             ))}
           </ReactGridLayout>

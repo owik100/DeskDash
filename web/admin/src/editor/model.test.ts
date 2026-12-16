@@ -23,6 +23,7 @@ import {
   nextHeadKind,
   optionShown,
   placeAll,
+  previewMode,
   removeHeadWidget,
   removePage,
   resetWidget,
@@ -486,4 +487,18 @@ test('selectionAfter keeps a widget that is still on some page', () => {
   assert.equal(selectionAfter(withWidget, 'cpu'), 'cpu');
   assert.equal(selectionAfter(withWidget, 'gone'), undefined);
   assert.equal(selectionAfter(withWidget, undefined), undefined);
+});
+
+describe('previewMode', () => {
+  it('shows the app while it is built, and while that is being asked, whatever the simple toggle', () => {
+    assert.equal(previewMode(undefined, false), 'app');
+    assert.equal(previewMode(undefined, true), 'app');
+    assert.equal(previewMode(true, false), 'app');
+    assert.equal(previewMode(true, true), 'app');
+  });
+
+  it('shows the build page when the app is not built, and the simple preview once it is turned on', () => {
+    assert.equal(previewMode(false, false), 'build');
+    assert.equal(previewMode(false, true), 'simple');
+  });
 });
