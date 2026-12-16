@@ -26,6 +26,48 @@
     <Content Include="wwwroot\preview\assets\node_modules\**" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!--
+    The admin panel (web/admin) and the dashboard preview (mobile) are built into wwwroot with the server when starting
+    from Visual Studio, and only when their files changed since the last build: F5 then never serves an old panel or
+    preview, and costs nothing after a change to C# alone. Not on the command line, in tests or in CI (dotnet build
+    -p:DeskDashBuildWeb=true to have it there, false to skip it in Visual Studio); scripts/publish.ps1 builds them itself.
+  -->
+  <PropertyGroup>
+    <DeskDashBuildWeb Condition="'$(DeskDashBuildWeb)' == '' and '$(BuildingInsideVisualStudio)' == 'true'">true</DeskDashBuildWeb>
+    <DeskDashRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..'))\</DeskDashRoot>
+    <DeskDashAdmin>$(DeskDashRoot)web\admin\</DeskDashAdmin>
+    <DeskDashMobile>$(DeskDashRoot)mobile\</DeskDashMobile>
+  </PropertyGroup>
+
+  <!--
+    Not only when DeskDashBuildWeb is set: Visual Studio's own up-to-date check reads these too, and before any build it
+    skips the project, without starting MSBuild, when nothing it knows of changed.
+  -->
+  <ItemGroup Condition="'$(DeskDashBuildWeb)' != 'false'">
+    <!-- The panel's own files and the phone's code it imports (protocol, theme, widget logic). Tests change nothing built. -->
+    <DeskDashAdminInput Include="$(DeskDashAdmin)src\**\*;$(DeskDashAdmin)public\**\*;$(DeskDashAdmin)index.html;$(DeskDashAdmin)vite.config.ts;$(DeskDashAdmin)tsconfig.json;$(DeskDashAdmin)package.json;$(DeskDashMobile)lib\**\*;$(DeskDashMobile)constants\**\*"
+                        Exclude="$(DeskDashAdmin)src\**\*.test.ts;$(DeskDashMobile)**\*.test.ts" />
+    <DeskDashPreviewInput Include="$(DeskDashMobile)app\**\*;$(DeskDashMobile)components\**\*;$(DeskDashMobile)constants\**\*;$(DeskDashMobile)hooks\**\*;$(DeskDashMobile)lib\**\*;$(DeskDashMobile)widgets\**\*;$(DeskDashMobile)assets\**\*;$(DeskDashMobile)app.json;$(DeskDashMobile)app.config.ts;$(DeskDashMobile)metro.config.js;$(DeskDashMobile)tsconfig.json;$(DeskDashMobile)package.json"
+                          Exclude="$(DeskDashMobile)**\*.test.ts" />
+    <!-- So that F5 in Visual Studio builds the project when only the panel's or the app's files changed. -->
+    <UpToDateCheckInput Include="@(DeskDashAdminInput)" Set="Admin" />
+    <UpToDateCheckOutput Include="wwwroot\admin\index.html" Set="Admin" />
+    <UpToDateCheckInput Include="@(DeskDashPreviewInput)" Set="Preview" />
+    <UpToDateCheckOutput Include="wwwroot\preview\index.html" Set="Preview" />
+  </ItemGroup>
+
+  <Target Name="DeskDashBuildAdmin" BeforeTargets="BeforeBuild" Condition="'$(DeskDashBuildWeb)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(DeskDashAdminInput)" Outputs="$(MSBuildProjectDirectory)\wwwroot\admin\index.html">
+    <Warning Condition="!Exists('$(DeskDashAdmin)node_modules')" Text="The admin panel was not built: run npm install in web\admin." />
+    <Exec Condition="Exists('$(DeskDashAdmin)node_modules')" Command="npm run build" WorkingDirectory="$(DeskDashAdmin)" />
+  </Target>
+
+  <Target Name="DeskDashBuildPreview" BeforeTargets="BeforeBuild" Condition="'$(DeskDashBuildWeb)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(DeskDashPreviewInput)" Outputs="$(MSBuildProjectDirectory)\wwwroot\preview\index.html">
+    <Warning Condition="!Exists('$(DeskDashMobile)node_modules')" Text="The dashboard preview was not built: run npm install in mobile." />
+    <Exec Condition="Exists('$(DeskDashMobile)node_modules')" Command="npm run build:preview" WorkingDirectory="$(DeskDashMobile)" />
+  </Target>
+
   <ItemGroup>
     <Content Update="Dashboards\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
