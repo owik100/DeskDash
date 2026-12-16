@@ -7,7 +7,7 @@ import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogKey } from '@/lib/catalog';
 import type { DataValue } from '@/lib/protocol/types';
 import { useData, useHistory } from '@/lib/use-data';
-import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, numberParts, setupNote, toOption, widgetDetails, widgetRate, widgetTitle } from '@/lib/widget-logic';
+import { DETAILS_FROM, DETAILS_HEIGHT, autoRange, dataRange, flagText, numberParts, setupNote, toOption, widgetDetails, widgetRate, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
@@ -87,7 +87,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
           </View>
         ) : (
           <Text style={[styles.text, { color: theme.text }]} numberOfLines={2}>
-            {describe(value)}
+            {describe(value, dataKey)}
           </Text>
         )}
         {note ? (
@@ -103,11 +103,11 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
   );
 }
 
-function describe(value: DataValue | undefined): string {
+function describe(value: DataValue | undefined, key: string): string {
   const v = value?.v;
   if (v === undefined || v === null) return '—';
   if (typeof v === 'string') return v;
-  if (typeof v === 'boolean') return v ? 'On' : 'Off';
+  if (typeof v === 'boolean') return flagText(v, key);
   // An item such as the audio output { id, name }: its name, not the raw object.
   if (typeof v === 'object' && !Array.isArray(v)) return toOption(v)?.label ?? '—';
   return JSON.stringify(v);

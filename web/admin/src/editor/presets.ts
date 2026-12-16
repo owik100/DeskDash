@@ -123,6 +123,8 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
 
   reading('system.uptime', 'Uptime', 'Uptime', 'value');
   reading('battery.level', 'Level', 'Battery');
+  reading('battery.remaining', 'Time left', 'Battery time', 'value');
+  reading('battery.plugged', 'Plugged in', 'Power', 'value');
 
   // The rest under its area, named by the key; lists have no widget of their own yet.
   for (const info of catalog.keys) {

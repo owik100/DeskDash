@@ -79,8 +79,8 @@ describe('presetsFrom', () => {
         'Disk C: › Write',
         'System › Uptime',
         'Battery › Level',
-        'Battery › Plugged',
-        'Battery › Remaining',
+        'Battery › Time left',
+        'Battery › Plugged in',
         'Other › disk.free',
       ],
     );
@@ -161,6 +161,11 @@ describe('presetsFrom', () => {
       title: 'Battery',
       bind: { value: 'battery.level', detail1: 'battery.remaining', detail2: 'battery.plugged' },
     });
+  });
+
+  it('the battery\'s time left and whether it is plugged in are values with titles of their own', () => {
+    assert.deepEqual(byId.get('battery.remaining')!.widget, { kind: 'value', title: 'Battery time', bind: { value: 'battery.remaining' } });
+    assert.deepEqual(byId.get('battery.plugged')!.widget, { kind: 'value', title: 'Power', bind: { value: 'battery.plugged' } });
   });
 
   it('a speed is a value with an arrow in its title; the download shows the upload too', () => {

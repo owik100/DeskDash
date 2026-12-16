@@ -113,6 +113,12 @@ const FLAG_WORDS: Record<string, { label: string; on: string; off: string }> = {
   'battery.plugged': { label: 'POWER', on: 'Plugged in', off: 'On battery' },
 };
 
+/** On/off data as words: the key's own (FLAG_WORDS, "Plugged in" / "On battery"), else On/Off. */
+export function flagText(on: boolean, key?: string): string {
+  const words = key === undefined ? undefined : FLAG_WORDS[key];
+  return on ? (words?.on ?? 'On') : (words?.off ?? 'Off');
+}
+
 /**
  * A detail's value as short text: a number with its unit (bytes as KB…TB), text as is, On/Off (or the key's own words,
  * FLAG_WORDS), — without one.
@@ -125,10 +131,7 @@ export function detailText(
 ): string {
   const v = value?.v;
   if (v === undefined || v === null) return '—';
-  if (typeof v === 'boolean') {
-    const words = key === undefined ? undefined : FLAG_WORDS[key];
-    return v ? (words?.on ?? 'On') : (words?.off ?? 'Off');
-  }
+  if (typeof v === 'boolean') return flagText(v, key);
   if (typeof v === 'string') return v;
   // An item such as the audio output { id, name }: its name.
   if (typeof v === 'object') return toOption(v)?.label ?? '—';

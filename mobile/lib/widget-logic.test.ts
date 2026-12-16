@@ -7,6 +7,7 @@ import { AreaAccents, Palette, Themes } from '../constants/theme.ts';
 import {
   detailLabel,
   detailText,
+  flagText,
   numberParts,
   numberText,
   widgetRate,
@@ -388,6 +389,13 @@ describe('network speeds', () => {
     assert.equal(detailText({ v: true }, { unit: undefined }, undefined, 'battery.plugged'), 'Plugged in');
     assert.equal(detailText({ v: false }, { unit: undefined }, undefined, 'battery.plugged'), 'On battery');
     assert.equal(detailText({ v: true }, { unit: undefined }, undefined, 'audio.muted'), 'On');
+  });
+
+  test('a value widget of on/off data reads with the same words as its detail', () => {
+    assert.equal(flagText(true, 'battery.plugged'), 'Plugged in');
+    assert.equal(flagText(false, 'battery.plugged'), 'On battery');
+    assert.equal(flagText(false, 'audio.muted'), 'Off');
+    assert.equal(flagText(true), 'On');
   });
 
   test('the battery and the system have area colors', () => {
