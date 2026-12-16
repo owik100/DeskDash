@@ -23,6 +23,8 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "network": { "pingHost": "1.1.1.1" } }""")]
         [InlineData("""{ "network": { "pingHost": "router.local" } }""")]
         [InlineData("""{ "Network": { "PingHost": "" } }""")]
+        [InlineData("""{ "libreHardwareMonitor": { "cpuFan": "/lpc/it8689e/0/fan/0" } }""")]
+        [InlineData("""{ "LibreHardwareMonitor": { "DataUrl": "", "CpuFan": "" } }""")]
         [InlineData("""{ "network": { "pingHost": "fe80::1" } }""")]
         public void Valid(string json)
         {
@@ -50,6 +52,7 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "network": { "pingHost": "not a host" } }""", "Network.PingHost must be a host name or an IP address, or empty to turn the ping off.")]
         [InlineData("""{ "network": { "pingHost": 5 } }""", "Network.PingHost must be a host name or an IP address")]
         [InlineData("""{ "usb": { "serial": "R1" } }""", "Unknown setting 'Usb.serial'")]
+        [InlineData("""{ "libreHardwareMonitor": { "cpuFan": 5 } }""", "LibreHardwareMonitor.CpuFan must be text: a fan's id, or empty for automatic.")]
         [InlineData("""{ "logs": { "writeToFile": "no" } }""", "Logs.WriteToFile must be true or false")]
         public void Invalid(string json, string error)
         {

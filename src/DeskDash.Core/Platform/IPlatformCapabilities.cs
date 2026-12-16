@@ -16,6 +16,7 @@ public enum PlatformFeature
     GpuPower,
     GpuFan,
     CpuPower,
+    CpuFan,
 }
 
 public enum CapabilityState

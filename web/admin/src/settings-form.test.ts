@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { SettingsValues } from './admin-types.ts';
-import { adapterChoices, changesTheAddress, formFrom, isChanged, parseNumber, toSettings, validate } from './settings-form.ts';
+import { adapterChoices, changesTheAddress, fanChoices, formFrom, isChanged, parseNumber, toSettings, validate } from './settings-form.ts';
 
 const SAVED: SettingsValues = {
   server: { port: 5267 },
-  libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json' },
+  libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json', cpuFan: '' },
   demand: { httpLeaseSeconds: 30 },
   usb: { autoForward: false, adbPath: '' },
   logs: { writeToFile: true },
@@ -54,10 +54,11 @@ describe('toSettings', () => {
         adbPath: ' D:/sdk ',
         networkAdapter: ' {abc} ',
         pingHost: ' 192.168.0.1 ',
+        cpuFan: ' /lpc/a/0/fan/0 ',
       }),
       {
         server: { port: 6000 },
-        libreHardwareMonitor: { dataUrl: 'http://localhost:9000/data.json' },
+        libreHardwareMonitor: { dataUrl: 'http://localhost:9000/data.json', cpuFan: '/lpc/a/0/fan/0' },
         usb: { autoForward: true, adbPath: 'D:/sdk' },
         network: { adapter: '{abc}', pingHost: '192.168.0.1' },
       },
@@ -67,6 +68,10 @@ describe('toSettings', () => {
 
 describe('isChanged and changesTheAddress', () => {
   const saved = formFrom(SAVED);
+
+  it('a chosen CPU fan is a change', () => {
+    assert.equal(isChanged({ ...saved, cpuFan: '/lpc/a/0/fan/0' }, saved), true);
+  });
 
   it('compares what would be saved, not how it is typed', () => {
     assert.equal(isChanged({ ...saved, port: ' 5267.0 ' }, saved), false);
@@ -104,5 +109,29 @@ describe('adapterChoices', () => {
 
   it('a card without a description shows its name only', () => {
     assert.equal(adapterChoices([{ ...ethernet, description: '' }], '')[1].label, 'Ethernet');
+  });
+});
+
+describe('fanChoices', () => {
+  const fans = [
+    { id: '/lpc/a/0/fan/0', name: 'Fan #1', rpm: 642 },
+    { id: '/lpc/a/0/fan/4', name: 'Fan #5', rpm: 696.4 },
+    { id: '/lpc/a/0/fan/1', name: 'Fan #2', rpm: 0 },
+    { id: '/lpc/a/0/fan/5', name: 'Fan #6', rpm: null },
+  ];
+
+  it('offers "not chosen" first, then each fan with its speed now, so the user can tell which one it is', () => {
+    assert.deepEqual(fanChoices(fans, ''), [
+      { value: '', label: 'Not chosen (only a fan named CPU)' },
+      { value: '/lpc/a/0/fan/0', label: 'Fan #1 — 642 rpm' },
+      { value: '/lpc/a/0/fan/4', label: 'Fan #5 — 696 rpm' },
+      { value: '/lpc/a/0/fan/1', label: 'Fan #2 — stopped' },
+      { value: '/lpc/a/0/fan/5', label: 'Fan #6 — no reading' },
+    ]);
+  });
+
+  it('keeps a chosen fan that is not reported now, so saving does not lose it', () => {
+    assert.deepEqual(fanChoices([], '/lpc/a/0/fan/0').slice(-1), [{ value: '/lpc/a/0/fan/0', label: '/lpc/a/0/fan/0 (not reported now)' }]);
+    assert.equal(fanChoices(fans, '/lpc/a/0/fan/0').length, 5);
   });
 });

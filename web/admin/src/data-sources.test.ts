@@ -6,7 +6,7 @@ import { formFrom } from './settings-form.ts';
 
 const saved = formFrom({
   server: { port: 5267 },
-  libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json' },
+  libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json', cpuFan: '' },
   demand: { httpLeaseSeconds: 30 },
   usb: { autoForward: false, adbPath: '' },
   logs: { writeToFile: true },
@@ -14,10 +14,10 @@ const saved = formFrom({
 });
 
 describe('data sources', () => {
-  it('lists the network card, the ping and the CPU temperature, in that order', () => {
+  it('lists the network card, the ping, the CPU temperature and the CPU fan, in that order', () => {
     assert.deepEqual(
       DATA_SOURCES.map(s => s.id),
-      ['networkCard', 'ping', 'cpuTemperature'],
+      ['networkCard', 'ping', 'cpuTemperature', 'cpuFan'],
     );
   });
 
@@ -29,6 +29,7 @@ describe('data sources', () => {
     assert.deepEqual(ids(['net.adapter']), ['networkCard']);
     assert.deepEqual(ids(['cpu.temp', 'cpu.usage']), ['cpuTemperature']);
     assert.deepEqual(ids(['cpu.power']), ['cpuTemperature'], 'the CPU power comes from LibreHardwareMonitor too');
+    assert.deepEqual(ids(['cpu.fan']), ['cpuFan']);
     assert.deepEqual(ids(['cpu.usage', 'gpu.0.temp', 'audio.volume', 'audio.setVolume', 'disk.c.usage']), []);
   });
 
@@ -37,6 +38,9 @@ describe('data sources', () => {
     assert.deepEqual(sourceChange(form, ['ping']), { network: { pingHost: '192.168.0.1' } });
     assert.deepEqual(sourceChange(form, ['networkCard', 'ping']), { network: { adapter: 'eth', pingHost: '192.168.0.1' } });
     assert.deepEqual(sourceChange(form, ['cpuTemperature']), { libreHardwareMonitor: { dataUrl: '' } });
+    const fan = { ...form, cpuFan: ' /lpc/it8689e/0/fan/0 ' };
+    assert.deepEqual(sourceChange(fan, ['cpuFan']), { libreHardwareMonitor: { cpuFan: '/lpc/it8689e/0/fan/0' } }, 'the address stays as saved');
+    assert.deepEqual(sourceChange(fan, ['cpuTemperature', 'cpuFan']), { libreHardwareMonitor: { dataUrl: '', cpuFan: '/lpc/it8689e/0/fan/0' } });
   });
 
   it('takes these sources\' fields from another form and keeps the rest, so a save or Revert leaves other edits', () => {
@@ -60,6 +64,8 @@ describe('data sources', () => {
     assert.equal(isDefault({ ...saved, pingHost: '8.8.8.8' }, 'ping'), false);
     assert.equal(isDefault({ ...saved, networkAdapter: 'eth' }, 'networkCard'), false);
     assert.equal(isDefault(saved, 'cpuTemperature'), true);
+    assert.deepEqual(sourceDefaults('cpuFan'), { cpuFan: '' }, 'not chosen: only a fan named CPU');
+    assert.equal(isDefault({ ...saved, cpuFan: '/lpc/a/0/fan/0' }, 'cpuFan'), false);
   });
 
   it("tells a change and a problem only in the sources shown, so another field can't block the Save", () => {

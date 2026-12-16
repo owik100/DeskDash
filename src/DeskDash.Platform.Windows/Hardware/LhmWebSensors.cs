@@ -45,6 +45,10 @@ public sealed class LhmWebSensors : IDisposable
     private DateTimeOffset _cpuTemperatureAt;
     private double? _cpuPower;
     private DateTimeOffset _cpuPowerAt;
+    private IReadOnlyList<LhmFan> _fans = [];
+    // When the app last answered with a document we could read: the fans are as old as it.
+    private DateTimeOffset? _answeredAt;
+    private string _cpuFanId = "";
 
     // What was logged last, so the log shows changes and not every request.
     private Reachability _reported = Reachability.Unknown;
@@ -88,6 +92,8 @@ public sealed class LhmWebSensors : IDisposable
             _generation++;
             _cpuTemperature = null;
             _cpuPower = null;
+            _fans = [];
+            _answeredAt = null;
             _lastAttempt = null;
             _refreshing = false;
             _reported = Reachability.Unknown;
@@ -131,6 +137,62 @@ public sealed class LhmWebSensors : IDisposable
         return CurrentCpuPower();
     }
 
+    /// <summary>Which motherboard fan is the CPU's: its SensorId (LibreHardwareMonitor:CpuFan); "" picks one named "CPU", if any.</summary>
+    public void SetCpuFan(string id)
+    {
+        lock (_gate)
+        {
+            _cpuFanId = id.Trim();
+        }
+    }
+
+    /// <summary>The chosen CPU fan's SensorId; "" for automatic.</summary>
+    public string CpuFanId
+    {
+        get { lock (_gate) { return _cpuFanId; } }
+    }
+
+    /// <summary>The motherboard's fans in the last answer within <see cref="MaxAge"/>; empty without one. Starts a request when one is due.</summary>
+    public IReadOnlyList<LhmFan> GetFans()
+    {
+        if (TryStartRefresh(out var request))
+        {
+            _ = Task.Run(() => RefreshCoreAsync(request));
+        }
+
+        return CurrentFans();
+    }
+
+    /// <summary>The CPU fan's speed in rpm (<see cref="CpuFanChoice"/>), or null. Starts a request when one is due.</summary>
+    public double? GetCpuFan()
+    {
+        var fans = GetFans();
+        lock (_gate)
+        {
+            return CpuFanChoice.Pick(fans, _cpuFanId)?.Rpm;
+        }
+    }
+
+    /// <summary>Where the CPU fan stands, from the last answer. Doesn't start a request.</summary>
+    public CpuFanState CpuFanState
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_answeredAt is not { } at || _time.GetUtcNow() - at > MaxAge)
+                {
+                    return CpuFanState.NoAnswer;
+                }
+
+                return _fans.Count == 0 ? CpuFanState.NoFans
+                    : CpuFanChoice.Pick(_fans, _cpuFanId) is not null ? CpuFanState.Chosen
+                    : _cpuFanId.Length > 0 ? CpuFanState.ChosenMissing
+                    : CpuFanState.NotChosen;
+            }
+        }
+    }
+
     /// <summary>Reads data.json now and waits for it (tests; normally started by <see cref="GetCpuTemperature"/>).</summary>
     internal Task RefreshAsync() => TryStartRefresh(out var request, force: true) ? RefreshCoreAsync(request) : Task.CompletedTask;
 
@@ -167,6 +229,14 @@ public sealed class LhmWebSensors : IDisposable
         }
     }
 
+    private IReadOnlyList<LhmFan> CurrentFans()
+    {
+        lock (_gate)
+        {
+            return _answeredAt is { } at && _time.GetUtcNow() - at <= MaxAge ? _fans : [];
+        }
+    }
+
     private double? CurrentCpuPower()
     {
         lock (_gate)
@@ -180,7 +250,7 @@ public sealed class LhmWebSensors : IDisposable
         try
         {
             var json = await _http.GetByteArrayAsync(request.Url, _disposed.Token).ConfigureAwait(false);
-            var (temperature, power) = LhmDataJson.Read(json);
+            var ((temperature, power), fans) = LhmDataJson.ReadAll(json);
             lock (_gate)
             {
                 if (request.Generation != _generation)
@@ -190,6 +260,8 @@ public sealed class LhmWebSensors : IDisposable
 
                 // Each value stays until MaxAge on its own, so one missing from one answer doesn't flicker.
                 var now = _time.GetUtcNow();
+                _fans = fans;
+                _answeredAt = now;
                 if (temperature is not null)
                 {
                     _cpuTemperature = temperature;

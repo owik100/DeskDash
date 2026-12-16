@@ -50,6 +50,27 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
                 {"id":5,"Text":"CCD1 (Tdie)","Min":"36.0 °C","Value":"58.0 °C","Max":"79.8 °C","SensorId":"/amdcpu/0/temperature/3","Type":"Temperature","RawMin":"36.0 °C","RawValue":"58.0 °C","RawMax":"79.8 °C","ImageURL":"images/transparent.png","Children":[]}]}]}]}]}
             """;
 
+        /// <summary>
+        /// Gigabyte B760 (ITE IT8689E) with generic fan names, two of six spinning, no fan percentages ("-"); a GPU fan
+        /// that is not the motherboard's; and the CPU's temperature, so the app works.
+        /// </summary>
+        public const string BoardFans = """
+            {"Text":"Sensor","Children":[
+             {"Text":"Gigabyte B760 GAMING X DDR4","HardwareId":"/motherboard","Children":[
+              {"Text":"ITE IT8689E","HardwareId":"/lpc/it8689e/0","Children":[
+               {"Text":"Fans","Children":[
+                {"Text":"Fan #1","Value":"642 RPM","SensorId":"/lpc/it8689e/0/fan/0","Type":"Fan","Children":[]},
+                {"Text":"Fan #2","Value":"0 RPM","SensorId":"/lpc/it8689e/0/fan/1","Type":"Fan","Children":[]},
+                {"Text":"Fan #5","Value":"696 RPM","SensorId":"/lpc/it8689e/0/fan/4","Type":"Fan","Children":[]},
+                {"Text":"Fan #6","Value":"-","SensorId":"/lpc/it8689e/0/fan/5","Type":"Fan","Children":[]}]},
+               {"Text":"Controls","Children":[
+                {"Text":"Fan #1","Value":"-","SensorId":"/lpc/it8689e/0/control/0","Type":"Control","Children":[]}]}]}]},
+             {"Text":"13th Gen Intel Core i5-13500","HardwareId":"/intelcpu/0","Children":[
+              {"Text":"CPU Package","Value":"35,0 °C","SensorId":"/intelcpu/0/temperature/16","Type":"Temperature","Children":[]}]},
+             {"Text":"NVIDIA GeForce RTX 4060","HardwareId":"/gpu-nvidia/0","Children":[
+              {"Text":"GPU Fan","Value":"0 RPM","SensorId":"/gpu-nvidia/0/fan/1","Type":"Fan","Children":[]}]}]}
+            """;
+
         /// <summary>A tree without a CPU temperature: only the GPU and the motherboard have one.</summary>
         public const string WithoutCpuTemperature = """
             {"id":0,"Text":"Sensor","Children":[

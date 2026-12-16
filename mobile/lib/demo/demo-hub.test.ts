@@ -328,6 +328,18 @@ describe('the demo disk', () => {
   });
 });
 
+describe('the demo CPU fan', () => {
+  test('in rpm, with a minute of history, faster when the CPU is busier and never stopped', () => {
+    assert.equal(DEMO_CATALOG.keys.find(c => c.key === 'cpu.fan')?.unit, 'rpm');
+    assert.ok(DEMO_HISTORY_KEYS.includes('cpu.fan'));
+    const minute = Array.from({ length: 90 }, (_, i) => demoValues(1_800_000_000 + i, initialAudio()));
+    for (const v of minute) assert.ok(Number.isInteger(v['cpu.fan']) && (v['cpu.fan'] as number) > 500 && (v['cpu.fan'] as number) < 2500, String(v['cpu.fan']));
+    const busiest = minute.reduce((a, b) => ((a['cpu.usage'] as number) > (b['cpu.usage'] as number) ? a : b));
+    const calmest = minute.reduce((a, b) => ((a['cpu.usage'] as number) < (b['cpu.usage'] as number) ? a : b));
+    assert.ok((busiest['cpu.fan'] as number) > (calmest['cpu.fan'] as number));
+  });
+});
+
 describe('the demo CPU power', () => {
   test('in watts, with a minute of history, more when the CPU is busier', () => {
     assert.equal(DEMO_CATALOG.keys.find(c => c.key === 'cpu.power')?.unit, 'W');

@@ -16,6 +16,7 @@ internal static class LhmDataJson
 {
     private const string TemperatureSegment = "/temperature/";
     private const string PowerSegment = "/power/";
+    private const string FanSegment = "/fan/";
 
     /// <summary>The CPU temperature picked with <see cref="SensorSelection.CpuTemperature"/>, or null.</summary>
     /// <exception cref="JsonException">The document is not valid JSON.</exception>
@@ -27,11 +28,56 @@ internal static class LhmDataJson
     /// when the app's driver didn't load, its temperatures are "-" but its power sensors read 0 W.
     /// </summary>
     /// <exception cref="JsonException">The document is not valid JSON.</exception>
-    public static LhmCpu Read(ReadOnlySpan<byte> json)
+    public static LhmCpu Read(ReadOnlySpan<byte> json) => ReadAll(json).Cpu;
+
+    /// <summary>The CPU readings (<see cref="Read"/>) and the motherboard's fans (<see cref="BoardFans"/>) of one document.</summary>
+    /// <exception cref="JsonException">The document is not valid JSON.</exception>
+    public static (LhmCpu Cpu, List<LhmFan> Fans) ReadAll(ReadOnlySpan<byte> json)
     {
         var reader = new Utf8JsonReader(json);
         using var document = JsonDocument.ParseValue(ref reader);
         var root = document.RootElement;
+        return (Cpu(root), BoardFans(root));
+    }
+
+    /// <summary>
+    /// The motherboard's fans (its sensor chip, "/lpc/it8689e/0/fan/0"), in tree order, with "-" as no reading; the
+    /// graphics cards' fans and the fan controls (percent) are left out.
+    /// </summary>
+    public static List<LhmFan> BoardFans(JsonElement root)
+    {
+        var fans = new List<LhmFan>();
+        var pending = new Stack<JsonElement>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (String(node, "SensorId") is { } sensorId &&
+                sensorId.StartsWith("/lpc/", StringComparison.OrdinalIgnoreCase) &&
+                sensorId.Contains(FanSegment, StringComparison.Ordinal))
+            {
+                fans.Add(new LhmFan(sensorId, String(node, "Text") ?? sensorId, ParseValue(String(node, "Value"))));
+            }
+
+            if (node.TryGetProperty("Children", out var children) && children.ValueKind == JsonValueKind.Array)
+            {
+                for (var i = children.GetArrayLength() - 1; i >= 0; i--)
+                {
+                    pending.Push(children[i]);
+                }
+            }
+        }
+
+        return fans;
+    }
+
+    private static LhmCpu Cpu(JsonElement root)
+    {
         var temperature = SensorSelection.CpuTemperature(CpuSensors(root, TemperatureSegment));
         return new LhmCpu(temperature, temperature is null ? null : SensorSelection.CpuPower(CpuSensors(root, PowerSegment)));
     }

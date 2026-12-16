@@ -20,6 +20,7 @@ public static class SettingsRules
     public const string Port = "Port";
     public const string LibreHardwareMonitor = "LibreHardwareMonitor";
     public const string DataUrl = "DataUrl";
+    public const string CpuFan = "CpuFan";
     public const string Demand = "Demand";
     public const string HttpLeaseSeconds = "HttpLeaseSeconds";
     public const string Usb = "Usb";
@@ -34,7 +35,7 @@ public static class SettingsRules
     private static readonly Dictionary<string, string[]> Sections = new(StringComparer.OrdinalIgnoreCase)
     {
         [Server] = [Port],
-        [LibreHardwareMonitor] = [DataUrl],
+        [LibreHardwareMonitor] = [DataUrl, CpuFan],
         [Demand] = [HttpLeaseSeconds],
         [Usb] = [AutoForward, AdbPath],
         [Logs] = [WriteToFile],
@@ -77,6 +78,11 @@ public static class SettingsRules
             {
                 errors.Add("LibreHardwareMonitor.DataUrl must be an http(s) address, or empty to turn it off.");
             }
+        }
+
+        if (Section(settings, LibreHardwareMonitor) is { } fan && Has(fan, CpuFan) && Get(fan, CpuFan)?.GetValueKind() != JsonValueKind.String)
+        {
+            errors.Add("LibreHardwareMonitor.CpuFan must be text: a fan's id, or empty for automatic.");
         }
 
         if (Section(settings, Demand) is { } demand && Has(demand, HttpLeaseSeconds) &&

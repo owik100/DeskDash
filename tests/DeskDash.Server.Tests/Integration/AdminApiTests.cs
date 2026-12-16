@@ -338,6 +338,7 @@ namespace DeskDash.Server.Tests.Integration
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
             settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb", "logs", "network");
             settings["settings"]!["network"]!.ToJsonString().Should().Be("""{"adapter":"","pingHost":"1.1.1.1"}""");
+            settings["settings"]!["libreHardwareMonitor"]!["cpuFan"]!.GetValue<string>().Should().Be("", "automatic until one is chosen");
             settings["settings"]!["logs"]!.ToJsonString().Should().Be("""{"writeToFile":true}""");
             settings["settings"]!["usb"]!.ToJsonString().Should().Be("""{"autoForward":false,"adbPath":""}""");
             settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
@@ -392,6 +393,30 @@ namespace DeskDash.Server.Tests.Integration
             (await Json(response))["settings"]!["network"]!["pingHost"]!.GetValue<string>().Should().Be("192.168.0.1");
             JsonNode.Parse(File.ReadAllText(SettingsFile))!["Network"]!.ToJsonString().Should().Be("""{"PingHost":"192.168.0.1"}""");
             _server.Services.GetRequiredService<PingProvider>().Host.Should().Be("192.168.0.1");
+        }
+
+        [Fact]
+        public async Task Settings_CpuFan_IsWritten_AndKeepsTheAddress()
+        {
+            File.WriteAllText(SettingsFile, """{ "LibreHardwareMonitor": { "DataUrl": "http://localhost:8085/data.json" } }""");
+
+            var response = await _admin.PutAsync("/api/admin/settings", JsonBody("""
+                { "libreHardwareMonitor": { "cpuFan": "/lpc/it8689e/0/fan/0" } }
+                """), Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Json(response))["settings"]!["libreHardwareMonitor"]!["cpuFan"]!.GetValue<string>().Should().Be("/lpc/it8689e/0/fan/0");
+            JsonNode.Parse(File.ReadAllText(SettingsFile))!["LibreHardwareMonitor"]!.ToJsonString()
+                .Should().Be("""{"DataUrl":"http://localhost:8085/data.json","CpuFan":"/lpc/it8689e/0/fan/0"}""");
+        }
+
+        [Fact]
+        public async Task LhmFans_IsAnAdminCall_AndEmptyWithoutTheApp()
+        {
+            (await Json(await _admin.GetAsync("/api/admin/lhm/fans", Ct))).AsArray().Should().BeEmpty("the fake platform has no LibreHardwareMonitor");
+
+            using var client = _server.CreateClient();
+            (await client.GetAsync("/api/admin/lhm/fans", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]

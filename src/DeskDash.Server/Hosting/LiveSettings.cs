@@ -139,6 +139,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
     {
         _demand.LeaseDuration = TimeSpan.FromSeconds(settings.HttpLeaseSeconds);
         _lhm?.SetDataUrl(settings.LibreHardwareMonitorDataUrl);
+        _lhm?.SetCpuFan(settings.CpuFan);
         _usb?.Configure(settings.UsbAutoForward, settings.AdbPath);
         _network?.SetAdapter(settings.NetworkAdapter);
         _ping?.SetHost(settings.PingHost);
@@ -181,6 +182,11 @@ public sealed class LiveSettings : IHostedService, IDisposable
         if (after.PingHost != before.PingHost)
         {
             _logger.LogInformation("Settings: ping goes to {Host}", after.PingHost.Length == 0 ? "nowhere (turned off)" : after.PingHost);
+        }
+
+        if (after.CpuFan != before.CpuFan)
+        {
+            _logger.LogInformation("Settings: CPU fan is now {Fan}", after.CpuFan.Length == 0 ? "automatic (a fan named CPU)" : after.CpuFan);
         }
 
         // The LibreHardwareMonitor address change is logged by LhmWebSensors itself.

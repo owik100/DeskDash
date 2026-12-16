@@ -152,8 +152,11 @@ export interface AdminSettings {
 
 export interface SettingsValues {
   server: { port: number };
-  /** "" turns the LibreHardwareMonitor web server off. */
-  libreHardwareMonitor: { dataUrl: string };
+  /**
+   * dataUrl "" turns the LibreHardwareMonitor web server off; cpuFan is the motherboard fan cpu.fan reads (its id in the
+   * app; "" takes only one named "CPU").
+   */
+  libreHardwareMonitor: { dataUrl: string; cpuFan: string };
   demand: { httpLeaseSeconds: number };
   /** Phones on a USB cable set up automatically (adb reverse); adbPath "" finds adb. */
   usb: { autoForward: boolean; adbPath: string };
@@ -164,6 +167,16 @@ export interface SettingsValues {
    * net.ping.time pings ("" for none).
    */
   network: { adapter: string; pingHost: string };
+}
+
+/** A motherboard fan the LibreHardwareMonitor app reports (GET /api/admin/lhm/fans), in the app's order. */
+export interface LhmFan {
+  /** The app's SensorId ("/lpc/it8689e/0/fan/0"): what settings.json keeps. */
+  id: string;
+  /** As the app names it: "Fan #1", or "CPU Fan" on boards it knows. */
+  name: string;
+  /** Its speed now; null without a reading. */
+  rpm: number | null;
 }
 
 /** A network card the Settings page offers (GET /api/admin/network/adapters). */

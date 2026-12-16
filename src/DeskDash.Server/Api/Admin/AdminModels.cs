@@ -114,8 +114,14 @@ public sealed record UsbSettingsDto(bool AutoForward, string AdbPath);
 /// <summary>The port; it applies after a restart. The server listens on every network card.</summary>
 public sealed record ServerSettingsDto(int Port);
 
-/// <summary>The LibreHardwareMonitor web server's data.json for the CPU temperature; "" turns it off.</summary>
-public sealed record LhmSettingsDto(string DataUrl);
+/// <summary>
+/// The LibreHardwareMonitor web server's data.json for the CPU temperature, power and fan ("" turns it off), and the
+/// motherboard fan that is the CPU's (its SensorId; "" takes only one named "CPU").
+/// </summary>
+public sealed record LhmSettingsDto(string DataUrl, string CpuFan);
+
+/// <summary>A motherboard fan the LibreHardwareMonitor app reports, offered for LibreHardwareMonitor.CpuFan; Rpm null: no reading.</summary>
+public sealed record LhmFanDto(string Id, string Name, double? Rpm);
 
 /// <summary>How long one GET /api/data keeps on-demand sources running.</summary>
 public sealed record DemandSettingsDto(double HttpLeaseSeconds);

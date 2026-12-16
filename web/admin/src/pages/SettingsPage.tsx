@@ -89,6 +89,7 @@ export function SettingsPage() {
 
   const loadError = settings.error;
   const cpuTemperature = status.data?.features.find(f => f.feature === 'cpuTemperature');
+  const cpuFan = status.data?.features.find(f => f.feature === 'cpuFan');
 
   async function openFolder() {
     setOpenError(undefined);
@@ -221,7 +222,7 @@ export function SettingsPage() {
                   <h2>{source.name}</h2>
                   <p className="muted small-text">For: {source.usedBy}</p>
                   <div className="card setting-rows">
-                    <DataSourceFields source={source} form={form} update={update} errors={errors} cpuTemperature={cpuTemperature} />
+                    <DataSourceFields source={source} form={form} update={update} errors={errors} cpuTemperature={cpuTemperature} cpuFan={cpuFan} />
                   </div>
                 </section>
               ))}

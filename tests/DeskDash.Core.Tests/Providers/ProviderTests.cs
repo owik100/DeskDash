@@ -128,6 +128,18 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Fact]
+        public void CpuFan_InRpm_WithItsOwnFeature()
+        {
+            _source.Fixed = new SystemMetrics(10, 50, 40, 1, 2, [], CpuFan: 642);
+            var (provider, store) = Create();
+
+            provider.Keys.Single(k => k.Key == "cpu.fan").Should().Match<DataKeyInfo>(k =>
+                k.Unit == "rpm" && k.Precision == 0 && k.Feature == PlatformFeature.CpuFan);
+            provider.Collect(store);
+            Number(store, "cpu.fan").Should().Be(642);
+        }
+
+        [Fact]
         public void CpuPower_InWatts_WithItsOwnFeature()
         {
             _source.Fixed = new SystemMetrics(10, 50, 40, 1, 2, [], CpuPower: 41.6);

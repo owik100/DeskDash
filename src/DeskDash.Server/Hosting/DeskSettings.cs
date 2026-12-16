@@ -17,6 +17,7 @@ namespace DeskDash.Server.Hosting;
 /// <param name="LogsToFile">The log goes to logs\ in the data folder too (see FileLoggerProvider).</param>
 /// <param name="NetworkAdapter">The id of the network card net.down and net.up measure; "" adds up the connected physical ones.</param>
 /// <param name="PingHost">The host net.ping.time pings (a name or an IP address); "" turns the ping off.</param>
+/// <param name="CpuFan">The SensorId of the motherboard fan cpu.fan reads (LibreHardwareMonitor app); "" takes only one named "CPU".</param>
 public sealed record DeskSettings(
     int Port,
     Uri? LibreHardwareMonitorDataUrl,
@@ -25,7 +26,8 @@ public sealed record DeskSettings(
     string AdbPath,
     bool LogsToFile,
     string NetworkAdapter = "",
-    string PingHost = DeskSettings.DefaultPingHost)
+    string PingHost = DeskSettings.DefaultPingHost,
+    string CpuFan = "")
 {
     /// <summary>Cloudflare's public DNS: answers pings from anywhere, quickly.</summary>
     public const string DefaultPingHost = "1.1.1.1";
@@ -50,7 +52,7 @@ public sealed record DeskSettings(
     private const double DemandSeconds = 30;
 
     /// <summary>
-    /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl" }, "Demand": { "HttpLeaseSeconds" },
+    /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl", "CpuFan" }, "Demand": { "HttpLeaseSeconds" },
     /// "Usb": { "AutoForward", "AdbPath" }, "Logs": { "WriteToFile" }, "Network": { "Adapter", "PingHost" }. Other sections
     /// are not read here; an old settings.json with "Thresholds" (now set per widget in the dashboards) still works,
     /// the section is simply not used.
@@ -89,6 +91,8 @@ public sealed record DeskSettings(
                 errors.Add($"LibreHardwareMonitor.DataUrl must be an http(s) address, or empty to turn it off, not '{urlText}'.");
             }
         }
+
+        var cpuFan = configuration["LibreHardwareMonitor:CpuFan"] ?? fallback.CpuFan;
 
         var lease = fallback.HttpLeaseSeconds;
         if (configuration["Demand:HttpLeaseSeconds"] is { } leaseText)
@@ -147,7 +151,7 @@ public sealed record DeskSettings(
         }
 
         problems = errors;
-        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim(), pingHost);
+        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim(), pingHost, cpuFan.Trim());
     }
 
     /// <summary>

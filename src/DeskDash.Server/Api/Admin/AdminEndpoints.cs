@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
+using DeskDash.Platform.Windows.Hardware;
 using DeskDash.Server.Hosting;
 using DeskDash.Server.Transports.SignalR;
 using DeskDash.Server.Usb;
@@ -50,6 +51,10 @@ public static class AdminEndpoints
         group.MapGet("/network/adapters", GetNetworkAdapters)
             .WithName("GetNetworkAdapters")
             .WithSummary("The network cards Network.Adapter can name: physical ones, and virtual ones while they carry traffic");
+
+        group.MapGet("/lhm/fans", GetLhmFans)
+            .WithName("GetLhmFans")
+            .WithSummary("The motherboard fans the LibreHardwareMonitor app reports, in its order, for LibreHardwareMonitor.CpuFan");
 
         group.MapGet("/dashboards", GetDashboards)
             .WithName("GetAdminDashboards")
@@ -166,6 +171,13 @@ public static class AdminEndpoints
             .Select(a => new NetworkAdapterDto(a.Id, a.Name, a.Description, a.IsConnected, a.IsHardware))
             .ToList();
 
+    // LhmWebSensors is there on Windows only: elsewhere no fans. In the app's order, not by speed: the panel reads the
+    // list again every few seconds, and rows moving under the cursor could make the user pick the wrong fan.
+    private static IReadOnlyList<LhmFanDto> GetLhmFans(IServiceProvider services) =>
+        (services.GetService<LhmWebSensors>()?.GetFans() ?? [])
+            .Select(f => new LhmFanDto(f.Id, f.Name, f.Rpm))
+            .ToList();
+
     private static AdminSettingsDto GetSettings(IConfiguration configuration, LiveSettings live, ListenSettings running, SettingsFile file) =>
         SettingsOf(configuration, live, running, file);
 
@@ -229,7 +241,7 @@ public static class AdminEndpoints
         var current = live.Current;
         var values = new SettingsValuesDto(
             new ServerSettingsDto(current.Port),
-            new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? ""),
+            new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? "", current.CpuFan),
             new DemandSettingsDto(current.HttpLeaseSeconds),
             new UsbSettingsDto(current.UsbAutoForward, current.AdbPath),
             new LogsSettingsDto(current.LogsToFile),

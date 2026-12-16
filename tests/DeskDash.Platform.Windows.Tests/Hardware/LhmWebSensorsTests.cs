@@ -117,6 +117,56 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         }
 
         [Fact]
+        public async Task CpuFan_IsTheChosenFansSpeed_AndTheFansAreListed()
+        {
+            _server.Respond = () => FakeLhmServer.Json(LhmSamples.BoardFans);
+            await _sensors.RefreshAsync();
+
+            _sensors.GetCpuFan().Should().BeNull("generic names, nothing chosen");
+            _sensors.GetFans().Select(f => f.Name).Should().Equal("Fan #1", "Fan #2", "Fan #5", "Fan #6");
+
+            _sensors.SetCpuFan("/lpc/it8689e/0/fan/4");
+            _sensors.GetCpuFan().Should().Be(696);
+
+            _server.Respond = () => throw new HttpRequestException("Connection refused");
+            _time.Advance(LhmWebSensors.MaxAge + TimeSpan.FromSeconds(1));
+            _sensors.GetCpuFan().Should().BeNull();
+            _sensors.GetFans().Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task Capabilities_CpuFan_SaysWhatIsMissing()
+        {
+            var capabilities = new WindowsPlatformCapabilities(isElevated: true, _sensors);
+
+            var noApp = capabilities.GetStatus(PlatformFeature.CpuFan);
+            noApp.State.Should().Be(CapabilityState.NeedsSetup, "administrator rights don't help: the fans come from the app");
+            noApp.Steps.Should().Contain(s => s.Contains("Remote Web Server")).And.NotContain(s => s.StartsWith("Run DeskDash as administrator"));
+
+            _server.Respond = () => FakeLhmServer.Json(LhmSamples.BoardFans);
+            await _sensors.RefreshAsync();
+            var notChosen = capabilities.GetStatus(PlatformFeature.CpuFan);
+            notChosen.State.Should().Be(CapabilityState.NeedsSetup);
+            notChosen.Reason.Should().Contain("Choose which fan is the CPU's");
+            notChosen.Steps.Should().Contain(s => s.Contains("speeds up with the CPU temperature"), "how to be sure");
+
+            _sensors.SetCpuFan("/lpc/it8689e/0/fan/0");
+            capabilities.GetStatus(PlatformFeature.CpuFan).Should().Be(CapabilityStatus.Available);
+
+            // The chosen fan gone (a LibreHardwareMonitor update, a BIOS change): say so, not "choose" as if never chosen.
+            _sensors.SetCpuFan("/lpc/it8689e/0/fan/3");
+            var gone = capabilities.GetStatus(PlatformFeature.CpuFan);
+            gone.State.Should().Be(CapabilityState.NeedsSetup);
+            gone.Reason.Should().Be("The chosen CPU fan (/lpc/it8689e/0/fan/3) is no longer reported by LibreHardwareMonitor: choose it again");
+            _sensors.SetCpuFan("/lpc/it8689e/0/fan/0");
+
+            _server.Respond = () => FakeLhmServer.Json(LhmSamples.IntelPolish);
+            _time.Advance(LhmWebSensors.RefreshInterval);
+            await _sensors.RefreshAsync();
+            capabilities.GetStatus(PlatformFeature.CpuFan).Should().Be(CapabilityStatus.Unsupported("LibreHardwareMonitor reports no fans on this motherboard"));
+        }
+
+        [Fact]
         public async Task Capabilities_CpuPower_IsUnsupported_WhenTheAppWorksButReportsNoCpuPower()
         {
             // Set up and working (the temperature comes), but this CPU has no power sensor: no steps to follow.

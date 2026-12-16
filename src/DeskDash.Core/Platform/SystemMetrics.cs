@@ -11,6 +11,7 @@ namespace DeskDash.Core.Platform;
 /// <param name="RamTotalBytes">Total physical memory, in bytes.</param>
 /// <param name="Gpus">Graphics adapters, in a stable order; the first one is index 0.</param>
 /// <param name="CpuPower">Power the CPU package draws, in watts.</param>
+/// <param name="CpuFan">Speed of the CPU cooler's fan, in revolutions per minute.</param>
 public sealed record SystemMetrics(
     double? CpuUsage,
     double? CpuTemperature,
@@ -18,7 +19,8 @@ public sealed record SystemMetrics(
     long? RamUsedBytes,
     long? RamTotalBytes,
     IReadOnlyList<GpuMetrics> Gpus,
-    double? CpuPower = null);
+    double? CpuPower = null,
+    double? CpuFan = null);
 
 /// <param name="Index">Zero-based adapter index, used in data keys (gpu.0.usage).</param>
 /// <param name="Name">Adapter name, e.g. "NVIDIA GeForce RTX 3070".</param>

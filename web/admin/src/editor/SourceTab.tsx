@@ -103,8 +103,8 @@ export function SourceTab({ sources, state }: { sources: DataSource[]; state: So
 
 function SourceForm({ sources, state }: { sources: DataSource[]; state: SourceSettings }) {
   const ids = sources.map(s => s.id);
-  const withCpu = ids.includes('cpuTemperature');
-  // The CPU temperature's state, kept current while its source is shown.
+  const withCpu = ids.includes('cpuTemperature') || ids.includes('cpuFan');
+  // The CPU temperature's and fan's states, kept current while their source is shown.
   const status = useAdmin<AdminStatus>('/api/admin/status', withCpu ? 5_000 : undefined);
   const { settings, form, baseline } = state;
 
@@ -117,6 +117,7 @@ function SourceForm({ sources, state }: { sources: DataSource[]; state: SourceSe
   const elsewhere = state.changed.filter(source => !ids.includes(source.id));
   const justSaved = state.savedIds.length > 0 && ids.every(id => state.savedIds.includes(id));
   const cpuTemperature = status.data?.features.find(f => f.feature === 'cpuTemperature');
+  const cpuFan = status.data?.features.find(f => f.feature === 'cpuFan');
 
   return (
     <form
@@ -133,7 +134,7 @@ function SourceForm({ sources, state }: { sources: DataSource[]; state: SourceSe
         <div key={source.id} className="source-group">
           <div className="source-name">{source.name}</div>
           <div className="setting-rows source-rows">
-            <DataSourceFields source={source} form={form} update={state.update} errors={errors} cpuTemperature={cpuTemperature} compact />
+            <DataSourceFields source={source} form={form} update={state.update} errors={errors} cpuTemperature={cpuTemperature} cpuFan={cpuFan} compact />
           </div>
         </div>
       ))}

@@ -9,7 +9,7 @@
  * Add it back (an "Advanced" section) with the first on-demand module (weather, OBS...). The server still reads it
  * from settings.json, and the panel leaves it out of PUT, so a value set by hand stays.
  */
-import type { NetworkAdapter, SettingsChange, SettingsValues } from './admin-types.ts';
+import type { LhmFan, NetworkAdapter, SettingsChange, SettingsValues } from './admin-types.ts';
 
 /** Where the LibreHardwareMonitor app serves its sensors by default (Options → Remote Web Server). */
 export const DEFAULT_LHM_URL = 'http://localhost:8085/data.json';
@@ -24,6 +24,8 @@ export interface SettingsForm {
   networkAdapter: string;
   /** The host to ping; "" for none. */
   pingHost: string;
+  /** The CPU fan's id in LibreHardwareMonitor; "" for not chosen (only a fan named CPU). */
+  cpuFan: string;
 }
 
 /** Field name ("port", "dataUrl") to what is wrong with it. */
@@ -37,6 +39,7 @@ export function formFrom(settings: SettingsValues): SettingsForm {
     adbPath: settings.usb.adbPath,
     networkAdapter: settings.network.adapter,
     pingHost: settings.network.pingHost,
+    cpuFan: settings.libreHardwareMonitor.cpuFan,
   };
 }
 
@@ -105,7 +108,7 @@ export function validate(form: SettingsForm): FormErrors {
 export function toSettings(form: SettingsForm): SettingsChange {
   return {
     server: { port: parseNumber(form.port) ?? 0 },
-    libreHardwareMonitor: { dataUrl: form.dataUrl.trim() },
+    libreHardwareMonitor: { dataUrl: form.dataUrl.trim(), cpuFan: form.cpuFan.trim() },
     usb: { autoForward: form.usbAutoForward, adbPath: form.adbPath.trim() },
     network: { adapter: form.networkAdapter.trim(), pingHost: form.pingHost.trim() },
   };
@@ -119,7 +122,8 @@ export function isChanged(form: SettingsForm, saved: SettingsForm): boolean {
     form.usbAutoForward !== saved.usbAutoForward ||
     form.adbPath.trim() !== saved.adbPath.trim() ||
     form.networkAdapter.trim() !== saved.networkAdapter.trim() ||
-    form.pingHost.trim() !== saved.pingHost.trim()
+    form.pingHost.trim() !== saved.pingHost.trim() ||
+    form.cpuFan.trim() !== saved.cpuFan.trim()
   );
 }
 
@@ -132,6 +136,21 @@ function sameNumber(a: string, b: string): boolean {
 /** Whether saving changes where phones connect (the port), so they need the new address after a restart. */
 export function changesTheAddress(form: SettingsForm, saved: SettingsForm): boolean {
   return !sameNumber(form.port, saved.port);
+}
+
+/**
+ * The "CPU fan" list: not chosen first, then the fans with their speed now ("Fan #1 — 642 rpm"), so the user can tell
+ * which one follows the CPU. A chosen fan that is not reported now stays as "<id> (not reported now)".
+ */
+export function fanChoices(fans: readonly LhmFan[], saved: string): { value: string; label: string }[] {
+  const choices = [{ value: '', label: 'Not chosen (only a fan named CPU)' }];
+  for (const fan of fans) {
+    const speed = fan.rpm === null ? 'no reading' : fan.rpm === 0 ? 'stopped' : `${Math.round(fan.rpm)} rpm`;
+    choices.push({ value: fan.id, label: `${fan.name} — ${speed}` });
+  }
+  const id = saved.trim();
+  if (id !== '' && !fans.some(f => f.id === id)) choices.push({ value: id, label: `${id} (not reported now)` });
+  return choices;
 }
 
 /**

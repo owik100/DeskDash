@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
-import type { FeatureStatus, NetworkAdapter } from './admin-types';
+import type { FeatureStatus, LhmFan, NetworkAdapter } from './admin-types';
 import { AdminError, adminFetch } from './api';
 import { ErrorNote, SetupSteps } from './components';
 import { isDefault, sourceDefaults, type DataSource, type DataSourceId } from './data-sources';
-import { adapterChoices, type FormErrors, type SettingsForm } from './settings-form';
+import { adapterChoices, fanChoices, type FormErrors, type SettingsForm } from './settings-form';
 
 export const STATE_LABELS = { available: 'Available', needsSetup: 'Needs setup', unsupported: 'Unsupported' } as const;
 
@@ -34,6 +34,8 @@ interface FieldsProps {
   errors: FormErrors;
   /** The CPU temperature's state (GET /api/admin/status), for its source's State row. */
   cpuTemperature?: FeatureStatus;
+  /** The CPU fan's state, likewise. */
+  cpuFan?: FeatureStatus;
   /** Every control under its name: for the narrow widget panel. */
   compact?: boolean;
 }
@@ -50,6 +52,8 @@ export function DataSourceFields(props: FieldsProps) {
       return <PingRows {...props} />;
     case 'cpuTemperature':
       return <CpuTemperatureRows {...props} />;
+    case 'cpuFan':
+      return <CpuFanRows {...props} />;
   }
 }
 
@@ -152,21 +156,83 @@ function CpuTemperatureRows({ form, update, errors, cpuTemperature }: FieldsProp
           </button>
         </div>
       </Setting>
-      {cpuTemperature && (
-        <div className="setting">
-          <div className="grow">
-            <div className="setting-label">State</div>
-            <div className="setting-description">{cpuTemperature.reason ?? 'The CPU temperature and power are read.'}</div>
-            {cpuTemperature.state === 'needsSetup' && cpuTemperature.steps && (
-              <details className="setting-more">
-                <summary>How to set it up</summary>
-                <SetupSteps steps={cpuTemperature.steps} />
-              </details>
-            )}
-          </div>
-          <span className={`badge ${cpuTemperature.state}`}>{STATE_LABELS[cpuTemperature.state]}</span>
-        </div>
-      )}
+      {cpuTemperature && <StateRow status={cpuTemperature} ok="The CPU temperature and power are read." />}
     </>
+  );
+}
+
+/** How often the fans' speeds are read again while their list is shown: they tell which fan follows the CPU. */
+const FAN_REFRESH_MS = 3_000;
+
+/**
+ * Which motherboard fan cpu.fan reads. Many boards name their fans only "Fan #1" … "Fan #6", so it is never guessed:
+ * the user picks it, with each fan's speed now beside it; automatic only takes a fan the app names "CPU".
+ */
+function CpuFanRows({ form, update, compact, cpuFan }: FieldsProps) {
+  const [fans, setFans] = useState<LhmFan[]>([]);
+  const [error, setError] = useState<AdminError>();
+
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      adminFetch<LhmFan[]>('/api/admin/lhm/fans').then(
+        list => {
+          if (!live) return;
+          setFans(list);
+          setError(undefined);
+        },
+        (reason: unknown) => live && reason instanceof AdminError && setError(reason),
+      );
+    void load();
+    const timer = window.setInterval(() => void load(), FAN_REFRESH_MS);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  return (
+    <>
+      <Setting
+        id="cpuFan"
+        label="CPU fan"
+        description="The motherboard fan on the CPU cooler, from LibreHardwareMonitor. Make sure it is the CPU's: under load (a game, a build) it speeds up with the CPU temperature, while a case fan barely changes."
+        below={compact}>
+        <div className="inline">
+          <select id="cpuFan" className="input" value={form.cpuFan} onChange={e => update({ cpuFan: e.target.value })}>
+            {fanChoices(fans, form.cpuFan).map(choice => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </select>
+          <DefaultButton id="cpuFan" form={form} update={update} title="Not chosen: only a fan LibreHardwareMonitor names CPU" />
+        </div>
+      </Setting>
+      {fans.length === 0 && !error && (
+        <p className="option-note">No fans from LibreHardwareMonitor now: it needs to run with its web server (see CPU temperature and power).</p>
+      )}
+      {error && <ErrorNote error={error} />}
+      {cpuFan && <StateRow status={cpuFan} ok="The CPU fan is read." />}
+    </>
+  );
+}
+
+/** A feature's state under its source's settings: what is wrong, how to set it up, or that it is read. */
+function StateRow({ status, ok }: { status: FeatureStatus; ok: string }) {
+  return (
+    <div className="setting">
+      <div className="grow">
+        <div className="setting-label">State</div>
+        <div className="setting-description">{status.reason ?? ok}</div>
+        {status.state === 'needsSetup' && status.steps && (
+          <details className="setting-more">
+            <summary>How to set it up</summary>
+            <SetupSteps steps={status.steps} />
+          </details>
+        )}
+      </div>
+      <span className={`badge ${status.state}`}>{STATE_LABELS[status.state]}</span>
+    </div>
   );
 }

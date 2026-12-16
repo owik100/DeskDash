@@ -1,12 +1,12 @@
 /**
  * The settings that decide what some data shows, rather than how the server runs: the network card the speeds are
- * measured on, where the ping goes, where the CPU temperature comes from. One list for Settings → Data sources and for
+ * measured on, where the ping goes, where the CPU temperature comes from, which fan is the CPU's. One list for Settings → Data sources and for
  * the Source tab of a widget showing that data (worked out from its data, whatever its kind). A new setting of this
  * sort goes here and in data-source-fields.tsx, and shows in both places. Tested in data-sources.test.ts.
  */
 import { DEFAULT_LHM_URL, type FormErrors, type SettingsForm } from './settings-form.ts';
 
-export type DataSourceId = 'networkCard' | 'ping' | 'cpuTemperature';
+export type DataSourceId = 'networkCard' | 'ping' | 'cpuTemperature' | 'cpuFan';
 
 export interface DataSource {
   id: DataSourceId;
@@ -21,6 +21,7 @@ export const DATA_SOURCES: readonly DataSource[] = [
   { id: 'networkCard', name: 'Network card', usedBy: 'Download and upload speed, and the card they are measured on.', keys: /^net\.(down|up|adapter)$/ },
   { id: 'ping', name: 'Ping', usedBy: 'Ping time, lost pings and the host pinged.', keys: /^net\.ping\./ },
   { id: 'cpuTemperature', name: 'CPU temperature and power', usedBy: 'CPU temperature and power.', keys: /^cpu\.(temp|power)$/ },
+  { id: 'cpuFan', name: 'CPU fan', usedBy: 'CPU fan speed.', keys: /^cpu\.fan$/ },
 ];
 
 /** The sources of some data (a widget's bind targets; actions and other data have none), in list order, once each. */
@@ -30,7 +31,7 @@ export function sourcesOf(keys: readonly string[]): DataSource[] {
 
 /** The body of PUT /api/admin/settings with only these sources' fields; the server keeps every other one. */
 export interface SourceChange {
-  libreHardwareMonitor?: { dataUrl: string };
+  libreHardwareMonitor?: { dataUrl?: string; cpuFan?: string };
   network?: { adapter?: string; pingHost?: string };
 }
 
@@ -38,7 +39,8 @@ export function sourceChange(form: SettingsForm, ids: readonly DataSourceId[]): 
   const change: SourceChange = {};
   if (ids.includes('networkCard')) change.network = { ...change.network, adapter: form.networkAdapter.trim() };
   if (ids.includes('ping')) change.network = { ...change.network, pingHost: form.pingHost.trim() };
-  if (ids.includes('cpuTemperature')) change.libreHardwareMonitor = { dataUrl: form.dataUrl.trim() };
+  if (ids.includes('cpuTemperature')) change.libreHardwareMonitor = { ...change.libreHardwareMonitor, dataUrl: form.dataUrl.trim() };
+  if (ids.includes('cpuFan')) change.libreHardwareMonitor = { ...change.libreHardwareMonitor, cpuFan: form.cpuFan.trim() };
   return change;
 }
 
@@ -47,6 +49,7 @@ const FIELDS: Record<DataSourceId, (keyof SettingsForm)[]> = {
   networkCard: ['networkAdapter'],
   ping: ['pingHost'],
   cpuTemperature: ['dataUrl'],
+  cpuFan: ['cpuFan'],
 };
 
 const fieldsOf = (ids: readonly DataSourceId[]) => ids.flatMap(id => FIELDS[id]);
@@ -67,6 +70,7 @@ const DEFAULTS: Record<DataSourceId, Partial<SettingsForm>> = {
   networkCard: { networkAdapter: '' },
   ping: { pingHost: '1.1.1.1' },
   cpuTemperature: { dataUrl: DEFAULT_LHM_URL },
+  cpuFan: { cpuFan: '' },
 };
 
 export function sourceDefaults(id: DataSourceId): Partial<SettingsForm> {

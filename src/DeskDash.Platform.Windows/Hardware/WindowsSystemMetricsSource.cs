@@ -145,7 +145,9 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
                 // driver works, which the temperature shows; otherwise from the app's web server.
                 CpuPower: cpuTemperature is not null && cpu is not null
                     ? SensorSelection.CpuPower(Readings(cpu, SensorType.Power))
-                    : _webSensors?.GetCpuPower());
+                    : _webSensors?.GetCpuPower(),
+                // Only the app reads the motherboard's fan chip.
+                CpuFan: _webSensors?.GetCpuFan());
         }
     }
 

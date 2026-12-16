@@ -59,6 +59,18 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         }
 
         [Fact]
+        public void BoardFans_AreTheMotherboardsFans_InTreeOrder_NotTheGpusOrTheControls()
+        {
+            using var document = JsonDocument.Parse(LhmSamples.BoardFans);
+
+            LhmDataJson.BoardFans(document.RootElement).Should().Equal(
+                new LhmFan("/lpc/it8689e/0/fan/0", "Fan #1", 642),
+                new LhmFan("/lpc/it8689e/0/fan/1", "Fan #2", 0),
+                new LhmFan("/lpc/it8689e/0/fan/4", "Fan #5", 696),
+                new LhmFan("/lpc/it8689e/0/fan/5", "Fan #6", null));
+        }
+
+        [Fact]
         public void Amd_UsesTctlTdie_WithDecimalDots()
         {
             CpuTemperature(LhmSamples.AmdEnglish).Should().Be(61.5);
