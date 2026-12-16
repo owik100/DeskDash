@@ -277,6 +277,27 @@ describe('the demo network', () => {
     assert.deepEqual(chart?.position, { row: 0, column: 0, rowSpan: 2, columnSpan: 4 });
     assert.deepEqual(widgetProblems(chart!), []);
   });
+
+  test('a ping of about 20 ms with a slow stretch every minute, on demand, shown under the chart with its loss', () => {
+    const key = (k: string) => DEMO_CATALOG.keys.find(c => c.key === k);
+    assert.equal(key('net.ping.time')?.unit, 'ms');
+    assert.equal(key('net.ping.time')?.cost, 'onDemand');
+    assert.equal(key('net.ping.loss')?.unit, '%');
+    assert.equal(key('net.ping.host')?.type, 'string');
+    assert.ok(DEMO_HISTORY_KEYS.includes('net.ping.time'));
+
+    const minute = Array.from({ length: 60 }, (_, i) => demoValues(1_800_000_000 + i, initialAudio()));
+    const times = minute.map(v => v['net.ping.time'] as number);
+    for (const n of times) assert.ok(Number.isInteger(n) && n > 0, String(n));
+    assert.ok(times.filter(n => n < 40).length >= 50, 'mostly quick');
+    assert.ok(times.some(n => n > 100), 'a slow stretch for the chart and the levels');
+    assert.equal(minute[0]['net.ping.host'], '1.1.1.1');
+
+    const ping = DEMO_DASHBOARD.pages.find(p => p.id === 'net')?.widgets.find(w => w.id === 'ping');
+    assert.deepEqual(ping?.bind, { value: 'net.ping.time', detail1: 'net.ping.loss' });
+    assert.deepEqual(ping?.position, { row: 2, column: 0, rowSpan: 2, columnSpan: 2 });
+    assert.deepEqual(widgetProblems(ping!), []);
+  });
 });
 
 describe('the demo disk', () => {

@@ -22,10 +22,12 @@ export interface SettingsForm {
   adbPath: string;
   /** The network card's id; "" for automatic. */
   networkAdapter: string;
+  /** The host to ping; "" for none. */
+  pingHost: string;
 }
 
 /** Field name ("port", "dataUrl") to what is wrong with it. */
-export type FormErrors = Partial<Record<'port' | 'dataUrl', string>>;
+export type FormErrors = Partial<Record<'port' | 'dataUrl' | 'pingHost', string>>;
 
 export function formFrom(settings: SettingsValues): SettingsForm {
   return {
@@ -34,6 +36,7 @@ export function formFrom(settings: SettingsValues): SettingsForm {
     usbAutoForward: settings.usb.autoForward,
     adbPath: settings.usb.adbPath,
     networkAdapter: settings.network.adapter,
+    pingHost: settings.network.pingHost,
   };
 }
 
@@ -54,6 +57,28 @@ export function isHttpUrl(text: string): boolean {
   }
 }
 
+/**
+ * A host to ping as the server takes it (DeskSettings.IsPingHost, same rule): a name ("router.local", "my_pc":
+ * letters, digits, "-" and "_", no "-" at either end of a part), an IPv4 address, or an IPv6 one without a zone or
+ * brackets; not a web address with "http://", a port or a path.
+ */
+export function isPingHost(text: string): boolean {
+  if (text.length === 0 || text.length > 253) return false;
+  if (text.includes(':')) return /^[0-9a-f:.]+$/i.test(text) && isIpv6(text);
+  const label = '[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?';
+  return new RegExp(`^${label}(?:\\.${label})*\\.?$`, 'i').test(text);
+}
+
+/** An IPv6 address as the browser's own address parser takes it ("fe80::1"; not "dead:beef" or "1::2::3"). */
+function isIpv6(text: string): boolean {
+  try {
+    new URL(`http://[${text}]/`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Every problem in the form; empty when it can be saved. */
 export function validate(form: SettingsForm): FormErrors {
   const errors: FormErrors = {};
@@ -68,6 +93,11 @@ export function validate(form: SettingsForm): FormErrors {
     errors.dataUrl = 'An http:// or https:// address, or empty to turn it off.';
   }
 
+  const host = form.pingHost.trim();
+  if (host !== '' && !isPingHost(host)) {
+    errors.pingHost = 'A host name or an IP address, such as 1.1.1.1, or empty to turn the ping off.';
+  }
+
   return errors;
 }
 
@@ -77,7 +107,7 @@ export function toSettings(form: SettingsForm): SettingsChange {
     server: { port: parseNumber(form.port) ?? 0 },
     libreHardwareMonitor: { dataUrl: form.dataUrl.trim() },
     usb: { autoForward: form.usbAutoForward, adbPath: form.adbPath.trim() },
-    network: { adapter: form.networkAdapter.trim() },
+    network: { adapter: form.networkAdapter.trim(), pingHost: form.pingHost.trim() },
   };
 }
 
@@ -88,7 +118,8 @@ export function isChanged(form: SettingsForm, saved: SettingsForm): boolean {
     !sameNumber(form.port, saved.port) ||
     form.usbAutoForward !== saved.usbAutoForward ||
     form.adbPath.trim() !== saved.adbPath.trim() ||
-    form.networkAdapter.trim() !== saved.networkAdapter.trim()
+    form.networkAdapter.trim() !== saved.networkAdapter.trim() ||
+    form.pingHost.trim() !== saved.pingHost.trim()
   );
 }
 

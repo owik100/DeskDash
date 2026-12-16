@@ -30,6 +30,26 @@ namespace DeskDash.Server.Tests.Api
         }
 
         [Fact]
+        public void PingHost_IsReadFromTheNetworkSection_Trimmed_Cloudflare_WhenMissing_AndEmptyTurnsItOff()
+        {
+            DeskSettings.Read(Layers("""{ "Network": { "PingHost": " 192.168.0.1 " } }"""), DeskSettings.Defaults, out var problems)
+                .PingHost.Should().Be("192.168.0.1");
+            problems.Should().BeEmpty();
+            DeskSettings.Read(Layers("""{ "Network": { "PingHost": "router.local" } }"""), DeskSettings.Defaults, out _).PingHost.Should().Be("router.local");
+            DeskSettings.Read(Layers("""{ "Network": { "PingHost": "" } }"""), DeskSettings.Defaults, out _).PingHost.Should().Be("");
+            DeskSettings.Read(Layers("{}"), DeskSettings.Defaults, out _).PingHost.Should().Be("1.1.1.1");
+        }
+
+        [Fact]
+        public void PingHost_ThatIsNoHost_IsReported_AndTheFallbackUsed()
+        {
+            var settings = DeskSettings.Read(Layers("""{ "Network": { "PingHost": "http://example.com/" } }"""), DeskSettings.Defaults, out var problems);
+
+            settings.PingHost.Should().Be("1.1.1.1");
+            problems.Should().ContainSingle().Which.Should().Contain("Network.PingHost");
+        }
+
+        [Fact]
         public void Usb_IsReadFromItsSection()
         {
             var settings = DeskSettings.Read(Layers("""{ "Usb": { "AutoForward": true, "AdbPath": " C:sdk " } }"""), DeskSettings.Defaults, out var problems);

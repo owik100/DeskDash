@@ -10,7 +10,8 @@ namespace DeskDash.Server.Api.Admin;
 /// ignoring case, as the server reads them; a name the server doesn't know is refused, so a typo isn't lost silently.
 /// <code>
 /// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 },
-///   "usb": { "autoForward": false, "adbPath": "" }, "logs": { "writeToFile": true }, "network": { "adapter": "" } }
+///   "usb": { "autoForward": false, "adbPath": "" }, "logs": { "writeToFile": true },
+///   "network": { "adapter": "", "pingHost": "1.1.1.1" } }
 /// </code>
 /// </summary>
 public static class SettingsRules
@@ -28,6 +29,7 @@ public static class SettingsRules
     public const string WriteToFile = "WriteToFile";
     public const string Network = "Network";
     public const string Adapter = "Adapter";
+    public const string PingHost = "PingHost";
 
     private static readonly Dictionary<string, string[]> Sections = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -36,7 +38,7 @@ public static class SettingsRules
         [Demand] = [HttpLeaseSeconds],
         [Usb] = [AutoForward, AdbPath],
         [Logs] = [WriteToFile],
-        [Network] = [Adapter],
+        [Network] = [Adapter, PingHost],
     };
 
     public static IReadOnlyList<string> Validate(JsonObject settings)
@@ -99,6 +101,13 @@ public static class SettingsRules
         if (Section(settings, Network) is { } network && Has(network, Adapter) && Get(network, Adapter)?.GetValueKind() != JsonValueKind.String)
         {
             errors.Add("Network.Adapter must be text: a network card's id, or empty for automatic.");
+        }
+
+        if (Section(settings, Network) is { } ping && Has(ping, PingHost) &&
+            !(Get(ping, PingHost) is { } host && host.GetValueKind() == JsonValueKind.String &&
+              (host.GetValue<string>().Trim().Length == 0 || DeskSettings.IsPingHost(host.GetValue<string>().Trim()))))
+        {
+            errors.Add("Network.PingHost must be a host name or an IP address, or empty to turn the ping off.");
         }
 
         if (Section(settings, Logs) is { } logs && Has(logs, WriteToFile) &&

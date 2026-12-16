@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using DeskDash.Platform.Windows.Hardware;
 
 namespace DeskDash.Server.Hosting;
@@ -13,6 +16,7 @@ namespace DeskDash.Server.Hosting;
 /// <param name="AdbPath">The adb program or its folder; "" finds it (PATH, Android SDK).</param>
 /// <param name="LogsToFile">The log goes to logs\ in the data folder too (see FileLoggerProvider).</param>
 /// <param name="NetworkAdapter">The id of the network card net.down and net.up measure; "" adds up the connected physical ones.</param>
+/// <param name="PingHost">The host net.ping.time pings (a name or an IP address); "" turns the ping off.</param>
 public sealed record DeskSettings(
     int Port,
     Uri? LibreHardwareMonitorDataUrl,
@@ -20,8 +24,12 @@ public sealed record DeskSettings(
     bool UsbAutoForward,
     string AdbPath,
     bool LogsToFile,
-    string NetworkAdapter = "")
+    string NetworkAdapter = "",
+    string PingHost = DeskSettings.DefaultPingHost)
 {
+    /// <summary>Cloudflare's public DNS: answers pings from anywhere, quickly.</summary>
+    public const string DefaultPingHost = "1.1.1.1";
+
     /// <summary>
     /// The longest HTTP lease, an hour: a lease only keeps sources awake between polls, and a much larger number
     /// would overflow the server's clock arithmetic and keep it from starting.
@@ -36,13 +44,14 @@ public sealed record DeskSettings(
         UsbAutoForward: false,
         AdbPath: "",
         LogsToFile: true,
-        NetworkAdapter: "");
+        NetworkAdapter: "",
+        PingHost: DefaultPingHost);
 
     private const double DemandSeconds = 30;
 
     /// <summary>
     /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl" }, "Demand": { "HttpLeaseSeconds" },
-    /// "Usb": { "AutoForward", "AdbPath" }, "Logs": { "WriteToFile" }, "Network": { "Adapter" }. Other sections
+    /// "Usb": { "AutoForward", "AdbPath" }, "Logs": { "WriteToFile" }, "Network": { "Adapter", "PingHost" }. Other sections
     /// are not read here; an old settings.json with "Thresholds" (now set per widget in the dashboards) still works,
     /// the section is simply not used.
     /// </summary>
@@ -122,11 +131,41 @@ public sealed record DeskSettings(
             }
         }
 
-        problems = errors;
         var networkAdapter = configuration["Network:Adapter"] ?? fallback.NetworkAdapter;
 
-        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim());
+        var pingHost = fallback.PingHost;
+        if (configuration["Network:PingHost"] is { } hostText)
+        {
+            if (hostText.Trim().Length == 0 || IsPingHost(hostText.Trim()))
+            {
+                pingHost = hostText.Trim();
+            }
+            else
+            {
+                errors.Add($"Network.PingHost must be a host name or an IP address, or empty to turn the ping off, not '{hostText}'; using '{pingHost}'.");
+            }
+        }
+
+        problems = errors;
+        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim(), pingHost);
     }
+
+    /// <summary>
+    /// A host name ("router.local", "my_pc": letters, digits, "-" and "_", no "-" at either end of a part), an IPv4
+    /// address, or an IPv6 one without a zone ("%12") or brackets; not an address with a scheme, a port or a path. The
+    /// panel checks the same (web/admin/src/settings-form.ts isPingHost), so it never refuses what the server takes.
+    /// </summary>
+    public static bool IsPingHost(string text) =>
+        text.Length is > 0 and <= 253 &&
+        (text.Contains(':')
+            ? Ipv6Text.IsMatch(text) && IPAddress.TryParse(text, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6
+            : HostName.IsMatch(text));
+
+    private static readonly Regex HostName = new(
+        @"^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?(?:\.[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?)*\.?\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly Regex Ipv6Text = new(@"^[0-9a-f:.]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public static bool IsHttpUrl(string text, out Uri url) =>
         Uri.TryCreate(text, UriKind.Absolute, out url!) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps);

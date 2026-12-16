@@ -43,6 +43,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemMetricsSource>(sp => sp.GetRequiredService<WindowsSystemMetricsSource>());
         services.AddSingleton<INetworkSource, WindowsNetworkSource>();
         services.AddSingleton<IDiskSource, WindowsDiskSource>();
+        services.AddSingleton<IPingSource>(_ => new SystemPingSource());
         services.AddSingleton<IAudioController, WindowsAudioController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         return services;

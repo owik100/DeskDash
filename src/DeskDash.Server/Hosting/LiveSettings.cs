@@ -23,6 +23,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
     private readonly UsbForwarder? _usb;
     private readonly LogSwitch? _logs;
     private readonly NetworkProvider? _network;
+    private readonly PingProvider? _ping;
     private readonly ILogger<LiveSettings> _logger;
     private readonly Lock _gate = new();
     private IDisposable? _watch;
@@ -45,6 +46,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _usb = services.GetService<UsbForwarder>();
         _logs = services.GetService<LogSwitch>();
         _network = services.GetService<NetworkProvider>();
+        _ping = services.GetService<PingProvider>();
         _logger = logger;
         _fileError = file.Check();
         _current = DeskSettings.Read(configuration, DeskSettings.Defaults, out _problems);
@@ -139,6 +141,7 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _lhm?.SetDataUrl(settings.LibreHardwareMonitorDataUrl);
         _usb?.Configure(settings.UsbAutoForward, settings.AdbPath);
         _network?.SetAdapter(settings.NetworkAdapter);
+        _ping?.SetHost(settings.PingHost);
         if (_logs is not null)
         {
             _logs.WriteToFile = settings.LogsToFile;
@@ -173,6 +176,11 @@ public sealed class LiveSettings : IHostedService, IDisposable
         if (after.NetworkAdapter != before.NetworkAdapter)
         {
             _logger.LogInformation("Settings: network card is now {Adapter}", after.NetworkAdapter.Length == 0 ? "automatic" : after.NetworkAdapter);
+        }
+
+        if (after.PingHost != before.PingHost)
+        {
+            _logger.LogInformation("Settings: ping goes to {Host}", after.PingHost.Length == 0 ? "nowhere (turned off)" : after.PingHost);
         }
 
         // The LibreHardwareMonitor address change is logged by LhmWebSensors itself.

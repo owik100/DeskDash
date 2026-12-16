@@ -112,6 +112,14 @@ export const DEMO_DASHBOARD: Dashboard = {
           bind: { value: 'net.down', detail1: 'net.up' },
           position: { row: 0, column: 0, rowSpan: 2, columnSpan: 4 },
         },
+        {
+          id: 'ping',
+          kind: 'value',
+          title: 'Ping',
+          bind: { value: 'net.ping.time', detail1: 'net.ping.loss' },
+          config: { warning: 80, critical: 150, chart: true },
+          position: { row: 2, column: 0, rowSpan: 2, columnSpan: 2 },
+        },
       ],
     },
   ],
@@ -151,6 +159,9 @@ export const DEMO_CATALOG: Catalog = {
     reading('net.down', 'Download speed of the network', 'bit/s'),
     reading('net.up', 'Upload speed of the network', 'bit/s'),
     { key: 'net.adapter', type: 'string', description: 'The network card the speed is measured on', cost: 'cheap', state: 'available' },
+    { ...reading('net.ping.time', 'Time a ping takes to the host and back', 'ms'), cost: 'onDemand' },
+    { ...reading('net.ping.loss', 'Share of the pings in the last minute that got no answer', '%'), cost: 'onDemand' },
+    { key: 'net.ping.host', type: 'string', description: 'The host that is pinged (Settings, Network)', cost: 'onDemand', state: 'available' },
     reading('disk.c.usage', 'Space in use on C: (Windows)', '%'),
     { ...reading('disk.c.used', 'Space in use on C: (Windows)', 'B'), maxKey: 'disk.c.total' },
     reading('disk.c.free', 'Free space on C: (Windows)', 'B'),
@@ -204,7 +215,7 @@ function gpuMemory(usage: number): number {
 }
 
 /** Keys with a reading every second: the ones with a last minute of history. */
-export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
+export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'net.ping.time', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
 
 /**
  * The download speed at second `t`: about 2 Mb/s with some wobble, and a burst of about 80 Mb/s from second 30 to 40 of
@@ -261,11 +272,26 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'net.down': networkDown(t),
     'net.up': Math.round(clamp(320_000 + 120_000 * Math.sin(t / 5.3) + 60_000 * Math.sin(t / 1.7), 0, Infinity)),
     'net.adapter': 'Ethernet',
+    ...demoPing(t),
     ...demoDisk(t),
     'audio.volume': audio.volume,
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },
     'audio.devices': DEMO_DEVICES.map(d => ({ id: d.id, name: d.name })),
+  };
+}
+
+/**
+ * The ping at second `t`: about 20 ms that wanders by a few, and about 120 ms from second 30 to 33 of every minute
+ * (like the fake platform), with one ping in the last minute lost from then on, so the chart and the levels show.
+ */
+function demoPing(t: number): Record<string, JsonValue> {
+  const second = ((t % 60) + 60) % 60;
+  const slow = second >= 30 && second < 33;
+  return {
+    'net.ping.time': Math.round(slow ? 118 + 4 * Math.sin(t) : 20 + 3 * Math.sin(t / 7) + 1.5 * Math.sin(t * 1.3)),
+    'net.ping.loss': second >= 33 && second < 50 ? 2 : 0,
+    'net.ping.host': '1.1.1.1',
   };
 }
 

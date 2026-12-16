@@ -220,7 +220,7 @@ export function SettingsPage() {
             </div>
           </section>
 
-          <NetworkSection form={form} update={update} />
+          <NetworkSection form={form} update={update} error={errors.pingHost} />
 
           {/* The port the server really listens on: Server.Port may differ while Visual Studio sets the address. */}
           <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
@@ -254,8 +254,19 @@ export function SettingsPage() {
   );
 }
 
-/** Which network card the Network widgets measure (net.down, net.up): automatic, or one chosen card. */
-function NetworkSection({ form, update }: { form: SettingsForm; update: (change: Partial<SettingsForm>) => void }) {
+/**
+ * Which network card the Network widgets measure (net.down, net.up): automatic, or one chosen card; and where the
+ * ping goes (net.ping.time).
+ */
+function NetworkSection({
+  form,
+  update,
+  error: hostError,
+}: {
+  form: SettingsForm;
+  update: (change: Partial<SettingsForm>) => void;
+  error: string | undefined;
+}) {
   const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
   const [error, setError] = useState<AdminError>();
 
@@ -285,6 +296,21 @@ function NetworkSection({ form, update }: { form: SettingsForm; update: (change:
               </option>
             ))}
           </select>
+        </Setting>
+        <Setting
+          id="pingHost"
+          label="Ping to"
+          description="The Ping widget measures the time to this host and back: 1.1.1.1 (Cloudflare), your router, or a game server. Pings go out only while a device shows them. Empty turns the ping off."
+          error={hostError}>
+          <input
+            id="pingHost"
+            className="input"
+            value={form.pingHost}
+            placeholder="Turned off"
+            spellCheck={false}
+            aria-invalid={hostError ? true : undefined}
+            onChange={e => update({ pingHost: e.target.value })}
+          />
         </Setting>
         {error && <ErrorNote error={error} />}
       </div>

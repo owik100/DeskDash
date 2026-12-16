@@ -10,7 +10,7 @@ const SAVED: SettingsValues = {
   demand: { httpLeaseSeconds: 30 },
   usb: { autoForward: false, adbPath: '' },
   logs: { writeToFile: true },
-  network: { adapter: '' },
+  network: { adapter: '', pingHost: '1.1.1.1' },
 };
 
 describe('validate', () => {
@@ -24,6 +24,12 @@ describe('validate', () => {
     assert.deepEqual(Object.keys(validate({ ...valid, port: '70000', dataUrl: 'ftp://pc/data.json' })).sort(), ['dataUrl', 'port']);
     assert.ok(validate({ ...valid, port: '52.5' }).port);
     assert.ok(validate({ ...valid, port: '' }).port);
+  });
+
+  it('takes a host name or an IP address to ping, or nothing (turned off); not a web address', () => {
+    // The same table as tests/DeskDash.Server.Tests/Api/SettingsRulesTests.cs (PingHostTests): panel and server agree.
+    for (const host of [' router.local ', '', '1.1.1.1', 'router.local', 'ROUTER.Local', 'localhost', 'my_host', 'under_score.com', 'fe80::1', '::1', '2606:4700:4700::1111', 'example.com.']) assert.equal(validate({ ...valid, pingHost: host }).pingHost, undefined, host);
+    for (const host of ['http://example.com', 'not a host', 'a/b', '-x.com', 'x-.com', '1.2.3.4:27015', 'dead:beef', ':::::', '1::2::3', 'fe80::1%12', '[::1]', 'zażółć.pl', 'a'.repeat(254)]) assert.ok(validate({ ...valid, pingHost: host }).pingHost, host);
   });
 
   it('allows an empty address (turned off)', () => {
@@ -47,12 +53,13 @@ describe('toSettings', () => {
         usbAutoForward: true,
         adbPath: ' D:/sdk ',
         networkAdapter: ' {abc} ',
+        pingHost: ' 192.168.0.1 ',
       }),
       {
         server: { port: 6000 },
         libreHardwareMonitor: { dataUrl: 'http://localhost:9000/data.json' },
         usb: { autoForward: true, adbPath: 'D:/sdk' },
-        network: { adapter: '{abc}' },
+        network: { adapter: '{abc}', pingHost: '192.168.0.1' },
       },
     );
   });
@@ -68,6 +75,8 @@ describe('isChanged and changesTheAddress', () => {
     assert.equal(isChanged({ ...saved, adbPath: '  ' }, saved), false);
     assert.equal(isChanged({ ...saved, networkAdapter: 'eth' }, saved), true);
     assert.equal(isChanged({ ...saved, networkAdapter: ' ' }, saved), false);
+    assert.equal(isChanged({ ...saved, pingHost: ' 1.1.1.1 ' }, saved), false);
+    assert.equal(isChanged({ ...saved, pingHost: '8.8.8.8' }, saved), true);
   });
 
   it('says when phones need the new address', () => {

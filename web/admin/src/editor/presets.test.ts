@@ -113,6 +113,28 @@ describe('presetsFrom', () => {
     assert.deepEqual(byId.get('net.up')!.widget, { kind: 'value', title: '↑ Upload', bind: { value: 'net.up' } });
   });
 
+  it('the ping is a number with its chart, the loss under it and levels for a slow answer; the loss and the host titled', () => {
+    const ping = presetsFrom({
+      keys: [
+        key('net.down', 'number', { unit: 'bit/s' }),
+        key('net.ping.time', 'number', { unit: 'ms', cost: 'onDemand' }),
+        key('net.ping.loss', 'number', { unit: '%', cost: 'onDemand' }),
+        key('net.ping.host', 'string', { cost: 'onDemand' }),
+      ],
+      actions: [],
+    });
+    assert.deepEqual(ping.map(p => `${p.group} › ${p.label}`), ['Network › Download', 'Network › Ping', 'Network › Ping loss', 'Network › Ping host']);
+    const byKey = new Map(ping.map(p => [p.id, p.widget]));
+    assert.deepEqual(byKey.get('net.ping.time'), {
+      kind: 'value',
+      title: 'Ping',
+      bind: { value: 'net.ping.time', detail1: 'net.ping.loss' },
+      config: { warning: 80, critical: 150, chart: true },
+    });
+    assert.deepEqual(byKey.get('net.ping.loss'), { kind: 'gauge', title: 'Ping loss', bind: { value: 'net.ping.loss' }, config: { warning: 5, critical: 20 } });
+    assert.deepEqual(byKey.get('net.ping.host'), { kind: 'value', title: 'Ping host', bind: { value: 'net.ping.host' } });
+  });
+
   it('sets the usual form, the data, the actions and fitting options', () => {
     assert.deepEqual(byId.get('audio.volume')!.widget, {
       kind: 'slider',

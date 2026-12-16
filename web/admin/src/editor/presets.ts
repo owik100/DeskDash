@@ -104,6 +104,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
 
   reading('net.down', 'Download', '↓ Download');
   reading('net.up', 'Upload', '↑ Upload');
+  reading('net.ping.time', 'Ping', 'Ping');
 
   // Each drive: its space on a ring, its activity as a number with read and write under it.
   const drives = [...keys.keys()]
@@ -123,9 +124,11 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     // under Other by the key.
     const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|net)\./, '').replaceAll('.', ' ');
     const label = group === 'Other' ? info.key : rest.charAt(0).toUpperCase() + rest.slice(1);
-    // A drive's other data is titled with its letter ("C: free"): several drives' cards look alike otherwise.
+    // A drive's other data is titled with its letter ("C: free"): several drives' cards look alike otherwise. The
+    // ping's by the ping ("Ping loss").
     const drive = /^disk\.([a-z])\./.exec(info.key);
-    add(info.key, label, readingWidget(info, drive ? `${drive[1].toUpperCase()}: ${rest}` : undefined));
+    const title = drive ? `${drive[1].toUpperCase()}: ${rest}` : info.key.startsWith('net.ping.') ? label : undefined;
+    add(info.key, label, readingWidget(info, title));
   }
 
   // Under their headings, in the order the headings first came.
@@ -260,6 +263,7 @@ const DETAIL_SLOTS = ['detail1', 'detail2'];
 function extraFor(key: string): string[] {
   if (key === 'ram.usage') return ['ram.used', 'ram.total'];
   if (key === 'net.down') return ['net.up'];
+  if (key === 'net.ping.time') return ['net.ping.loss'];
   const gpu = /^gpu\.(\d+)\.memory\.usage$/.exec(key);
   if (gpu) return [`gpu.${gpu[1]}.memory.used`, `gpu.${gpu[1]}.memory.total`];
   const disk = /^disk\.([a-z])\.(usage|active)$/.exec(key);
@@ -274,7 +278,13 @@ const LEVELS: { match: RegExp; warning: number; critical: number }[] = [
   { match: /^gpu\.\d+\.(memory\.)?usage$/, warning: 90, critical: 98 },
   { match: /^(cpu|gpu\.\d+)\.temp$/, warning: 80, critical: 90 },
   { match: /^disk\.[a-z]\.usage$/, warning: 85, critical: 95 },
+  // A ping: noticeable in games from about 80 ms, bad from 150; pings lost now and then, or many.
+  { match: /^net\.ping\.time$/, warning: 80, critical: 150 },
+  { match: /^net\.ping\.loss$/, warning: 5, critical: 20 },
 ];
+
+/** Keys whose new value widget starts with its chart: the jumps are what the reading is about. */
+const WITH_CHART = /^net\.ping\.time$/;
 
 /** The warning and critical levels a widget of the key starts with (e.g. 80/95 for cpu.usage); none for other keys. */
 export function startLevels(key: string): { warning: number; critical: number } | undefined {
@@ -284,13 +294,16 @@ export function startLevels(key: string): { warning: number; critical: number } 
 
 /**
  * A reading in the form that suits it: a number with a known range (a percentage, a temperature, memory in use up to
- * its total) on a gauge, anything else as a value; with starting levels when the key has them.
+ * its total) on a gauge, anything else as a value; with starting levels when the key has them, and its chart on when
+ * the key is one whose jumps matter (WITH_CHART).
  */
 function readingWidget(info: CatalogKey, title?: string): NewWidget {
   const bind = { value: info.key };
   const titled = title ? { title } : {};
   const levels = info.type === 'number' ? startLevels(info.key) : undefined;
-  const config = levels ? { config: levels } : {};
+  const options: Record<string, number | boolean> = { ...levels };
+  if (info.type === 'number' && WITH_CHART.test(info.key)) options.chart = true;
+  const config = Object.keys(options).length > 0 ? { config: options } : {};
   const ranged = info.unit === '%' || info.unit === '°C' || info.maxKey !== undefined;
   if (info.type === 'number' && ranged) return { kind: 'gauge', ...titled, bind, ...config };
   return { kind: 'value', ...titled, bind, ...config };

@@ -159,8 +159,11 @@ export interface SettingsValues {
   usb: { autoForward: boolean; adbPath: string };
   /** The log also goes to logs\ in the data folder (the Logs tab switches it). */
   logs: { writeToFile: boolean };
-  /** The id of the network card net.down and net.up measure; "" adds up the connected physical cards. */
-  network: { adapter: string };
+  /**
+   * The id of the network card net.down and net.up measure ("" adds up the connected physical cards), and the host
+   * net.ping.time pings ("" for none).
+   */
+  network: { adapter: string; pingHost: string };
 }
 
 /** A network card the Settings page offers (GET /api/admin/network/adapters). */

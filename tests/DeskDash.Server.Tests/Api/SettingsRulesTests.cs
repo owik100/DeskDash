@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using DeskDash.Server.Api.Admin;
+using DeskDash.Server.Hosting;
 using FluentAssertions;
 using Xunit;
 
@@ -19,6 +20,10 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "Network": { "Adapter": "" } }""")]
         [InlineData("""{ "network": { "adapter": "0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a01" } }""")]
         [InlineData("""{ "logs": { "writeToFile": false } }""")]
+        [InlineData("""{ "network": { "pingHost": "1.1.1.1" } }""")]
+        [InlineData("""{ "network": { "pingHost": "router.local" } }""")]
+        [InlineData("""{ "Network": { "PingHost": "" } }""")]
+        [InlineData("""{ "network": { "pingHost": "fe80::1" } }""")]
         public void Valid(string json)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().BeEmpty();
@@ -42,12 +47,48 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "usb": { "adbPath": null } }""", "Usb.AdbPath must be text")]
         [InlineData("""{ "network": { "adapter": 5 } }""", "Network.Adapter must be text: a network card's id, or empty for automatic.")]
         [InlineData("""{ "network": { "card": "" } }""", "card")]
+        [InlineData("""{ "network": { "pingHost": "not a host" } }""", "Network.PingHost must be a host name or an IP address, or empty to turn the ping off.")]
+        [InlineData("""{ "network": { "pingHost": 5 } }""", "Network.PingHost must be a host name or an IP address")]
         [InlineData("""{ "usb": { "serial": "R1" } }""", "Unknown setting 'Usb.serial'")]
         [InlineData("""{ "logs": { "writeToFile": "no" } }""", "Logs.WriteToFile must be true or false")]
         public void Invalid(string json, string error)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().ContainSingle().Which.Should().Contain(error);
         }
+    }
+
+    /// <summary>The same table as web/admin/src/settings-form.test.ts: the panel and the server take the same hosts.</summary>
+    public class PingHostTests
+    {
+        [Theory]
+        [InlineData("1.1.1.1")]
+        [InlineData("router.local")]
+        [InlineData("ROUTER.Local")]
+        [InlineData("localhost")]
+        [InlineData("my_host")]
+        [InlineData("under_score.com")]
+        [InlineData("fe80::1")]
+        [InlineData("::1")]
+        [InlineData("2606:4700:4700::1111")]
+        [InlineData("example.com.")]
+        public void Taken(string host) => DeskSettings.IsPingHost(host).Should().BeTrue();
+
+        [Theory]
+        [InlineData("http://example.com", 0)]
+        [InlineData("not a host", 0)]
+        [InlineData("a/b", 0)]
+        [InlineData("-x.com", 0)]
+        [InlineData("x-.com", 0)]
+        [InlineData("1.2.3.4:27015", 0)]
+        [InlineData("dead:beef", 0)]
+        [InlineData(":::::", 0)]
+        [InlineData("1::2::3", 0)]
+        [InlineData("fe80::1%12", 0)]
+        [InlineData("[::1]", 0)]
+        [InlineData("zażółć.pl", 0)]
+        [InlineData("aaaa", 254)]
+        public void Refused(string host, int repeat) =>
+            DeskSettings.IsPingHost(repeat > 0 ? new string(host[0], repeat) : host).Should().BeFalse();
     }
 
     public class SettingsMergeTests

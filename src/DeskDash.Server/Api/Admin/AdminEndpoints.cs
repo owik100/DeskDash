@@ -233,7 +233,7 @@ public static class AdminEndpoints
             new DemandSettingsDto(current.HttpLeaseSeconds),
             new UsbSettingsDto(current.UsbAutoForward, current.AdbPath),
             new LogsSettingsDto(current.LogsToFile),
-            new NetworkSettingsDto(current.NetworkAdapter));
+            new NetworkSettingsDto(current.NetworkAdapter, current.PingHost));
 
         var restart = running.Override is null && current.Port != running.Port;
         return new AdminSettingsDto(

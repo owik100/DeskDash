@@ -337,7 +337,7 @@ namespace DeskDash.Server.Tests.Integration
             settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
             settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb", "logs", "network");
-            settings["settings"]!["network"]!.ToJsonString().Should().Be("""{"adapter":""}""");
+            settings["settings"]!["network"]!.ToJsonString().Should().Be("""{"adapter":"","pingHost":"1.1.1.1"}""");
             settings["settings"]!["logs"]!.ToJsonString().Should().Be("""{"writeToFile":true}""");
             settings["settings"]!["usb"]!.ToJsonString().Should().Be("""{"autoForward":false,"adbPath":""}""");
             settings["running"]!["port"]!.GetValue<int>().Should().Be(5267);
@@ -379,6 +379,19 @@ namespace DeskDash.Server.Tests.Integration
             (await Json(response))["settings"]!["network"]!["adapter"]!.GetValue<string>().Should().Be("0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a02");
             JsonNode.Parse(File.ReadAllText(SettingsFile))!["Network"]!.ToJsonString().Should().Be("""{"Adapter":"0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a02"}""");
             _server.Services.GetRequiredService<NetworkProvider>().Adapter.Should().Be("0f6a3c2e-6b3e-4d55-9c43-2f1b8f0d9a02");
+        }
+
+        [Fact]
+        public async Task Settings_PingHost_IsWritten_AndAppliesAtOnce()
+        {
+            var response = await _admin.PutAsync("/api/admin/settings", JsonBody("""
+                { "network": { "pingHost": "192.168.0.1" } }
+                """), Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Json(response))["settings"]!["network"]!["pingHost"]!.GetValue<string>().Should().Be("192.168.0.1");
+            JsonNode.Parse(File.ReadAllText(SettingsFile))!["Network"]!.ToJsonString().Should().Be("""{"PingHost":"192.168.0.1"}""");
+            _server.Services.GetRequiredService<PingProvider>().Host.Should().Be("192.168.0.1");
         }
 
         [Fact]
