@@ -40,6 +40,7 @@ import {
 } from '../editor/model';
 import { PhonePreview } from '../editor/PhonePreview';
 import { presetsFrom } from '../editor/presets';
+import { useSourceSettings } from '../editor/SourceTab';
 import { WidgetPanel } from '../editor/WidgetPanel';
 import { isLeaving, setLeaveGuard } from '../leave-guard';
 import { useAdmin } from '../use-admin';
@@ -95,6 +96,9 @@ export function EditorPage() {
   const dirty = draft !== undefined && (saved === undefined || !sameJson(draft, saved));
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  // The data source settings of the widgets' Source tabs: saved apart from the dashboard, asked about like it.
+  const sourceSettings = useSourceSettings();
+  const sourcesDirty = sourceSettings.changed.length > 0;
 
   // A new dashboard just saved: not in the list until it is fetched again, so it is not "gone" meanwhile.
   const justCreated = useRef<string>(undefined);
@@ -138,17 +142,18 @@ export function EditorPage() {
   });
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !sourcesDirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       if (!isLeaving()) event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
-    const stopGuard = setLeaveGuard(() => window.confirm('Leave the editor? Unsaved changes are lost.'));
+    const what = dirty && sourcesDirty ? 'Unsaved changes and data source settings are lost.' : dirty ? 'Unsaved changes are lost.' : 'Unsaved data source settings are lost.';
+    const stopGuard = setLeaveGuard(() => window.confirm(`Leave the editor? ${what}`));
     return () => {
       window.removeEventListener('beforeunload', warn);
       stopGuard();
     };
-  }, [dirty]);
+  }, [dirty, sourcesDirty]);
 
   const page = draft?.pages[Math.min(pageIndex, draft.pages.length - 1)];
   const currentPage = draft ? Math.min(pageIndex, draft.pages.length - 1) : 0;
@@ -512,6 +517,7 @@ export function EditorPage() {
                   gpuNames={gpuNames}
                   start={presets.find(p => p.id === selectedWidget.bind.value)?.widget}
                   style={draft.style}
+                  sourceSettings={sourceSettings}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}
                   onKind={kind => {
                     const result = changeKind(draft, currentPage, selectedWidget.id, kind, k => catalog?.keys.find(c => c.key === k));

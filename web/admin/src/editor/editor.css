@@ -690,7 +690,9 @@
   flex: 0 1 auto;
 }
 
+/* Measured by its own width: in a narrow panel the tabs put their icons above their names (.widget-tabs). */
 .widget-head {
+  container-type: inline-size;
   padding: 14px 16px 0;
   border-bottom: 1px solid var(--line-soft);
   flex: none;
@@ -754,11 +756,29 @@
 }
 
 .widget-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
   padding: 8px 12px;
   color: var(--muted);
+}
+
+.widget-tabs .tab-icon {
+  flex: none;
+}
+
+/* Four tabs with the icon beside the name don't fit a narrow panel: the icon goes above the name, so each tab is only
+   as wide as its name, and every name stays. */
+@container (max-width: 340px) {
+  .widget-tabs:has(> :nth-child(4)) button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
 }
 
 .widget-tabs button:hover {
@@ -849,6 +869,46 @@
   color: var(--muted);
   font-size: 12px;
   margin: -4px 0 8px;
+}
+
+/* The Source tab: settings of the data (Settings → Data sources), each group under its name, controls under labels. */
+.source-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.source-tab .option-note {
+  margin: 0;
+}
+
+.source-name {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.source-rows {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+
+.source-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.link-button {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.link-button:hover {
+  text-decoration: underline;
 }
 
 .widget-foot {

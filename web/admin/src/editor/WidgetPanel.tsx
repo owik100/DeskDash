@@ -4,13 +4,15 @@ import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/
 import { WidgetKinds, findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField } from './fields';
-import { KindPicture } from './icons';
+import { KindPicture, TabIcon } from './icons';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
 import { LEVEL_OPTIONS, catalogBind, kindChoices, optionShown, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
 import { SetupNote } from '../components';
 import { DataPicker } from './DataPicker';
 import { groupedKeys, startLevels } from './presets';
+import { SourceTab, type SourceSettings } from './SourceTab';
+import { sourcesOf } from '../data-sources';
 
 
 const STATE_NOTE = { available: '', needsSetup: ' (needs setup)', unsupported: ' (not on this PC)' } as const;
@@ -32,6 +34,8 @@ interface Props {
   start: NewWidget | undefined;
   /** The dashboard's widget style (basic, neon): the Auto color depends on it for data without an area. */
   style: string | undefined;
+  /** The data source settings the Source tab edits: one form for the editor (EditorPage), see SourceTab. */
+  sourceSettings: SourceSettings;
   onChange: (widget: DashboardWidget) => void;
   /** Turns the widget into another kind; returns why it cannot. */
   onKind: (kind: string) => string | undefined;
@@ -44,10 +48,13 @@ interface Props {
  * The options of the selected widget, saved in the dashboard: title, data, its kind's options, and its own warning
  * and critical levels (the server computes the status from them).
  */
-/** The groups of the options, one shown at a time; Look and Warnings only when the widget has such options. */
-type Tab = 'data' | 'look' | 'warnings';
+/**
+ * The groups of the options, one shown at a time; Look and Warnings only when the widget has such options, Source only
+ * when its data has settings of its own (the ping's host, the network card…).
+ */
+type Tab = 'data' | 'look' | 'warnings' | 'source';
 
-export function WidgetPanel({ widget, catalog, gpuNames, start, style, onChange, onKind, onData, onRemove }: Props) {
+export function WidgetPanel({ widget, catalog, gpuNames, start, style, sourceSettings, onChange, onKind, onData, onRemove }: Props) {
   // Kept while another widget is selected, so the same group of several widgets can be gone through.
   const [tab, setTab] = useState<Tab>('data');
   const kind = findWidgetKind(widget.kind);
@@ -111,8 +118,12 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, onChange,
       ),
     );
 
+  // The settings of the data shown (any slot: the value, the extra data), not of the kind: a ping is the same in each.
+  const sources = sourcesOf(Object.values(widget.bind));
   const tabs: { id: Tab; label: string }[] = [
     { id: 'data', label: 'Data' },
+    // Next to Data: where the data comes from (the ping's host…) is what such a widget is set up with first.
+    ...(sources.length > 0 ? [{ id: 'source' as const, label: 'Source' }] : []),
     ...(general.length > 0 ? [{ id: 'look' as const, label: 'Look' }] : []),
     ...(levelOptions.length > 0 ? [{ id: 'warnings' as const, label: 'Warnings' }] : []),
   ];
@@ -167,6 +178,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, onChange,
                 aria-selected={shownTab === t.id}
                 className={shownTab === t.id ? 'on' : undefined}
                 onClick={() => setTab(t.id)}>
+                <TabIcon tab={t.id} />
                 {t.label}
               </button>
             ))}
@@ -221,6 +233,8 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, onChange,
             {levelsOn ? rows(levelOptions) : <p className="option-note">Off: the card keeps its color whatever the value.</p>}
           </>
         )}
+
+        {shownTab === 'source' && <SourceTab sources={sources} state={sourceSettings} />}
       </div>
 
       {problems.length > 0 && (

@@ -12,6 +12,7 @@ import { EditorPage } from './pages/EditorPage';
 import { LogsPage } from './pages/LogsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StatusPage } from './pages/StatusPage';
+import { isSection } from './sections';
 import { setThemePreference, useThemePreference, type ThemePreference } from './theme';
 
 interface Section {
@@ -42,7 +43,8 @@ const NOT_SIMULATED = ['devices', 'settings', 'logs'];
  * address. When the user stays, the address goes back to the page shown.
  */
 function useSection(): Section {
-  const read = () => SECTIONS.find(s => `#/${s.id}` === window.location.hash) ?? SECTIONS[0];
+  // "#/settings/sources" is Settings too, opened on a part of it (sections.ts).
+  const read = () => SECTIONS.find(s => isSection(window.location.hash, s.id)) ?? SECTIONS[0];
   const [section, setSection] = useState(read);
   const shown = useRef(section);
   useEffect(() => {

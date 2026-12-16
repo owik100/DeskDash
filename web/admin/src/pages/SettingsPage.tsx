@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import type { AdminSettings, AdminStatus, NetworkAdapter, UsbStatus } from '../admin-types';
+import type { AdminSettings, AdminStatus, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote, Loading, SetupSteps } from '../components';
+import { ErrorNote, Loading } from '../components';
+import { DataSourceFields, Setting } from '../data-source-fields';
+import { DATA_SOURCES, sourceErrors } from '../data-sources';
+import { SETTINGS_ADDRESS, settingsTabOf, type SettingsTab } from '../sections';
 import { setLeaveGuard } from '../leave-guard';
 import { showSetupAgain } from './StatusPage';
 import { useAdmin } from '../use-admin';
 import { usbDeviceText } from '../usb-pairing';
-import { DEFAULT_LHM_URL, adapterChoices, changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
-
-const STATE_LABELS = { available: 'Available', needsSetup: 'Needs setup', unsupported: 'Unsupported' } as const;
+import { changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
 
 export function SettingsPage() {
   const settings = useAdmin<AdminSettings>('/api/admin/settings');
@@ -22,6 +23,13 @@ export function SettingsPage() {
   const [saveError, setSaveError] = useState<AdminError>();
   const [savedAt, setSavedAt] = useState<number>();
   const [openError, setOpenError] = useState<AdminError>();
+  // The two halves of the page, how the server runs and what decides some of the widgets' data, each with its own
+  // address (#/settings/sources from a widget's Source tab), kept without a new history entry as the user switches.
+  const [tab, setTab] = useState<SettingsTab>(() => settingsTabOf(window.location.hash));
+  const showTab = (next: SettingsTab) => {
+    setTab(next);
+    window.history.replaceState(window.history.state, '', SETTINGS_ADDRESS[next]);
+  };
 
   const current = saved ?? settings.data;
   const baseline = useMemo(() => (current ? formFrom(current.settings) : undefined), [current]);
@@ -34,6 +42,10 @@ export function SettingsPage() {
   const errors = useMemo(() => (form ? validate(form) : {}), [form]);
   const changed = form && baseline ? isChanged(form, baseline) : false;
   const valid = Object.keys(errors).length === 0;
+  // A marked field on the other tab is out of sight: the save bar names the tab.
+  const sourceProblems = Object.keys(sourceErrors(errors, DATA_SOURCES.map(d => d.id))).length;
+  const errorsElsewhere = tab === 'server' ? sourceProblems > 0 : Object.keys(errors).length > sourceProblems;
+  const otherTab = tab === 'server' ? 'Data sources' : 'Server';
 
   // Leaving the page (another page of the panel, Back, reload, closing the tab) with unsaved changes asks first.
   useEffect(() => {
@@ -140,6 +152,21 @@ export function SettingsPage() {
       )}
 
       {form && current && (
+        <div className="page-tabs" role="tablist" aria-label="Settings">
+          {(
+            [
+              ['server', 'Server'],
+              ['sources', 'Data sources'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : undefined} onClick={() => showTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {form && current && (
         <form
           className="settings"
           onSubmit={event => {
@@ -147,85 +174,59 @@ export function SettingsPage() {
             void save();
           }}
         >
-          <section>
-            <h2>Server</h2>
-            <div className="card setting-rows">
-              {current.running.addressOverride && (
-                <p className="setting-note">
-                  The address comes from <span className="mono">--urls</span> or <span className="mono">ASPNETCORE_URLS</span>{' '}
-                  (<span className="mono">{current.running.addressOverride}</span>; Visual Studio sets it from
-                  launchSettings.json). The port below applies when the server runs without it.
-                </p>
-              )}
-              <Setting id="port" label="Port" description="Applies after a restart." error={errors.port}>
-                <input
-                  id="port"
-                  className="input narrow"
-                  inputMode="numeric"
-                  value={form.port}
-                  aria-invalid={errors.port ? true : undefined}
-                  onChange={e => update({ port: e.target.value })}
-                />
-              </Setting>
-              {baseline && changesTheAddress(form, baseline) && (
-                <p className="setting-note warning-text">
-                  After the restart connected devices lose the connection: set the new port in the app.
-                </p>
-              )}
-            </div>
-          </section>
-
-          <section>
-            <h2>CPU temperature</h2>
-            <div className="card setting-rows">
-              <Setting
-                id="dataUrl"
-                label="LibreHardwareMonitor data.json"
-                description="Where the temperature comes from without administrator rights. Empty turns it off."
-                error={errors.dataUrl}
-                below>
-                <div className="inline">
-                  <input
-                    id="dataUrl"
-                    className="input wide mono"
-                    value={form.dataUrl}
-                    placeholder="off"
-                    spellCheck={false}
-                    aria-invalid={errors.dataUrl ? true : undefined}
-                    onChange={e => update({ dataUrl: e.target.value })}
-                  />
-                  <button type="button" className="ghost" onClick={() => update({ dataUrl: DEFAULT_LHM_URL })}>
-                    Default
-                  </button>
-                  <button type="button" className="ghost" onClick={() => update({ dataUrl: '' })}>
-                    Turn off
-                  </button>
+          {tab === 'server' && (
+            <>
+              <section>
+                <h2>Server</h2>
+                <div className="card setting-rows">
+                  {current.running.addressOverride && (
+                    <p className="setting-note">
+                      The address comes from <span className="mono">--urls</span> or <span className="mono">ASPNETCORE_URLS</span>{' '}
+                      (<span className="mono">{current.running.addressOverride}</span>; Visual Studio sets it from
+                      launchSettings.json). The port below applies when the server runs without it.
+                    </p>
+                  )}
+                  <Setting id="port" label="Port" description="Applies after a restart." error={errors.port}>
+                    <input
+                      id="port"
+                      className="input narrow"
+                      inputMode="numeric"
+                      value={form.port}
+                      aria-invalid={errors.port ? true : undefined}
+                      onChange={e => update({ port: e.target.value })}
+                    />
+                  </Setting>
+                  {baseline && changesTheAddress(form, baseline) && (
+                    <p className="setting-note warning-text">
+                      After the restart connected devices lose the connection: set the new port in the app.
+                    </p>
+                  )}
                 </div>
-              </Setting>
-              {cpuTemperature && (
-                <div className="setting">
-                  <div className="grow">
-                    <div className="setting-label">State</div>
-                    <div className="setting-description">{cpuTemperature.reason ?? 'The CPU temperature is read.'}</div>
-                    {cpuTemperature.state === 'needsSetup' && cpuTemperature.steps && (
-                      <details className="setting-more">
-                        <summary>How to set it up</summary>
-                        <SetupSteps steps={cpuTemperature.steps} />
-                      </details>
-                    )}
+              </section>
+
+              {/* The port the server really listens on: Server.Port may differ while Visual Studio sets the address. */}
+              <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
+
+              <SetupAgainSection />
+            </>
+          )}
+
+          {tab === 'sources' && (
+            <>
+              <p className="muted">
+                What some of the widgets show: the same settings are in the Source tab of such a widget in the editor.
+              </p>
+              {DATA_SOURCES.map(source => (
+                <section key={source.id}>
+                  <h2>{source.name}</h2>
+                  <p className="muted small-text">For: {source.usedBy}</p>
+                  <div className="card setting-rows">
+                    <DataSourceFields source={source} form={form} update={update} errors={errors} cpuTemperature={cpuTemperature} />
                   </div>
-                  <span className={`badge ${cpuTemperature.state}`}>{STATE_LABELS[cpuTemperature.state]}</span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <NetworkSection form={form} update={update} error={errors.pingHost} />
-
-          {/* The port the server really listens on: Server.Port may differ while Visual Studio sets the address. */}
-          <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
-
-          <SetupAgainSection />
+                </section>
+              ))}
+            </>
+          )}
 
           <div className="save-bar">
             {saveError && <ErrorNote error={saveError} />}
@@ -237,7 +238,9 @@ export function SettingsPage() {
                     : 'No changes.'
                   : valid
                     ? 'Unsaved changes.'
-                    : 'Fix the marked fields to save.'}
+                    : errorsElsewhere
+                      ? `Fix the marked fields to save (${otherTab} tab).`
+                      : 'Fix the marked fields to save.'}
               </span>
               <button type="button" className="ghost" disabled={!changed || saving} onClick={revert}>
                 Revert
@@ -251,70 +254,6 @@ export function SettingsPage() {
       )}
 
     </>
-  );
-}
-
-/**
- * Which network card the Network widgets measure (net.down, net.up): automatic, or one chosen card; and where the
- * ping goes (net.ping.time).
- */
-function NetworkSection({
-  form,
-  update,
-  error: hostError,
-}: {
-  form: SettingsForm;
-  update: (change: Partial<SettingsForm>) => void;
-  error: string | undefined;
-}) {
-  const [adapters, setAdapters] = useState<NetworkAdapter[]>([]);
-  const [error, setError] = useState<AdminError>();
-
-  useEffect(() => {
-    let live = true;
-    adminFetch<NetworkAdapter[]>('/api/admin/network/adapters').then(
-      list => live && setAdapters(list),
-      (reason: unknown) => live && reason instanceof AdminError && setError(reason),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  return (
-    <section>
-      <h2>Network</h2>
-      <div className="card setting-rows">
-        <Setting
-          id="networkAdapter"
-          label="Network card"
-          description="Automatic adds up the physical cards that are connected (Ethernet, Wi-Fi), without virtual ones such as VPN or Hyper-V.">
-          <select id="networkAdapter" className="input" value={form.networkAdapter} onChange={e => update({ networkAdapter: e.target.value })}>
-            {adapterChoices(adapters, form.networkAdapter).map(choice => (
-              <option key={choice.value} value={choice.value}>
-                {choice.label}
-              </option>
-            ))}
-          </select>
-        </Setting>
-        <Setting
-          id="pingHost"
-          label="Ping to"
-          description="The Ping widget measures the time to this host and back: 1.1.1.1 (Cloudflare), your router, or a game server. Pings go out only while a device shows them. Empty turns the ping off."
-          error={hostError}>
-          <input
-            id="pingHost"
-            className="input"
-            value={form.pingHost}
-            placeholder="Turned off"
-            spellCheck={false}
-            aria-invalid={hostError ? true : undefined}
-            onChange={e => update({ pingHost: e.target.value })}
-          />
-        </Setting>
-        {error && <ErrorNote error={error} />}
-      </div>
-    </section>
   );
 }
 
@@ -480,24 +419,5 @@ function UsbSection(props: {
         )}
       </div>
     </section>
-  );
-}
-
-/**
- * One setting as a row: its name and a short description on the left, the control on the right (below them with
- * below, for a long field), an error under the description.
- */
-function Setting(props: { id: string; label: string; description?: string; error?: string; below?: boolean; children: ReactNode }) {
-  return (
-    <div className={props.below ? 'setting below' : 'setting'}>
-      <div className="grow">
-        <label className="setting-label" htmlFor={props.id}>
-          {props.label}
-        </label>
-        {props.description && <div className="setting-description">{props.description}</div>}
-        {props.error && <div className="field-error">{props.error}</div>}
-      </div>
-      <div className="setting-control">{props.children}</div>
-    </div>
   );
 }

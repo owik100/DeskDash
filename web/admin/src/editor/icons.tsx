@@ -41,6 +41,36 @@ export function AreaIcon({ group }: { group: string }) {
   );
 }
 
+/** Small line icons of the widget panel's tabs, drawn like the area icons. */
+const TAB_PATHS = {
+  // The data shown: a line over its axes.
+  data: 'M4 4v16h16 M7.5 15l3.5-4l3 2.5l5-6',
+  // Where the data comes from: a plug.
+  source: 'M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4',
+  // How it looks: a palette with its colors.
+  look: 'M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5c0-.4-.2-.8-.4-1.1c-.3-.3-.4-.7-.4-1.1c0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5c0-4.1-4-7.8-9-7.8z M7.5 11.5h.01 M9.5 7.5h.01 M14.5 7.5h.01',
+  // Warning levels: a warning sign.
+  warnings: 'M12 4l9 16H3z M12 10v4 M12 17h.01',
+} as const;
+
+export function TabIcon({ tab }: { tab: keyof typeof TAB_PATHS }) {
+  return (
+    <svg
+      className="tab-icon"
+      viewBox="0 0 24 24"
+      width={14}
+      height={14}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden>
+      <path d={TAB_PATHS[tab]} />
+    </svg>
+  );
+}
+
 /**
  * A small picture of how a widget kind looks, for the Kind tiles: a ring, a line chart, big digits, a switch, a
  * slider, a list. Colors come from CSS classes (kind-track, kind-accent...), as SVG attributes do not take CSS
