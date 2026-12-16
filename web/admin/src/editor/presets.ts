@@ -121,13 +121,16 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     reading(`disk.${letter}.active`, 'Activity', `${letter.toUpperCase()}: activity`, 'value');
   }
 
+  reading('system.uptime', 'Uptime', 'Uptime', 'value');
+  reading('battery.level', 'Level', 'Battery');
+
   // The rest under its area, named by the key; lists have no widget of their own yet.
   for (const info of catalog.keys) {
     if (used.has(info.key) || info.type === 'list') continue;
     const group = groupOf(info.key);
     // Under its area by the rest of the key, starting with a capital, dots as spaces ("memory.used" → "Memory used");
     // under Other by the key.
-    const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|net)\./, '').replaceAll('.', ' ');
+    const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|net|system|battery)\./, '').replaceAll('.', ' ');
     const label = group === 'Other' ? info.key : rest.charAt(0).toUpperCase() + rest.slice(1);
     // A drive's other data is titled with its letter ("C: free"): several drives' cards look alike otherwise. The
     // ping's by the ping ("Ping loss").
@@ -161,11 +164,13 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('net.')) return 'Network';
   const disk = /^disk\.([a-z])\./.exec(key);
   if (disk) return `Disk ${disk[1].toUpperCase()}:`;
+  if (key.startsWith('system.')) return 'System';
+  if (key.startsWith('battery.')) return 'Battery';
   return 'Other';
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'network' | 'disk' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'network' | 'disk' | 'system' | 'battery' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -174,6 +179,8 @@ export function areaOf(group: string): Area {
   if (group === 'Audio') return 'audio';
   if (group === 'Network') return 'network';
   if (group.startsWith('Disk ')) return 'disk';
+  if (group === 'System') return 'system';
+  if (group === 'Battery') return 'battery';
   return 'other';
 }
 
@@ -193,8 +200,7 @@ export interface KeyGroup<K> {
 
 /**
  * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Network, the
- * drives by letter, then any
- * other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
+ * drives by letter, System, Battery, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
 export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
@@ -213,7 +219,9 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
     if (key.startsWith('net.')) return 4;
     const disk = /^disk\.([a-z])\./.exec(key);
     if (disk) return 5 + disk[1].charCodeAt(0) / 1000;
-    return 6;
+    if (key.startsWith('system.')) return 6;
+    if (key.startsWith('battery.')) return 7;
+    return 8;
   };
   const groups = new Map<string, { group: string; rank: number; keys: K[] }>();
   for (const k of keys) {
@@ -275,6 +283,7 @@ function extraFor(key: string): string[] {
   if (fan) return [`gpu.${fan[1]}.fan.rpm`];
   const disk = /^disk\.([a-z])\.(usage|active)$/.exec(key);
   if (disk) return disk[2] === 'usage' ? [`disk.${disk[1]}.free`] : [`disk.${disk[1]}.read`, `disk.${disk[1]}.write`];
+  if (key === 'battery.level') return ['battery.remaining', 'battery.plugged'];
   return [];
 }
 

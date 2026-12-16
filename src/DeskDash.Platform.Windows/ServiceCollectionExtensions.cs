@@ -36,13 +36,15 @@ public static class ServiceCollectionExtensions
             WindowsElevation.IsElevated(),
             sp.GetRequiredService<LhmWebSensors>(),
             sp.GetRequiredService<WindowsSystemMetricsSource>().Gpus,
-            sp.GetRequiredService<IAudioController>()));
+            sp.GetRequiredService<IAudioController>(),
+            sp.GetRequiredService<IBatterySource>()));
         services.AddSingleton(sp => new WindowsSystemMetricsSource(
             sp.GetRequiredService<ILogger<WindowsSystemMetricsSource>>(),
             sp.GetRequiredService<LhmWebSensors>()));
         services.AddSingleton<ISystemMetricsSource>(sp => sp.GetRequiredService<WindowsSystemMetricsSource>());
         services.AddSingleton<INetworkSource, WindowsNetworkSource>();
         services.AddSingleton<IDiskSource, WindowsDiskSource>();
+        services.AddSingleton<IBatterySource, Power.WindowsBatterySource>();
         services.AddSingleton<IPingSource>(_ => new SystemPingSource());
         services.AddSingleton<IAudioController, WindowsAudioController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();

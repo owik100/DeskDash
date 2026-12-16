@@ -374,6 +374,27 @@ describe('network speeds', () => {
     assert.equal(numberText(1_048_535, 'B/s'), '1.0 MB/s');
   });
 
+  test('a time in seconds (unit s) as a duration: days and hours, hours and minutes, or minutes', () => {
+    assert.deepEqual(numberParts(((3 * 24 + 4) * 60 + 5) * 60, 's'), { text: '3d 4h', unit: '' });
+    assert.equal(numberText((5 * 60 + 12) * 60 + 30, 's'), '5h 12m');
+    assert.equal(numberText(42 * 60 + 59, 's'), '42 min');
+    assert.equal(numberText(20, 's'), '0 min');
+    assert.equal(numberText(24 * 3600, 's'), '1d 0h');
+    assert.equal(detailText({ v: 131 * 60 }, { unit: 's', precision: 0 }), '2h 11m');
+  });
+
+  test('whether the computer is plugged in reads as words, not On/Off', () => {
+    assert.equal(detailLabel('battery.level', 'battery.plugged'), 'POWER');
+    assert.equal(detailText({ v: true }, { unit: undefined }, undefined, 'battery.plugged'), 'Plugged in');
+    assert.equal(detailText({ v: false }, { unit: undefined }, undefined, 'battery.plugged'), 'On battery');
+    assert.equal(detailText({ v: true }, { unit: undefined }, undefined, 'audio.muted'), 'On');
+  });
+
+  test('the battery and the system have area colors', () => {
+    assert.equal(AreaAccents.find(a => a.match('battery.level'))?.color, 'jade');
+    assert.equal(AreaAccents.find(a => a.match('system.uptime'))?.color, 'sky');
+  });
+
   test('disks have the teal area color', () => {
     assert.equal(AreaAccents.find(a => a.match('disk.c.usage'))?.color, 'teal');
   });

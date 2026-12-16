@@ -17,6 +17,10 @@ const PATHS: Record<Area, string> = {
   network: 'M8 4v15 M4 15l4 4l4-4 M16 20V5 M12 9l4-4l4 4',
   // A drive: its case seen from the front, with the activity light and a slot.
   disk: 'M3 13h18v6H3z M3 13l3-8h12l3 8 M17 16h.01 M7 16h6',
+  // A clock: the system, whose reading is how long it has been up.
+  system: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2',
+  // A battery on its side with two bars of charge.
+  battery: 'M3 8h15v8H3z M21 11v2 M6.5 11v2 M10 11v2',
   // Four squares: everything else.
   other: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
 };

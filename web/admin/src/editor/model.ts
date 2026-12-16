@@ -361,17 +361,21 @@ const HIDDEN_OPTIONS = new Set(['unit']);
  * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
  * sound's time only when the sound is on, a chart's warning lines only with a level; options for numbers only
  * when the data is a number; an option for one unit (the speed's bits or bytes) only for data in it; no levels for a
- * network speed, where a fast download is no problem (user's decision 2026-12-15).
+ * network speed, where a fast download is no problem (user's decision 2026-12-15), nor for the battery (levels warn
+ * from a value up, and a low battery is the trouble) or a time in seconds (levels in seconds make no sense to type).
  */
 export function optionShown(option: WidgetOption, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
   if (HIDDEN_OPTIONS.has(option.name)) return false;
   if (option.forUnit !== undefined && info?.unit !== option.forUnit) return false;
-  if (isSpeed(info?.unit) && (LEVEL_OPTIONS.includes(option.name) || option.name === 'thresholds')) return false;
+  const noLevels = isSpeed(info?.unit) || info?.unit === 's' || info?.key.startsWith('battery.') === true;
+  if (noLevels && (LEVEL_OPTIONS.includes(option.name) || option.name === 'thresholds')) return false;
   // Data that goes up to its total (disk.c.used, ram.used) is measured from 0 to that total; an own range would only skew it.
   if (info?.maxKey !== undefined && (option.name === 'min' || option.name === 'max')) return false;
   // Levels, chart and sound mean nothing for text or on/off (e.g. a GPU's name) or for steady numbers (ram.total, the
   // volume); unknown data keeps them.
   if (option.numbersOnly && info !== undefined && (info.type !== 'number' || isSteady(info))) return false;
+  // A time (uptime) is read as a number: its course over a minute shows nothing (user's decision 2026-12-16).
+  if (option.name === 'chart' && info?.unit === 's') return false;
   const c = widget.config;
   if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
   if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
@@ -431,9 +435,11 @@ export function kindChoices(widget: DashboardWidget, infoOf: (key: string) => Ke
 function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: string) => KeyInfo | undefined): boolean {
   if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
   const info = widget.bind.value ? infoOf(widget.bind.value) : undefined;
-  if (kind.showsChange && isSteady(info)) return false;
-  // A speed has no top to fill a ring up to (a 1 Gb/s card rarely gets near it): a chart or a number shows it.
-  if (kind.kind === 'gauge' && isSpeed(info?.unit)) return false;
+  if (kind.showsChange && (isSteady(info) || info?.unit === 's')) return false;
+  // A switch (or another kind that sets) only for data that can be set: on/off that is only shown (plugged in) stays a value.
+  if (info !== undefined && info.setBy === undefined && kind.binds.some(slot => slot.target === 'action')) return false;
+  // A speed has no top to fill a ring up to (a 1 Gb/s card rarely gets near it), nor a time (uptime): a chart or a number shows it.
+  if (kind.kind === 'gauge' && (isSpeed(info?.unit) || info?.unit === 's')) return false;
   return kind.binds.every(slot => {
     const target = widget.bind[slot.name];
     if (!target) return !slot.required || catalogBind(slot, info) !== undefined;

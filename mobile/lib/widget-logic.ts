@@ -37,6 +37,8 @@ export function widgetDetails(widget: DashboardWidget): string[] {
  * widget is "TEMP" and gpu.0.temp there is "GPU 0 TEMP". Always keeps the key's last part.
  */
 export function detailLabel(mainKey: string | undefined, key: string): string {
+  const words = FLAG_WORDS[key];
+  if (words) return words.label;
   const parts = key.split('.');
   const main = mainKey?.split('.') ?? [];
   let shared = 0;
@@ -78,13 +80,25 @@ function scaled(value: number, step: number, units: readonly string[]): { text: 
  * A number and the unit to show it with: bytes (unit "B", e.g. ram.used) scaled to KB…TB with one decimal
  * (13314398617 → 12.4 GB), a disk speed (unit "B/s") the same way to KB/s…GB/s; a network speed (unit "bit/s", e.g.
  * net.down) to Kb/s…Gb/s by 1000 (85300000 → 85.3 Mb/s), or with rate "bytes" an eighth of it to KB/s…GB/s by 1024
- * like memory; anything else at the data's precision with its own unit. Every widget shows numbers so.
+ * like memory; a time in seconds (unit "s", e.g. system.uptime) as a duration ("3d 4h"); anything else at the data's
+ * precision with its own unit. Every widget shows numbers so.
  */
 export function numberParts(value: number, unit: string, precision?: number, rate?: Rate): { text: string; unit: string } {
+  if (unit === 's') return { text: durationText(value), unit: '' };
   if (unit === 'B') return scaled(value, 1024, BYTE_UNITS);
   if (unit === 'B/s') return scaled(value, 1024, BYTE_RATE_UNITS);
   if (unit === 'bit/s') return rate === 'bytes' ? scaled(value / 8, 1024, BYTE_RATE_UNITS) : scaled(value, 1000, BIT_RATE_UNITS);
   return { text: formatNumber(value, precision), unit };
+}
+
+/** Seconds as the two largest parts of a duration: "3d 4h" from a day up, "5h 12m" from an hour, else "42 min". */
+export function durationText(seconds: number): string {
+  const minutes = Math.floor(Math.max(0, seconds) / 60);
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  return `${minutes} min`;
 }
 
 /** A number with its unit as one text: "54°C", "54%", but "1200 rpm" and "12.4 GB" (a unit in letters gets a space). */
@@ -94,15 +108,27 @@ export function numberText(value: number, unit: string, precision?: number, rate
   return /^[A-Za-z]/.test(parts.unit) ? `${parts.text} ${parts.unit}` : `${parts.text}${parts.unit}`;
 }
 
-/** A detail's value as short text: a number with its unit (bytes as KB…TB), text as is, On/Off, — without one. */
+/** On/off data with words of its own in a detail, instead of the key and On/Off. */
+const FLAG_WORDS: Record<string, { label: string; on: string; off: string }> = {
+  'battery.plugged': { label: 'POWER', on: 'Plugged in', off: 'On battery' },
+};
+
+/**
+ * A detail's value as short text: a number with its unit (bytes as KB…TB), text as is, On/Off (or the key's own words,
+ * FLAG_WORDS), — without one.
+ */
 export function detailText(
   value: DataValue | undefined,
   info: Pick<CatalogKey, 'unit' | 'precision'> | undefined,
   rate?: Rate,
+  key?: string,
 ): string {
   const v = value?.v;
   if (v === undefined || v === null) return '—';
-  if (typeof v === 'boolean') return v ? 'On' : 'Off';
+  if (typeof v === 'boolean') {
+    const words = key === undefined ? undefined : FLAG_WORDS[key];
+    return v ? (words?.on ?? 'On') : (words?.off ?? 'Off');
+  }
   if (typeof v === 'string') return v;
   // An item such as the audio output { id, name }: its name.
   if (typeof v === 'object') return toOption(v)?.label ?? '—';

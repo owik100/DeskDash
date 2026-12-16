@@ -40,6 +40,10 @@ const catalog = {
     key('disk.c.read', 'number', { unit: 'B/s' }),
     key('disk.c.write', 'number', { unit: 'B/s' }),
     key('disk.c.active', 'number', { unit: '%' }),
+    key('battery.level', 'number', { unit: '%' }),
+    key('battery.plugged', 'bool'),
+    key('battery.remaining', 'number', { unit: 's' }),
+    key('system.uptime', 'number', { unit: 's' }),
   ],
   actions: [action('audio.setVolume'), action('audio.setDefaultDevice')],
 };
@@ -73,6 +77,10 @@ describe('presetsFrom', () => {
         'Disk C: › Name',
         'Disk C: › Read',
         'Disk C: › Write',
+        'System › Uptime',
+        'Battery › Level',
+        'Battery › Plugged',
+        'Battery › Remaining',
         'Other › disk.free',
       ],
     );
@@ -143,6 +151,15 @@ describe('presetsFrom', () => {
       kind: 'value',
       title: 'C: activity',
       bind: { value: 'disk.c.active', detail1: 'disk.c.read', detail2: 'disk.c.write' },
+    });
+  });
+
+  it('the uptime is a value; the battery a ring with the time left and whether it is plugged in, without levels', () => {
+    assert.deepEqual(byId.get('system.uptime')!.widget, { kind: 'value', title: 'Uptime', bind: { value: 'system.uptime' } });
+    assert.deepEqual(byId.get('battery.level')!.widget, {
+      kind: 'gauge',
+      title: 'Battery',
+      bind: { value: 'battery.level', detail1: 'battery.remaining', detail2: 'battery.plugged' },
     });
   });
 
@@ -234,14 +251,14 @@ describe('presetsFrom', () => {
 
 describe('groupedKeys', () => {
   it('lists keys under their headings in the order of the ready-made list, Other last', () => {
-    const keys = ['audio.volume', 'disk.free', 'disk.c.usage', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
+    const keys = ['audio.volume', 'disk.free', 'battery.level', 'system.uptime', 'disk.c.usage', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
     assert.deepEqual(
       groupedKeys(keys, { '0': 'NVIDIA GeForce RTX 4060' }).map(g => `${g.group}: ${g.keys.map(k => k.key).join(', ')}`),
-      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Network: net.down', 'Disk C:: disk.c.usage', 'Other: disk.free'],
+      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Network: net.down', 'Disk C:: disk.c.usage', 'System: system.uptime', 'Battery: battery.level', 'Other: disk.free'],
     );
     assert.deepEqual(
       groupedKeys(keys, {}, 'gpu.1.temp').map(g => g.group),
-      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Network', 'Disk C:', 'Other'],
+      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Network', 'Disk C:', 'System', 'Battery', 'Other'],
       'for extra data the area of the main data first',
     );
   });
@@ -274,8 +291,8 @@ describe('shortCardName', () => {
 
 describe('the headings of the widget list', () => {
   it('have the icon of their area', () => {
-    const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Network', 'Disk C:', 'Disk D:', 'Other'].map(areaOf);
-    assert.deepEqual(areas, ['cpu', 'gpu', 'gpu', 'memory', 'audio', 'network', 'disk', 'disk', 'other']);
+    const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Network', 'Disk C:', 'Disk D:', 'System', 'Battery', 'Other'].map(areaOf);
+    assert.deepEqual(areas, ['cpu', 'gpu', 'gpu', 'memory', 'audio', 'network', 'disk', 'disk', 'system', 'battery', 'other']);
   });
 
   it('are closed at the start; a search opens every heading it finds something under', () => {

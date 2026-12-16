@@ -72,7 +72,7 @@ function StackedDetail({ dataKey, label, rate }: { dataKey: string; label: strin
         {label}
       </Text>
       <Text style={[styles.item, styles.value, { color: theme.text }]} numberOfLines={1}>
-        {detailText(value, info, rate)}
+        {detailText(value, info, rate, dataKey)}
       </Text>
     </View>
   );
@@ -85,7 +85,7 @@ function Detail({ dataKey, label, rate }: { dataKey: string; label: string; rate
 
   return (
     <Text style={[styles.item, { color: theme.muted }, value?.stale && styles.stale]} numberOfLines={1}>
-      {label} <Text style={[styles.value, { color: theme.text }]}>{detailText(value, info, rate)}</Text>
+      {label} <Text style={[styles.value, { color: theme.text }]}>{detailText(value, info, rate, dataKey)}</Text>
     </Text>
   );
 }

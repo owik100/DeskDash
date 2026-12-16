@@ -14,6 +14,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<INetworkSource>(sp => sp.GetRequiredService<FakeNetworkSource>());
         services.AddSingleton<FakeDiskSource>(sp => new FakeDiskSource(TimeProvider.System));
         services.AddSingleton<IDiskSource>(sp => sp.GetRequiredService<FakeDiskSource>());
+        services.AddSingleton<FakeBatterySource>(sp => new FakeBatterySource(TimeProvider.System));
+        services.AddSingleton<IBatterySource>(sp => sp.GetRequiredService<FakeBatterySource>());
         services.AddSingleton<FakePingSource>(sp => new FakePingSource(TimeProvider.System));
         services.AddSingleton<IPingSource>(sp => sp.GetRequiredService<FakePingSource>());
         services.AddSingleton<FakeAudioController>();

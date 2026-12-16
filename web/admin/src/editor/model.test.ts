@@ -95,6 +95,18 @@ describe('which options the panel shows', () => {
     }
   });
 
+  it('no warning levels for the battery (levels warn from a value up, a low battery is the trouble) or a time in seconds', () => {
+    const battery = { ...speed, key: 'battery.level', unit: '%' } as CatalogKey;
+    const uptime = { ...speed, key: 'system.uptime', unit: 's' } as CatalogKey;
+    for (const name of ['warning', 'critical']) {
+      assert.equal(optionShown(option('gauge', name), chart, battery), false, name);
+      assert.equal(optionShown(option('gauge', name), chart, uptime), false, name);
+    }
+    const value: DashboardWidget = { id: 'u', kind: 'value', bind: { value: 'system.uptime' } };
+    assert.equal(optionShown(option('value', 'chart'), value, uptime), false, 'no chart under a time either');
+    assert.equal(optionShown(option('value', 'chart'), value, cpu), true);
+  });
+
   it('no range for data that goes up to its total (disk or memory in use): the phone measures it against the total', () => {
     const used = { key: 'disk.c.used', type: 'number', unit: 'B', maxKey: 'disk.c.total' } as CatalogKey;
     for (const kind of ['gauge', 'chart']) {
@@ -279,6 +291,8 @@ describe('changing the kind', () => {
     'ram.total': { type: 'number', constant: true },
     'net.down': { type: 'number', unit: 'bit/s' },
     'disk.c.read': { type: 'number', unit: 'B/s' },
+    'system.uptime': { type: 'number', unit: 's' },
+    'battery.plugged': { type: 'bool' },
   };
   const kinds = (w: DashboardWidget) => kindChoices(w, key => info[key]).map(k => k.kind);
 
@@ -286,6 +300,14 @@ describe('changing the kind', () => {
     assert.deepEqual(kinds({ id: 'n', kind: 'value', bind: { value: 'net.down' } }), ['chart', 'value']);
     assert.deepEqual(kinds({ id: 'n', kind: 'gauge', bind: { value: 'net.down' } }), ['gauge', 'chart', 'value']);
     assert.deepEqual(kinds({ id: 'd', kind: 'value', bind: { value: 'disk.c.read' } }), ['chart', 'value']);
+  });
+
+  it('offers a time (uptime) only as a number: neither a ring nor a chart', () => {
+    assert.deepEqual(kinds({ id: 'u', kind: 'value', bind: { value: 'system.uptime' } }), ['value']);
+  });
+
+  it('offers a switch only for data that can be set: plugged in or not is only shown', () => {
+    assert.deepEqual(kinds({ id: 'p', kind: 'value', bind: { value: 'battery.plugged' } }), ['value']);
   });
 
   it('offers the kinds that take the same data', () => {

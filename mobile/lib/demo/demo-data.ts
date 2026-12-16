@@ -175,6 +175,10 @@ export const DEMO_CATALOG: Catalog = {
     reading('disk.c.read', 'Read speed of C: (Windows)', 'B/s'),
     reading('disk.c.write', 'Write speed of C: (Windows)', 'B/s'),
     reading('disk.c.active', 'Active time of C: (Windows): how much of the time it is busy, as in Task Manager', '%'),
+    { ...reading('system.uptime', "Time since the computer started, as Task Manager's Up time", 's'), cost: 'cheap' },
+    reading('battery.level', "Charge of the computer's battery", '%'),
+    { key: 'battery.plugged', type: 'bool', description: 'Whether the computer is plugged in (on mains power)', cost: 'cheap', state: 'available' },
+    reading('battery.remaining', 'Time left on battery, as Windows estimates it; none while plugged in', 's'),
     { ...reading('audio.volume', 'Volume of the default output device', '%'), setBy: 'audio.setVolume' },
     { key: 'audio.muted', type: 'bool', description: 'Whether the default output device is muted', setBy: 'audio.setMute', cost: 'cheap', state: 'available' },
     {
@@ -263,6 +267,17 @@ function demoDisk(t: number): Record<string, JsonValue> {
 
 const DISK_TOTAL = 1000 * 1024 ** 3;
 
+/** Up for 3 days and 4 hours, counting on; a laptop battery running down from 80% to 21% every two hours, unplugged. */
+function demoSystem(t: number): Record<string, JsonValue> {
+  const level = Math.round(80 - ((t / 120) % 60));
+  return {
+    'system.uptime': Math.floor(((3 * 24 + 4) * 3600 + (t % 86_400)) / 60) * 60,
+    'battery.level': level,
+    'battery.plugged': false,
+    'battery.remaining': level * 3 * 60,
+  };
+}
+
 /**
  * Every demo value at second `t` (Unix seconds). A function of the time only, so the last minute (History) and the
  * readings that follow it are one line. CPU climbs above its warning level for a few seconds every 45 s, so the
@@ -297,6 +312,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'net.adapter': 'Ethernet',
     ...demoPing(t),
     ...demoDisk(t),
+    ...demoSystem(t),
     'audio.volume': audio.volume,
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },

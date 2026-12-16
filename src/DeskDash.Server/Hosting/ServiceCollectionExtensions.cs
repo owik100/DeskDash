@@ -51,6 +51,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDataProvider>(sp => sp.GetRequiredService<PingProvider>());
         services.AddSingleton<IDataProvider>(sp => new DiskSpaceProvider(sp.GetRequiredService<IDiskSource>()));
         services.AddSingleton<IDataProvider>(sp => new DiskActivityProvider(sp.GetRequiredService<IDiskSource>()));
+        services.AddSingleton<IDataProvider>(_ => new UptimeProvider());
+        services.AddSingleton<IDataProvider>(sp => new BatteryProvider(sp.GetRequiredService<IBatterySource>()));
 
         services.AddSingleton<IDataStore>(sp =>
         {

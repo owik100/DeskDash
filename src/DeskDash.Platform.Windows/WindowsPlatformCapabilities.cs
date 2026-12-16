@@ -18,6 +18,7 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
     private readonly LhmWebSensors? _webSensors;
     private readonly IReadOnlyList<GpuSupport>? _gpus;
     private readonly IAudioController? _audio;
+    private readonly IBatterySource? _battery;
 
     /// <summary>The last audio look and when it was made (Environment.TickCount64), swapped whole.</summary>
     private AudioLook? _audioLook;
@@ -25,8 +26,15 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
     /// <param name="webSensors">The LibreHardwareMonitor web server (its address may be null: turned off in the settings).</param>
     /// <param name="gpus">What the graphics cards found can report; null: not known, taken as available.</param>
     /// <param name="audio">Where to look for an output device; null: not checked, taken as available.</param>
-    public WindowsPlatformCapabilities(bool isElevated, LhmWebSensors? webSensors = null, IReadOnlyList<GpuSupport>? gpus = null, IAudioController? audio = null)
+    /// <param name="battery">The battery, to tell whether there is one; null: not checked, taken as available.</param>
+    public WindowsPlatformCapabilities(
+        bool isElevated,
+        LhmWebSensors? webSensors = null,
+        IReadOnlyList<GpuSupport>? gpus = null,
+        IAudioController? audio = null,
+        IBatterySource? battery = null)
     {
+        _battery = battery;
         IsElevated = isElevated;
         _webSensors = webSensors;
         _gpus = gpus;
@@ -78,6 +86,10 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
                 ["Pick it in a CPU fan widget's Source tab, or in Settings → Data sources → CPU fan."]),
             _ => CapabilityStatus.NeedsSetup(LhmSetup(), LhmSteps()),
         },
+
+        PlatformFeature.Battery => _battery is null || _battery.Read() is not null
+            ? CapabilityStatus.Available
+            : CapabilityStatus.Unsupported("This computer has no battery"),
 
         _ => CapabilityStatus.Unsupported($"Unknown feature: {feature}"),
     };
