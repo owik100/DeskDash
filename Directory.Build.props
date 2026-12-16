@@ -4,6 +4,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The version of DeskDash on the PC (server, tray, admin panel: change web/admin/package.json with it); the app has
          its own in mobile/app.json. Shown in the admin status and the app's settings, and in the published .zip name. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
 </Project>

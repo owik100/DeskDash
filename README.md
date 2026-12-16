@@ -39,15 +39,15 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
   <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the preview of the admin panel's editor">
 </p>
 
-> **DeskDash is under active development.** Version 0.1 covers PC monitoring and sound. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
+> **DeskDash is under active development.** Version 0.2 covers PC monitoring and sound. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
 
 ## Features
 
 | | |
 |---|---|
-| **See your PC at a glance** | CPU, GPU and memory usage, CPU and GPU temperatures, live, as rings, charts with the last minute of history, or plain numbers. |
+| **See your PC at a glance** | CPU and GPU usage, temperatures, power and fans, memory and video memory, network speed and ping, disk space and activity, uptime and a laptop's battery, live, as rings, charts with the last minute of history, or plain numbers. |
 | **Control the sound** | Change the volume, mute, and switch the output device (speakers, headphones, monitor) from the device; mute the microphone during a call, change its volume or switch to another one. |
-| **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape. |
+| **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape, and put a clock or the device's battery in the top bar. |
 | **Get warned** | Set a warning and a critical level, for example 80 °C and 95 °C: the widget changes colour, can blink, and can play a sound. |
 | **Connect your way** | Pair once by scanning a QR code. Use Wi-Fi, or a USB cable with Wi-Fi off. |
 | **Forget about it** | DeskDash starts with Windows and sits in the tray. The screen of the device stays on while it shows a dashboard. |
@@ -101,9 +101,9 @@ In the admin panel, open **Editor**. Pick a widget from the list, drag it onto t
   <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with CPU, GPU, RAM, volume and sound output widgets, and the options of the selected widget next to it">
 </p>
 
-### CPU temperature
+### CPU temperature, power and fan
 
-Windows lets only admin programs read the CPU temperature, and DeskDash runs without admin rights. So it reads the temperature from [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor): run it and turn on **Options → Remote Web Server → Run**. The panel's **Status** page walks you through it.
+Windows lets only admin programs read the CPU temperature, power and fan speed, and DeskDash runs without admin rights. So it reads them from [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor): run it and turn on **Options → Remote Web Server → Run**. The panel's **Status** page walks you through it.
 
 ## The tray icon
 
