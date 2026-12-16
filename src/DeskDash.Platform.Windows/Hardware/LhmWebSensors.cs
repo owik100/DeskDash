@@ -43,6 +43,8 @@ public sealed class LhmWebSensors : IDisposable
     private bool _refreshing;
     private double? _cpuTemperature;
     private DateTimeOffset _cpuTemperatureAt;
+    private double? _cpuPower;
+    private DateTimeOffset _cpuPowerAt;
 
     // What was logged last, so the log shows changes and not every request.
     private Reachability _reported = Reachability.Unknown;
@@ -85,6 +87,7 @@ public sealed class LhmWebSensors : IDisposable
             _dataUrl = dataUrl;
             _generation++;
             _cpuTemperature = null;
+            _cpuPower = null;
             _lastAttempt = null;
             _refreshing = false;
             _reported = Reachability.Unknown;
@@ -112,6 +115,20 @@ public sealed class LhmWebSensors : IDisposable
         }
 
         return CurrentCpuTemperature();
+    }
+
+    /// <summary>Whether a CPU power was read within <see cref="MaxAge"/>. Doesn't start a request.</summary>
+    public bool HasCpuPower => CurrentCpuPower() is not null;
+
+    /// <summary>The last CPU power in watts, or null when none was read within <see cref="MaxAge"/>. Starts a request when one is due.</summary>
+    public double? GetCpuPower()
+    {
+        if (TryStartRefresh(out var request))
+        {
+            _ = Task.Run(() => RefreshCoreAsync(request));
+        }
+
+        return CurrentCpuPower();
     }
 
     /// <summary>Reads data.json now and waits for it (tests; normally started by <see cref="GetCpuTemperature"/>).</summary>
@@ -150,23 +167,39 @@ public sealed class LhmWebSensors : IDisposable
         }
     }
 
+    private double? CurrentCpuPower()
+    {
+        lock (_gate)
+        {
+            return _cpuPower is not null && _time.GetUtcNow() - _cpuPowerAt <= MaxAge ? _cpuPower : null;
+        }
+    }
+
     private async Task RefreshCoreAsync(Request request)
     {
         try
         {
             var json = await _http.GetByteArrayAsync(request.Url, _disposed.Token).ConfigureAwait(false);
-            var temperature = LhmDataJson.CpuTemperature(json);
-            if (temperature is not null)
+            var (temperature, power) = LhmDataJson.Read(json);
+            lock (_gate)
             {
-                lock (_gate)
+                if (request.Generation != _generation)
                 {
-                    if (request.Generation != _generation)
-                    {
-                        return;
-                    }
+                    return;
+                }
 
+                // Each value stays until MaxAge on its own, so one missing from one answer doesn't flicker.
+                var now = _time.GetUtcNow();
+                if (temperature is not null)
+                {
                     _cpuTemperature = temperature;
-                    _cpuTemperatureAt = _time.GetUtcNow();
+                    _cpuTemperatureAt = now;
+                }
+
+                if (power is not null)
+                {
+                    _cpuPower = power;
+                    _cpuPowerAt = now;
                 }
             }
 

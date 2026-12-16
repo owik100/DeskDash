@@ -69,6 +69,12 @@ internal static class SensorSelection
     }
 
     /// <summary>
+    /// CPU power: the package ("CPU Package", AMD "Package"); null without one, as the others ("CPU Cores",
+    /// "Core #1 (SMU)") are only part of it.
+    /// </summary>
+    public static double? CpuPower(IReadOnlyList<SensorReading> powers) => Find(powers, s => Contains(s, "Package"))?.Value;
+
+    /// <summary>
     /// What a card reports, from its sensors (type, and whether it has a value now). A fan counts when it is listed:
     /// support is decided once at startup, when a fan may have no value yet, and a missing value later shows as "—".
     /// Power counts only with a value: Intel graphics list "GPU Power" but measure it only for programs with admin rights.

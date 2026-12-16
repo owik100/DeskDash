@@ -23,6 +23,7 @@ public sealed class SystemMetricsProvider : IDataProvider
         [
             new("cpu.usage", DataValueType.Number, "Total CPU usage", "%", 0, Feature: PlatformFeature.CpuUsage),
             new("cpu.temp", DataValueType.Number, "CPU temperature", "°C", 0, Feature: PlatformFeature.CpuTemperature),
+            new("cpu.power", DataValueType.Number, "Power drawn by the CPU package", "W", 0, Feature: PlatformFeature.CpuPower),
             new("ram.usage", DataValueType.Number, "Physical memory in use", "%", 0, Feature: PlatformFeature.RamUsage),
             new("ram.used", DataValueType.Number, "Physical memory in use", "B", 0, Feature: PlatformFeature.RamUsage, MaxKey: "ram.total"),
             new("ram.total", DataValueType.Number, "Total physical memory", "B", 0, Feature: PlatformFeature.RamUsage, Constant: true),
@@ -69,6 +70,7 @@ public sealed class SystemMetricsProvider : IDataProvider
         {
             ["cpu.usage"] = m.CpuUsage,
             ["cpu.temp"] = m.CpuTemperature,
+            ["cpu.power"] = m.CpuPower,
             ["ram.usage"] = m.RamUsage,
             ["ram.used"] = m.RamUsedBytes,
             ["ram.total"] = m.RamTotalBytes,

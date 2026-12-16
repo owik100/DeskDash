@@ -126,14 +126,14 @@ function PingRows({ form, update, errors, compact }: FieldsProps) {
   );
 }
 
-/** Where cpu.temp comes from without administrator rights: LibreHardwareMonitor's web server; and how that goes. */
+/** Where cpu.temp and cpu.power come from without administrator rights: LibreHardwareMonitor's web server; and how that goes. */
 function CpuTemperatureRows({ form, update, errors, cpuTemperature }: FieldsProps) {
   return (
     <>
       <Setting
         id="dataUrl"
         label="LibreHardwareMonitor data.json"
-        description="Where the temperature comes from without administrator rights. Empty turns it off."
+        description="Where the CPU temperature and power come from without administrator rights. Empty turns it off."
         error={errors.dataUrl}
         below>
         <div className="inline">
@@ -156,7 +156,7 @@ function CpuTemperatureRows({ form, update, errors, cpuTemperature }: FieldsProp
         <div className="setting">
           <div className="grow">
             <div className="setting-label">State</div>
-            <div className="setting-description">{cpuTemperature.reason ?? 'The CPU temperature is read.'}</div>
+            <div className="setting-description">{cpuTemperature.reason ?? 'The CPU temperature and power are read.'}</div>
             {cpuTemperature.state === 'needsSetup' && cpuTemperature.steps && (
               <details className="setting-more">
                 <summary>How to set it up</summary>

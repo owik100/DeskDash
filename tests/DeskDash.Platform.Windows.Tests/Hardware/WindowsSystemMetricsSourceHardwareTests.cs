@@ -56,6 +56,8 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         [Fact(Skip = HardwareEnvironment.SkipReason, SkipType = typeof(HardwareEnvironment), SkipWhen = nameof(HardwareEnvironment.IsCi))]
         public void Read_CpuTemperature_IsPlausibleWhenPresent()
         {
+            // Without administrator rights the CPU's power sensors read 0 W: that must come out as no value, never 0.
+            if (_source.Read().CpuPower is { } watts) watts.Should().BeInRange(0.1, 1000);
             // Without administrator rights LibreHardwareMonitor usually has no CPU temperature: null is fine.
             if (_source.Read().CpuTemperature is { } temperature)
             {

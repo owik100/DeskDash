@@ -72,6 +72,62 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         }
 
         [Fact]
+        public async Task AfterARead_GivesTheCpuPower_WhichExpiresWithTheTemperature()
+        {
+            _sensors.HasCpuPower.Should().BeFalse();
+
+            await _sensors.RefreshAsync();
+            _sensors.HasCpuPower.Should().BeTrue();
+            _sensors.GetCpuPower().Should().Be(5.9);
+
+            _server.Respond = () => throw new HttpRequestException("Connection refused");
+            _time.Advance(LhmWebSensors.MaxAge + TimeSpan.FromSeconds(1));
+            _sensors.GetCpuPower().Should().BeNull();
+        }
+
+        [Fact]
+        public async Task CpuPower_IsNotTrusted_WhenTheAppHasNoCpuTemperature()
+        {
+            // The app's driver didn't load: temperatures are "-" and the power sensors read 0 W, not the CPU's power.
+            _server.Respond = () => FakeLhmServer.Json("""
+                {"Text":"Sensor","Children":[
+                 {"Text":"CPU","HardwareId":"/intelcpu/0","Children":[
+                  {"Text":"CPU Package","Value":"0,0 W","SensorId":"/intelcpu/0/power/0","Type":"Power","Children":[]},
+                  {"Text":"CPU Package","Value":"-","SensorId":"/intelcpu/0/temperature/16","Type":"Temperature","Children":[]}]}]}
+                """);
+
+            await _sensors.RefreshAsync();
+
+            _sensors.GetCpuPower().Should().BeNull();
+            _sensors.HasCpuTemperature.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task Capabilities_CpuPower_NeedsTheSameSetup_AndIsAvailableWhileTheWebServerGivesIt()
+        {
+            var capabilities = new WindowsPlatformCapabilities(isElevated: false, _sensors);
+
+            var before = capabilities.GetStatus(PlatformFeature.CpuPower);
+            before.State.Should().Be(CapabilityState.NeedsSetup);
+            before.Steps.Should().Contain(s => s.Contains("Remote Web Server"));
+
+            await _sensors.RefreshAsync();
+            capabilities.GetStatus(PlatformFeature.CpuPower).Should().Be(CapabilityStatus.Available);
+            new WindowsPlatformCapabilities(isElevated: true).GetStatus(PlatformFeature.CpuPower).Should().Be(CapabilityStatus.Available);
+        }
+
+        [Fact]
+        public async Task Capabilities_CpuPower_IsUnsupported_WhenTheAppWorksButReportsNoCpuPower()
+        {
+            // Set up and working (the temperature comes), but this CPU has no power sensor: no steps to follow.
+            _server.Respond = () => FakeLhmServer.Json(LhmSamples.AmdEnglish);
+            await _sensors.RefreshAsync();
+
+            new WindowsPlatformCapabilities(isElevated: false, _sensors).GetStatus(PlatformFeature.CpuPower)
+                .Should().Be(CapabilityStatus.Unsupported("LibreHardwareMonitor reports no power for this CPU"));
+        }
+
+        [Fact]
         public void BeforeTheFirstAnswer_HasNoValue()
         {
             _sensors.HasCpuTemperature.Should().BeFalse();

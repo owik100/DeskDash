@@ -74,6 +74,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
 
   reading('cpu.usage', 'Usage', 'CPU');
   reading('cpu.temp', 'Temperature', 'CPU temp');
+  reading('cpu.power', 'Power', 'CPU power');
 
   // Each card: its usage, temperature, video memory, power and fan.
   const gpus = [...new Set([...keys.keys()].map(k => /^gpu\.(\d+)\./.exec(k)?.[1]).filter((i): i is string => i !== undefined))].sort(
@@ -289,7 +290,7 @@ const LEVELS: { match: RegExp; warning: number; critical: number }[] = [
 ];
 
 /** Keys whose new value widget starts with its chart: the jumps are what the reading is about. */
-const WITH_CHART = /^(net\.ping\.time|gpu\.\d+\.power)$/;
+const WITH_CHART = /^(net\.ping\.time|cpu\.power|gpu\.\d+\.power)$/;
 
 /** The warning and critical levels a widget of the key starts with (e.g. 80/95 for cpu.usage); none for other keys. */
 export function startLevels(key: string): { warning: number; critical: number } | undefined {

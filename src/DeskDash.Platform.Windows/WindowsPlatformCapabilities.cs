@@ -56,6 +56,11 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
             ? CapabilityStatus.Available
             : CapabilityStatus.NeedsSetup(CpuTemperatureSetup(), CpuTemperatureSteps()),
 
+        // Read the same way as the temperature, so it needs the same setup; set up but without a power sensor: unsupported.
+        PlatformFeature.CpuPower => IsElevated || _webSensors?.HasCpuPower == true ? CapabilityStatus.Available
+            : _webSensors?.HasCpuTemperature == true ? CapabilityStatus.Unsupported("LibreHardwareMonitor reports no power for this CPU")
+            : CapabilityStatus.NeedsSetup(CpuTemperatureSetup(), CpuTemperatureSteps()),
+
         _ => CapabilityStatus.Unsupported($"Unknown feature: {feature}"),
     };
 
@@ -119,8 +124,8 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
             $"In LibreHardwareMonitor: Options → Remote Web Server → Run (port {port}).",
             "To keep it running: Options → Run On Windows Startup, and Start Minimized.",
             _webSensors?.DataUrl is null
-                ? $"In DeskDash Settings → CPU temperature, press Default (http://localhost:{port}/data.json) and save."
-                : $"DeskDash reads it from {_webSensors.DataUrl} (Settings → CPU temperature); the temperature shows within a second.",
+                ? $"In DeskDash Settings → Data sources → CPU temperature and power, press Default (http://localhost:{port}/data.json) and save."
+                : $"DeskDash reads it from {_webSensors.DataUrl} (Settings → Data sources); the readings show within a second.",
         ];
     }
 }

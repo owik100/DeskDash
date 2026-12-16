@@ -132,14 +132,20 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             var (ramUsage, ramUsed, ramTotal) = ReadMemory();
             var cpu = FindHardware(HardwareType.Cpu).FirstOrDefault();
             cpu?.Update();
+            var cpuTemperature = cpu is null ? null : SensorSelection.CpuTemperature(Readings(cpu, SensorType.Temperature));
 
             return new SystemMetrics(
                 CpuUsage: ReadCpuUsage(),
-                CpuTemperature: ReadCpuTemperature(cpu),
+                CpuTemperature: ReadCpuTemperature(cpuTemperature),
                 RamUsage: ramUsage,
                 RamUsedBytes: ramUsed,
                 RamTotalBytes: ramTotal,
-                Gpus: ReadGpus());
+                Gpus: ReadGpus(),
+                // Without administrator rights the power sensors here read 0 W, not nothing: they count only where the
+                // driver works, which the temperature shows; otherwise from the app's web server.
+                CpuPower: cpuTemperature is not null && cpu is not null
+                    ? SensorSelection.CpuPower(Readings(cpu, SensorType.Power))
+                    : _webSensors?.GetCpuPower());
         }
     }
 
@@ -192,12 +198,12 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         return (status.MemoryLoad, total - (long)status.AvailPhys, total);
     }
 
-    private double? ReadCpuTemperature(IHardware? cpu)
+    /// <param name="inProcess">The temperature from LibreHardwareMonitor in this process: null without administrator rights.</param>
+    private double? ReadCpuTemperature(double? inProcess)
     {
-        var value = cpu is null ? null : SensorSelection.CpuTemperature(Readings(cpu, SensorType.Temperature));
-        if (value is not null)
+        if (inProcess is not null)
         {
-            return value;
+            return inProcess;
         }
 
         if (!_cpuTemperatureMissingLogged)

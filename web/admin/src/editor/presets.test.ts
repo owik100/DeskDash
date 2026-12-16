@@ -89,6 +89,12 @@ describe('presetsFrom', () => {
     assert.equal(byId.get('gpu.0.memory.total')!.widget.title, 'GPU 0 memory total');
   });
 
+  it('the CPU power: the watts as a number with its chart, after the temperature', () => {
+    const cpu = presetsFrom({ keys: [key('cpu.temp', 'number', { unit: '°C' }), key('cpu.power', 'number', { unit: 'W' })], actions: [] });
+    assert.deepEqual(cpu.map(p => `${p.group} › ${p.label}`), ['CPU › Temperature', 'CPU › Power']);
+    assert.deepEqual(cpu[1].widget, { kind: 'value', title: 'CPU power', bind: { value: 'cpu.power' }, config: { chart: true } });
+  });
+
   it('a card\'s power and fan: the watts as a number with its chart, the fan on a ring with its speed under it', () => {
     const card = presetsFrom(
       {

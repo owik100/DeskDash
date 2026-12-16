@@ -125,6 +125,17 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
             SensorSelection.GpuTemperature([]).Should().BeNull();
         }
 
+        // ---------- CPU power ----------
+
+        [Fact]
+        public void CpuPower_IsThePackage_OrNothing()
+        {
+            SensorSelection.CpuPower(Sensors(("CPU Cores", 30), ("CPU Package", 41), ("CPU Memory", 2))).Should().Be(41);
+            SensorSelection.CpuPower(Sensors(("Core #1 (SMU)", 4), ("Package", 45))).Should().Be(45);
+            SensorSelection.CpuPower(Sensors(("Core #1 (SMU)", 4), ("Core #2 (SMU)", 5))).Should().BeNull("one core is not the CPU's power");
+            SensorSelection.CpuPower([]).Should().BeNull();
+        }
+
         // ---------- GPU power and fan ----------
 
         [Fact]

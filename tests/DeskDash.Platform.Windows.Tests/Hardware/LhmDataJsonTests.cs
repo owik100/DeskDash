@@ -31,6 +31,34 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         }
 
         [Fact]
+        public void CpuPower_Intel_IsTheCpuPackage()
+        {
+            LhmDataJson.Read(Encoding.UTF8.GetBytes(LhmSamples.IntelPolish)).Should().Be(new LhmCpu(Temperature: 24.0, Power: 5.9));
+        }
+
+        [Fact]
+        public void CpuPower_Amd_IsThePackage_NotTheCoresOrTheGpu()
+        {
+            const string json = """
+                {"Text":"Sensor","Children":[
+                 {"Text":"AMD Ryzen 7 5800X","HardwareId":"/amdcpu/0","Children":[
+                  {"Text":"Core #1 (SMU)","Value":"4.1 W","SensorId":"/amdcpu/0/power/1","Type":"Power","Children":[]},
+                  {"Text":"Package","Value":"45.2 W","SensorId":"/amdcpu/0/power/0","Type":"Power","Children":[]},
+                  {"Text":"Core (Tctl/Tdie)","Value":"61.5 °C","SensorId":"/amdcpu/0/temperature/2","Type":"Temperature","Children":[]}]},
+                 {"Text":"Radeon","HardwareId":"/gpu-amd/0","Children":[
+                  {"Text":"GPU Package","Value":"160.0 W","SensorId":"/gpu-amd/0/power/0","Type":"Power","Children":[]}]}]}
+                """;
+
+            LhmDataJson.Read(Encoding.UTF8.GetBytes(json)).Power.Should().Be(45.2);
+        }
+
+        [Fact]
+        public void CpuPower_WithoutCpuPowerSensors_IsNull()
+        {
+            LhmDataJson.Read(Encoding.UTF8.GetBytes(LhmSamples.AmdEnglish)).Should().Be(new LhmCpu(Temperature: 61.5, Power: null));
+        }
+
+        [Fact]
         public void Amd_UsesTctlTdie_WithDecimalDots()
         {
             CpuTemperature(LhmSamples.AmdEnglish).Should().Be(61.5);

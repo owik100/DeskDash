@@ -20,7 +20,7 @@ export interface DataSource {
 export const DATA_SOURCES: readonly DataSource[] = [
   { id: 'networkCard', name: 'Network card', usedBy: 'Download and upload speed, and the card they are measured on.', keys: /^net\.(down|up|adapter)$/ },
   { id: 'ping', name: 'Ping', usedBy: 'Ping time, lost pings and the host pinged.', keys: /^net\.ping\./ },
-  { id: 'cpuTemperature', name: 'CPU temperature', usedBy: 'CPU temperature.', keys: /^cpu\.temp$/ },
+  { id: 'cpuTemperature', name: 'CPU temperature and power', usedBy: 'CPU temperature and power.', keys: /^cpu\.(temp|power)$/ },
 ];
 
 /** The sources of some data (a widget's bind targets; actions and other data have none), in list order, once each. */

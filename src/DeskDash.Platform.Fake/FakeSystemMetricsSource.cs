@@ -48,6 +48,7 @@ public sealed class FakeSystemMetricsSource : ISystemMetricsSource
             RamUsage: Math.Round(ramUsage),
             RamUsedBytes: (long)(RamTotal * ramUsage / 100),
             RamTotalBytes: RamTotal,
+            CpuPower: 8 + cpu * 0.9,
             Gpus:
             [
                 new GpuMetrics(0, "Fake GPU", Usage: gpuUsage, Temperature: 35 + Wave(t, period: 30, min: 0, max: 40),

@@ -147,6 +147,7 @@ export const DEMO_CATALOG: Catalog = {
   keys: [
     reading('cpu.usage', 'Total CPU usage', '%'),
     reading('cpu.temp', 'CPU temperature', '°C'),
+    reading('cpu.power', 'Power drawn by the CPU package', 'W'),
     reading('ram.usage', 'Memory in use', '%'),
     { ...reading('ram.used', 'Memory in use', 'B'), maxKey: 'ram.total' },
     { ...reading('ram.total', 'All memory', 'B'), constant: true },
@@ -231,7 +232,7 @@ function demoGpuCooling(usage: number): Record<string, JsonValue> {
 }
 
 /** Keys with a reading every second: the ones with a last minute of history. */
-export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'gpu.0.power', 'gpu.0.fan.rpm', 'gpu.0.fan.percent', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'net.ping.time', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
+export const DEMO_HISTORY_KEYS = ['cpu.usage', 'cpu.temp', 'cpu.power', 'gpu.0.usage', 'gpu.0.temp', 'gpu.0.memory.usage', 'gpu.0.memory.used', 'gpu.0.power', 'gpu.0.fan.rpm', 'gpu.0.fan.percent', 'ram.usage', 'ram.used', 'net.down', 'net.up', 'net.ping.time', 'disk.c.active', 'disk.c.read', 'disk.c.write'];
 
 /**
  * The download speed at second `t`: about 2 Mb/s with some wobble, and a burst of about 80 Mb/s from second 30 to 40 of
@@ -275,6 +276,8 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'cpu.usage': Math.round(cpu),
     // The temperature follows the load a little later.
     'cpu.temp': Math.round(46 + 0.42 * cpuUsage(t - 2)),
+    // About 9 W idle, near 100 W under full load.
+    'cpu.power': Math.round(9 + 0.95 * cpu),
     'ram.usage': Math.round(ram),
     'ram.used': Math.round((RAM_TOTAL * ram) / 100),
     'ram.total': RAM_TOTAL,

@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace DeskDash.Platform.Windows.Hardware;
 
+/// <summary>The CPU readings of one data.json; each null when the app has none.</summary>
+internal readonly record struct LhmCpu(double? Temperature, double? Power);
+
 /// <summary>
 /// Reads the data.json served by the LibreHardwareMonitor application (Options → Remote Web Server).
 /// It is the sensor tree from the app's window: every node has "Text" and "Children"; sensor nodes also have
@@ -12,21 +15,38 @@ namespace DeskDash.Platform.Windows.Hardware;
 internal static class LhmDataJson
 {
     private const string TemperatureSegment = "/temperature/";
+    private const string PowerSegment = "/power/";
 
     /// <summary>The CPU temperature picked with <see cref="SensorSelection.CpuTemperature"/>, or null.</summary>
     /// <exception cref="JsonException">The document is not valid JSON.</exception>
-    public static double? CpuTemperature(ReadOnlySpan<byte> json)
+    public static double? CpuTemperature(ReadOnlySpan<byte> json) => Read(json).Temperature;
+
+    /// <summary>
+    /// The CPU's temperature (<see cref="SensorSelection.CpuTemperature"/>) and power
+    /// (<see cref="SensorSelection.CpuPower"/>); each null when the app has none. The power only with a temperature:
+    /// when the app's driver didn't load, its temperatures are "-" but its power sensors read 0 W.
+    /// </summary>
+    /// <exception cref="JsonException">The document is not valid JSON.</exception>
+    public static LhmCpu Read(ReadOnlySpan<byte> json)
     {
         var reader = new Utf8JsonReader(json);
         using var document = JsonDocument.ParseValue(ref reader);
-        return SensorSelection.CpuTemperature(CpuTemperatures(document.RootElement));
+        var root = document.RootElement;
+        var temperature = SensorSelection.CpuTemperature(CpuSensors(root, TemperatureSegment));
+        return new LhmCpu(temperature, temperature is null ? null : SensorSelection.CpuPower(CpuSensors(root, PowerSegment)));
     }
 
     /// <summary>
     /// Temperature sensors of the first CPU in the tree ("/intelcpu/0", "/amdcpu/0", "/genericcpu/0"),
     /// in tree order. The motherboard, GPU and drive temperatures are left out.
     /// </summary>
-    public static List<SensorReading> CpuTemperatures(JsonElement root)
+    public static List<SensorReading> CpuTemperatures(JsonElement root) => CpuSensors(root, TemperatureSegment);
+
+    /// <summary>
+    /// Sensors of one kind (its SensorId segment, e.g. "/power/") of the first CPU in the tree that has one, in tree
+    /// order; the other hardware's are left out.
+    /// </summary>
+    private static List<SensorReading> CpuSensors(JsonElement root, string segment)
     {
         var readings = new List<SensorReading>();
         string? cpu = null;
@@ -42,7 +62,7 @@ internal static class LhmDataJson
             }
 
             if (String(node, "SensorId") is { } sensorId &&
-                CpuOfTemperatureSensor(sensorId) is { } hardware &&
+                CpuOfSensor(sensorId, segment) is { } hardware &&
                 (cpu ??= hardware) == hardware &&
                 ParseValue(String(node, "Value")) is { } value)
             {
@@ -93,10 +113,10 @@ internal static class LhmDataJson
             : null;
     }
 
-    /// <summary>"/intelcpu/0/temperature/16" → "/intelcpu/0"; null for other sensors and other hardware.</summary>
-    private static string? CpuOfTemperatureSensor(string sensorId)
+    /// <summary>"/intelcpu/0/temperature/16" → "/intelcpu/0" (segment "/temperature/"); null for other sensors and other hardware.</summary>
+    private static string? CpuOfSensor(string sensorId, string segment)
     {
-        var at = sensorId.LastIndexOf(TemperatureSegment, StringComparison.Ordinal);
+        var at = sensorId.LastIndexOf(segment, StringComparison.Ordinal);
         if (at <= 0)
         {
             return null;

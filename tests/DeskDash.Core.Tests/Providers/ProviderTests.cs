@@ -128,6 +128,22 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Fact]
+        public void CpuPower_InWatts_WithItsOwnFeature()
+        {
+            _source.Fixed = new SystemMetrics(10, 50, 40, 1, 2, [], CpuPower: 41.6);
+            var (provider, store) = Create();
+
+            provider.Keys.Single(k => k.Key == "cpu.power").Should().Match<DataKeyInfo>(k =>
+                k.Unit == "W" && k.Precision == 0 && k.Feature == PlatformFeature.CpuPower);
+            provider.Collect(store);
+            Number(store, "cpu.power").Should().Be(42);
+
+            _source.Fixed = _source.Fixed with { CpuPower = null };
+            provider.Collect(store);
+            store.Get("cpu.power")!.Value.Should().BeNull();
+        }
+
+        [Fact]
         public void GpuPowerAndFan_KeysPerCard_InWattsRpmAndPercent_UnsupportedWithoutTheirSensor()
         {
             _source.Fixed = new SystemMetrics(1, 2, 3, 4, 5,

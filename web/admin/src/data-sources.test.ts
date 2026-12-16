@@ -28,6 +28,7 @@ describe('data sources', () => {
     assert.deepEqual(ids(['net.up']), ['networkCard']);
     assert.deepEqual(ids(['net.adapter']), ['networkCard']);
     assert.deepEqual(ids(['cpu.temp', 'cpu.usage']), ['cpuTemperature']);
+    assert.deepEqual(ids(['cpu.power']), ['cpuTemperature'], 'the CPU power comes from LibreHardwareMonitor too');
     assert.deepEqual(ids(['cpu.usage', 'gpu.0.temp', 'audio.volume', 'audio.setVolume', 'disk.c.usage']), []);
   });
 
