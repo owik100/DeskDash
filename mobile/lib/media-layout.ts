@@ -20,7 +20,7 @@ export interface MediaLayout {
   source: boolean;
   /** A progress bar with the times, for a track with a length. */
   progress: boolean;
-  /** At the right of the controls: − and +, or a slider (sliderBesideWidth wide). */
+  /** At the right of the controls: − and +, or a slider (sliderBesideWidth wide; the row then controlsRowHeight high). */
   volume: 'none' | 'buttons' | 'slider';
   /** What the text sizes and line heights are multiplied by: the phone's text size (textScale). */
   textScale: number;
@@ -80,15 +80,13 @@ const MIN_TEXT_BESIDE = 90;
 /** Lower than this (px), the card is a row high. */
 const LOW_BELOW = 100;
 /** The slider beside the controls, with its speaker and number, needs this much width to be of use. */
-const MIN_SLIDER_BESIDE = 140;
-/**
- * Lower cards get no slider (− and + instead). Between the highest two-row card (about 160 px inside on a big phone)
- * and the lowest three-row one (about 180 in the editor's preview and on a small phone on its side): the same on
- * every screen.
- */
-const MIN_SLIDER_CARD_HEIGHT = 170;
+const MIN_SLIDER_BESIDE = 150;
+/** A longer slider is no easier to use: on a wide card the controls get the rest, in its middle. */
+const MAX_SLIDER_BESIDE = 240;
 /** The controls get this small to make room for − and + beside them, no smaller. */
 const MIN_BUTTON_WITH_VOLUME = 32;
+/** For the slider the controls get smaller only this far (big controls on a 4-column card). */
+const MIN_BUTTON_WITH_SLIDER = 40;
 
 export function titleHeight(size: number): number {
   return Math.round(size * 1.3);
@@ -114,15 +112,31 @@ export function volumeButtonsWidth(button: number): number {
   return VOLUME_BUTTONS_ICON + 2 + 2 * volumeButtonSize(button) + VOLUME_NUMBER_WIDTH;
 }
 
-/** The room for the volume slider (speaker, track, number) at the right of controls of this size. */
-export function sliderBesideWidth(width: number, button: number): number {
+/** The room left at the right of controls of this size. */
+function besideControls(width: number, button: number): number {
   return width - controlsWidth(button) - 2 * CONTROLS_GAP;
 }
 
-/** The volume beside the controls, and the controls' size: made smaller (a little) when − and + need it. */
-function volumeBeside(width: number, height: number, button: number, as: MediaLayoutWants['volumeAs']): { volume: MediaLayout['volume']; button: number } {
-  const sliderCard = height >= MIN_SLIDER_CARD_HEIGHT && playSize(button) >= SLIDER_HEIGHT;
-  if (as !== 'buttons' && sliderCard && sliderBesideWidth(width, button) >= MIN_SLIDER_BESIDE) return { volume: 'slider', button };
+/** The volume slider's width (speaker, track, number) at the right of controls of this size. */
+export function sliderBesideWidth(width: number, button: number): number {
+  return Math.min(MAX_SLIDER_BESIDE, besideControls(width, button));
+}
+
+/** The height of the controls' row: the slider beside them takes its touch height. */
+export function controlsRowHeight(layout: Pick<MediaLayout, 'button' | 'volume'>): number {
+  return layout.volume === 'slider' ? Math.max(playSize(layout.button), SLIDER_HEIGHT) : playSize(layout.button);
+}
+
+/**
+ * The volume beside the controls, and the controls' size: the slider wherever it has room (at any height), else
+ * − and +; the controls get a little smaller when either needs it.
+ */
+function volumeBeside(width: number, button: number, as: MediaLayoutWants['volumeAs']): { volume: MediaLayout['volume']; button: number } {
+  if (as !== 'buttons') {
+    for (let size = button; size >= Math.min(button, MIN_BUTTON_WITH_SLIDER); size--) {
+      if (besideControls(width, size) >= MIN_SLIDER_BESIDE) return { volume: 'slider', button: size };
+    }
+  }
   for (let size = button; size >= Math.min(button, MIN_BUTTON_WITH_VOLUME); size--) {
     if (width >= controlsWidth(size) + 2 * CONTROLS_GAP + volumeButtonsWidth(size)) return { volume: 'buttons', button: size };
   }
@@ -195,9 +209,9 @@ export function mediaLayout(width: number, height: number, wants: MediaLayoutWan
   const byWidth = (width - 2 * CONTROLS_GAP) / (2 + PLAY_SCALE);
   const byHeight = height < LOW_BELOW ? (height - scaled(titleHeight(13), s) - MEDIA_GAP) / PLAY_SCALE : height * 0.28;
   const fullButton = Math.floor(clamp(Math.min(byHeight, byWidth), MIN_BUTTON, MAX_BUTTON));
-  const beside = wants.volume ? volumeBeside(width, height, fullButton, wants.volumeAs) : { volume: 'none' as const, button: fullButton };
+  const beside = wants.volume ? volumeBeside(width, fullButton, wants.volumeAs) : { volume: 'none' as const, button: fullButton };
   const stackButton = beside.button;
-  let rest = height - playSize(stackButton);
+  let rest = height - controlsRowHeight(beside);
   const fits = (need: number) => {
     if (rest < need + MEDIA_GAP) return false;
     rest -= need + MEDIA_GAP;
