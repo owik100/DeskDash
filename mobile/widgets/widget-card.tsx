@@ -27,6 +27,8 @@ const COMPACT: CardInsets = { padding: 8, header: 18, compact: true };
 /** Small text over a dark picture (a cover), in both themes. */
 export const ON_IMAGE_TEXT = '#ffffff';
 export const ON_IMAGE_MUTED = 'rgba(255, 255, 255, 0.78)';
+/** Under the title over a picture, so it reads on a light one too. */
+const TITLE_SHADOW = { textShadowColor: 'rgba(0, 0, 0, 0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 } as const;
 
 /** Cells narrower or lower than this (px) get the compact card. */
 const COMPACT_BELOW = 120;
@@ -67,6 +69,7 @@ export function WidgetCard({
   badgeColor,
   alert,
   background,
+  onImage = false,
   children,
 }: {
   /** Left out: no header line (see cardInner). */
@@ -84,6 +87,8 @@ export function WidgetCard({
    * Drawn over the whole card under everything else, e.g. a cover; a dark one, so the title and the badge turn light.
    */
   background?: ReactNode;
+  /** The background is a picture (a cover): the title and the badge light, with a shadow. Else theirs. */
+  onImage?: boolean;
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -91,13 +96,14 @@ export function WidgetCard({
   const insets = cardInsets(width, height, title !== undefined);
   const radius = insets.compact ? shape.compactRadius : shape.radius;
   const bordered = shape.border === 'always' || theme.scheme === 'light';
-  const muted = background ? ON_IMAGE_MUTED : theme.muted;
+  const muted = onImage ? ON_IMAGE_TEXT : theme.muted;
   const badgeText = badge && (
     <Text
       style={[
         styles.badge,
         shape.badgeOutline ? styles.badgeOutline : styles.badgePlain,
-        { color: badgeColor ?? muted, borderColor: badgeColor ?? (background ? ON_IMAGE_MUTED : theme.line) },
+        { color: badgeColor ?? muted, borderColor: badgeColor ?? (onImage ? ON_IMAGE_MUTED : theme.line) },
+        onImage && TITLE_SHADOW,
       ]}>
       {badge}
     </Text>
@@ -131,6 +137,7 @@ export function WidgetCard({
               shape.titleCaps ? styles.titleCaps : styles.titlePlain,
               insets.compact && (shape.titleCaps ? styles.compactTitleCaps : styles.compactTitlePlain),
               { color: muted },
+              onImage && TITLE_SHADOW,
             ]}
             numberOfLines={1}>
             {shape.titleCaps ? title.toUpperCase() : title}

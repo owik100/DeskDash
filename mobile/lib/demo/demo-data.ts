@@ -103,7 +103,7 @@ export const DEMO_DASHBOARD: Dashboard = {
         {
           id: 'media',
           kind: 'media',
-          bind: { value: 'media.now', volume: 'audio.volume', setVolume: 'audio.setVolume' },
+          bind: { value: 'media.now' },
           position: { row: 4, column: 0, rowSpan: 4, columnSpan: 4 },
         },
       ],

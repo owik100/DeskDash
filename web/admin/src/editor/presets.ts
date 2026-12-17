@@ -121,10 +121,8 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     bind: { options: 'mic.devices', value: 'mic.device', set: 'mic.setDefaultDevice' },
   });
 
-  // What plays, with the PC volume when the PC has one: the card shows it with − and + or a slider when it has room.
-  const volume: Record<string, string> =
-    keys.has('audio.volume') && actions.has('audio.setVolume') ? { volume: 'audio.volume', setVolume: 'audio.setVolume' } : {};
-  add('media.now', 'Now playing', { kind: 'media', bind: { value: 'media.now', ...volume } });
+  // What plays; the card adds the PC's volume itself when the PC has one.
+  add('media.now', 'Now playing', { kind: 'media', bind: { value: 'media.now' } });
 
   reading('net.down', 'Download', '↓ Download');
   reading('net.up', 'Upload', '↑ Upload');

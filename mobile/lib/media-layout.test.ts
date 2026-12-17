@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  COVER_GAP,
+  coverSquare,
   ALBUM_HEIGHT,
   ARTIST_HEIGHT,
   MEDIA_GAP,
@@ -185,6 +187,40 @@ describe('mediaLayout', () => {
         const volume = mediaLayout(...editorRoom(landscape, columns, rows), buttons).volume;
         assert.ok(volume === 'buttons' || volume === 'row', `editor ${columns}×${rows}: ${volume}`);
       }
+    }
+  });
+
+  test('the small square cover: at the left on a wide card, on top on a tall one, none on a 1 × 1', () => {
+    for (const phone of everyPhone) {
+      assert.equal(coverSquare(...room(phone, 1, 1)), null, `${phone} 1×1`);
+      assert.equal(coverSquare(...room(phone, 4, 1))?.side, 'left', `${phone} 4×1`);
+      assert.equal(coverSquare(...room(phone, 2, 1))?.side, 'left', `${phone} 2×1: smaller, beside the controls`);
+      assert.equal(coverSquare(...room(phone, 4, 2))?.side, 'left', `${phone} 4×2`);
+      assert.equal(coverSquare(...room(phone, 2, 4))?.side, 'top', `${phone} 2×4`);
+    }
+  });
+
+  test('the small square cover and what is beside it fit, and the controls keep their row', () => {
+    const rooms: [string, number, number][] = [];
+    for (const phone of everyPhone) {
+      for (let columns = 1; columns <= 4; columns++) {
+        for (let rows = 1; rows <= 4; rows++) {
+          for (const titled of [false, true]) rooms.push([`${phone} ${columns}×${rows}${titled ? ' titled' : ''}`, ...room(phone, columns, rows, titled)]);
+        }
+      }
+    }
+    for (const landscape of [false, true]) {
+      for (const [columns, rows] of [[2, 2], [4, 2], [3, 3], [4, 3], [3, 4], [4, 4]] as const) rooms.push([`editor ${landscape} ${columns}×${rows}`, ...editorRoom(landscape, columns, rows)]);
+    }
+    for (const [name, width, height] of rooms) {
+      const cover = coverSquare(width, height);
+      if (cover === null) continue;
+      if (cover.side === 'left') {
+        assert.ok(cover.size <= height && cover.size + COVER_GAP + cover.restWidth <= width + 0.01, name);
+      } else {
+        assert.ok(cover.size <= width && cover.size + COVER_GAP + cover.restHeight <= height + 0.01, name);
+      }
+      assert.notEqual(mediaLayout(cover.restWidth, cover.restHeight, all).mode, 'play', `${name}: previous and next stay`);
     }
   });
 
