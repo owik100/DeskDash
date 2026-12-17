@@ -119,8 +119,8 @@ describe('SimulatedServer', () => {
     assert.deepEqual(server.audio(), { ...initialAudio(), volume: 60, muted: true, device: 'headphones' });
   });
 
-  test('stored data from before the music player, or with a track the demo does not have: the player as at the start', () => {
-    for (const media of [undefined, { track: 9, playing: true, at: 0 }, { track: 1, playing: 'yes', at: 0 }]) {
+  test('stored data from before the music player, of its one-app shape, or with a track the demo does not have: the player as at the start', () => {
+    for (const media of [undefined, { track: 1, playing: true, at: 0 }, { track: 9, playing: true, at: 0 }, { track: 1, playing: 'yes', at: 0 }]) {
       const audio = { ...initialAudio(), volume: 60, media };
       const server = new SimulatedServer({ store: memoryStore({ 'deskdash.simulation': JSON.stringify({ version: 1, dashboards: [SIMULATION_START], audio }) }) });
 

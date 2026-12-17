@@ -214,10 +214,11 @@ export const DEMO_CATALOG: Catalog = {
       key: 'media.now',
       type: 'object',
       description:
-        'What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, color, position, duration }; ' +
+        'What plays now: { title, artist, album, source: { id, name }, sources: [{ id, name, playing }], auto, playing, canPlayPause, canPrev, canNext, canSeek, art, color, position, duration, volume }; ' +
+        'sources are the apps there are (media.setSource picks one), auto: none is picked, the one that last started playing is shown; ' +
         "art is the cover's id for /api/media/art/{id}, color its main color as #rrggbb (null without a cover), " +
         'position and duration are seconds (null when the app reports no time), ' +
-        'canSeek: media.seek works; null when nothing plays',
+        "canSeek: media.seek works; volume is the app's own 0-100 (media.setVolume; null when Windows has none for it); null when nothing plays",
       cost: 'onDemand',
       state: 'available',
     },
@@ -238,6 +239,18 @@ export const DEMO_CATALOG: Catalog = {
       id: 'media.seek',
       description: "Go to a place in the track that plays now, in seconds from its start, when media.now's canSeek is true",
       value: { type: 'number', min: 0 },
+      state: 'available',
+    },
+    {
+      id: 'media.setSource',
+      description: 'Show and control this app in media.now: the id of one of its sources, or "auto" for the one that last started playing',
+      value: { type: 'string' },
+      state: 'available',
+    },
+    {
+      id: 'media.setVolume',
+      description: "Set the own volume of the app that plays now (media.now's volume), 0 to 100",
+      value: { type: 'number', min: 0, max: 100 },
       state: 'available',
     },
   ],

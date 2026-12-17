@@ -1,7 +1,7 @@
 import { PROTOCOL_VERSION, type HubLike } from '../protocol/client.ts';
 import type { ActionResult, DataMessage, DataValue, HistoryMessage, JsonValue, WelcomeMessage } from '../protocol/types';
 import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_MICROPHONES, DEMO_SERVER, demoDataValue, demoValues, initialAudio, levelsOf, type DemoAudio } from './demo-data.ts';
-import { nextTrack, playPause, previousTrack, seekTrack } from './demo-media.ts';
+import { chooseSource, nextTrack, playPause, previousTrack, seekTrack, setAppVolume } from './demo-media.ts';
 import type { SimulatedServer } from './simulation.ts';
 
 export interface DemoHubOptions {
@@ -168,6 +168,16 @@ export class DemoHub implements HubLike {
       case 'media.seek':
         if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return invalid('a number of seconds from 0');
         this.audio = { ...this.audio, media: seekTrack(this.audio.media, this.second(), value) };
+        return { ok: true };
+      case 'media.setSource': {
+        const media = typeof value === 'string' ? chooseSource(this.audio.media, value) : null;
+        if (!media) return invalid('"auto" or the id of one of media.now\'s sources');
+        this.audio = { ...this.audio, media };
+        return { ok: true };
+      }
+      case 'media.setVolume':
+        if (typeof value !== 'number' || !Number.isFinite(value)) return invalid('a number from 0 to 100');
+        this.audio = { ...this.audio, media: setAppVolume(this.audio.media, value) };
         return { ok: true };
       default:
         return { ok: false, code: 'unknownAction', error: `Unknown action: ${id}` };

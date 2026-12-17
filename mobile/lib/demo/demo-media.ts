@@ -1,16 +1,17 @@
 import type { JsonValue } from '../protocol/types';
 
 /**
- * The demo's music player: three made-up tracks that play one after another, with play/pause, next and previous,
- * and covers drawn here (as PNG, which the phone's Image shows on Android too). Its state is part of the demo's
- * audio, so in the web simulation the phone and the panel's preview play the same track.
+ * The demo's music: two made-up apps with a player each, as on a PC. "Demo Player" plays two tracks one after
+ * another, with play/pause, next, previous and covers drawn here (as PNG, which the phone's Image shows on Android
+ * too); "Browser" has a live radio, paused. Which one media.now shows: the one chosen (media.setSource), or the one
+ * that last started playing; each has its own volume (media.setVolume). The state is part of the demo's audio, so in
+ * the web simulation the phone and the panel's preview play the same.
  */
 
 export interface DemoTrack {
   title: string;
   artist: string;
   album: string | null;
-  source: { id: string; name: string };
   /** Seconds. */
   duration: number;
   /** The cover's id in media.now; null: none (the widget then shows its color). */
@@ -19,98 +20,187 @@ export interface DemoTrack {
   color: string | null;
 }
 
-export const DEMO_TRACKS: readonly DemoTrack[] = [
-  { title: 'Paper Lanterns', artist: 'Northwind Quartet', album: 'Low Tide', source: { id: 'DemoPlayer.exe', name: 'Demo Player' }, duration: 214, art: 'demo-lanterns', color: '#2a5547' },
-  { title: 'Glass Orchard', artist: 'Mira Sol', album: 'Glass Orchard', source: { id: 'DemoPlayer.exe', name: 'Demo Player' }, duration: 187, art: 'demo-orchard', color: '#75748a' },
-  { title: 'Night Shift Radio, live', artist: 'The Static Hours', album: null, source: { id: 'Browser', name: 'Browser' }, duration: 241, art: null, color: null },
+export interface DemoApp {
+  source: { id: string; name: string };
+  tracks: readonly DemoTrack[];
+}
+
+export const DEMO_APPS: readonly DemoApp[] = [
+  {
+    source: { id: 'DemoPlayer.exe', name: 'Demo Player' },
+    tracks: [
+      { title: 'Paper Lanterns', artist: 'Northwind Quartet', album: 'Low Tide', duration: 214, art: 'demo-lanterns', color: '#2a5547' },
+      { title: 'Glass Orchard', artist: 'Mira Sol', album: 'Glass Orchard', duration: 187, art: 'demo-orchard', color: '#75748a' },
+    ],
+  },
+  {
+    source: { id: 'Browser', name: 'Browser' },
+    tracks: [{ title: 'Night Shift Radio, live', artist: 'The Static Hours', album: null, duration: 241, art: null, color: null }],
+  },
 ];
 
-const CYCLE = DEMO_TRACKS.reduce((sum, track) => sum + track.duration, 0);
+/** Every track of every app, for what does not care which app plays it. */
+export const DEMO_TRACKS: readonly DemoTrack[] = DEMO_APPS.flatMap(app => app.tracks);
+
 /** Previous restarts the track after this many seconds of it, as players do. */
 const RESTART_AFTER = 3;
 
-export interface DemoMedia {
-  /** Index in DEMO_TRACKS of the track that started at `at` (playing) or is paused. */
+/** One app's player. */
+export interface DemoPlayer {
+  /** Index in its app's tracks of the track that started at `at` (playing) or is paused. */
   track: number;
   playing: boolean;
   /** Playing: the Unix second the track started (the ones after it follow); paused: the seconds played of it. */
   at: number;
+  /** The app's own volume, 0–100. */
+  volume: number;
 }
 
-/** Playing from the first track at second 0: like the other demo values, what plays is a function of the time. */
-export const initialMedia = (): DemoMedia => ({ track: 0, playing: true, at: 0 });
+export interface DemoMedia {
+  /** One for each of DEMO_APPS, in order. */
+  players: DemoPlayer[];
+  /** The app chosen (index in DEMO_APPS), or null: auto, `followed`. */
+  chosen: number | null;
+  /** The app that last started playing. */
+  followed: number;
+}
+
+/** The player plays from its first track at second 0, the browser's radio is paused, the app volumes as set. */
+export const initialMedia = (): DemoMedia => ({
+  players: [
+    { track: 0, playing: true, at: 0, volume: 80 },
+    { track: 0, playing: false, at: 0, volume: 100 },
+  ],
+  chosen: null,
+  followed: 0,
+});
+
+const isIndex = (value: unknown, length: number) => Number.isInteger(value) && (value as number) >= 0 && (value as number) < length;
+
+function isPlayer(value: unknown, app: DemoApp): value is DemoPlayer {
+  const player = value as Partial<DemoPlayer> | null | undefined;
+  return (
+    isIndex(player?.track, app.tracks.length) &&
+    typeof player!.playing === 'boolean' &&
+    typeof player!.at === 'number' &&
+    Number.isFinite(player!.at) &&
+    player!.at >= 0 &&
+    typeof player!.volume === 'number' &&
+    player!.volume >= 0 &&
+    player!.volume <= 100
+  );
+}
 
 export function isDemoMedia(value: unknown): value is DemoMedia {
   const media = value as Partial<DemoMedia> | null | undefined;
   return (
-    Number.isInteger(media?.track) &&
-    media!.track! >= 0 &&
-    media!.track! < DEMO_TRACKS.length &&
-    typeof media!.playing === 'boolean' &&
-    typeof media!.at === 'number' &&
-    Number.isFinite(media!.at) &&
-    media!.at >= 0
+    Array.isArray(media?.players) &&
+    media.players.length === DEMO_APPS.length &&
+    media.players.every((player, i) => isPlayer(player, DEMO_APPS[i])) &&
+    (media.chosen === null || isIndex(media.chosen, DEMO_APPS.length)) &&
+    isIndex(media.followed, DEMO_APPS.length)
   );
 }
 
-/** The track and the seconds played of it at second `t`. */
-export function mediaAt(media: DemoMedia, t: number): { track: number; position: number } {
-  if (!media.playing) return { track: media.track, position: Math.min(media.at, DEMO_TRACKS[media.track].duration) };
-  let track = media.track;
-  let position = Math.max(0, t - media.at) % CYCLE;
-  while (position >= DEMO_TRACKS[track].duration) {
-    position -= DEMO_TRACKS[track].duration;
-    track = (track + 1) % DEMO_TRACKS.length;
+export function copyMedia(media: DemoMedia): DemoMedia {
+  return { ...media, players: media.players.map(player => ({ ...player })) };
+}
+
+/** The app media.now shows: the chosen one, else the one followed. */
+export const shownApp = (media: DemoMedia): number => media.chosen ?? media.followed;
+
+/** The track (index in its app's tracks) and the seconds played of it, of one app's player at second `t`. */
+export function playerAt(player: DemoPlayer, app: DemoApp, t: number): { track: number; position: number } {
+  if (!player.playing) return { track: player.track, position: Math.min(player.at, app.tracks[player.track].duration) };
+  const cycle = app.tracks.reduce((sum, track) => sum + track.duration, 0);
+  let track = player.track;
+  let position = Math.max(0, t - player.at) % cycle;
+  while (position >= app.tracks[track].duration) {
+    position -= app.tracks[track].duration;
+    track = (track + 1) % app.tracks.length;
   }
   return { track, position };
 }
 
+/** The shown app's track and place at second `t`. */
+export function mediaAt(media: DemoMedia, t: number): { app: number; track: number; position: number } {
+  const app = shownApp(media);
+  return { app, ...playerAt(media.players[app], DEMO_APPS[app], t) };
+}
+
 /** media.now at second `t`, as the server sends it. */
 export function demoMediaNow(media: DemoMedia, t: number): JsonValue {
-  const { track, position } = mediaAt(media, t);
-  const now = DEMO_TRACKS[track];
+  const { app, track, position } = mediaAt(media, t);
+  const now = DEMO_APPS[app].tracks[track];
+  const many = DEMO_APPS[app].tracks.length > 1;
   return {
     title: now.title,
     artist: now.artist,
     album: now.album,
-    source: { ...now.source },
-    playing: media.playing,
+    source: { ...DEMO_APPS[app].source },
+    sources: DEMO_APPS.map((a, i) => ({ ...a.source, playing: media.players[i].playing })),
+    auto: media.chosen === null,
+    playing: media.players[app].playing,
     canPlayPause: true,
-    canPrev: true,
-    canNext: true,
+    canPrev: many,
+    canNext: many,
     canSeek: true,
     art: now.art,
     color: now.color,
     position: Math.floor(position),
     duration: now.duration,
+    volume: media.players[app].volume,
   };
 }
 
-/** The track at `position` seconds of it, playing or paused, at second `t`. */
-const at = (track: number, position: number, playing: boolean, t: number): DemoMedia =>
-  playing ? { track, playing, at: t - position } : { track, playing, at: position };
+/** The shown app's player made anew: at `position` seconds of `track`, playing or paused, at second `t`. */
+function withShown(media: DemoMedia, track: number, position: number, playing: boolean, t: number): DemoMedia {
+  const app = shownApp(media);
+  const players = media.players.map((player, i) =>
+    i === app ? { ...player, track, playing, at: playing ? t - position : position } : { ...player },
+  );
+  // Auto follows the app that last started playing.
+  return { ...media, players, followed: playing && !media.players[app].playing ? app : media.followed };
+}
 
 export function playPause(media: DemoMedia, t: number): DemoMedia {
   const { track, position } = mediaAt(media, t);
-  return at(track, position, !media.playing, t);
+  return withShown(media, track, position, !media.players[shownApp(media)].playing, t);
 }
 
 export function nextTrack(media: DemoMedia, t: number): DemoMedia {
-  const { track } = mediaAt(media, t);
-  return at((track + 1) % DEMO_TRACKS.length, 0, media.playing, t);
+  const { app, track } = mediaAt(media, t);
+  return withShown(media, (track + 1) % DEMO_APPS[app].tracks.length, 0, media.players[app].playing, t);
 }
 
 /** Goes to `seconds` of the track that plays at second `t`, kept inside it. */
 export function seekTrack(media: DemoMedia, t: number, seconds: number): DemoMedia {
-  const { track } = mediaAt(media, t);
-  return at(track, Math.min(Math.max(0, Math.round(seconds)), DEMO_TRACKS[track].duration), media.playing, t);
+  const { app, track } = mediaAt(media, t);
+  const length = DEMO_APPS[app].tracks[track].duration;
+  return withShown(media, track, Math.min(Math.max(0, Math.round(seconds)), length), media.players[app].playing, t);
 }
 
 /** Back to the start of the track, or to the previous one in its first seconds. */
 export function previousTrack(media: DemoMedia, t: number): DemoMedia {
-  const { track, position } = mediaAt(media, t);
-  const back = position >= RESTART_AFTER ? track : (track + DEMO_TRACKS.length - 1) % DEMO_TRACKS.length;
-  return at(back, 0, media.playing, t);
+  const { app, track, position } = mediaAt(media, t);
+  const count = DEMO_APPS[app].tracks.length;
+  const back = position >= RESTART_AFTER ? track : (track + count - 1) % count;
+  return withShown(media, back, 0, media.players[app].playing, t);
+}
+
+/** media.setSource: an app's id, or "auto"; null for an id that is no app. */
+export function chooseSource(media: DemoMedia, id: string): DemoMedia | null {
+  if (id === 'auto') return { ...copyMedia(media), chosen: null };
+  const app = DEMO_APPS.findIndex(a => a.source.id === id);
+  return app < 0 ? null : { ...copyMedia(media), chosen: app };
+}
+
+/** media.setVolume: the shown app's own volume. */
+export function setAppVolume(media: DemoMedia, level: number): DemoMedia {
+  const app = shownApp(media);
+  const copy = copyMedia(media);
+  copy.players[app].volume = Math.round(Math.min(100, Math.max(0, level)));
+  return copy;
 }
 
 // Covers: a few shapes over a gradient, made into a PNG once, when first shown.
