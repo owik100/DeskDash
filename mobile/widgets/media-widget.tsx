@@ -8,7 +8,17 @@ import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogAction } from '@/lib/catalog';
 import { coverCard, coverShade } from '@/lib/cover-colors';
 import { useDeskClient } from '@/lib/desk-provider';
-import { SEEK_NEAR, mediaArtUri, readMediaNow, seekSeconds, shownPosition, trackTime, type MediaNow } from '@/lib/media';
+import {
+  SEEK_NEAR,
+  mediaArtUri,
+  readMediaNow,
+  seekSeconds,
+  shownPosition,
+  sourceChoices,
+  trackTime,
+  volumeOwner,
+  type MediaNow,
+} from '@/lib/media';
 import {
   ALBUM_HEIGHT,
   ARTIST_HEIGHT,
@@ -33,6 +43,7 @@ import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget
 import { useData } from '@/lib/use-data';
 import { stepValue, throttle, widgetName, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
+import { OptionSheet } from '@/widgets/select-widget';
 import { SliderTrack } from '@/widgets/slider-widget';
 import { ON_IMAGE_MUTED, ON_IMAGE_TEXT, WidgetCard, cardInner } from '@/widgets/widget-card';
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
@@ -43,8 +54,13 @@ const ON_ART_SHADOW: TextStyle = { textShadowColor: 'rgba(0, 0, 0, 0.6)', textSh
 /** The artist and the other small text over a cover: lighter than ON_IMAGE_MUTED, as it is small. */
 const ON_ART_SECOND = 'rgba(255, 255, 255, 0.88)';
 
-/** The volume the card shows: always the PC's (no binds), when the PC has one; the volumeAs option turns it off. */
+/**
+ * The PC's volume, for a card with volumeOf "pc" or an app without its own; no binds. The app's own volume is
+ * media.now's, set by APP_VOLUME. The volumeAs option turns either off.
+ */
 const MEDIA_VOLUME = { valueKey: 'audio.volume', setId: 'audio.setVolume' } as const;
+const APP_VOLUME = 'media.setVolume';
+const SET_SOURCE = 'media.setSource';
 
 /** After a tap play/pause shows the new state this long, unless the PC confirms sooner. */
 const HOLD_MS = 1500;
@@ -110,7 +126,11 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const showSource = optionBoolean(widget, 'source') ?? true;
   // The cover's color (read on the PC), when the widget takes it; none without a cover: then the accent.
   const coverColor = (optionBoolean(widget, 'coverColor') ?? true) ? (now?.color ?? null) : null;
+  const volumeOf = optionString(widget, 'volumeOf') === 'pc' ? 'pc' : 'app';
   const volumeAction = useCatalogAction(MEDIA_VOLUME.setId);
+  const appVolumeAction = useCatalogAction(APP_VOLUME);
+  const owner =
+    volumeOption === 'off' ? null : volumeOwner(now, volumeOf, appVolumeAction?.state === 'available', volumeAction?.state === 'available');
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);
   // The small square cover takes its part of the card; the rest is laid out as a card of its own.
@@ -118,7 +138,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const room = square ? { width: square.restWidth, height: square.restHeight } : inner;
   const layout = mediaLayout(room.width, room.height, {
     timed: now?.duration != null,
-    volume: volumeAction?.state === 'available' && volumeOption !== 'off',
+    volume: owner !== null,
     source: showSource,
     fontScale,
     volumeAs,
@@ -156,7 +176,12 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   // Seeking needs the app to offer it and a server that knows media.seek (0.3.0 on).
   const seekInfo = useCatalogAction('media.seek');
   const seek = now?.canSeek && seekInfo?.state === 'available' ? (seconds: number) => void seekAction.run(seconds) : undefined;
-  const error = playPause.error ?? next.error ?? prev.error ?? seekAction.error;
+  // The apps to choose from, when there is more than one and the PC lets the card choose (0.3.0 on).
+  const setSource = useWidgetAction(SET_SOURCE);
+  const setSourceInfo = useCatalogAction(SET_SOURCE);
+  const choices = now && setSourceInfo?.state === 'available' ? sourceChoices(now) : null;
+  const [picking, setPicking] = useState(false);
+  const error = playPause.error ?? next.error ?? prev.error ?? seekAction.error ?? setSource.error;
   const { shown: playing, hold, release } = useOptimistic(now?.playing ?? null, HOLD_MS);
   const toggle = async () => {
     if (playing === null) return;
@@ -164,7 +189,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
     if (!(await playPause.run())) release();
   };
 
-  const volume = layout.volume !== 'none' ? { ...MEDIA_VOLUME, step: volumeStep } : undefined;
+  const volume = layout.volume !== 'none' && owner ? { owner, appValue: now?.volume ?? null, step: volumeStep } : undefined;
   const controls = (
     <Controls
       button={layout.button}
@@ -179,47 +204,73 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   );
 
   const body = (
-    <MediaBody layout={layout} now={now} look={look} error={error} controls={controls} onArt={onArt} width={room.width} volume={volume} seek={seek} />
+    <MediaBody
+      layout={layout}
+      now={now}
+      look={look}
+      error={error}
+      controls={controls}
+      onArt={onArt}
+      width={room.width}
+      volume={volume}
+      seek={seek}
+      onPickSource={choices ? () => setPicking(true) : undefined}
+    />
   );
 
   return (
-    <WidgetCard
-      title={title}
-      accent={card ? card.text : accent}
-      width={width}
-      height={height}
-      badge={value?.stale ? 'stale' : undefined}
-      onImage={onArt}
-      ink={card ? { muted: card.muted, line: card.line } : undefined}
-      background={
-        onArt ? (
-          <Cover
-            uri={artUri}
-            blurred={background === 'blurred'}
-            mode={layout.mode}
-            titled={title !== undefined}
-            shade={shade}
-            width={width}
-            height={height}
-            onError={() => setBrokenArt(artUri)}
-          />
-        ) : card ? (
-          <ColorFill color={card.background} />
-        ) : (
-          <Tint color={accent} />
-        )
-      }>
-      <View style={[styles.body, value?.stale && styles.stale]} accessibilityLabel={widgetName(widget.title, valueKey)}>
-        {square ? (
-          <View style={square.side === 'left' ? styles.squareLeft : styles.squareTop}>
-            <SquareCover size={square.size} uri={artLoads ? artUri : undefined} color={card ? card.text : accent} onError={() => setBrokenArt(artUri)} />
-            <View style={{ width: square.restWidth, height: square.restHeight }}>{body}</View>
-          </View>
-        ) : (
-          body
-        )}
-      </View>
-    </WidgetCard>
+    <>
+      <WidgetCard
+        title={title}
+        accent={card ? card.text : accent}
+        width={width}
+        height={height}
+        badge={value?.stale ? 'stale' : undefined}
+        onImage={onArt}
+        ink={card ? { muted: card.muted, line: card.line } : undefined}
+        background={
+          onArt ? (
+            <Cover
+              uri={artUri}
+              blurred={background === 'blurred'}
+              mode={layout.mode}
+              titled={title !== undefined}
+              shade={shade}
+              width={width}
+              height={height}
+              onError={() => setBrokenArt(artUri)}
+            />
+          ) : card ? (
+            <ColorFill color={card.background} />
+          ) : (
+            <Tint color={accent} />
+          )
+        }>
+        <View style={[styles.body, value?.stale && styles.stale]} accessibilityLabel={widgetName(widget.title, valueKey)}>
+          {square ? (
+            <View style={square.side === 'left' ? styles.squareLeft : styles.squareTop}>
+              <SquareCover size={square.size} uri={artLoads ? artUri : undefined} color={card ? card.text : accent} onError={() => setBrokenArt(artUri)} />
+              <View style={{ width: square.restWidth, height: square.restHeight }}>{body}</View>
+            </View>
+          ) : (
+            body
+          )}
+        </View>
+      </WidgetCard>
+      {picking && choices && (
+        <OptionSheet
+          title="App playing"
+          options={choices.options}
+          selected={choices.selected}
+          accent={accent}
+          onChoose={option => {
+            setPicking(false);
+            void setSource.run(option.id);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -234,6 +285,7 @@ function MediaBody({
   width,
   volume,
   seek,
+  onPickSource,
 }: {
   layout: MediaLayout;
   now: MediaNow | null;
@@ -242,10 +294,20 @@ function MediaBody({
   controls: ReactNode;
   onArt: boolean;
   width: number;
-  volume: { valueKey: string; setId: string; step: number } | undefined;
+  volume: VolumeSource | undefined;
   /** Goes to a place in the track; undefined when the app does not let it. */
   seek: ((seconds: number) => void) | undefined;
+  /** Opens the list of apps to choose from; undefined when there is nothing to choose. */
+  onPickSource: (() => void) | undefined;
 }) {
+  const sourceText = (
+    <Text
+      style={[styles.source, sized(look, 10, SOURCE_HEIGHT), look.shadow, { color: onArt ? ON_IMAGE_MUTED : look.muted }, onPickSource && styles.sourcePickable]}
+      numberOfLines={1}
+      allowFontScaling={false}>
+      {now?.source.name ?? ''}
+    </Text>
+  );
   return (
     <>
       {layout.mode === 'play' && <View style={styles.center}>{controls}</View>}
@@ -257,10 +319,18 @@ function MediaBody({
       )}
       {layout.mode === 'stack' && (
         <View style={styles.stack}>
-          {layout.source ? (
-            <Text style={[styles.source, sized(look, 10, SOURCE_HEIGHT), look.shadow, { color: onArt ? ON_IMAGE_MUTED : look.muted }]} numberOfLines={1} allowFontScaling={false}>
-              {now?.source.name ?? ''}
-            </Text>
+          {layout.source && onPickSource ? (
+            <Pressable
+              onPress={onPickSource}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Playing in ${now?.source.name ?? 'an app'}. Choose the app`}
+              style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}>
+              {sourceText}
+              <Icon name="down" size={scaled(10, look.scale)} color={onArt ? ON_IMAGE_MUTED : look.muted} />
+            </Pressable>
+          ) : layout.source ? (
+            sourceText
           ) : (
             <View />
           )}
@@ -586,7 +656,7 @@ function ControlButton({
   );
 }
 
-type IconName = 'play' | 'pause' | 'prev' | 'next' | 'minus' | 'plus' | 'note';
+type IconName = 'play' | 'pause' | 'prev' | 'next' | 'minus' | 'plus' | 'note' | 'down';
 
 /** Flat icons on a 24 grid: filled triangles and bars with rounded corners. */
 function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {
@@ -598,6 +668,7 @@ function Icon({ name, size, color }: { name: IconName; size: number; color: stri
     minus: 'M5 10.8h14v2.4H5z',
     plus: 'M5 10.8h14v2.4H5zM10.8 5h2.4v14h-2.4z',
     note: 'M9 6.2v9.4a2.8 2.8 0 1 0 2 2.7V9.6l7-1.6v5.6a2.8 2.8 0 1 0 2 2.7V3.6z',
+    down: 'M5.6 8.5h12.8c.9 0 1.3 1 .7 1.7l-6.4 6.6c-.4.4-1 .4-1.4 0l-6.4-6.6c-.6-.7-.2-1.7.7-1.7z',
   };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -606,34 +677,40 @@ function Icon({ name, size, color }: { name: IconName; size: number; color: stri
   );
 }
 
+/** Whose volume the card shows and the app's own (media.now's), with the step of − and +. */
+interface VolumeSource {
+  owner: 'app' | 'pc';
+  appValue: number | null;
+  step: number;
+}
+
 /**
- * The volume (bind.volume, set by bind.setVolume), after a speaker: − 40 + (each tap by the step), or a slider with
- * the number.
+ * The volume (the app's own, or the PC's: VolumeSource), after a speaker: − 40 + (each tap by the step), or a slider
+ * with the number.
  */
 function Volume({
   kind,
-  valueKey,
-  setId,
+  owner,
+  appValue,
   step,
   button,
   width,
   look,
-}: {
+}: VolumeSource & {
   kind: 'buttons' | 'slider';
-  valueKey: string;
-  setId: string;
-  step: number;
   button: number;
   width: number;
   look: Look;
 }) {
   const shape = useWidgetShape();
-  const value = useData(valueKey);
+  const pcValue = useData(owner === 'pc' ? MEDIA_VOLUME.valueKey : undefined);
+  const setId = owner === 'pc' ? MEDIA_VOLUME.setId : APP_VOLUME;
   const actionInfo = useCatalogAction(setId);
   const { run } = useWidgetAction(setId);
   const min = actionInfo?.value?.min ?? 0;
   const max = actionInfo?.value?.max ?? 100;
-  const server = typeof value?.v === 'number' ? value.v : null;
+  const server = owner === 'pc' ? (typeof pcValue?.v === 'number' ? pcValue.v : null) : appValue;
+  const whose = owner === 'pc' ? 'PC volume' : 'App volume';
   const { shown, hold } = useOptimistic(server, HOLD_MS);
   const [drag, setDrag] = useState<number | null>(null);
   const current = drag ?? shown;
@@ -693,11 +770,11 @@ function Volume({
     <View style={styles.volume}>
       <Speaker size={VOLUME_BUTTONS_ICON} color={look.muted} />
       <View style={{ width: 2 }} />
-      <ControlButton size={size} label="Volume down" enabled={current !== null && current > min} onPress={() => tap(-1)}>
+      <ControlButton size={size} label={`${whose} down`} enabled={current !== null && current > min} onPress={() => tap(-1)}>
         <Icon name="minus" size={size * 0.6} color={look.icon} />
       </ControlButton>
       {number}
-      <ControlButton size={size} label="Volume up" enabled={current !== null && current < max} onPress={() => tap(1)}>
+      <ControlButton size={size} label={`${whose} up`} enabled={current !== null && current < max} onPress={() => tap(1)}>
         <Icon name="plus" size={size * 0.6} color={look.icon} />
       </ControlButton>
     </View>
@@ -730,6 +807,10 @@ const styles = StyleSheet.create({
   besideText: { flex: 1 },
   stack: { flex: 1, justifyContent: 'space-between' },
   source: { fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
+  // The app's name with a ▾: touch it to choose another app.
+  sourceRow: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', maxWidth: '100%' },
+  sourcePickable: { flexShrink: 1 },
+  pressed: { opacity: 0.6 },
   title: { fontWeight: '700' },
   artist: { fontWeight: '500' },
   album: {},

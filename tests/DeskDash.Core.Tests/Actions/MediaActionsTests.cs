@@ -14,13 +14,22 @@ namespace DeskDash.Core.Tests.Actions
     {
         private readonly ManualTimeProvider _time = new();
         private readonly FakeMediaController _media;
+        private readonly MediaSelection _selection;
         private readonly ActionDispatcher _dispatcher;
 
         public MediaActionsTests()
         {
             _media = new FakeMediaController(_time);
+            _selection = new MediaSelection(_media);
             _dispatcher = new ActionDispatcher(
-                [new MediaPlayPauseAction(_media), new MediaNextAction(_media), new MediaPreviousAction(_media), new MediaSeekAction(_media)],
+                [
+                    new MediaPlayPauseAction(_media, _selection),
+                    new MediaNextAction(_media, _selection),
+                    new MediaPreviousAction(_media, _selection),
+                    new MediaSeekAction(_media, _selection),
+                    new MediaSetSourceAction(_selection),
+                    new MediaSetVolumeAction(_media, _selection),
+                ],
                 new FakePlatformCapabilities());
         }
 
@@ -29,15 +38,60 @@ namespace DeskDash.Core.Tests.Actions
 
         private static JsonElement Seconds(double seconds) => JsonSerializer.SerializeToElement(new { value = seconds });
 
-        private string Title => _media.GetCurrentSession()!.Title;
+        private static JsonElement Value(object value) => JsonSerializer.SerializeToElement(new { value });
+
+        private MediaSession Player => _media.GetSession(FakeMediaController.PlayerId)!;
+
+        private string Title => Player.Title;
 
         [Fact]
-        public void AllAreRegistered_UnderTheMediaFeature_OnlySeekWithAValue()
+        public void AllAreRegistered_UnderTheMediaFeature_WithTheirValues()
         {
-            _dispatcher.Actions.Select(a => a.Id).Should().Equal("media.next", "media.playPause", "media.prev", "media.seek");
+            _dispatcher.Actions.Select(a => a.Id).Should().Equal(
+                "media.next", "media.playPause", "media.prev", "media.seek", "media.setSource", "media.setVolume");
             _dispatcher.Actions.Should().OnlyContain(a => a.Feature == PlatformFeature.Media);
-            _dispatcher.Actions.Where(a => a.Id != "media.seek").Should().OnlyContain(a => a.Value == null);
+            _dispatcher.Actions.Where(a => a.Id is "media.next" or "media.playPause" or "media.prev").Should().OnlyContain(a => a.Value == null);
             _dispatcher.Actions.Single(a => a.Id == "media.seek").Value.Should().Be(new ActionValue(DataValueType.Number, 0));
+            _dispatcher.Actions.Single(a => a.Id == "media.setSource").Value.Should().Be(new ActionValue(DataValueType.String));
+            _dispatcher.Actions.Single(a => a.Id == "media.setVolume").Value.Should().Be(new ActionValue(DataValueType.Number, 0, 100));
+        }
+
+        [Fact]
+        public async Task SetSource_TheControlsGoToThatApp_AutoGoesBack()
+        {
+            (await Run("media.setSource", Value(FakeMediaController.RadioId))).Ok.Should().BeTrue();
+            _selection.Chosen.Should().Be(FakeMediaController.RadioId);
+
+            (await Run("media.playPause")).Ok.Should().BeTrue();
+            _media.GetSession(FakeMediaController.RadioId)!.IsPlaying.Should().BeTrue();
+            Player.IsPlaying.Should().BeTrue("the other app is left as it was");
+
+            (await Run("media.setSource", Value(MediaSelection.Auto))).Ok.Should().BeTrue();
+            _selection.Chosen.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task SetSource_AnAppThatIsNotThere_Fails()
+        {
+            var outcome = await Run("media.setSource", Value("Nope.exe"));
+
+            outcome.Code.Should().Be(ActionErrorCode.Failed);
+            outcome.Error.Should().Be("No app plays as Nope.exe now");
+        }
+
+        [Fact]
+        public async Task SetVolume_SetsTheAppsOwnVolume_OnlyThatApp()
+        {
+            (await Run("media.setVolume", Value(42.4))).Ok.Should().BeTrue();
+
+            _media.GetAppVolume(FakeMediaController.PlayerId).Should().Be(42);
+            _media.GetAppVolume(FakeMediaController.RadioId).Should().Be(100);
+        }
+
+        [Fact]
+        public async Task SetVolume_OutOfRange_IsRefused()
+        {
+            (await Run("media.setVolume", Value(101))).Code.Should().Be(ActionErrorCode.InvalidArguments);
         }
 
         [Fact]
@@ -45,21 +99,21 @@ namespace DeskDash.Core.Tests.Actions
         {
             (await Run("media.seek", Seconds(95.6))).Ok.Should().BeTrue();
 
-            var session = _media.GetCurrentSession()!;
+            var session = Player;
             session.Position.Should().Be(TimeSpan.FromSeconds(95.6));
             session.IsPlaying.Should().BeTrue();
             _time.Advance(TimeSpan.FromSeconds(2));
-            _media.GetCurrentSession()!.Position.Should().Be(TimeSpan.FromSeconds(97.6));
+            Player.Position.Should().Be(TimeSpan.FromSeconds(97.6));
         }
 
         [Fact]
         public async Task Seek_PastTheEnd_GoesToTheEnd()
         {
-            _media.PlayPause();
+            _media.PlayPause(FakeMediaController.PlayerId);
 
             (await Run("media.seek", Seconds(5000))).Ok.Should().BeTrue();
 
-            _media.GetCurrentSession()!.Position.Should().Be(TimeSpan.FromSeconds(214));
+            Player.Position.Should().Be(TimeSpan.FromSeconds(214));
         }
 
         [Fact]
@@ -71,8 +125,7 @@ namespace DeskDash.Core.Tests.Actions
         [Fact]
         public async Task Seek_InATrackWithoutALength_Fails()
         {
-            _media.Next();
-            _media.Next();
+            _selection.Choose(FakeMediaController.RadioId);
 
             var outcome = await Run("media.seek", Seconds(10));
 
@@ -84,10 +137,10 @@ namespace DeskDash.Core.Tests.Actions
         public async Task PlayPause_Flips()
         {
             (await Run("media.playPause")).Ok.Should().BeTrue();
-            _media.GetCurrentSession()!.IsPlaying.Should().BeFalse();
+            Player.IsPlaying.Should().BeFalse();
 
             (await Run("media.playPause")).Ok.Should().BeTrue();
-            _media.GetCurrentSession()!.IsPlaying.Should().BeTrue();
+            Player.IsPlaying.Should().BeTrue();
         }
 
         [Fact]
@@ -108,7 +161,7 @@ namespace DeskDash.Core.Tests.Actions
             (await Run("media.prev")).Ok.Should().BeTrue();
 
             Title.Should().Be("Paper Lanterns");
-            _media.GetCurrentSession()!.Position.Should().Be(TimeSpan.Zero);
+            Player.Position.Should().Be(TimeSpan.Zero);
         }
 
         [Theory]
@@ -116,11 +169,12 @@ namespace DeskDash.Core.Tests.Actions
         [InlineData("media.next")]
         [InlineData("media.prev")]
         [InlineData("media.seek")]
+        [InlineData("media.setVolume")]
         public async Task NothingPlaying_Fails(string action)
         {
             _media.Stop();
 
-            var outcome = await Run(action, action == "media.seek" ? Seconds(10) : null);
+            var outcome = await Run(action, action is "media.seek" or "media.setVolume" ? Seconds(10) : null);
 
             outcome.Code.Should().Be(ActionErrorCode.Failed);
             outcome.Error.Should().Be("Nothing is playing");

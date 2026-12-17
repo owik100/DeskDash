@@ -1,6 +1,7 @@
 import { DEMO_URL } from './demo/demo-data.ts';
 import { demoArtUri } from './demo/demo-media.ts';
 import type { JsonValue } from './protocol/types';
+import type { Option } from './widget-logic';
 
 /** media.now as the server sends it (DeskDash.Core MediaProvider), checked. */
 export interface MediaNow {
@@ -8,6 +9,10 @@ export interface MediaNow {
   artist: string | null;
   album: string | null;
   source: { id: string; name: string };
+  /** The apps there are to choose from (media.setSource); empty from an older server. */
+  sources: MediaSource[];
+  /** No app is chosen: the one that last started playing is shown. */
+  auto: boolean;
   playing: boolean;
   canPlayPause: boolean;
   canPrev: boolean;
@@ -21,6 +26,14 @@ export interface MediaNow {
   /** Seconds; both null when the app reports no time. */
   position: number | null;
   duration: number | null;
+  /** The app's own volume 0–100 (media.setVolume); null when Windows has none for it, or from an older server. */
+  volume: number | null;
+}
+
+export interface MediaSource {
+  id: string;
+  name: string;
+  playing: boolean;
 }
 
 const text = (value: JsonValue | undefined): string | null =>
@@ -34,6 +47,8 @@ export function readMediaNow(value: JsonValue | undefined): MediaNow | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
   const source = value.source;
   const sourceObject = source !== null && typeof source === 'object' && !Array.isArray(source) ? source : {};
+  const sources = Array.isArray(value.sources) ? value.sources : [];
+  const volume = seconds(value.volume);
   const duration = seconds(value.duration);
   const position = duration === null ? null : Math.min(seconds(value.position) ?? 0, duration);
   return {
@@ -41,6 +56,11 @@ export function readMediaNow(value: JsonValue | undefined): MediaNow | null {
     artist: text(value.artist),
     album: text(value.album),
     source: { id: text(sourceObject.id) ?? '', name: text(sourceObject.name) ?? '' },
+    sources: sources.flatMap(s => {
+      if (s === null || typeof s !== 'object' || Array.isArray(s) || text(s.id) === null) return [];
+      return [{ id: text(s.id)!, name: text(s.name) ?? text(s.id)!, playing: flag(s.playing) }];
+    }),
+    auto: value.auto !== false,
     playing: flag(value.playing),
     canPlayPause: flag(value.canPlayPause),
     canPrev: flag(value.canPrev),
@@ -50,7 +70,36 @@ export function readMediaNow(value: JsonValue | undefined): MediaNow | null {
     color: typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color) ? value.color.toLowerCase() : null,
     position,
     duration,
+    volume: volume === null ? null : Math.min(100, volume),
   };
+}
+
+/** The value of media.setSource that goes back to following by itself. */
+export const AUTO_SOURCE = 'auto';
+
+/**
+ * The choices of the app list: Auto first, then the apps ("Chrome 2" for a second one of the same app, "playing"
+ * after those that play), and the one chosen now. Null when there is nothing to choose (one app or none).
+ */
+export function sourceChoices(now: MediaNow): { options: Option[]; selected: string } | null {
+  if (now.sources.length < 2) return null;
+  const options = [
+    { id: AUTO_SOURCE, label: 'Auto: the app that last started playing' },
+    ...now.sources.map(s => {
+      const nth = /#(\d+)$/.exec(s.id)?.[1];
+      return { id: s.id, label: `${s.name}${nth ? ` ${nth}` : ''}${s.playing ? ' · playing' : ''}` };
+    }),
+  ];
+  return { options, selected: now.auto ? AUTO_SOURCE : now.source.id };
+}
+
+/**
+ * Whose volume the card shows: the app's own (option volumeOf "app", the default) when the PC gives one and can
+ * set it, else the PC's when it has one; null: none.
+ */
+export function volumeOwner(now: MediaNow | null, of: 'app' | 'pc', appSettable: boolean, pcSettable: boolean): 'app' | 'pc' | null {
+  if (of === 'app' && appSettable && now?.volume != null) return 'app';
+  return pcSettable ? 'pc' : null;
 }
 
 /** Where the phone gets a cover: the server's /api/media/art/{id} (the demo's own). Undefined without a cover. */

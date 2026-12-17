@@ -110,3 +110,72 @@ public static class ImageKind
         : bytes.StartsWith("BM"u8) ? "image/bmp"
         : null;
 }
+
+/// <summary>The ids of media sessions (<see cref="Core.Platform.MediaSource.Id"/>) from their apps' ids.</summary>
+public static class MediaSourceIds
+{
+    /// <summary>
+    /// One id for each session, in order: the app's id ("Spotify.exe"); the second session of the same app gets
+    /// "#2" after it ("Chrome#2"), the third "#3", and so on.
+    /// </summary>
+    public static IReadOnlyList<string> Of(IReadOnlyList<string> appIds)
+    {
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        var ids = new List<string>(appIds.Count);
+        foreach (var app in appIds)
+        {
+            var count = seen.GetValueOrDefault(app) + 1;
+            seen[app] = count;
+            ids.Add(count == 1 ? app : $"{app}#{count}");
+        }
+
+        return ids;
+    }
+
+    /// <summary>The app's id of a session's id: "Chrome#2" → "Chrome".</summary>
+    public static string AppOf(string sourceId)
+    {
+        var hash = sourceId.LastIndexOf('#');
+        return hash > 0 && hash < sourceId.Length - 1 && sourceId[(hash + 1)..].All(char.IsAsciiDigit) ? sourceId[..hash] : sourceId;
+    }
+}
+
+/// <summary>Whether a sound of Windows' volume mixer (an audio session) is of the app of a media session.</summary>
+public static class AppAudio
+{
+    /// <summary>Media session app ids that are not the name of the program: Firefox registers under a hash.</summary>
+    private static readonly Dictionary<string, string> Programs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["308046B0AF4A39CB"] = "firefox",
+    };
+
+    /// <summary>
+    /// A desktop app ("Spotify.exe", "MSEdge", "Chrome"): the program's name is the id without ".exe" and folders. A
+    /// Store app ("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"): the program is named as the part after "!", or
+    /// the audio session's instance id names the package (its name and publisher).
+    /// </summary>
+    /// <param name="appId">The media session's app id.</param>
+    /// <param name="processName">The name of the program that plays the sound, without ".exe".</param>
+    /// <param name="instanceId">The audio session's instance id (it holds the program's path).</param>
+    public static bool Matches(string appId, string processName, string instanceId)
+    {
+        var bang = appId.IndexOf('!');
+        if (bang > 0)
+        {
+            var family = appId[..bang];
+            var underscore = family.LastIndexOf('_');
+            var packaged = underscore > 0
+                && instanceId.Contains(family[..underscore], StringComparison.OrdinalIgnoreCase)
+                && instanceId.Contains(family[(underscore + 1)..], StringComparison.OrdinalIgnoreCase);
+            return packaged || string.Equals(processName, appId[(bang + 1)..], StringComparison.OrdinalIgnoreCase);
+        }
+
+        var name = appId[(appId.LastIndexOfAny(['\\', '/']) + 1)..];
+        if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            name = name[..^4];
+        }
+
+        return name.Length > 0 && string.Equals(processName, Programs.GetValueOrDefault(name, name), StringComparison.OrdinalIgnoreCase);
+    }
+}

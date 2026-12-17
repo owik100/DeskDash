@@ -57,7 +57,8 @@ public sealed class MediaArtCache
 
 /// <summary>
 /// media.now from <see cref="IMediaController"/>, polled every 500 ms like audio, but only while someone watches it
-/// (<see cref="DataCost.OnDemand"/>): with no media widget on a screen nothing is read. The cover is hashed only when the
+/// (<see cref="DataCost.OnDemand"/>): with no media widget on a screen nothing is read. It shows the app
+/// <see cref="MediaSelection"/> picks, with all the apps there are to choose from and that app's own volume. The cover is hashed only when the
 /// controller gives a new one; position and length go in whole seconds, so while a timed track plays the value changes
 /// once a second.
 /// </summary>
@@ -65,14 +66,16 @@ public sealed class MediaProvider : IDataProvider
 {
     private readonly IMediaController _media;
     private readonly MediaArtCache _arts;
+    private readonly MediaSelection _selection;
     private MediaArt? _lastArt;
     private string? _lastHash;
     private string? _lastColor;
 
-    public MediaProvider(IMediaController media, MediaArtCache arts)
+    public MediaProvider(IMediaController media, MediaArtCache arts, MediaSelection selection)
     {
         _media = media;
         _arts = arts;
+        _selection = selection;
     }
 
     public string Name => "media";
@@ -82,10 +85,11 @@ public sealed class MediaProvider : IDataProvider
         new(
             "media.now",
             DataValueType.Object,
-            "What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, color, position, duration }; "
+            "What plays now: { title, artist, album, source: { id, name }, sources: [{ id, name, playing }], auto, playing, canPlayPause, canPrev, canNext, canSeek, art, color, position, duration, volume }; "
+                + "sources are the apps there are (media.setSource picks one), auto: none is picked, the one that last started playing is shown; "
                 + "art is the cover's id for /api/media/art/{id}, color its main color as #rrggbb (null without a cover), "
                 + "position and duration are seconds (null when the app reports no time), "
-                + "canSeek: media.seek works; null when nothing plays",
+                + "canSeek: media.seek works; volume is the app's own 0-100 (media.setVolume; null when Windows has none for it); null when nothing plays",
             // What the user listens to is read only while a widget shows it, not all the time.
             Cost: DataCost.OnDemand,
             Feature: PlatformFeature.Media),
@@ -95,7 +99,8 @@ public sealed class MediaProvider : IDataProvider
 
     public void Collect(IDataStore store)
     {
-        var session = _media.GetCurrentSession();
+        var (id, sources) = _selection.Resolve();
+        var session = id is null ? null : _media.GetSession(id);
         var art = session is null ? null : _media.GetArt();
         if (!ReferenceEquals(art, _lastArt))
         {
@@ -106,11 +111,13 @@ public sealed class MediaProvider : IDataProvider
 
         store.Publish(new Dictionary<string, JsonNode?>
         {
-            ["media.now"] = session is null ? null : Now(session, _lastHash, _lastColor),
+            ["media.now"] = session is null
+                ? null
+                : Now(session, _lastHash, _lastColor, sources, _selection.Chosen is null, _media.GetAppVolume(session.SourceId)),
         });
     }
 
-    private static JsonObject Now(MediaSession session, string? art, string? color)
+    private static JsonObject Now(MediaSession session, string? art, string? color, IReadOnlyList<MediaSource> sources, bool auto, int? volume)
     {
         var duration = session.Duration is { } d && d > TimeSpan.Zero ? (int?)Math.Round(d.TotalSeconds) : null;
         var position = duration is { } length && session.Position is { } p
@@ -123,6 +130,10 @@ public sealed class MediaProvider : IDataProvider
             ["artist"] = session.Artist,
             ["album"] = session.Album,
             ["source"] = new JsonObject { ["id"] = session.SourceId, ["name"] = session.SourceName },
+            ["sources"] = new JsonArray(sources
+                .Select(s => (JsonNode)new JsonObject { ["id"] = s.Id, ["name"] = s.Name, ["playing"] = s.IsPlaying })
+                .ToArray()),
+            ["auto"] = auto,
             ["playing"] = session.IsPlaying,
             ["canPlayPause"] = session.CanPlayPause,
             ["canPrev"] = session.CanPrevious,
@@ -133,6 +144,7 @@ public sealed class MediaProvider : IDataProvider
             ["color"] = color,
             ["position"] = position,
             ["duration"] = duration,
+            ["volume"] = volume,
         };
     }
 }

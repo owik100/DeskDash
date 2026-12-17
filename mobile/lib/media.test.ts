@@ -2,13 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DEMO_URL } from './demo/demo-data.ts';
-import { SEEK_NEAR, mediaArtUri, readMediaNow, seekSeconds, shownPosition, trackTime } from './media.ts';
+import { AUTO_SOURCE, SEEK_NEAR, mediaArtUri, readMediaNow, seekSeconds, shownPosition, sourceChoices, trackTime, volumeOwner } from './media.ts';
 
 const playing = {
   title: 'Paper Lanterns',
   artist: 'Northwind Quartet',
   album: 'Low Tide',
   source: { id: 'FakePlayer.exe', name: 'Fake Player' },
+  sources: [
+    { id: 'FakePlayer.exe', name: 'Fake Player', playing: true },
+    { id: 'MSEdge', name: 'Edge', playing: false },
+  ],
+  auto: true,
   playing: true,
   canPlayPause: true,
   canPrev: true,
@@ -18,6 +23,7 @@ const playing = {
   color: '#2f6f62',
   position: 12,
   duration: 214,
+  volume: 80,
 };
 
 test('readMediaNow takes the server value as it is', () => {
@@ -34,6 +40,8 @@ test('readMediaNow fills what is missing or of a wrong type with nothing', () =>
     artist: null,
     album: null,
     source: { id: '', name: '' },
+    sources: [],
+    auto: true,
     playing: false,
     canPlayPause: false,
     canPrev: false,
@@ -43,6 +51,7 @@ test('readMediaNow fills what is missing or of a wrong type with nothing', () =>
     color: null,
     position: null,
     duration: null,
+    volume: null,
   });
 });
 
@@ -57,6 +66,47 @@ test('readMediaNow: the color only as #rrggbb, in lower case', () => {
   for (const color of ['red', '#fff', 7, null]) assert.equal(readMediaNow({ ...playing, color })?.color, null, String(color));
   const { color: _color, ...older } = playing;
   assert.equal(readMediaNow(older)?.color, null, 'an older server: no color');
+});
+
+test('readMediaNow: the apps to choose from, those of a wrong shape left out', () => {
+  const now = readMediaNow({ ...playing, sources: [{ id: 'Chrome', name: 'Chrome', playing: true }, { name: 'no id' }, 'x', { id: 'Chrome#2' }] });
+  assert.deepEqual(now?.sources, [
+    { id: 'Chrome', name: 'Chrome', playing: true },
+    { id: 'Chrome#2', name: 'Chrome#2', playing: false },
+  ]);
+  assert.equal(readMediaNow({ ...playing, auto: false })?.auto, false);
+  const { sources: _s, auto: _a, volume: _v, ...older } = playing;
+  assert.deepEqual([readMediaNow(older)?.sources, readMediaNow(older)?.auto, readMediaNow(older)?.volume], [[], true, null], 'an older server');
+});
+
+test('sourceChoices: Auto first, then the apps, the chosen one marked; nothing to choose with one app', () => {
+  const now = readMediaNow({
+    ...playing,
+    source: { id: 'Chrome#2', name: 'Chrome' },
+    sources: [{ id: 'Chrome', name: 'Chrome', playing: false }, { id: 'Chrome#2', name: 'Chrome', playing: true }],
+    auto: false,
+  })!;
+  assert.deepEqual(sourceChoices(now), {
+    options: [
+      { id: AUTO_SOURCE, label: 'Auto: the app that last started playing' },
+      { id: 'Chrome', label: 'Chrome' },
+      { id: 'Chrome#2', label: 'Chrome 2 · playing' },
+    ],
+    selected: 'Chrome#2',
+  });
+  assert.equal(sourceChoices(readMediaNow(playing)!)?.selected, AUTO_SOURCE);
+  assert.equal(sourceChoices(readMediaNow({ ...playing, sources: [playing.sources[0]] })!), null);
+});
+
+test("volumeOwner: the app's own when there is one and it can be set, else the PC's", () => {
+  const now = readMediaNow(playing);
+  const noAppVolume = readMediaNow({ ...playing, volume: null });
+  assert.equal(volumeOwner(now, 'app', true, true), 'app');
+  assert.equal(volumeOwner(noAppVolume, 'app', true, true), 'pc', 'the app plays no sound now');
+  assert.equal(volumeOwner(now, 'app', false, true), 'pc', 'an older server');
+  assert.equal(volumeOwner(now, 'pc', true, true), 'pc');
+  assert.equal(volumeOwner(noAppVolume, 'app', true, false), null);
+  assert.equal(volumeOwner(null, 'app', true, true), 'pc');
 });
 
 test('mediaArtUri: the server address with the cover id', () => {
