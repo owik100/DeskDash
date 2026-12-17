@@ -1,3 +1,5 @@
+import { DEMO_URL } from './demo/demo-data.ts';
+import { demoArtUri } from './demo/demo-media.ts';
 import type { JsonValue } from './protocol/types';
 
 /** media.now as the server sends it (DeskDash.Core MediaProvider), checked. */
@@ -45,9 +47,10 @@ export function readMediaNow(value: JsonValue | undefined): MediaNow | null {
   };
 }
 
-/** Where the phone gets a cover: the server's /api/media/art/{id}. Undefined without a cover. */
+/** Where the phone gets a cover: the server's /api/media/art/{id} (the demo's own). Undefined without a cover. */
 export function mediaArtUri(serverUrl: string, art: string | null): string | undefined {
   if (art === null) return undefined;
+  if (serverUrl === DEMO_URL) return demoArtUri(art);
   return `${serverUrl.replace(/\/+$/, '')}/api/media/art/${encodeURIComponent(art)}`;
 }
 

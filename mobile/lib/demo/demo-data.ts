@@ -1,4 +1,5 @@
 import type { Catalog, CatalogKey, Dashboard, DashboardSummary, DataValue, JsonValue, WidgetStatus } from '../protocol/types';
+import { demoMediaNow, initialMedia, type DemoMedia } from './demo-media.ts';
 
 /**
  * The demo: a dashboard on made-up readings, without a computer, to see the app before installing anything (and
@@ -98,6 +99,12 @@ export const DEMO_DASHBOARD: Dashboard = {
           title: 'Output',
           bind: { options: 'audio.devices', value: 'audio.device', set: 'audio.setDefaultDevice' },
           position: { row: 2, column: 2, rowSpan: 2, columnSpan: 2 },
+        },
+        {
+          id: 'media',
+          kind: 'media',
+          bind: { value: 'media.now', volume: 'audio.volume', setVolume: 'audio.setVolume' },
+          position: { row: 4, column: 0, rowSpan: 4, columnSpan: 4 },
         },
       ],
     },
@@ -203,6 +210,15 @@ export const DEMO_CATALOG: Catalog = {
       state: 'available',
     },
     { key: 'mic.devices', type: 'list', description: 'Active microphones: [{ id, name }]', cost: 'cheap', state: 'available' },
+    {
+      key: 'media.now',
+      type: 'object',
+      description:
+        'What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, art, position, duration }; ' +
+        'art is the cover\'s id for /api/media/art/{id}, position and duration are seconds (null when the app reports no time); null when nothing plays',
+      cost: 'onDemand',
+      state: 'available',
+    },
   ],
   actions: [
     { id: 'audio.setVolume', description: 'Set the volume of the default output device', value: { type: 'number', min: 0, max: 100 }, state: 'available' },
@@ -213,6 +229,9 @@ export const DEMO_CATALOG: Catalog = {
     { id: 'mic.setMute', description: 'Mute or unmute the default microphone', value: { type: 'bool' }, state: 'available' },
     { id: 'mic.toggleMute', description: 'Mute or unmute the default microphone', state: 'available' },
     { id: 'mic.setDefaultDevice', description: 'Make a microphone the default', value: { type: 'string' }, state: 'available' },
+    { id: 'media.playPause', description: 'Play or pause what plays now (media.now)', state: 'available' },
+    { id: 'media.next', description: 'Skip to the next track of what plays now', state: 'available' },
+    { id: 'media.prev', description: 'Go back to the previous track of what plays now', state: 'available' },
   ],
 };
 
@@ -222,6 +241,8 @@ export interface DemoAudio {
   /** Id of the default output, one of DEMO_DEVICES. */
   device: string;
   mic: DemoMicrophone;
+  /** The music player (demo-media.ts). */
+  media: DemoMedia;
 }
 
 export interface DemoMicrophone {
@@ -242,7 +263,13 @@ export const DEMO_MICROPHONES = [
   { id: 'headset', name: 'Headset microphone' },
 ] as const;
 
-export const initialAudio = (): DemoAudio => ({ volume: 40, muted: false, device: 'speakers', mic: { volume: 70, muted: false, device: 'desk-mic' } });
+export const initialAudio = (): DemoAudio => ({
+  volume: 40,
+  muted: false,
+  device: 'speakers',
+  mic: { volume: 70, muted: false, device: 'desk-mic' },
+  media: initialMedia(),
+});
 
 const RAM_TOTAL = 32 * 1024 ** 3;
 const GPU_MEMORY = 8 * 1024 ** 3;
@@ -351,6 +378,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     'mic.muted': audio.mic.muted,
     'mic.device': { id: mic.id, name: mic.name },
     'mic.devices': DEMO_MICROPHONES.map(d => ({ id: d.id, name: d.name })),
+    'media.now': demoMediaNow(audio.media, t),
   };
 }
 

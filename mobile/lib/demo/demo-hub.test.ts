@@ -45,7 +45,8 @@ describe('demo data', () => {
     for (const page of DEMO_DASHBOARD.pages) {
       for (const widget of page.widgets) {
         for (const [slot, key] of Object.entries(widget.bind)) {
-          if (slot === 'set') {
+          const target = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot)?.target;
+          if (target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {
             assert.ok(keys.has(key), `${widget.id}: ${key} is not in the catalog`);
@@ -143,6 +144,31 @@ describe('DemoHub', () => {
     assert.equal(seen.get('mic.muted')?.v, false);
     assert.equal((await client.action('mic.setDefaultDevice', 'speakers')).code, 'invalidArguments', 'an output is no microphone');
     assert.equal((await client.action('mic.setMute', 'yes')).code, 'invalidArguments');
+  });
+
+  test('the music player plays, pauses and skips', async () => {
+    let now = T0;
+    const { client, seen } = await demoClient(['media.now'], new DemoHub({ now: () => now, tickMs: 10 }));
+    const media = () => seen.get('media.now')?.v as { title: string; playing: boolean; position: number; art: string | null };
+    const first = media();
+    assert.equal(first.playing, true);
+
+    assert.deepEqual(await client.action('media.playPause'), { ok: true });
+    await settle(20);
+    assert.equal(media().playing, false);
+    now += 30_000;
+    await settle(20);
+    assert.equal(media().position, first.position, 'paused, the time stands');
+
+    assert.deepEqual(await client.action('media.next'), { ok: true });
+    await settle(20);
+    assert.notEqual(media().title, first.title);
+    assert.equal(media().position, 0);
+    assert.equal(media().playing, false, 'skipping keeps it paused');
+
+    assert.deepEqual(await client.action('media.prev'), { ok: true });
+    await settle(20);
+    assert.equal(media().title, first.title, 'at the start of a track, previous goes back a track');
   });
 
   test('wrong values and unknown actions are refused, as by the server', async () => {

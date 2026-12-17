@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION, type HubLike } from '../protocol/client.ts';
 import type { ActionResult, DataMessage, DataValue, HistoryMessage, JsonValue, WelcomeMessage } from '../protocol/types';
 import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_MICROPHONES, DEMO_SERVER, demoDataValue, demoValues, initialAudio, levelsOf, type DemoAudio } from './demo-data.ts';
+import { nextTrack, playPause, previousTrack } from './demo-media.ts';
 import type { SimulatedServer } from './simulation.ts';
 
 export interface DemoHubOptions {
@@ -155,9 +156,23 @@ export class DemoHub implements HubLike {
         if (!DEMO_MICROPHONES.some(device => device.id === value)) return invalid('the id of a microphone');
         this.audio = { ...this.audio, mic: { ...this.audio.mic, device: value as string } };
         return { ok: true };
+      case 'media.playPause':
+        this.audio = { ...this.audio, media: playPause(this.audio.media, this.second()) };
+        return { ok: true };
+      case 'media.next':
+        this.audio = { ...this.audio, media: nextTrack(this.audio.media, this.second()) };
+        return { ok: true };
+      case 'media.prev':
+        this.audio = { ...this.audio, media: previousTrack(this.audio.media, this.second()) };
+        return { ok: true };
       default:
         return { ok: false, code: 'unknownAction', error: `Unknown action: ${id}` };
     }
+  }
+
+  /** The Unix second now, as the values are made for. */
+  private second(): number {
+    return Math.floor(this.now() / 1000);
   }
 
   /** Sends the keys' values: all of them, or only those that changed since they were last sent. */

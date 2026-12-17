@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { DEMO_URL } from './demo/demo-data.ts';
 import { mediaArtUri, readMediaNow, trackTime } from './media.ts';
 
 const playing = {
@@ -58,4 +59,11 @@ test('trackTime', () => {
   assert.equal(trackTime(7.9), '0:07');
   assert.equal(trackTime(205), '3:25');
   assert.equal(trackTime(3729), '1:02:09');
+});
+
+test('mediaArtUri in the demo: its own covers as PNG, none for an id it does not have', () => {
+  const uri = mediaArtUri(DEMO_URL, 'demo-lanterns');
+  assert.match(uri ?? '', /^data:image\/png;base64,/);
+  assert.equal(mediaArtUri(DEMO_URL, 'demo-lanterns'), uri, 'made once');
+  assert.equal(mediaArtUri(DEMO_URL, 'abc'), undefined);
 });
