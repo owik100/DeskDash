@@ -453,8 +453,7 @@ function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: strin
   const info = value ? infoOf(value) : undefined;
   if (kind.showsChange && (isSteady(info) || info?.unit === 's')) return false;
   // A switch (or another kind that sets) only for data that can be set: on/off that is only shown (plugged in) stays a value.
-  // (Now playing's action is the volume's, not its data's: a kind made for its data passes.)
-  if (!kind.forKeys && info !== undefined && info.setBy === undefined && kind.binds.some(slot => slot.target === 'action')) return false;
+  if (info !== undefined && info.setBy === undefined && kind.binds.some(slot => slot.target === 'action')) return false;
   // A speed has no top to fill a ring up to (a 1 Gb/s card rarely gets near it), nor a time (uptime): a chart or a number shows it.
   if (kind.kind === 'gauge' && (isSpeed(info?.unit) || info?.unit === 's')) return false;
   return kind.binds.every(slot => {

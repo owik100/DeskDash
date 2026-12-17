@@ -11,12 +11,14 @@ import {
   ALBUM_HEIGHT,
   ARTIST_HEIGHT,
   CONTROLS_GAP,
+  COVER_GAP,
   MEDIA_GAP,
   PROGRESS_HEIGHT,
   SOURCE_HEIGHT,
   VOLUME_BUTTONS_ICON,
   VOLUME_ICON,
   VOLUME_NUMBER_WIDTH,
+  coverSquare,
   mediaLayout,
   playSize,
   scaled,
@@ -38,15 +40,21 @@ const ON_ART_SHADOW: TextStyle = { textShadowColor: 'rgba(0, 0, 0, 0.6)', textSh
 /** The artist and the other small text over a cover: lighter than ON_IMAGE_MUTED, as it is small. */
 const ON_ART_SECOND = 'rgba(255, 255, 255, 0.88)';
 
+/** The volume the card shows: always the PC's (no binds), when the PC has one; the volumeAs option turns it off. */
+const MEDIA_VOLUME = { valueKey: 'audio.volume', setId: 'audio.setVolume' } as const;
+
 /** After a tap play/pause shows the new state this long, unless the PC confirms sooner. */
 const HOLD_MS = 1500;
 /** How often the volume goes to the PC while dragging, as the slider's. */
 const SEND_EVERY_MS = 100;
 const BLUR_RADIUS = 18;
+/** At least this dark at the top of a cover under a title. */
+const TITLE_SCRIM = 0.65;
 
 /**
- * kind "media" ("Now playing"): what plays on the PC, its cover as the background, with play/pause, previous and
- * next; the bigger the card, the more it shows (lib/media-layout.ts). Binds and options: lib/protocol/widget-kinds.ts.
+ * kind "media" ("Now playing"): what plays on the PC, its cover as the background or a small square, with
+ * play/pause, previous and next; the bigger the card, the more it shows (lib/media-layout.ts). Binds and options:
+ * lib/protocol/widget-kinds.ts.
  */
 export const MediaWidget = memo(function MediaWidget(props: WidgetProps) {
   const key = props.widget.bind.value;
@@ -88,26 +96,31 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const accent = widgetAccent(widget, theme);
 
   const background = optionString(widget, 'background') ?? 'art';
-  const volumeAs = optionString(widget, 'volumeAs') === 'buttons' ? 'buttons' : 'slider';
+  const volumeOption = optionString(widget, 'volumeAs');
+  const volumeAs = volumeOption === 'buttons' ? 'buttons' : 'slider';
   // One tap of the volume's − or +.
   const volumeStep = optionNumber(widget, 'volumeStep') ?? 5;
   const showSource = optionBoolean(widget, 'source') ?? true;
-  const volumeKey = widget.bind.volume;
-  const setVolumeId = widget.bind.setVolume;
+  const volumeAction = useCatalogAction(MEDIA_VOLUME.setId);
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);
-  const layout = mediaLayout(inner.width, inner.height, {
+  // The small square cover takes its part of the card; the rest is laid out as a card of its own.
+  const square = background === 'square' ? coverSquare(inner.width, inner.height) : null;
+  const room = square ? { width: square.restWidth, height: square.restHeight } : inner;
+  const layout = mediaLayout(room.width, room.height, {
     timed: now?.duration != null,
-    volume: volumeKey !== undefined && setVolumeId !== undefined,
+    volume: volumeAction?.state === 'available' && volumeOption !== 'off',
     source: showSource,
     fontScale,
     volumeAs,
   });
 
   // A cover that does not load (an old id after a server restart) leaves the plain card.
-  const artUri = background !== 'none' && client && now ? mediaArtUri(client.url, now.art) : undefined;
+  const artUri = (background === 'art' || background === 'blurred' || square) && client && now ? mediaArtUri(client.url, now.art) : undefined;
   const [brokenArt, setBrokenArt] = useState<string | undefined>(undefined);
-  const onArt = artUri !== undefined && artUri !== brokenArt;
+  const artLoads = artUri !== undefined && artUri !== brokenArt;
+  // The text and the controls over the cover (as the background).
+  const onArt = artLoads && !square;
   const look: Look = onArt
     ? {
         text: ON_IMAGE_TEXT,
@@ -133,6 +146,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
     if (!(await playPause.run())) release();
   };
 
+  const volume = layout.volume !== 'none' ? { ...MEDIA_VOLUME, step: volumeStep } : undefined;
   const controls = (
     <Controls
       button={layout.button}
@@ -146,6 +160,10 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
     />
   );
 
+  const body = (
+    <MediaBody layout={layout} now={now} look={look} error={error} controls={controls} onArt={onArt} width={room.width} volume={volume} />
+  );
+
   return (
     <WidgetCard
       title={title}
@@ -153,58 +171,107 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
       width={width}
       height={height}
       badge={value?.stale ? 'stale' : undefined}
-      background={onArt ? <Cover uri={artUri} blurred={background === 'blurred'} mode={layout.mode} onError={() => setBrokenArt(artUri)} /> : <Tint color={accent} />}>
+      onImage={onArt}
+      background={onArt ? <Cover uri={artUri} blurred={background === 'blurred'} mode={layout.mode} titled={title !== undefined} onError={() => setBrokenArt(artUri)} /> : <Tint color={accent} />}>
       <View style={[styles.body, value?.stale && styles.stale]} accessibilityLabel={widgetName(widget.title, valueKey)}>
-        {layout.mode === 'play' && <View style={styles.center}>{controls}</View>}
-        {layout.mode === 'beside' && (
-          <View style={styles.beside}>
-            <TrackText now={now} layout={layout} look={look} error={error} />
-            {controls}
+        {square ? (
+          <View style={square.side === 'left' ? styles.squareLeft : styles.squareTop}>
+            <SquareCover size={square.size} uri={artLoads ? artUri : undefined} color={accent} onError={() => setBrokenArt(artUri)} />
+            <View style={{ width: square.restWidth, height: square.restHeight }}>{body}</View>
           </View>
-        )}
-        {layout.mode === 'stack' && (
-          <View style={styles.stack}>
-            {layout.source ? (
-              <Text style={[styles.source, sized(look, 10, SOURCE_HEIGHT), look.shadow, { color: onArt ? ON_IMAGE_MUTED : look.muted }]} numberOfLines={1} allowFontScaling={false}>
-                {now?.source.name ?? ''}
-              </Text>
-            ) : (
-              <View />
-            )}
-            <View>
-              <TrackText now={now} layout={layout} look={look} error={error} />
-              {layout.progress && now?.duration != null && (
-                <Progress position={now.position ?? 0} duration={now.duration} look={look} />
-              )}
-              <View style={[styles.controlsRow, layout.lines > 0 && { marginTop: MEDIA_GAP }]}>
-                {layout.volume === 'buttons' ? (
-                  <>
-                    {/* The controls in the middle of what the volume leaves. */}
-                    <View style={styles.controlsBeside}>{controls}</View>
-                    <Volume kind="buttons" valueKey={volumeKey!} setId={setVolumeId!} step={volumeStep} button={layout.button} width={inner.width} look={look} />
-                  </>
-                ) : (
-                  controls
-                )}
-              </View>
-              {(layout.volume === 'slider' || layout.volume === 'row') && (
-                <View style={[styles.volumeRow, { marginTop: MEDIA_GAP }]}>
-                  <Volume
-                    kind={layout.volume === 'slider' ? 'slider' : 'buttons'}
-                    valueKey={volumeKey!}
-                    setId={setVolumeId!}
-                    step={volumeStep}
-                    button={layout.button}
-                    width={inner.width}
-                    look={look}
-                  />
-                </View>
-              )}
-            </View>
-          </View>
+        ) : (
+          body
         )}
       </View>
     </WidgetCard>
+  );
+}
+
+/** The card's content in the room of the layout: the whole card, or what the small cover leaves. */
+function MediaBody({
+  layout,
+  now,
+  look,
+  error,
+  controls,
+  onArt,
+  width,
+  volume,
+}: {
+  layout: MediaLayout;
+  now: MediaNow | null;
+  look: Look;
+  error: string | null;
+  controls: ReactNode;
+  onArt: boolean;
+  width: number;
+  volume: { valueKey: string; setId: string; step: number } | undefined;
+}) {
+  return (
+    <>
+      {layout.mode === 'play' && <View style={styles.center}>{controls}</View>}
+      {layout.mode === 'beside' && (
+        <View style={styles.beside}>
+          <TrackText now={now} layout={layout} look={look} error={error} />
+          {controls}
+        </View>
+      )}
+      {layout.mode === 'stack' && (
+        <View style={styles.stack}>
+          {layout.source ? (
+            <Text style={[styles.source, sized(look, 10, SOURCE_HEIGHT), look.shadow, { color: onArt ? ON_IMAGE_MUTED : look.muted }]} numberOfLines={1} allowFontScaling={false}>
+              {now?.source.name ?? ''}
+            </Text>
+          ) : (
+            <View />
+          )}
+          <View>
+            <TrackText now={now} layout={layout} look={look} error={error} />
+            {layout.progress && now?.duration != null && (
+              <Progress position={now.position ?? 0} duration={now.duration} look={look} />
+            )}
+            <View style={[styles.controlsRow, layout.lines > 0 && { marginTop: MEDIA_GAP }]}>
+              {layout.volume === 'buttons' && volume ? (
+                <>
+                  {/* The controls in the middle of what the volume leaves. */}
+                  <View style={styles.controlsBeside}>{controls}</View>
+                  <Volume kind="buttons" {...volume} button={layout.button} width={width} look={look} />
+                </>
+              ) : (
+                controls
+              )}
+            </View>
+            {(layout.volume === 'slider' || layout.volume === 'row') && volume && (
+              <View style={[styles.volumeRow, { marginTop: MEDIA_GAP }]}>
+                <Volume kind={layout.volume === 'slider' ? 'slider' : 'buttons'} {...volume} button={layout.button} width={width} look={look} />
+              </View>
+            )}
+          </View>
+        </View>
+      )}
+    </>
+  );
+}
+
+/** The small square cover; without one (none, or it does not load), a square of the accent with a note. */
+function SquareCover({ size, uri, color, onError }: { size: number; uri: string | undefined; color: string; onError: () => void }) {
+  const radius = Math.max(6, Math.round(size * 0.08));
+  if (uri === undefined) {
+    return (
+      <View style={[styles.squareEmpty, { width: size, height: size, borderRadius: radius }]}>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: 0.18, borderRadius: radius }]} />
+        <Icon name="note" size={size * 0.42} color={color} />
+      </View>
+    );
+  }
+  return (
+    <Image
+      source={{ uri }}
+      style={{ width: size, height: size, borderRadius: radius }}
+      resizeMode="cover"
+      onError={onError}
+      accessibilityIgnoresInvertColors
+    />
   );
 }
 
@@ -218,8 +285,10 @@ const SCRIMS: Record<MediaLayout['mode'], { x2: string; y2: string; stops: reado
   play: { x2: '0', y2: '1', stops: [[0, 0.3], [1, 0.45]] },
 };
 
-function Cover({ uri, blurred, mode, onError }: { uri: string; blurred: boolean; mode: MediaLayout['mode']; onError: () => void }) {
-  const scrim = SCRIMS[mode];
+function Cover({ uri, blurred, mode, titled, onError }: { uri: string; blurred: boolean; mode: MediaLayout['mode']; titled: boolean; onError: () => void }) {
+  const base = SCRIMS[mode];
+  // A title at the top: darker there too (a top-to-bottom scrim; beside, the left is dark already).
+  const scrim = titled && base.y2 === '1' ? { ...base, stops: base.stops.map(([at, opacity]) => [at, at === 0 ? Math.max(opacity, TITLE_SCRIM) : opacity] as [number, number]) } : base;
   // SVG ids are global in the document on the web; useId gives ":r1:", which url(#...) does not accept.
   const scrimId = `scrim${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
@@ -260,7 +329,7 @@ function TrackText({ now, layout, look, error }: { now: MediaNow | null; layout:
   return (
     <View style={layout.mode === 'beside' ? styles.besideText : undefined}>
       <Text
-        style={[styles.title, sized(look, layout.titleSize, titleHeight(layout.titleSize)), look.shadow, { color: now === null ? look.muted : look.text }]}
+        style={[styles.title, sized(look, layout.titleSize, titleHeight(layout.titleSize)), look.shadow, now === null ? [styles.nothing, { color: look.muted }] : { color: look.text }]}
         numberOfLines={1}
         allowFontScaling={false}>
         {title}
@@ -363,7 +432,7 @@ function ControlButton({
   );
 }
 
-type IconName = 'play' | 'pause' | 'prev' | 'next' | 'minus' | 'plus';
+type IconName = 'play' | 'pause' | 'prev' | 'next' | 'minus' | 'plus' | 'note';
 
 /** Flat icons on a 24 grid: filled triangles and bars with rounded corners. */
 function Icon({ name, size, color }: { name: IconName; size: number; color: string }) {
@@ -374,6 +443,7 @@ function Icon({ name, size, color }: { name: IconName; size: number; color: stri
     next: 'M15.5 5H18v14h-2.5zM5 6.2v11.6c0 .8.9 1.3 1.6.8l7.9-5.8c.6-.4.6-1.2 0-1.6L6.6 5.4C5.9 4.9 5 5.4 5 6.2z',
     minus: 'M5 10.8h14v2.4H5z',
     plus: 'M5 10.8h14v2.4H5zM10.8 5h2.4v14h-2.4z',
+    note: 'M9 6.2v9.4a2.8 2.8 0 1 0 2 2.7V9.6l7-1.6v5.6a2.8 2.8 0 1 0 2 2.7V3.6z',
   };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -495,6 +565,11 @@ function Speaker({ size, color }: { size: number; color: string }) {
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
+  // "Nothing playing" in the middle of its line.
+  nothing: { textAlign: 'center' },
+  squareLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: COVER_GAP },
+  squareTop: { flex: 1, alignItems: 'center', gap: COVER_GAP },
+  squareEmpty: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   stale: { opacity: 0.45 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   beside: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },

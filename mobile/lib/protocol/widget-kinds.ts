@@ -436,32 +436,44 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Now playing',
     forKeys: ['media.now'],
     description:
-      'What plays on the PC, its cover as the background, with play/pause, previous and next. The bigger the card, the more it shows: the title, the artist, the app, the time, the volume, the album.',
-    binds: [
-      { name: 'value', label: 'Now playing', target: 'key', types: ['object'], required: true },
-      {
-        name: 'volume',
-        label: 'Volume',
-        target: 'key',
-        types: ['number'],
-        required: false,
-        help: 'Shown with − and + on a wide card, as a slider on a big one; left empty, no volume.',
-      },
-      { name: 'setVolume', label: 'Sets the volume', target: 'action', value: 'number', required: false },
-    ],
+      "What plays on the PC, its cover as the background or a small square, with play/pause, previous and next. The bigger the card, the more it shows: the title, the artist, the app, the time, the PC's volume, the album.",
+    // The volume is always the PC's (audio.volume, set by audio.setVolume; MEDIA_VOLUME in media-widget.tsx), shown
+    // when the PC has one; the Volume option turns it off.
+    binds: [{ name: 'value', label: 'Now playing', target: 'key', types: ['object'], required: true }],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 4, rows: 2 },
     options: [
       accent,
       {
         type: 'choice',
+        name: 'background',
+        label: 'Cover',
+        help: 'The cover of what plays: over the whole card, darkened where the text is, or as a small square beside the text (on top on a tall card).',
+        default: 'art',
+        choices: [
+          { value: 'art', label: 'Background' },
+          { value: 'blurred', label: 'Blurred background' },
+          { value: 'square', label: 'Small square' },
+          { value: 'none', label: 'None' },
+        ],
+      },
+      {
+        type: 'boolean',
+        name: 'source',
+        label: 'App playing',
+        help: 'Its name at the top of the card (Spotify, Edge...), when the card has room.',
+        default: true,
+      },
+      {
+        type: 'choice',
         name: 'volumeAs',
-        label: 'Volume as',
-        help: 'On a card three rows high or more. Smaller cards show − and + when they have room.',
+        label: 'Volume',
+        help: "The PC's volume. Slider or − and +: on a card three rows high or more; smaller cards show − and + when they have room. Off: no volume on this widget.",
         default: 'slider',
         choices: [
           { value: 'slider', label: 'Slider' },
           { value: 'buttons', label: '− and +' },
+          { value: 'off', label: 'Off' },
         ],
       },
       {
@@ -473,25 +485,6 @@ export const WidgetKinds: readonly WidgetKind[] = [
         min: 1,
         max: 50,
         step: 1,
-      },
-      {
-        type: 'boolean',
-        name: 'source',
-        label: 'App playing',
-        help: 'Its name at the top of the card (Spotify, Edge...), when the card has room.',
-        default: true,
-      },
-      {
-        type: 'choice',
-        name: 'background',
-        label: 'Background',
-        help: 'The cover of what plays over the whole card, darkened at the bottom so the text reads.',
-        default: 'art',
-        choices: [
-          { value: 'art', label: 'Cover' },
-          { value: 'blurred', label: 'Blurred cover' },
-          { value: 'none', label: 'None' },
-        ],
       },
     ],
   },

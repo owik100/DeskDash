@@ -273,19 +273,13 @@ describe('presetsFrom', () => {
     });
   });
 
-  it('Now playing under Media after the microphone, with the PC volume when the PC has one', () => {
+  it('Now playing under Media after the microphone', () => {
     const media = presetsFrom({
       keys: [key('audio.volume', 'number', { unit: '%' }), key('mic.muted', 'bool'), key('media.now', 'object'), key('net.down', 'number', { unit: 'bit/s' })],
       actions: [action('audio.setVolume'), action('mic.setMute'), action('media.playPause')],
     });
     assert.deepEqual(media.map(p => `${p.group} › ${p.label}`), ['Audio › Volume', 'Microphone › Mute', 'Media › Now playing', 'Network › Download']);
-    assert.deepEqual(media.find(p => p.id === 'media.now')!.widget, {
-      kind: 'media',
-      bind: { value: 'media.now', volume: 'audio.volume', setVolume: 'audio.setVolume' },
-    });
-
-    const noVolume = presetsFrom({ keys: [key('media.now', 'object')], actions: [] });
-    assert.deepEqual(noVolume[0].widget, { kind: 'media', bind: { value: 'media.now' } });
+    assert.deepEqual(media.find(p => p.id === 'media.now')!.widget, { kind: 'media', bind: { value: 'media.now' } });
   });
 
   it('leaves out what needs a missing action, and lists that are used by another widget', () => {

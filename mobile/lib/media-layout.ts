@@ -114,6 +114,45 @@ export function volumeButtonsWidth(button: number): number {
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
+/** Between the small cover and the rest. */
+export const COVER_GAP = 10;
+/** A smaller cover is not worth its room. */
+const MIN_COVER = 40;
+/** From this height to width, the cover goes on top (a tall or about square card), else at the left. */
+const COVER_ON_TOP_FROM = 0.75;
+
+export interface CoverSquare {
+  /** The side of the square (px). */
+  size: number;
+  /** left: the square at the left, the rest beside it; top: the square on top, in the middle, the rest under it. */
+  side: 'left' | 'top';
+  /** The room left for mediaLayout. */
+  restWidth: number;
+  restHeight: number;
+}
+
+/**
+ * Where the small square cover goes (option background "square"), or null when the card has no room for it beside
+ * the controls; it then shows no cover. At the left on a wide card (about two fifths of its width, at most its
+ * height, less when the controls need it), on top on a tall or about square one (under half its height).
+ */
+export function coverSquare(width: number, height: number): CoverSquare | null {
+  const left = (): CoverSquare => {
+    // On a narrow card a bit smaller, so that previous, play/pause and next keep their room.
+    const size = Math.floor(Math.min(height, width * 0.42, width - COVER_GAP - controlsWidth(MIN_BUTTON)));
+    return { size, side: 'left', restWidth: width - size - COVER_GAP, restHeight: height };
+  };
+  const top = (): CoverSquare => {
+    const size = Math.floor(Math.min(width, height * 0.45));
+    return { size, side: 'top', restWidth: width, restHeight: height - size - COVER_GAP };
+  };
+  // The rest has to keep previous, play/pause and next in a row.
+  const fits = (cover: CoverSquare) =>
+    cover.size >= MIN_COVER && cover.restWidth >= controlsWidth(MIN_BUTTON) && cover.restHeight >= playSize(MIN_BUTTON);
+  const order = height >= width * COVER_ON_TOP_FROM ? [top(), left()] : [left(), top()];
+  return order.find(fits) ?? null;
+}
+
 /** The layout for the room inside the card (cardInner), in px. */
 export function mediaLayout(width: number, height: number, wants: MediaLayoutWants): MediaLayout {
   const s = textScale(wants.fontScale);
