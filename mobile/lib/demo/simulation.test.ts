@@ -119,6 +119,15 @@ describe('SimulatedServer', () => {
     assert.deepEqual(server.audio(), { ...initialAudio(), volume: 60, muted: true, device: 'headphones' });
   });
 
+  test('stored data from before the music player, or with a track the demo does not have: the player as at the start', () => {
+    for (const media of [undefined, { track: 9, playing: true, at: 0 }, { track: 1, playing: 'yes', at: 0 }]) {
+      const audio = { ...initialAudio(), volume: 60, media };
+      const server = new SimulatedServer({ store: memoryStore({ 'deskdash.simulation': JSON.stringify({ version: 1, dashboards: [SIMULATION_START], audio }) }) });
+
+      assert.deepEqual(server.audio(), { ...initialAudio(), volume: 60 }, JSON.stringify(media));
+    }
+  });
+
   test('a stored microphone that is not one of the demo ones: the microphone as at the start, the rest kept', () => {
     for (const mic of [{ volume: 50, muted: false, device: 'speakers' }, null, { volume: 50 }]) {
       const audio = { volume: 60, muted: true, device: 'headphones', mic };
