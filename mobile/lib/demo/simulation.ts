@@ -1,6 +1,6 @@
 import type { Dashboard } from '../protocol/types';
 import { DEMO_DASHBOARD, DEMO_DEVICES, DEMO_MICROPHONES, initialAudio, type DemoAudio, type DemoMicrophone } from './demo-data.ts';
-import { isDemoMedia } from './demo-media.ts';
+import { copyMedia, isDemoMedia } from './demo-media.ts';
 
 /**
  * The simulated server of the web simulation (the public page that shows DeskDash without installing it): the
@@ -202,7 +202,7 @@ function parseState(data: unknown): State | undefined {
 }
 
 function copyAudio(audio: DemoAudio): DemoAudio {
-  return { ...audio, mic: { ...audio.mic }, media: { ...audio.media } };
+  return { ...audio, mic: { ...audio.mic }, media: copyMedia(audio.media) };
 }
 
 function isAudio(value: unknown): value is DemoAudio {

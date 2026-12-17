@@ -176,6 +176,22 @@ describe('DemoHub', () => {
     assert.equal((await client.action('media.seek', -3)).code, 'invalidArguments');
   });
 
+  test('the music: another app chosen, and its own volume', async () => {
+    const { client, seen } = await demoClient(['media.now'], new DemoHub({ now: () => T0, tickMs: 10 }));
+    const media = () => seen.get('media.now')?.v as { title: string; auto: boolean; volume: number };
+
+    assert.deepEqual(await client.action('media.setSource', 'Browser'), { ok: true });
+    assert.deepEqual(await client.action('media.setVolume', 45), { ok: true });
+    await settle(20);
+    assert.deepEqual([media().title, media().auto, media().volume], ['Night Shift Radio, live', false, 45]);
+
+    assert.deepEqual(await client.action('media.setSource', 'auto'), { ok: true });
+    await settle(20);
+    assert.equal(media().auto, true);
+    assert.equal((await client.action('media.setSource', 'Nope.exe')).code, 'invalidArguments');
+    assert.equal((await client.action('media.setVolume', 'loud')).code, 'invalidArguments');
+  });
+
   test('wrong values and unknown actions are refused, as by the server', async () => {
     const { client } = await demoClient([]);
 
