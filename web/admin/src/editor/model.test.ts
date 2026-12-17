@@ -65,9 +65,9 @@ describe('the Auto color', () => {
     assert.equal(autoAccent('cpu.usage', 'basic'), 'var(--iris)');
     assert.equal(autoAccent('net.down', 'neon'), 'var(--lime)');
     // No area: Basic takes the text ink (white on dark), Neon its blue accent.
-    assert.equal(autoAccent('media.title', 'basic'), 'var(--ink)');
-    assert.equal(autoAccent('media.title', undefined), 'var(--ink)');
-    assert.equal(autoAccent('media.title', 'neon'), 'var(--accent)');
+    assert.equal(autoAccent('obs.scene', 'basic'), 'var(--ink)');
+    assert.equal(autoAccent('obs.scene', undefined), 'var(--ink)');
+    assert.equal(autoAccent('obs.scene', 'neon'), 'var(--accent)');
     assert.equal(autoAccent(undefined, 'basic'), 'var(--ink)');
   });
 });

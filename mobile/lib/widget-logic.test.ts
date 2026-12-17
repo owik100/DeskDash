@@ -457,6 +457,7 @@ describe('network speeds', () => {
     assert.equal(AreaAccents.find(a => a.match('battery.level'))?.color, 'jade');
     assert.equal(AreaAccents.find(a => a.match('system.uptime'))?.color, 'sky');
     assert.equal(AreaAccents.find(a => a.match('mic.muted'))?.color, 'sky', 'the microphone in the blue of the audio');
+    assert.equal(AreaAccents.find(a => a.match('media.now'))?.color, 'sky', 'what plays too');
   });
 
   test('disks have the teal area color', () => {

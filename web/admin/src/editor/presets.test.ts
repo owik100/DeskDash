@@ -273,6 +273,21 @@ describe('presetsFrom', () => {
     });
   });
 
+  it('Now playing under Media after the microphone, with the PC volume when the PC has one', () => {
+    const media = presetsFrom({
+      keys: [key('audio.volume', 'number', { unit: '%' }), key('mic.muted', 'bool'), key('media.now', 'object'), key('net.down', 'number', { unit: 'bit/s' })],
+      actions: [action('audio.setVolume'), action('mic.setMute'), action('media.playPause')],
+    });
+    assert.deepEqual(media.map(p => `${p.group} › ${p.label}`), ['Audio › Volume', 'Microphone › Mute', 'Media › Now playing', 'Network › Download']);
+    assert.deepEqual(media.find(p => p.id === 'media.now')!.widget, {
+      kind: 'media',
+      bind: { value: 'media.now', volume: 'audio.volume', setVolume: 'audio.setVolume' },
+    });
+
+    const noVolume = presetsFrom({ keys: [key('media.now', 'object')], actions: [] });
+    assert.deepEqual(noVolume[0].widget, { kind: 'media', bind: { value: 'media.now' } });
+  });
+
   it('leaves out what needs a missing action, and lists that are used by another widget', () => {
     assert.equal(byId.has('audio.muted'), false);
     assert.equal(byId.has('audio.devices'), false);
@@ -290,14 +305,14 @@ describe('presetsFrom', () => {
 
 describe('groupedKeys', () => {
   it('lists keys under their headings in the order of the ready-made list, Other last', () => {
-    const keys = ['audio.volume', 'mic.muted', 'disk.free', 'battery.level', 'system.uptime', 'disk.c.usage', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
+    const keys = ['audio.volume', 'media.now', 'mic.muted', 'disk.free', 'battery.level', 'system.uptime', 'disk.c.usage', 'net.down', 'ram.total', 'gpu.1.usage', 'cpu.usage', 'gpu.0.temp', 'cpu.temp'].map(k => ({ key: k }));
     assert.deepEqual(
       groupedKeys(keys, { '0': 'NVIDIA GeForce RTX 4060' }).map(g => `${g.group}: ${g.keys.map(k => k.key).join(', ')}`),
-      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Microphone: mic.muted', 'Network: net.down', 'Disk C:: disk.c.usage', 'System: system.uptime', 'Battery: battery.level', 'Other: disk.free'],
+      ['CPU: cpu.usage, cpu.temp', 'GPU 0 · RTX 4060: gpu.0.temp', 'GPU 1: gpu.1.usage', 'Memory: ram.total', 'Audio: audio.volume', 'Microphone: mic.muted', 'Media: media.now', 'Network: net.down', 'Disk C:: disk.c.usage', 'System: system.uptime', 'Battery: battery.level', 'Other: disk.free'],
     );
     assert.deepEqual(
       groupedKeys(keys, {}, 'gpu.1.temp').map(g => g.group),
-      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Microphone', 'Network', 'Disk C:', 'System', 'Battery', 'Other'],
+      ['GPU 1', 'CPU', 'GPU 0', 'Memory', 'Audio', 'Microphone', 'Media', 'Network', 'Disk C:', 'System', 'Battery', 'Other'],
       'for extra data the area of the main data first',
     );
   });
@@ -330,8 +345,8 @@ describe('shortCardName', () => {
 
 describe('the headings of the widget list', () => {
   it('have the icon of their area', () => {
-    const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Microphone', 'Network', 'Disk C:', 'Disk D:', 'System', 'Battery', 'Other'].map(areaOf);
-    assert.deepEqual(areas, ['cpu', 'gpu', 'gpu', 'memory', 'audio', 'microphone', 'network', 'disk', 'disk', 'system', 'battery', 'other']);
+    const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Microphone', 'Media', 'Network', 'Disk C:', 'Disk D:', 'System', 'Battery', 'Other'].map(areaOf);
+    assert.deepEqual(areas, ['cpu', 'gpu', 'gpu', 'memory', 'audio', 'microphone', 'media', 'network', 'disk', 'disk', 'system', 'battery', 'other']);
   });
 
   it('are closed at the start; a search opens every heading it finds something under', () => {

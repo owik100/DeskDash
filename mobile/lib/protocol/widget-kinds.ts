@@ -454,6 +454,27 @@ export const WidgetKinds: readonly WidgetKind[] = [
     options: [
       accent,
       {
+        type: 'choice',
+        name: 'volumeAs',
+        label: 'Volume as',
+        help: 'On a card three rows high or more. Smaller cards show − and + when they have room.',
+        default: 'slider',
+        choices: [
+          { value: 'slider', label: 'Slider' },
+          { value: 'buttons', label: '− and +' },
+        ],
+      },
+      {
+        type: 'number',
+        name: 'volumeStep',
+        label: 'Volume step',
+        help: 'How much one tap of − or + changes the volume.',
+        default: 5,
+        min: 1,
+        max: 50,
+        step: 1,
+      },
+      {
         type: 'boolean',
         name: 'source',
         label: 'App playing',

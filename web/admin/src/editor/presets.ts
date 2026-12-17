@@ -121,6 +121,11 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     bind: { options: 'mic.devices', value: 'mic.device', set: 'mic.setDefaultDevice' },
   });
 
+  // What plays, with the PC volume when the PC has one: the card shows it with − and + or a slider when it has room.
+  const volume: Record<string, string> =
+    keys.has('audio.volume') && actions.has('audio.setVolume') ? { volume: 'audio.volume', setVolume: 'audio.setVolume' } : {};
+  add('media.now', 'Now playing', { kind: 'media', bind: { value: 'media.now', ...volume } });
+
   reading('net.down', 'Download', '↓ Download');
   reading('net.up', 'Upload', '↑ Upload');
   reading('net.ping.time', 'Ping', 'Ping');
@@ -146,7 +151,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     const group = groupOf(info.key);
     // Under its area by the rest of the key, starting with a capital, dots as spaces ("memory.used" → "Memory used");
     // under Other by the key.
-    const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|mic|net|system|battery)\./, '').replaceAll('.', ' ');
+    const rest = info.key.replace(/^(gpu\.\d+|disk\.[a-z]|cpu|ram|audio|mic|media|net|system|battery)\./, '').replaceAll('.', ' ');
     const label = group === 'Other' ? info.key : rest.charAt(0).toUpperCase() + rest.slice(1);
     // A drive's other data is titled with its letter ("C: free"): several drives' cards look alike otherwise. The
     // ping's by the ping ("Ping loss").
@@ -166,7 +171,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
 
 /**
  * The heading a key is listed under: "CPU", "GPU 0 · RTX 4060" (by the card names of gpuNames), "Memory", "Audio",
- * "Microphone", "Network", "Disk C:", "System", "Battery" or "Other".
+ * "Microphone", "Media", "Network", "Disk C:", "System", "Battery" or "Other".
  */
 export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>> = {}): string {
   const gpu = /^gpu\.(\d+)\./.exec(key);
@@ -178,6 +183,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('ram.')) return 'Memory';
   if (key.startsWith('audio.')) return 'Audio';
   if (key.startsWith('mic.')) return 'Microphone';
+  if (key.startsWith('media.')) return 'Media';
   if (key.startsWith('net.')) return 'Network';
   const disk = /^disk\.([a-z])\./.exec(key);
   if (disk) return `Disk ${disk[1].toUpperCase()}:`;
@@ -187,7 +193,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'network' | 'disk' | 'system' | 'battery' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -195,6 +201,7 @@ export function areaOf(group: string): Area {
   if (group === 'Memory') return 'memory';
   if (group === 'Audio') return 'audio';
   if (group === 'Microphone') return 'microphone';
+  if (group === 'Media') return 'media';
   if (group === 'Network') return 'network';
   if (group.startsWith('Disk ')) return 'disk';
   if (group === 'System') return 'system';
@@ -217,7 +224,7 @@ export interface KeyGroup<K> {
 }
 
 /**
- * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Microphone, Network, the
+ * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Microphone, Media, Network, the
  * drives by letter, System, Battery, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
@@ -235,6 +242,7 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
     if (key.startsWith('ram.')) return 2;
     if (key.startsWith('audio.')) return 3;
     if (key.startsWith('mic.')) return 3.5;
+    if (key.startsWith('media.')) return 3.7;
     if (key.startsWith('net.')) return 4;
     const disk = /^disk\.([a-z])\./.exec(key);
     if (disk) return 5 + disk[1].charCodeAt(0) / 1000;

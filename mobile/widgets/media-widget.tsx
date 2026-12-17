@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/use-theme-preference';
@@ -14,15 +14,17 @@ import {
   MEDIA_GAP,
   PROGRESS_HEIGHT,
   SOURCE_HEIGHT,
+  VOLUME_BUTTONS_ICON,
+  VOLUME_ICON,
   VOLUME_NUMBER_WIDTH,
-  VOLUME_SCALE,
   mediaLayout,
   playSize,
+  scaled,
+  volumeButtonSize,
   titleHeight,
-  volumeButtonsWidth,
   type MediaLayout,
 } from '@/lib/media-layout';
-import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
+import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useData } from '@/lib/use-data';
 import { stepValue, throttle, widgetName, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
@@ -31,12 +33,15 @@ import { ON_IMAGE_MUTED, ON_IMAGE_TEXT, WidgetCard, cardInner } from '@/widgets/
 import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
+/** Letters over a cover get a soft dark shadow, so they read on a light one too. */
+const ON_ART_SHADOW: TextStyle = { textShadowColor: 'rgba(0, 0, 0, 0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 };
+/** The artist and the other small text over a cover: lighter than ON_IMAGE_MUTED, as it is small. */
+const ON_ART_SECOND = 'rgba(255, 255, 255, 0.88)';
+
 /** After a tap play/pause shows the new state this long, unless the PC confirms sooner. */
 const HOLD_MS = 1500;
 /** How often the volume goes to the PC while dragging, as the slider's. */
 const SEND_EVERY_MS = 100;
-/** One tap of the volume's − or +. */
-const VOLUME_STEP = 5;
 const BLUR_RADIUS = 18;
 
 /**
@@ -60,16 +65,32 @@ interface Look {
   /** The progress bar and the volume. */
   fill: string;
   track: string;
+  /** Over a cover: a shadow under the letters. */
+  shadow?: TextStyle;
+  /** The text scale of the layout: the phone's text size, kept to what the card takes. */
+  scale: number;
+}
+
+/**
+ * A text's size and line height at the layout's text scale. The text itself does not scale (allowFontScaling false):
+ * the layout has already made room for this size, so a big text setting cannot push lines over each other.
+ */
+function sized(look: Look, fontSize: number, lineHeight: number): TextStyle {
+  return { fontSize: scaled(fontSize, look.scale), lineHeight: scaled(lineHeight, look.scale) };
 }
 
 function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: string }) {
   const theme = useTheme();
   const client = useDeskClient();
+  const { fontScale } = useWindowDimensions();
   const value = useData(valueKey);
   const now = readMediaNow(value?.v);
   const accent = widgetAccent(widget, theme);
 
   const background = optionString(widget, 'background') ?? 'art';
+  const volumeAs = optionString(widget, 'volumeAs') === 'buttons' ? 'buttons' : 'slider';
+  // One tap of the volume's − or +.
+  const volumeStep = optionNumber(widget, 'volumeStep') ?? 5;
   const showSource = optionBoolean(widget, 'source') ?? true;
   const volumeKey = widget.bind.volume;
   const setVolumeId = widget.bind.setVolume;
@@ -79,6 +100,8 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
     timed: now?.duration != null,
     volume: volumeKey !== undefined && setVolumeId !== undefined,
     source: showSource,
+    fontScale,
+    volumeAs,
   });
 
   // A cover that does not load (an old id after a server restart) leaves the plain card.
@@ -86,8 +109,18 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const [brokenArt, setBrokenArt] = useState<string | undefined>(undefined);
   const onArt = artUri !== undefined && artUri !== brokenArt;
   const look: Look = onArt
-    ? { text: ON_IMAGE_TEXT, muted: ON_IMAGE_MUTED, icon: ON_IMAGE_TEXT, disc: '#ffffff', discIcon: '#111111', fill: '#ffffff', track: 'rgba(255, 255, 255, 0.3)' }
-    : { text: theme.text, muted: theme.muted, icon: theme.text, disc: accent, discIcon: theme.card, fill: accent, track: theme.track };
+    ? {
+        text: ON_IMAGE_TEXT,
+        muted: ON_ART_SECOND,
+        icon: ON_IMAGE_TEXT,
+        disc: '#ffffff',
+        discIcon: '#111111',
+        fill: '#ffffff',
+        track: 'rgba(255, 255, 255, 0.35)',
+        shadow: ON_ART_SHADOW,
+        scale: layout.textScale,
+      }
+    : { text: theme.text, muted: theme.muted, icon: theme.text, disc: accent, discIcon: theme.card, fill: accent, track: theme.track, scale: layout.textScale };
 
   const playPause = useWidgetAction('media.playPause');
   const next = useWidgetAction('media.next');
@@ -120,7 +153,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
       width={width}
       height={height}
       badge={value?.stale ? 'stale' : undefined}
-      background={onArt ? <Cover uri={artUri} blurred={background === 'blurred'} onError={() => setBrokenArt(artUri)} /> : <Tint color={accent} />}>
+      background={onArt ? <Cover uri={artUri} blurred={background === 'blurred'} mode={layout.mode} onError={() => setBrokenArt(artUri)} /> : <Tint color={accent} />}>
       <View style={[styles.body, value?.stale && styles.stale]} accessibilityLabel={widgetName(widget.title, valueKey)}>
         {layout.mode === 'play' && <View style={styles.center}>{controls}</View>}
         {layout.mode === 'beside' && (
@@ -132,7 +165,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
         {layout.mode === 'stack' && (
           <View style={styles.stack}>
             {layout.source ? (
-              <Text style={[styles.source, { color: look.muted }]} numberOfLines={1}>
+              <Text style={[styles.source, sized(look, 10, SOURCE_HEIGHT), look.shadow, { color: onArt ? ON_IMAGE_MUTED : look.muted }]} numberOfLines={1} allowFontScaling={false}>
                 {now?.source.name ?? ''}
               </Text>
             ) : (
@@ -143,32 +176,28 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
               {layout.progress && now?.duration != null && (
                 <Progress position={now.position ?? 0} duration={now.duration} look={look} />
               )}
-              <View
-                style={[
-                  styles.controlsRow,
-                  layout.volume === 'buttons' && styles.controlsWithVolume,
-                  layout.lines > 0 && { marginTop: MEDIA_GAP },
-                ]}>
+              <View style={[styles.controlsRow, layout.lines > 0 && { marginTop: MEDIA_GAP }]}>
                 {layout.volume === 'buttons' ? (
                   <>
-                    <View style={{ width: volumeButtonsWidth(layout.button) }} />
-                    {controls}
-                    <Volume
-                      kind="buttons"
-                      valueKey={volumeKey!}
-                      setId={setVolumeId!}
-                      button={layout.button}
-                      width={inner.width}
-                      look={look}
-                    />
+                    {/* The controls in the middle of what the volume leaves. */}
+                    <View style={styles.controlsBeside}>{controls}</View>
+                    <Volume kind="buttons" valueKey={volumeKey!} setId={setVolumeId!} step={volumeStep} button={layout.button} width={inner.width} look={look} />
                   </>
                 ) : (
                   controls
                 )}
               </View>
-              {layout.volume === 'slider' && (
-                <View style={{ marginTop: MEDIA_GAP }}>
-                  <Volume kind="slider" valueKey={volumeKey!} setId={setVolumeId!} button={layout.button} width={inner.width} look={look} />
+              {(layout.volume === 'slider' || layout.volume === 'row') && (
+                <View style={[styles.volumeRow, { marginTop: MEDIA_GAP }]}>
+                  <Volume
+                    kind={layout.volume === 'slider' ? 'slider' : 'buttons'}
+                    valueKey={volumeKey!}
+                    setId={setVolumeId!}
+                    step={volumeStep}
+                    button={layout.button}
+                    width={inner.width}
+                    look={look}
+                  />
                 </View>
               )}
             </View>
@@ -179,8 +208,18 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   );
 }
 
-/** The cover over the whole card, darkened at the top (the app's name) and more at the bottom (the text). */
-function Cover({ uri, blurred, onError }: { uri: string; blurred: boolean; onError: () => void }) {
+/**
+ * The cover over the whole card, darkened where the text is: in a stack a little at the top (the app's name) and much
+ * at the bottom (title, artist, controls); beside the controls from the left (the text); only play/pause, evenly.
+ */
+const SCRIMS: Record<MediaLayout['mode'], { x2: string; y2: string; stops: readonly [number, number][] }> = {
+  stack: { x2: '0', y2: '1', stops: [[0, 0.5], [0.3, 0.2], [0.5, 0.35], [1, 0.88]] },
+  beside: { x2: '1', y2: '0', stops: [[0, 0.82], [0.55, 0.6], [1, 0.45]] },
+  play: { x2: '0', y2: '1', stops: [[0, 0.3], [1, 0.45]] },
+};
+
+function Cover({ uri, blurred, mode, onError }: { uri: string; blurred: boolean; mode: MediaLayout['mode']; onError: () => void }) {
+  const scrim = SCRIMS[mode];
   // SVG ids are global in the document on the web; useId gives ":r1:", which url(#...) does not accept.
   const scrimId = `scrim${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
@@ -195,10 +234,10 @@ function Cover({ uri, blurred, onError }: { uri: string; blurred: boolean; onErr
       />
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
-          <LinearGradient id={scrimId} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#000000" stopOpacity={0.4} />
-            <Stop offset="0.35" stopColor="#000000" stopOpacity={0.15} />
-            <Stop offset="1" stopColor="#000000" stopOpacity={0.78} />
+          <LinearGradient id={scrimId} x1="0" y1="0" x2={scrim.x2} y2={scrim.y2}>
+            {scrim.stops.map(([offset, opacity]) => (
+              <Stop key={offset} offset={String(offset)} stopColor="#000000" stopOpacity={opacity} />
+            ))}
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${scrimId})`} />
@@ -221,20 +260,21 @@ function TrackText({ now, layout, look, error }: { now: MediaNow | null; layout:
   return (
     <View style={layout.mode === 'beside' ? styles.besideText : undefined}>
       <Text
-        style={[
-          styles.title,
-          { color: now === null ? look.muted : look.text, fontSize: layout.titleSize, lineHeight: titleHeight(layout.titleSize) },
-        ]}
-        numberOfLines={1}>
+        style={[styles.title, sized(look, layout.titleSize, titleHeight(layout.titleSize)), look.shadow, { color: now === null ? look.muted : look.text }]}
+        numberOfLines={1}
+        allowFontScaling={false}>
         {title}
       </Text>
       {layout.lines >= 2 && second && (
-        <Text style={[styles.artist, { color: error ? theme.critical : look.muted }]} numberOfLines={1}>
+        <Text
+          style={[styles.artist, sized(look, 12, ARTIST_HEIGHT), look.shadow, { color: error ? theme.critical : look.muted }]}
+          numberOfLines={1}
+          allowFontScaling={false}>
           {second}
         </Text>
       )}
       {layout.lines >= 3 && now?.album && !error && (
-        <Text style={[styles.album, { color: look.muted }]} numberOfLines={1}>
+        <Text style={[styles.album, sized(look, 11, ALBUM_HEIGHT), look.shadow, { color: look.muted }]} numberOfLines={1} allowFontScaling={false}>
           {now.album}
         </Text>
       )}
@@ -245,13 +285,17 @@ function TrackText({ now, layout, look, error }: { now: MediaNow | null; layout:
 function Progress({ position, duration, look }: { position: number; duration: number; look: Look }) {
   const share = duration > 0 ? Math.min(1, position / duration) : 0;
   return (
-    <View style={styles.progress} accessibilityLabel={`${trackTime(position)} of ${trackTime(duration)}`}>
+    <View style={[styles.progress, { height: scaled(PROGRESS_HEIGHT, look.scale) }]} accessibilityLabel={`${trackTime(position)} of ${trackTime(duration)}`}>
       <View style={[styles.bar, { backgroundColor: look.track }]}>
         <View style={[styles.barFill, { width: `${share * 100}%`, backgroundColor: look.fill }]} />
       </View>
       <View style={styles.times}>
-        <Text style={[styles.time, { color: look.muted }]}>{trackTime(position)}</Text>
-        <Text style={[styles.time, { color: look.muted }]}>{trackTime(duration)}</Text>
+        <Text style={[styles.time, sized(look, 10, 12), look.shadow, { color: look.muted }]} allowFontScaling={false}>
+          {trackTime(position)}
+        </Text>
+        <Text style={[styles.time, sized(look, 10, 12), look.shadow, { color: look.muted }]} allowFontScaling={false}>
+          {trackTime(duration)}
+        </Text>
       </View>
     </View>
   );
@@ -338,11 +382,15 @@ function Icon({ name, size, color }: { name: IconName; size: number; color: stri
   );
 }
 
-/** The volume (bind.volume, set by bind.setVolume): − 40 + at the right of the controls, or a slider. */
+/**
+ * The volume (bind.volume, set by bind.setVolume), after a speaker: − 40 + (each tap by the step), or a slider with
+ * the number.
+ */
 function Volume({
   kind,
   valueKey,
   setId,
+  step,
   button,
   width,
   look,
@@ -350,6 +398,7 @@ function Volume({
   kind: 'buttons' | 'slider';
   valueKey: string;
   setId: string;
+  step: number;
   button: number;
   width: number;
   look: Look;
@@ -367,55 +416,80 @@ function Volume({
   const send = useMemo(() => throttle<number>(v => void run(v), SEND_EVERY_MS), [run]);
   useEffect(() => () => send.flush(), [send]);
 
+  const number = (
+    <Text style={[styles.volumeNumber, look.shadow, { color: look.muted }]} numberOfLines={1} allowFontScaling={false}>
+      {current === null ? '—' : Math.round(current)}
+    </Text>
+  );
+
   if (kind === 'slider') {
+    // A speaker before it and the number after it, so it reads as the volume (and not as the track's time).
     return (
-      <SliderTrack
-        value={current}
-        min={min}
-        max={max}
-        step={1}
-        width={width}
-        color={look.fill}
-        track={look.track}
-        thumb={look.fill}
-        thumbSize={shape.slider.thumb}
-        trackSize={shape.slider.track}
-        thumbOutline={false}
-        onStart={() => {}}
-        onChange={v => {
-          setDrag(v);
-          send(v);
-        }}
-        onEnd={v => {
-          send(v);
-          send.flush();
-          hold(v);
-          setDrag(null);
-        }}
-      />
+      <View style={styles.volume}>
+        <Speaker size={VOLUME_ICON} color={look.muted} />
+        <View style={{ width: SLIDER_SIDE_GAP }} />
+        <SliderTrack
+          value={current}
+          min={min}
+          max={max}
+          step={1}
+          width={width - VOLUME_ICON - SLIDER_SIDE_GAP - VOLUME_NUMBER_WIDTH}
+          color={look.fill}
+          track={look.track}
+          thumb={look.fill}
+          thumbSize={shape.slider.thumb}
+          trackSize={shape.slider.track}
+          thumbOutline={false}
+          onStart={() => {}}
+          onChange={v => {
+            setDrag(v);
+            send(v);
+          }}
+          onEnd={v => {
+            send(v);
+            send.flush();
+            hold(v);
+            setDrag(null);
+          }}
+        />
+        {number}
+      </View>
     );
   }
 
-  const size = Math.round(button * VOLUME_SCALE);
+  const size = volumeButtonSize(button);
   const tap = (direction: 1 | -1) => {
     if (current === null) return;
-    const next = stepValue(current, direction, VOLUME_STEP, min, max);
+    const next = stepValue(current, direction, step, min, max);
     if (next === current) return;
     hold(next);
     void run(next);
   };
   return (
     <View style={styles.volume}>
+      <Speaker size={VOLUME_BUTTONS_ICON} color={look.muted} />
+      <View style={{ width: 2 }} />
       <ControlButton size={size} label="Volume down" enabled={current !== null && current > min} onPress={() => tap(-1)}>
         <Icon name="minus" size={size * 0.6} color={look.icon} />
       </ControlButton>
-      <Text style={[styles.volumeNumber, { color: look.muted }]} numberOfLines={1}>
-        {current === null ? '—' : Math.round(current)}
-      </Text>
+      {number}
       <ControlButton size={size} label="Volume up" enabled={current !== null && current < max} onPress={() => tap(1)}>
         <Icon name="plus" size={size * 0.6} color={look.icon} />
       </ControlButton>
     </View>
+  );
+}
+
+/** Between the speaker and the slider. */
+const SLIDER_SIDE_GAP = 4;
+
+/** A speaker with one wave, stroked: the volume slider's sign. */
+function Speaker({ size, color }: { size: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityElementsHidden importantForAccessibility="no">
+      <Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill={color} />
+      <Path d="M15.5 9a4.5 4.5 0 0 1 0 6 M18 6.5a8 8 0 0 1 0 11" stroke={color} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+    </Svg>
   );
 }
 
@@ -426,18 +500,18 @@ const styles = StyleSheet.create({
   beside: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   besideText: { flex: 1 },
   stack: { flex: 1, justifyContent: 'space-between' },
-  source: { fontSize: 10, lineHeight: SOURCE_HEIGHT, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
+  source: { fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
   title: { fontWeight: '700' },
-  artist: { fontSize: 12, lineHeight: ARTIST_HEIGHT, fontWeight: '500' },
-  album: { fontSize: 11, lineHeight: ALBUM_HEIGHT },
-  progress: { height: PROGRESS_HEIGHT, marginTop: MEDIA_GAP, justifyContent: 'space-between', paddingTop: 2 },
+  artist: { fontWeight: '500' },
+  album: {},
+  progress: { marginTop: MEDIA_GAP, justifyContent: 'space-between', paddingTop: 2 },
   bar: { height: 3, borderRadius: 1.5, overflow: 'hidden' },
   barFill: { height: 3 },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
-  time: { fontSize: 10, lineHeight: 12, fontVariant: ['tabular-nums'] },
-  controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  // The volume at the right and as much room at the left, so the controls stay in the middle.
-  controlsWithVolume: { justifyContent: 'space-between' },
+  time: { fontVariant: ['tabular-nums'] },
+  controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 * CONTROLS_GAP },
+  controlsBeside: { flex: 1, alignItems: 'center' },
+  volumeRow: { alignItems: 'center' },
   controls: { flexDirection: 'row', alignItems: 'center', gap: CONTROLS_GAP },
   button: { alignItems: 'center', justifyContent: 'center' },
   disc: { alignItems: 'center', justifyContent: 'center' },
