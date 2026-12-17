@@ -76,6 +76,7 @@ export function demoMediaNow(media: DemoMedia, t: number): JsonValue {
     canPlayPause: true,
     canPrev: true,
     canNext: true,
+    canSeek: true,
     art: now.art,
     position: Math.floor(position),
     duration: now.duration,
@@ -94,6 +95,12 @@ export function playPause(media: DemoMedia, t: number): DemoMedia {
 export function nextTrack(media: DemoMedia, t: number): DemoMedia {
   const { track } = mediaAt(media, t);
   return at((track + 1) % DEMO_TRACKS.length, 0, media.playing, t);
+}
+
+/** Goes to `seconds` of the track that plays at second `t`, kept inside it. */
+export function seekTrack(media: DemoMedia, t: number, seconds: number): DemoMedia {
+  const { track } = mediaAt(media, t);
+  return at(track, Math.min(Math.max(0, Math.round(seconds)), DEMO_TRACKS[track].duration), media.playing, t);
 }
 
 /** Back to the start of the track, or to the previous one in its first seconds. */

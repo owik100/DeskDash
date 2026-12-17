@@ -8,7 +8,6 @@ import {
   ARTIST_HEIGHT,
   MEDIA_GAP,
   PROGRESS_HEIGHT,
-  SLIDER_HEIGHT,
   SOURCE_HEIGHT,
   controlsWidth,
   mediaLayout,
@@ -17,6 +16,7 @@ import {
   textScale,
   titleHeight,
   volumeButtonSize,
+  sliderBesideWidth,
   volumeButtonsWidth,
   type MediaLayout,
   type MediaLayoutWants,
@@ -71,7 +71,6 @@ function usedHeight(layout: MediaLayout): number {
     layout.lines >= 3 ? scaled(ALBUM_HEIGHT, s) : 0,
     layout.source ? scaled(SOURCE_HEIGHT, s) : 0,
     layout.progress ? scaled(PROGRESS_HEIGHT, s) : 0,
-    layout.volume === 'slider' ? SLIDER_HEIGHT : layout.volume === 'row' ? volumeButtonSize(layout.button) : 0,
   ].filter(h => h > 0);
   return controls + parts.reduce((sum, h) => sum + h + MEDIA_GAP, 0);
 }
@@ -159,33 +158,38 @@ describe('mediaLayout', () => {
     }
   });
 
-  test('the volume is the same in the editor as on the phones: − and + at 4 × 2 (no slider two rows high), the slider from 3 rows', () => {
+  test('the volume is the same in the editor as on the phones: − and + from 3 columns, the slider on 4 columns from 3 rows', () => {
+    const expected = (columns: number, rows: number) => (columns === 4 && rows >= 3 ? 'slider' : 'buttons');
+    const sizes = [[3, 2], [4, 2], [3, 3], [4, 3], [3, 4], [4, 4]] as const;
     for (const landscape of [false, true]) {
-      const editor = (columns: number, rows: number) => mediaLayout(...editorRoom(landscape, columns, rows), all).volume;
-      assert.notEqual(editor(3, 2), 'slider', `editor ${landscape}`);
-      assert.equal(editor(4, 2), 'buttons', `editor ${landscape}`);
-      for (const [c, r] of [[3, 3], [4, 3], [3, 4], [4, 4]] as const) assert.equal(editor(c, r), 'slider', `editor ${landscape} ${c}×${r}`);
+      for (const [c, r] of sizes) assert.equal(mediaLayout(...editorRoom(landscape, c, r), all).volume, expected(c, r), `editor ${landscape} ${c}×${r}`);
     }
     for (const phone of everyPhone) {
-      assert.notEqual(at(phone, 3, 2).volume, 'slider', phone);
-      assert.equal(at(phone, 4, 2).volume, 'buttons', phone);
-      for (const [c, r] of [[3, 3], [4, 3], [3, 4], [4, 4]] as const) assert.equal(at(phone, c, r).volume, 'slider', `${phone} ${c}×${r}`);
+      for (const [c, r] of sizes) assert.equal(at(phone, c, r).volume, expected(c, r), `${phone} ${c}×${r}`);
     }
   });
 
-  test('volume as − and +: never the slider; beside the controls when they fit, else in a row of their own on a big card', () => {
+  test('the volume is always beside the controls: they stay at the bottom, and the volume costs no line of text', () => {
+    for (const phone of everyPhone) {
+      for (const [c, r] of [[3, 3], [4, 3], [4, 4]] as const) {
+        const none = at(phone, c, r, { ...all, volume: false });
+        const withVolume = at(phone, c, r);
+        assert.equal(withVolume.lines, none.lines, `${phone} ${c}×${r}`);
+        assert.equal(withVolume.progress, none.progress, `${phone} ${c}×${r}`);
+      }
+    }
+  });
+
+  test('volume as − and +: never the slider, beside the controls from 3 columns', () => {
     const buttons = { ...all, volumeAs: 'buttons' } as const;
     for (const phone of everyPhone) {
       for (const [columns, rows] of [[4, 2], [3, 3], [4, 3], [3, 4], [4, 4]] as const) {
-        const volume = at(phone, columns, rows, buttons).volume;
-        assert.ok(volume === 'buttons' || volume === 'row', `${phone} ${columns}×${rows}: ${volume}`);
+        assert.equal(at(phone, columns, rows, buttons).volume, 'buttons', `${phone} ${columns}×${rows}`);
       }
-      assert.equal(at(phone, 4, 2, buttons).volume, at(phone, 4, 2).volume, `${phone}: two rows high as before`);
     }
     for (const landscape of [false, true]) {
       for (const [columns, rows] of [[3, 3], [4, 3], [4, 4]] as const) {
-        const volume = mediaLayout(...editorRoom(landscape, columns, rows), buttons).volume;
-        assert.ok(volume === 'buttons' || volume === 'row', `editor ${columns}×${rows}: ${volume}`);
+        assert.equal(mediaLayout(...editorRoom(landscape, columns, rows), buttons).volume, 'buttons', `editor ${columns}×${rows}`);
       }
     }
   });
@@ -240,6 +244,10 @@ describe('mediaLayout', () => {
             const volume = layout.volume === 'buttons' ? volumeButtonsWidth(layout.button) + 2 * 6 : 0;
             const width_ = layout.mode === 'play' ? playSize(layout.button) : controlsWidth(layout.button) + volume;
             assert.ok(width_ <= width, `${name}: ${width_} > ${width}`);
+            if (layout.volume === 'slider') {
+              assert.ok(sliderBesideWidth(width, layout.button) >= 140, `${name}: a slider of use`);
+              assert.ok(playSize(layout.button) >= 44, `${name}: the row as high as the slider's touch`);
+            }
           }
         }
       }
@@ -257,8 +265,8 @@ describe('mediaLayout', () => {
   });
 
   test('room left by what is not there goes to the next things on the list', () => {
-    // Without the volume slider a 4 × 3 card on a small landscape phone has room for the album.
-    assert.equal(at('small landscape', 4, 3).lines, 2);
-    assert.equal(at('small landscape', 4, 3, { ...all, volume: false }).lines, 3);
+    // Without the app's name a 4 × 2 card on a small landscape phone has room for the time.
+    assert.equal(at('small landscape', 4, 2).progress, false);
+    assert.equal(at('small landscape', 4, 2, { ...all, source: false }).progress, true);
   });
 });

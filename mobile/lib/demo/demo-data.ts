@@ -214,8 +214,9 @@ export const DEMO_CATALOG: Catalog = {
       key: 'media.now',
       type: 'object',
       description:
-        'What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, art, position, duration }; ' +
-        'art is the cover\'s id for /api/media/art/{id}, position and duration are seconds (null when the app reports no time); null when nothing plays',
+        'What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, position, duration }; ' +
+        "art is the cover's id for /api/media/art/{id}, position and duration are seconds (null when the app reports no time), " +
+        'canSeek: media.seek works; null when nothing plays',
       cost: 'onDemand',
       state: 'available',
     },
@@ -232,6 +233,12 @@ export const DEMO_CATALOG: Catalog = {
     { id: 'media.playPause', description: 'Play or pause what plays now (media.now)', state: 'available' },
     { id: 'media.next', description: 'Skip to the next track of what plays now', state: 'available' },
     { id: 'media.prev', description: 'Go back to the previous track of what plays now', state: 'available' },
+    {
+      id: 'media.seek',
+      description: "Go to a place in the track that plays now, in seconds from its start, when media.now's canSeek is true",
+      value: { type: 'number', min: 0 },
+      state: 'available',
+    },
   ],
 };
 

@@ -468,7 +468,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'choice',
         name: 'volumeAs',
         label: 'Volume',
-        help: "The PC's volume. Slider or − and +: on a card three rows high or more; smaller cards show − and + when they have room. Off: no volume on this widget.",
+        help: "The PC's volume, at the right of the play buttons. Slider: on a card 4 columns wide and 3 rows high or more, else − and + when they fit. Off: no volume on this widget.",
         default: 'slider',
         choices: [
           { value: 'slider', label: 'Slider' },

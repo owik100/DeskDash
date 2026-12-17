@@ -54,7 +54,8 @@ public sealed class FakeMediaController : IMediaController
                 CanPrevious: true,
                 CanNext: true,
                 track.Duration is null ? null : _position,
-                track.Duration);
+                track.Duration,
+                CanSeek: track.Duration is not null);
         }
     }
 
@@ -95,6 +96,21 @@ public sealed class FakeMediaController : IMediaController
 
             // As most players: back to the start first when the track has played a while.
             Go(_position > TimeSpan.FromSeconds(3) ? _index : _index + Tracks.Length - 1);
+        }
+    }
+
+    public void Seek(TimeSpan position)
+    {
+        lock (_gate)
+        {
+            RequirePlaying();
+            Advance();
+            if (Tracks[_index].Duration is not { } length)
+            {
+                throw new PlatformException($"{Tracks[_index].SourceName} does not offer moving in the track");
+            }
+
+            _position = position < TimeSpan.Zero ? TimeSpan.Zero : position > length ? length : position;
         }
     }
 

@@ -81,8 +81,9 @@ public sealed class MediaProvider : IDataProvider
         new(
             "media.now",
             DataValueType.Object,
-            "What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, art, position, duration }; "
-                + "art is the cover's id for /api/media/art/{id}, position and duration are seconds (null when the app reports no time); null when nothing plays",
+            "What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, position, duration }; "
+                + "art is the cover's id for /api/media/art/{id}, position and duration are seconds (null when the app reports no time), "
+                + "canSeek: media.seek works; null when nothing plays",
             // What the user listens to is read only while a widget shows it, not all the time.
             Cost: DataCost.OnDemand,
             Feature: PlatformFeature.Media),
@@ -123,6 +124,8 @@ public sealed class MediaProvider : IDataProvider
             ["canPlayPause"] = session.CanPlayPause,
             ["canPrev"] = session.CanPrevious,
             ["canNext"] = session.CanNext,
+            // Only with a timeline: a place to go to needs a length.
+            ["canSeek"] = session.CanSeek && duration is not null,
             ["art"] = art,
             ["position"] = position,
             ["duration"] = duration,

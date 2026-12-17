@@ -77,7 +77,8 @@ public sealed class WindowsMediaController : IMediaController
             CanPrevious: controls.IsPreviousEnabled,
             CanNext: controls.IsNextEnabled,
             position,
-            duration);
+            duration,
+            CanSeek: controls.IsPlaybackPositionEnabled);
     }
 
     public MediaArt? GetArt()
@@ -133,6 +134,26 @@ public sealed class WindowsMediaController : IMediaController
         if (!session.GetPlaybackInfo().Controls.IsPreviousEnabled || !Wait(session.TrySkipPreviousAsync(), "previous track"))
         {
             throw new PlatformException($"{SourceName(session.SourceAppUserModelId ?? "")} does not offer a previous track");
+        }
+    }
+
+    public void Seek(TimeSpan position)
+    {
+        var session = RequireSession();
+        var timeline = session.GetTimelineProperties();
+        // The app's timeline may not start at zero: the place is counted from its start, and kept inside it.
+        var start = timeline?.StartTime ?? TimeSpan.Zero;
+        var end = timeline?.EndTime ?? TimeSpan.Zero;
+        var target = start + (position < TimeSpan.Zero ? TimeSpan.Zero : position);
+        if (end > start && target > end)
+        {
+            target = end;
+        }
+
+        if (!session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled
+            || !Wait(session.TryChangePlaybackPositionAsync(target.Ticks), "moving in the track"))
+        {
+            throw new PlatformException($"{SourceName(session.SourceAppUserModelId ?? "")} does not offer moving in the track");
         }
     }
 

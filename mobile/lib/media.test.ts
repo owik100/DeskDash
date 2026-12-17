@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { DEMO_URL } from './demo/demo-data.ts';
-import { mediaArtUri, readMediaNow, trackTime } from './media.ts';
+import { SEEK_NEAR, mediaArtUri, readMediaNow, seekSeconds, shownPosition, trackTime } from './media.ts';
 
 const playing = {
   title: 'Paper Lanterns',
@@ -13,6 +13,7 @@ const playing = {
   canPlayPause: true,
   canPrev: true,
   canNext: false,
+  canSeek: true,
   art: '0123456789abcdef0123456789abcdef',
   position: 12,
   duration: 214,
@@ -36,6 +37,7 @@ test('readMediaNow fills what is missing or of a wrong type with nothing', () =>
     canPlayPause: false,
     canPrev: false,
     canNext: false,
+    canSeek: false,
     art: null,
     position: null,
     duration: null,
@@ -66,4 +68,25 @@ test('mediaArtUri in the demo: its own covers as PNG, none for an id it does not
   assert.match(uri ?? '', /^data:image\/png;base64,/);
   assert.equal(mediaArtUri(DEMO_URL, 'demo-lanterns'), uri, 'made once');
   assert.equal(mediaArtUri(DEMO_URL, 'abc'), undefined);
+});
+
+test('canSeek: only when the server says so and the track has a length', () => {
+  const base = { title: 'A', source: { id: 'x', name: 'X' }, position: 5, duration: 100 };
+  assert.equal(readMediaNow({ ...base, canSeek: true })?.canSeek, true);
+  assert.equal(readMediaNow({ ...base, canSeek: true, duration: null })?.canSeek, false);
+  assert.equal(readMediaNow(base)?.canSeek, false, 'an older server: no seeking');
+});
+
+test('seekSeconds: the share of the bar, in whole seconds of the track, kept inside it', () => {
+  assert.equal(seekSeconds(50, 200, 214), 54);
+  assert.equal(seekSeconds(-10, 200, 214), 0);
+  assert.equal(seekSeconds(250, 200, 214), 214);
+  assert.equal(seekSeconds(10, 0, 214), 0);
+});
+
+test('shownPosition: the finger, then the place sent until the PC is near it, then the PC', () => {
+  assert.equal(shownPosition(30, 120, null), 120);
+  assert.equal(shownPosition(30, null, 120), 120, 'the PC has not moved yet');
+  assert.equal(shownPosition(120 + SEEK_NEAR, null, 120), 120 + SEEK_NEAR, 'near: the PC again');
+  assert.equal(shownPosition(30, null, null), 30);
 });
