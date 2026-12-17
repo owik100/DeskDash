@@ -436,9 +436,9 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Now playing',
     forKeys: ['media.now'],
     description:
-      "What plays on the PC, its cover as the background or a small square, with play/pause, previous and next, in the cover's color if you like. The bigger the card, the more it shows: the title, the artist, the app, the time, the PC's volume, the album.",
-    // The volume is always the PC's (audio.volume, set by audio.setVolume; MEDIA_VOLUME in media-widget.tsx), shown
-    // when the PC has one; the Volume option turns it off.
+      "What plays on the PC, its cover as the background or a small square, with play/pause, previous and next, in the cover's color if you like. The bigger the card, the more it shows: the title, the artist, the app (touch it to choose another one), the time, the volume, the album.",
+    // The volume needs no binds: the app's own (media.now's volume, set by media.setVolume) or the PC's (audio.volume,
+    // set by audio.setVolume; MEDIA_VOLUME in media-widget.tsx), by the option volumeOf; the Volume option turns it off.
     binds: [{ name: 'value', label: 'Now playing', target: 'key', types: ['object'], required: true }],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 4, rows: 2 },
@@ -468,19 +468,30 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'boolean',
         name: 'source',
         label: 'App playing',
-        help: 'Its name at the top of the card (Spotify, Edge...), when the card has room.',
+        help: 'Its name at the top of the card (Spotify, Edge...), when the card has room. With more than one app, touch it to choose which one the card shows and controls (on every device).',
         default: true,
       },
       {
         type: 'choice',
         name: 'volumeAs',
         label: 'Volume',
-        help: "The PC's volume, at the right of the play buttons. Slider: on a card 4 columns wide or more, else − and + when they fit. Off: no volume on this widget.",
+        help: 'At the right of the play buttons. Slider: on a card 4 columns wide or more, else − and + when they fit. Off: no volume on this widget.',
         default: 'slider',
         choices: [
           { value: 'slider', label: 'Slider' },
           { value: 'buttons', label: '− and +' },
           { value: 'off', label: 'Off' },
+        ],
+      },
+      {
+        type: 'choice',
+        name: 'volumeOf',
+        label: 'Volume of',
+        help: "App playing: that app's own volume, as in Windows' volume mixer (the PC's while the app makes no sound). PC: the volume of the whole PC.",
+        default: 'app',
+        choices: [
+          { value: 'app', label: 'App playing' },
+          { value: 'pc', label: 'PC' },
         ],
       },
       {

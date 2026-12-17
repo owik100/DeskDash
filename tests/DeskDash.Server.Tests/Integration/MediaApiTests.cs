@@ -92,5 +92,26 @@ namespace DeskDash.Server.Tests.Integration
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             await _server.WaitForDataAsync("media.now", v => v["media.now"]?["v"]?["position"]?.GetValue<int>() >= 120);
         }
+
+        [Fact]
+        public async Task SetSource_ThenSetVolume_ThroughTheApi_ShowTheChosenAppWithItsVolume()
+        {
+            (await NowAsync())["volume"]!.GetValue<int>().Should().Be(80);
+            using var client = _server.CreateDeviceClient();
+
+            using (var source = new StringContent("""{ "value": "MSEdge" }""", System.Text.Encoding.UTF8, "application/json"))
+            {
+                (await client.PostAsync("/api/actions/media.setSource", source, TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+
+            using (var volume = new StringContent("""{ "value": 30 }""", System.Text.Encoding.UTF8, "application/json"))
+            {
+                (await client.PostAsync("/api/actions/media.setVolume", volume, TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+
+            var now = (await _server.WaitForDataAsync("media.now", v => v["media.now"]?["v"]?["volume"]?.GetValue<int>() == 30))["media.now"]!["v"]!;
+            now["source"]!["id"]!.GetValue<string>().Should().Be("MSEdge");
+            now["auto"]!.GetValue<bool>().Should().BeFalse();
+        }
     }
 }

@@ -5,55 +5,72 @@ using DeskDash.Core.Platform;
 namespace DeskDash.Platform.Fake;
 
 /// <summary>
-/// A made-up player of three made-up tracks in a loop: two from "Fake Player" with a length and a generated cover,
-/// one from a browser with neither (as many web players give). Time comes from the <see cref="TimeProvider"/>, so a
-/// track ends and the next one starts like in a real player.
+/// Two made-up apps with a media session each: "Fake Player" plays two made-up tracks in a loop, with a length and a
+/// generated cover; "Edge" has a radio with neither (as many web players give), paused. Time comes from the
+/// <see cref="TimeProvider"/>, so a track ends and the next one starts like in a real player. The app the system would
+/// call current is the one that last started playing. Each app has its own volume, as in Windows' volume mixer.
 /// </summary>
 public sealed class FakeMediaController : IMediaController
 {
-    private static readonly Track[] Tracks =
-    [
-        new("Paper Lanterns", "Northwind Quartet", "Low Tide", "FakePlayer.exe", "Fake Player", TimeSpan.FromSeconds(214), Cover(0x2f6f62, 0xe8b04b)),
-        new("Glass Orchard", "Mira Sol", "Glass Orchard", "FakePlayer.exe", "Fake Player", TimeSpan.FromSeconds(187), Cover(0x7a3b5c, 0x6ec1c9)),
-        new("Night Shift Radio, live", "The Static Hours", null, "MSEdge", "Edge", null, null),
-    ];
+    /// <summary>The ids of the two apps (<see cref="MediaSource.Id"/>).</summary>
+    public const string PlayerId = "FakePlayer.exe";
+    public const string RadioId = "MSEdge";
 
     private readonly Lock _gate = new();
     private readonly TimeProvider _time;
-    private int _index;
-    private bool _playing = true;
+    private readonly App[] _apps;
+    private App _current;
+    private App? _lastRead;
     private bool _stopped;
-    private TimeSpan _position;
-    private DateTimeOffset _since;
 
     public FakeMediaController(TimeProvider time)
     {
         _time = time;
-        _since = time.GetUtcNow();
+        var now = time.GetUtcNow();
+        _apps =
+        [
+            new(PlayerId, "Fake Player", now, playing: true, volume: 80,
+            [
+                new("Paper Lanterns", "Northwind Quartet", "Low Tide", TimeSpan.FromSeconds(214), Cover(0x2f6f62, 0xe8b04b)),
+                new("Glass Orchard", "Mira Sol", "Glass Orchard", TimeSpan.FromSeconds(187), Cover(0x7a3b5c, 0x6ec1c9)),
+            ]),
+            new(RadioId, "Edge", now, playing: false, volume: 100, [new("Night Shift Radio, live", "The Static Hours", null, null, null)]),
+        ];
+        _current = _apps[0];
     }
 
-    public MediaSession? GetCurrentSession()
+    public IReadOnlyList<MediaSource> GetSources()
     {
         lock (_gate)
         {
-            if (_stopped)
+            return _stopped ? [] : _apps.Select(a => new MediaSource(a.Id, a.Name, a.Playing, a == _current)).ToList();
+        }
+    }
+
+    public MediaSession? GetSession(string sourceId)
+    {
+        lock (_gate)
+        {
+            if (Find(sourceId) is not { } app)
             {
                 return null;
             }
 
-            Advance();
-            var track = Tracks[_index];
+            _lastRead = app;
+            app.Advance(_time.GetUtcNow());
+            var track = app.Track;
+            var many = app.Tracks.Length > 1;
             return new MediaSession(
                 track.Title,
                 track.Artist,
                 track.Album,
-                track.SourceId,
-                track.SourceName,
-                _playing,
+                app.Id,
+                app.Name,
+                app.Playing,
                 CanPlayPause: true,
-                CanPrevious: true,
-                CanNext: true,
-                track.Duration is null ? null : _position,
+                CanPrevious: many,
+                CanNext: many,
+                track.Duration is null ? null : app.Position,
                 track.Duration,
                 CanSeek: track.Duration is not null);
         }
@@ -63,58 +80,85 @@ public sealed class FakeMediaController : IMediaController
     {
         lock (_gate)
         {
-            Advance();
-            return _stopped ? null : Tracks[_index].Art;
-        }
-    }
-
-    public void PlayPause()
-    {
-        lock (_gate)
-        {
-            RequirePlaying();
-            Advance();
-            _playing = !_playing;
-        }
-    }
-
-    public void Next()
-    {
-        lock (_gate)
-        {
-            RequirePlaying();
-            Go(_index + 1);
-        }
-    }
-
-    public void Previous()
-    {
-        lock (_gate)
-        {
-            RequirePlaying();
-            Advance();
-
-            // As most players: back to the start first when the track has played a while.
-            Go(_position > TimeSpan.FromSeconds(3) ? _index : _index + Tracks.Length - 1);
-        }
-    }
-
-    public void Seek(TimeSpan position)
-    {
-        lock (_gate)
-        {
-            RequirePlaying();
-            Advance();
-            if (Tracks[_index].Duration is not { } length)
+            if (_stopped || _lastRead is null)
             {
-                throw new PlatformException($"{Tracks[_index].SourceName} does not offer moving in the track");
+                return null;
             }
 
-            _position = position < TimeSpan.Zero ? TimeSpan.Zero : position > length ? length : position;
+            _lastRead.Advance(_time.GetUtcNow());
+            return _lastRead.Track.Art;
         }
     }
 
-    /// <summary>Simulates closing the player: nothing plays until <see cref="Start"/>.</summary>
+    public void PlayPause(string sourceId)
+    {
+        lock (_gate)
+        {
+            var app = Require(sourceId);
+            app.Advance(_time.GetUtcNow());
+            app.Playing = !app.Playing;
+            if (app.Playing)
+            {
+                _current = app;
+            }
+        }
+    }
+
+    public void Next(string sourceId)
+    {
+        lock (_gate)
+        {
+            var app = RequireTracks(sourceId, "a next track");
+            app.Go(app.Index + 1, _time.GetUtcNow());
+        }
+    }
+
+    public void Previous(string sourceId)
+    {
+        lock (_gate)
+        {
+            var app = RequireTracks(sourceId, "a previous track");
+            app.Advance(_time.GetUtcNow());
+
+            // As most players: back to the start first when the track has played a while.
+            app.Go(app.Position > TimeSpan.FromSeconds(3) ? app.Index : app.Index + app.Tracks.Length - 1, _time.GetUtcNow());
+        }
+    }
+
+    public void Seek(string sourceId, TimeSpan position)
+    {
+        lock (_gate)
+        {
+            var app = Require(sourceId);
+            app.Advance(_time.GetUtcNow());
+            if (app.Track.Duration is not { } length)
+            {
+                throw new PlatformException($"{app.Name} does not offer moving in the track");
+            }
+
+            app.Position = position < TimeSpan.Zero ? TimeSpan.Zero : position > length ? length : position;
+        }
+    }
+
+    public int? GetAppVolume(string sourceId)
+    {
+        lock (_gate)
+        {
+            return Find(sourceId)?.Volume;
+        }
+    }
+
+    public void SetAppVolume(string sourceId, int level)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(level, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(level, 100);
+        lock (_gate)
+        {
+            Require(sourceId).Volume = level;
+        }
+    }
+
+    /// <summary>Simulates closing both apps: nothing plays until <see cref="Start"/>.</summary>
     public void Stop()
     {
         lock (_gate)
@@ -123,57 +167,80 @@ public sealed class FakeMediaController : IMediaController
         }
     }
 
-    /// <summary>Starts playing the first track from its start.</summary>
+    /// <summary>Opens the apps again: the player from its first track, playing; the radio paused.</summary>
     public void Start()
     {
         lock (_gate)
         {
             _stopped = false;
-            _playing = true;
-            Go(0);
-        }
-    }
-
-    private void RequirePlaying()
-    {
-        if (_stopped)
-        {
-            throw new PlatformException("Nothing is playing");
-        }
-    }
-
-    private void Go(int index)
-    {
-        _index = index % Tracks.Length;
-        _position = TimeSpan.Zero;
-        _since = _time.GetUtcNow();
-    }
-
-    /// <summary>Moves the position on by the time since the last look, into the next tracks when this one ended.</summary>
-    private void Advance()
-    {
-        var now = _time.GetUtcNow();
-        if (_playing && !_stopped)
-        {
-            _position += now - _since;
-            while (Tracks[_index].Duration is { } length && _position >= length)
+            var now = _time.GetUtcNow();
+            foreach (var app in _apps)
             {
-                _position -= length;
-                _index = (_index + 1) % Tracks.Length;
+                app.Go(0, now);
+                app.Playing = app.Id == PlayerId;
             }
-        }
 
-        _since = now;
+            _current = _apps[0];
+        }
     }
 
-    private sealed record Track(
-        string Title,
-        string? Artist,
-        string? Album,
-        string SourceId,
-        string SourceName,
-        TimeSpan? Duration,
-        MediaArt? Art);
+    private App? Find(string sourceId) => _stopped ? null : _apps.FirstOrDefault(a => a.Id == sourceId);
+
+    private App Require(string sourceId) =>
+        Find(sourceId) ?? throw new PlatformException(_stopped ? "Nothing is playing" : $"No app plays as {sourceId} now");
+
+    private App RequireTracks(string sourceId, string what)
+    {
+        var app = Require(sourceId);
+        return app.Tracks.Length > 1 ? app : throw new PlatformException($"{app.Name} does not offer {what}");
+    }
+
+    /// <summary>One app: its tracks in a loop, where it is in them, whether it plays, and its volume.</summary>
+    private sealed class App(string id, string name, DateTimeOffset now, bool playing, int volume, Track[] tracks)
+    {
+        private DateTimeOffset _since = now;
+
+        public string Id { get; } = id;
+
+        public string Name { get; } = name;
+
+        public Track[] Tracks { get; } = tracks;
+
+        public bool Playing { get; set; } = playing;
+
+        public int Volume { get; set; } = volume;
+
+        public int Index { get; private set; }
+
+        public TimeSpan Position { get; set; }
+
+        public Track Track => Tracks[Index];
+
+        public void Go(int index, DateTimeOffset at)
+        {
+            Index = index % Tracks.Length;
+            Position = TimeSpan.Zero;
+            _since = at;
+        }
+
+        /// <summary>Moves the position on by the time since the last look, into the next tracks when this one ended.</summary>
+        public void Advance(DateTimeOffset at)
+        {
+            if (Playing)
+            {
+                Position += at - _since;
+                while (Track.Duration is { } length && Position >= length)
+                {
+                    Position -= length;
+                    Index = (Index + 1) % Tracks.Length;
+                }
+            }
+
+            _since = at;
+        }
+    }
+
+    private sealed record Track(string Title, string? Artist, string? Album, TimeSpan? Duration, MediaArt? Art);
 
     /// <summary>
     /// A 96 × 96 PNG: a diagonal blend of two colors with a lighter disc, so each made-up track has its own; with its

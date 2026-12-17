@@ -13,13 +13,15 @@ namespace DeskDash.Core.Tests.Providers
         private readonly ManualTimeProvider _time = new();
         private readonly FakeMediaController _media;
         private readonly MediaArtCache _arts = new();
+        private readonly MediaSelection _selection;
         private readonly MediaProvider _provider;
         private readonly DataStore _store;
 
         public MediaProviderTests()
         {
             _media = new FakeMediaController(_time);
-            _provider = new MediaProvider(_media, _arts);
+            _selection = new MediaSelection(_media);
+            _provider = new MediaProvider(_media, _arts, _selection);
             _store = new DataStore(_time);
             _store.Register(_provider.Keys);
         }
@@ -69,7 +71,7 @@ namespace DeskDash.Core.Tests.Providers
             _time.Advance(TimeSpan.FromSeconds(12.7));
             Now()["position"]!.GetValue<int>().Should().Be(12);
 
-            _media.PlayPause();
+            _media.PlayPause(FakeMediaController.PlayerId);
             _time.Advance(TimeSpan.FromSeconds(30));
             var paused = Now();
             paused["playing"]!.GetValue<bool>().Should().BeFalse();
@@ -89,8 +91,7 @@ namespace DeskDash.Core.Tests.Providers
         [Fact]
         public void Collect_UntimedSource_HasNoPositionDurationOrCover()
         {
-            _media.Next();
-            _media.Next();
+            _selection.Choose(FakeMediaController.RadioId);
 
             var now = Now();
 
@@ -118,7 +119,7 @@ namespace DeskDash.Core.Tests.Providers
         public void Collect_NextTrack_HasItsOwnCover_AndTheOldOneIsStillKept()
         {
             var first = Now()["art"]!.GetValue<string>();
-            _media.Next();
+            _media.Next(FakeMediaController.PlayerId);
 
             var second = Now()["art"]!.GetValue<string>();
 
@@ -131,7 +132,7 @@ namespace DeskDash.Core.Tests.Providers
         public void Collect_Cover_ComesWithItsColor_EachTrackItsOwn()
         {
             var first = Now()["color"]!.GetValue<string>();
-            _media.Next();
+            _media.Next(FakeMediaController.PlayerId);
             var second = Now()["color"]!.GetValue<string>();
 
             first.Should().MatchRegex("^#[0-9a-f]{6}$");
@@ -142,7 +143,7 @@ namespace DeskDash.Core.Tests.Providers
         public void Collect_SameCover_IsHashedOnce()
         {
             var counting = new CountingMedia(_media);
-            var provider = new MediaProvider(counting, _arts);
+            var provider = new MediaProvider(counting, _arts, new MediaSelection(counting));
 
             provider.Collect(_store);
             provider.Collect(_store);
@@ -163,12 +164,60 @@ namespace DeskDash.Core.Tests.Providers
             now["position"]!.GetValue<int>().Should().Be(5);
         }
 
+        [Fact]
+        public void Collect_ListsTheAppsToChooseFrom_AndFollowsByItself()
+        {
+            var now = Now();
+
+            now["auto"]!.GetValue<bool>().Should().BeTrue();
+            JsonNode.DeepEquals(now["sources"], new JsonArray(
+                new JsonObject { ["id"] = "FakePlayer.exe", ["name"] = "Fake Player", ["playing"] = true },
+                new JsonObject { ["id"] = "MSEdge", ["name"] = "Edge", ["playing"] = false })).Should().BeTrue(now["sources"]!.ToJsonString());
+        }
+
+        [Fact]
+        public void Collect_ChosenApp_IsShown_NotAuto()
+        {
+            _selection.Choose(FakeMediaController.RadioId);
+
+            var now = Now();
+
+            now["source"]!["id"]!.GetValue<string>().Should().Be("MSEdge");
+            now["auto"]!.GetValue<bool>().Should().BeFalse();
+        }
+
+        [Fact]
+        public void Collect_Auto_AnotherAppStarts_ItIsShown_AndStaysWhenPaused()
+        {
+            Now()["title"]!.GetValue<string>().Should().Be("Paper Lanterns");
+
+            _media.PlayPause(FakeMediaController.RadioId);
+            Now()["title"]!.GetValue<string>().Should().Be("Night Shift Radio, live");
+
+            _media.PlayPause(FakeMediaController.RadioId);
+            var paused = Now();
+            paused["title"]!.GetValue<string>().Should().Be("Night Shift Radio, live", "pausing keeps the app, to play it again");
+            paused["playing"]!.GetValue<bool>().Should().BeFalse();
+        }
+
+        [Fact]
+        public void Collect_TheAppsOwnVolume()
+        {
+            Now()["volume"]!.GetValue<int>().Should().Be(80);
+
+            _media.SetAppVolume(FakeMediaController.PlayerId, 35);
+
+            Now()["volume"]!.GetValue<int>().Should().Be(35);
+        }
+
         /// <summary>Counts cover reads, to show the provider asks each time but hashes by reference.</summary>
         private sealed class CountingMedia(IMediaController inner) : IMediaController
         {
             public int ArtReads { get; private set; }
 
-            public MediaSession? GetCurrentSession() => inner.GetCurrentSession();
+            public IReadOnlyList<MediaSource> GetSources() => inner.GetSources();
+
+            public MediaSession? GetSession(string sourceId) => inner.GetSession(sourceId);
 
             public MediaArt? GetArt()
             {
@@ -176,13 +225,17 @@ namespace DeskDash.Core.Tests.Providers
                 return inner.GetArt();
             }
 
-            public void PlayPause() => inner.PlayPause();
+            public void PlayPause(string sourceId) => inner.PlayPause(sourceId);
 
-            public void Next() => inner.Next();
+            public void Next(string sourceId) => inner.Next(sourceId);
 
-            public void Previous() => inner.Previous();
+            public void Previous(string sourceId) => inner.Previous(sourceId);
 
-            public void Seek(TimeSpan position) => inner.Seek(position);
+            public void Seek(string sourceId, TimeSpan position) => inner.Seek(sourceId, position);
+
+            public int? GetAppVolume(string sourceId) => inner.GetAppVolume(sourceId);
+
+            public void SetAppVolume(string sourceId, int level) => inner.SetAppVolume(sourceId, level);
         }
     }
 

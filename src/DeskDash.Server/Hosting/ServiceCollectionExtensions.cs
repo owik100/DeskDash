@@ -55,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDataProvider>(_ => new UptimeProvider());
         services.AddSingleton<IDataProvider>(sp => new BatteryProvider(sp.GetRequiredService<IBatterySource>()));
         services.AddSingleton<MediaArtCache>();
+        services.AddSingleton<MediaSelection>();
         services.AddSingleton<IDataProvider, MediaProvider>();
 
         services.AddSingleton<IDataStore>(sp =>
@@ -80,6 +81,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, MediaNextAction>();
         services.AddSingleton<IActionHandler, MediaPreviousAction>();
         services.AddSingleton<IActionHandler, MediaSeekAction>();
+        services.AddSingleton<IActionHandler, MediaSetSourceAction>();
+        services.AddSingleton<IActionHandler, MediaSetVolumeAction>();
         services.AddSingleton<ActionDispatcher>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.

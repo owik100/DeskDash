@@ -110,8 +110,8 @@ function Select({
   );
 }
 
-/** The list of choices, as a sheet from the bottom of the screen. */
-function OptionSheet({
+/** The list of choices, as a sheet from the bottom of the screen (the media widget's app list too). */
+export function OptionSheet({
   title,
   options,
   selected,

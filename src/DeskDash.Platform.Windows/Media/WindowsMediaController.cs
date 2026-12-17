@@ -8,14 +8,15 @@ using PlaybackStatus = Windows.Media.Control.GlobalSystemMediaTransportControlsS
 namespace DeskDash.Platform.Windows.Media;
 
 /// <summary>
-/// The media session Windows calls current (the one its media flyout shows), through the system media transport
-/// controls: Spotify, browsers, VLC, Media Player and any app that reports what it plays. No administrator rights.
+/// The media sessions through the system media transport controls: Spotify, browsers, VLC, Media Player and any app
+/// that reports what it plays (Windows' media flyout shows the same). Each app's own volume through its audio sessions
+/// (<see cref="AppVolumes"/>). No administrator rights.
 /// <para>
-/// <see cref="GetCurrentSession"/> and <see cref="GetArt"/> are called by one provider loop, in that order; the
-/// actions come from request threads and touch nothing those two keep.
+/// <see cref="GetSession"/> and <see cref="GetArt"/> are called by one provider loop, in that order; the actions come
+/// from request threads and touch nothing those two keep.
 /// </para>
 /// </summary>
-public sealed class WindowsMediaController : IMediaController
+public sealed class WindowsMediaController : IMediaController, IDisposable
 {
     /// <summary>How long a call to Windows may take; an app that does not answer must not hold the provider up.</summary>
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(2);
@@ -31,6 +32,7 @@ public sealed class WindowsMediaController : IMediaController
 
     private readonly Lock _managerGate = new();
     private readonly Dictionary<string, string> _sourceNames = new(StringComparer.Ordinal);
+    private readonly AppVolumes _volumes = new();
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
 
     // The track last read by GetCurrentSession, for GetArt.
@@ -40,19 +42,38 @@ public sealed class WindowsMediaController : IMediaController
     private MediaArt? _art;
     private int _artTries;
 
-    public MediaSession? GetCurrentSession()
+    public IReadOnlyList<MediaSource> GetSources()
     {
-        var session = Manager().GetCurrentSession();
-        var playback = session?.GetPlaybackInfo();
-        if (session is null || playback is null || playback.PlaybackStatus == PlaybackStatus.Closed)
+        var currentApp = Manager().GetCurrentSession()?.SourceAppUserModelId;
+        var sources = new List<MediaSource>();
+        foreach (var (id, session, playback) in Sessions())
+        {
+            var app = session.SourceAppUserModelId ?? "";
+
+            // The current one: the first session of its app (a second one of the same app cannot be told apart).
+            sources.Add(new MediaSource(
+                id,
+                SourceName(app),
+                playback.PlaybackStatus == PlaybackStatus.Playing,
+                IsCurrent: currentApp is not null && id == app && app == currentApp));
+        }
+
+        return sources;
+    }
+
+    public MediaSession? GetSession(string sourceId)
+    {
+        if (Find(sourceId) is not { } found)
         {
             _properties = null;
             _trackKey = null;
             return null;
         }
 
+        var (session, playback) = found;
+
         var properties = Wait(session.TryGetMediaPropertiesAsync(), "what plays");
-        var sourceId = session.SourceAppUserModelId ?? "";
+        var app = session.SourceAppUserModelId ?? "";
         var title = properties?.Title ?? "";
         var artist = NullIfEmpty(properties?.Artist) ?? NullIfEmpty(properties?.AlbumArtist);
         var album = NullIfEmpty(properties?.AlbumTitle);
@@ -71,7 +92,7 @@ public sealed class WindowsMediaController : IMediaController
             artist,
             album,
             sourceId,
-            SourceName(sourceId),
+            SourceName(app),
             playing,
             CanPlayPause: controls.IsPlayPauseToggleEnabled || controls.IsPlayEnabled || controls.IsPauseEnabled,
             CanPrevious: controls.IsPreviousEnabled,
@@ -104,9 +125,9 @@ public sealed class WindowsMediaController : IMediaController
         return _art;
     }
 
-    public void PlayPause()
+    public void PlayPause(string sourceId)
     {
-        var session = RequireSession();
+        var session = RequireSession(sourceId);
         var playback = session.GetPlaybackInfo();
         var controls = playback.Controls;
         var playing = playback.PlaybackStatus == PlaybackStatus.Playing;
@@ -119,27 +140,27 @@ public sealed class WindowsMediaController : IMediaController
         }
     }
 
-    public void Next()
+    public void Next(string sourceId)
     {
-        var session = RequireSession();
+        var session = RequireSession(sourceId);
         if (!session.GetPlaybackInfo().Controls.IsNextEnabled || !Wait(session.TrySkipNextAsync(), "next track"))
         {
             throw new PlatformException($"{SourceName(session.SourceAppUserModelId ?? "")} does not offer a next track");
         }
     }
 
-    public void Previous()
+    public void Previous(string sourceId)
     {
-        var session = RequireSession();
+        var session = RequireSession(sourceId);
         if (!session.GetPlaybackInfo().Controls.IsPreviousEnabled || !Wait(session.TrySkipPreviousAsync(), "previous track"))
         {
             throw new PlatformException($"{SourceName(session.SourceAppUserModelId ?? "")} does not offer a previous track");
         }
     }
 
-    public void Seek(TimeSpan position)
+    public void Seek(string sourceId, TimeSpan position)
     {
-        var session = RequireSession();
+        var session = RequireSession(sourceId);
         var timeline = session.GetTimelineProperties();
         // The app's timeline may not start at zero: the place is counted from its start, and kept inside it.
         var start = timeline?.StartTime ?? TimeSpan.Zero;
@@ -157,10 +178,42 @@ public sealed class WindowsMediaController : IMediaController
         }
     }
 
-    private GlobalSystemMediaTransportControlsSession RequireSession() =>
-        Manager().GetCurrentSession() is { } session && session.GetPlaybackInfo()?.PlaybackStatus != PlaybackStatus.Closed
-            ? session
-            : throw new PlatformException("Nothing is playing");
+    public int? GetAppVolume(string sourceId) => _volumes.Get(MediaSourceIds.AppOf(sourceId));
+
+    public void SetAppVolume(string sourceId, int level)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(level, 0);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(level, 100);
+        var app = MediaSourceIds.AppOf(sourceId);
+        if (!_volumes.Set(app, level))
+        {
+            throw new PlatformException($"{SourceName(app)} has no volume of its own in Windows now");
+        }
+    }
+
+    public void Dispose() => _volumes.Dispose();
+
+    /// <summary>The open sessions with their ids (<see cref="MediaSourceIds.Of"/>), in Windows' order.</summary>
+    private List<(string Id, GlobalSystemMediaTransportControlsSession Session, GlobalSystemMediaTransportControlsSessionPlaybackInfo Playback)> Sessions()
+    {
+        var open = new List<(GlobalSystemMediaTransportControlsSession, GlobalSystemMediaTransportControlsSessionPlaybackInfo)>();
+        foreach (var session in Manager().GetSessions())
+        {
+            if (session.GetPlaybackInfo() is { } playback && playback.PlaybackStatus != PlaybackStatus.Closed)
+            {
+                open.Add((session, playback));
+            }
+        }
+
+        var ids = MediaSourceIds.Of(open.Select(s => s.Item1.SourceAppUserModelId ?? "").ToList());
+        return open.Select((s, i) => (ids[i], s.Item1, s.Item2)).ToList();
+    }
+
+    private (GlobalSystemMediaTransportControlsSession Session, GlobalSystemMediaTransportControlsSessionPlaybackInfo Playback)? Find(string sourceId) =>
+        Sessions().FirstOrDefault(s => s.Id == sourceId) is { Session: not null } found ? (found.Session, found.Playback) : null;
+
+    private GlobalSystemMediaTransportControlsSession RequireSession(string sourceId) =>
+        Find(sourceId)?.Session ?? throw new PlatformException("Nothing is playing");
 
     /// <summary>The session manager, asked for once; a failed request is tried again on the next call.</summary>
     private GlobalSystemMediaTransportControlsSessionManager Manager()
