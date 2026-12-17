@@ -100,7 +100,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const volumeOption = optionString(widget, 'volumeAs');
   const volumeAs = volumeOption === 'buttons' ? 'buttons' : 'slider';
   // One tap of the volume's − or +.
-  const volumeStep = optionNumber(widget, 'volumeStep') ?? 5;
+  const volumeStep = optionNumber(widget, 'volumeStep') ?? 1;
   const showSource = optionBoolean(widget, 'source') ?? true;
   const volumeAction = useCatalogAction(MEDIA_VOLUME.setId);
   const title = widgetTitle(widget.title);
@@ -177,7 +177,13 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
       height={height}
       badge={value?.stale ? 'stale' : undefined}
       onImage={onArt}
-      background={onArt ? <Cover uri={artUri} blurred={background === 'blurred'} mode={layout.mode} titled={title !== undefined} onError={() => setBrokenArt(artUri)} /> : <Tint color={accent} />}>
+      background={
+        onArt ? (
+          <Cover uri={artUri} blurred={background === 'blurred'} mode={layout.mode} titled={title !== undefined} width={width} height={height} onError={() => setBrokenArt(artUri)} />
+        ) : (
+          <Tint color={accent} />
+        )
+      }>
       <View style={[styles.body, value?.stale && styles.stale]} accessibilityLabel={widgetName(widget.title, valueKey)}>
         {square ? (
           <View style={square.side === 'left' ? styles.squareLeft : styles.squareTop}>
@@ -294,7 +300,24 @@ const SCRIMS: Record<MediaLayout['mode'], { x2: string; y2: string; stops: reado
   play: { x2: '0', y2: '1', stops: [[0, 0.3], [1, 0.45]] },
 };
 
-function Cover({ uri, blurred, mode, titled, onError }: { uri: string; blurred: boolean; mode: MediaLayout['mode']; titled: boolean; onError: () => void }) {
+function Cover({
+  uri,
+  blurred,
+  mode,
+  titled,
+  width,
+  height,
+  onError,
+}: {
+  uri: string;
+  blurred: boolean;
+  mode: MediaLayout['mode'];
+  titled: boolean;
+  /** The card's size: the scrim is drawn at it in px. */
+  width: number;
+  height: number;
+  onError: () => void;
+}) {
   const base = SCRIMS[mode];
   // A title at the top: darker there too (a top-to-bottom scrim; beside, the left is dark already).
   const scrim = titled && base.y2 === '1' ? { ...base, stops: base.stops.map(([at, opacity]) => [at, at === 0 ? Math.max(opacity, TITLE_SCRIM) : opacity] as [number, number]) } : base;
@@ -310,7 +333,11 @@ function Cover({ uri, blurred, mode, titled, onError }: { uri: string; blurred: 
         onError={onError}
         accessibilityIgnoresInvertColors
       />
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
+      {/*
+        In px and drawn anew at each size (key): with "100%" Android kept the scrim of the card's old size when the
+        card was resized, a darker box at its top left.
+      */}
+      <Svg key={`${width}x${height}`} style={StyleSheet.absoluteFill} width={width} height={height}>
         <Defs>
           <LinearGradient id={scrimId} x1="0" y1="0" x2={scrim.x2} y2={scrim.y2}>
             {scrim.stops.map(([offset, opacity]) => (
@@ -318,7 +345,7 @@ function Cover({ uri, blurred, mode, titled, onError }: { uri: string; blurred: 
             ))}
           </LinearGradient>
         </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${scrimId})`} />
+        <Rect x="0" y="0" width={width} height={height} fill={`url(#${scrimId})`} />
       </Svg>
     </>
   );

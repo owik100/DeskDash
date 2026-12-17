@@ -9,6 +9,7 @@ import {
   MEDIA_GAP,
   PROGRESS_HEIGHT,
   SOURCE_HEIGHT,
+  controlsRowHeight,
   controlsWidth,
   mediaLayout,
   playSize,
@@ -62,8 +63,8 @@ const everyPhone = Object.keys(phones) as Phone[];
 
 /** The height the layout takes: what the widget draws, with the gaps. */
 function usedHeight(layout: MediaLayout): number {
-  const controls = playSize(layout.button);
-  if (layout.mode !== 'stack') return controls;
+  if (layout.mode !== 'stack') return playSize(layout.button);
+  const controls = controlsRowHeight(layout);
   const s = layout.textScale;
   const parts = [
     layout.lines >= 1 ? scaled(titleHeight(layout.titleSize), s) : 0,
@@ -136,10 +137,10 @@ describe('mediaLayout', () => {
     }
   });
 
-  test('4 × 2: the volume − and + beside the controls, and the progress bar', () => {
+  test('4 × 2: the volume slider beside the controls, and the progress bar', () => {
     for (const phone of everyPhone) {
       const layout = at(phone, 4, 2);
-      assert.equal(layout.volume, 'buttons', phone);
+      assert.equal(layout.volume, 'slider', phone);
       assert.equal(layout.source, true, phone);
       if (phone !== 'small landscape') assert.equal(layout.progress, true, phone);
     }
@@ -158,14 +159,27 @@ describe('mediaLayout', () => {
     }
   });
 
-  test('the volume is the same in the editor as on the phones: − and + from 3 columns, the slider on 4 columns from 3 rows', () => {
-    const expected = (columns: number, rows: number) => (columns === 4 && rows >= 3 ? 'slider' : 'buttons');
+  test('the volume is the same in the editor as on the phones: − and + on 3 columns, the slider from 4 columns at any height', () => {
+    const expected = (columns: number) => (columns >= 4 ? 'slider' : 'buttons');
     const sizes = [[3, 2], [4, 2], [3, 3], [4, 3], [3, 4], [4, 4]] as const;
+    // Only on its side a phone has more than 4 columns.
+    const wide = [[5, 2], [6, 2], [8, 2], [6, 3], [8, 4]] as const;
     for (const landscape of [false, true]) {
-      for (const [c, r] of sizes) assert.equal(mediaLayout(...editorRoom(landscape, c, r), all).volume, expected(c, r), `editor ${landscape} ${c}×${r}`);
+      for (const [c, r] of landscape ? [...sizes, ...wide] : sizes) {
+        assert.equal(mediaLayout(...editorRoom(landscape, c, r), all).volume, expected(c), `editor ${landscape} ${c}×${r}`);
+      }
     }
     for (const phone of everyPhone) {
-      for (const [c, r] of sizes) assert.equal(at(phone, c, r).volume, expected(c, r), `${phone} ${c}×${r}`);
+      for (const [c, r] of phone.endsWith('landscape') ? [...sizes, ...wide] : sizes) assert.equal(at(phone, c, r).volume, expected(c), `${phone} ${c}×${r}`);
+    }
+  });
+
+  test('a wide and low card (6 × 2 on its side): the slider, no longer than it is of use, the controls in the middle of the rest', () => {
+    for (const phone of ['small landscape', 'large landscape'] as const) {
+      const [width] = room(phone, 6, 2);
+      const layout = at(phone, 6, 2);
+      assert.equal(layout.volume, 'slider', phone);
+      assert.equal(sliderBesideWidth(width, layout.button), 240, phone);
     }
   });
 
@@ -245,8 +259,8 @@ describe('mediaLayout', () => {
             const width_ = layout.mode === 'play' ? playSize(layout.button) : controlsWidth(layout.button) + volume;
             assert.ok(width_ <= width, `${name}: ${width_} > ${width}`);
             if (layout.volume === 'slider') {
-              assert.ok(sliderBesideWidth(width, layout.button) >= 140, `${name}: a slider of use`);
-              assert.ok(playSize(layout.button) >= 44, `${name}: the row as high as the slider's touch`);
+              const slider = sliderBesideWidth(width, layout.button);
+              assert.ok(slider >= 150 && controlsWidth(layout.button) + 12 + slider <= width, `${name}: a slider of use, beside the controls`);
             }
           }
         }

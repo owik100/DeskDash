@@ -468,7 +468,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'choice',
         name: 'volumeAs',
         label: 'Volume',
-        help: "The PC's volume, at the right of the play buttons. Slider: on a card 4 columns wide and 3 rows high or more, else − and + when they fit. Off: no volume on this widget.",
+        help: "The PC's volume, at the right of the play buttons. Slider: on a card 4 columns wide or more, else − and + when they fit. Off: no volume on this widget.",
         default: 'slider',
         choices: [
           { value: 'slider', label: 'Slider' },
@@ -481,7 +481,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         name: 'volumeStep',
         label: 'Volume step',
         help: 'How much one tap of − or + changes the volume.',
-        default: 5,
+        default: 1,
         min: 1,
         max: 50,
         step: 1,
