@@ -1,12 +1,12 @@
-import { memo, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogAction } from '@/lib/catalog';
 import { useDeskClient } from '@/lib/desk-provider';
-import { mediaArtUri, readMediaNow, trackTime, type MediaNow } from '@/lib/media';
+import { SEEK_NEAR, mediaArtUri, readMediaNow, seekSeconds, shownPosition, trackTime, type MediaNow } from '@/lib/media';
 import {
   ALBUM_HEIGHT,
   ARTIST_HEIGHT,
@@ -19,6 +19,7 @@ import {
   VOLUME_ICON,
   VOLUME_NUMBER_WIDTH,
   coverSquare,
+  sliderBesideWidth,
   mediaLayout,
   playSize,
   scaled,
@@ -138,7 +139,11 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const playPause = useWidgetAction('media.playPause');
   const next = useWidgetAction('media.next');
   const prev = useWidgetAction('media.prev');
-  const error = playPause.error ?? next.error ?? prev.error;
+  const seekAction = useWidgetAction('media.seek');
+  // Seeking needs the app to offer it and a server that knows media.seek (0.3.0 on).
+  const seekInfo = useCatalogAction('media.seek');
+  const seek = now?.canSeek && seekInfo?.state === 'available' ? (seconds: number) => void seekAction.run(seconds) : undefined;
+  const error = playPause.error ?? next.error ?? prev.error ?? seekAction.error;
   const { shown: playing, hold, release } = useOptimistic(now?.playing ?? null, HOLD_MS);
   const toggle = async () => {
     if (playing === null) return;
@@ -161,7 +166,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   );
 
   const body = (
-    <MediaBody layout={layout} now={now} look={look} error={error} controls={controls} onArt={onArt} width={room.width} volume={volume} />
+    <MediaBody layout={layout} now={now} look={look} error={error} controls={controls} onArt={onArt} width={room.width} volume={volume} seek={seek} />
   );
 
   return (
@@ -197,6 +202,7 @@ function MediaBody({
   onArt,
   width,
   volume,
+  seek,
 }: {
   layout: MediaLayout;
   now: MediaNow | null;
@@ -206,6 +212,8 @@ function MediaBody({
   onArt: boolean;
   width: number;
   volume: { valueKey: string; setId: string; step: number } | undefined;
+  /** Goes to a place in the track; undefined when the app does not let it. */
+  seek: ((seconds: number) => void) | undefined;
 }) {
   return (
     <>
@@ -228,24 +236,25 @@ function MediaBody({
           <View>
             <TrackText now={now} layout={layout} look={look} error={error} />
             {layout.progress && now?.duration != null && (
-              <Progress position={now.position ?? 0} duration={now.duration} look={look} />
+              <Progress position={now.position ?? 0} duration={now.duration} look={look} onSeek={seek} />
             )}
             <View style={[styles.controlsRow, layout.lines > 0 && { marginTop: MEDIA_GAP }]}>
-              {layout.volume === 'buttons' && volume ? (
+              {layout.volume !== 'none' && volume ? (
                 <>
-                  {/* The controls in the middle of what the volume leaves. */}
+                  {/* The controls in the middle of what the volume leaves; the volume at the right. */}
                   <View style={styles.controlsBeside}>{controls}</View>
-                  <Volume kind="buttons" {...volume} button={layout.button} width={width} look={look} />
+                  <Volume
+                    kind={layout.volume}
+                    {...volume}
+                    button={layout.button}
+                    width={layout.volume === 'slider' ? sliderBesideWidth(width, layout.button) : width}
+                    look={look}
+                  />
                 </>
               ) : (
                 controls
               )}
             </View>
-            {(layout.volume === 'slider' || layout.volume === 'row') && volume && (
-              <View style={[styles.volumeRow, { marginTop: MEDIA_GAP }]}>
-                <Volume kind={layout.volume === 'slider' ? 'slider' : 'buttons'} {...volume} button={layout.button} width={width} look={look} />
-              </View>
-            )}
           </View>
         </View>
       )}
@@ -351,16 +360,94 @@ function TrackText({ now, layout, look, error }: { now: MediaNow | null; layout:
   );
 }
 
-function Progress({ position, duration, look }: { position: number; duration: number; look: Look }) {
-  const share = duration > 0 ? Math.min(1, position / duration) : 0;
+/** How long the bar waits for the PC to report the place it was sent to, before it shows the PC's place again. */
+const SEEK_HOLD_MS = 3000;
+/** The dot at the end of a bar that can be dragged, and while it is dragged. */
+const SEEK_DOT = 9;
+const SEEK_DOT_DRAGGED = 14;
+/** The bar takes touches a bit above and under it too: it is thin. */
+const SEEK_SLOP = { top: 12, bottom: 6, left: 6, right: 6 };
+
+/**
+ * How far the track is, with the times. When the app lets it (onSeek), a dot at its end and a touch or a drag on it
+ * goes to that place, sent when the finger lifts; the bar stays there until the PC reports it.
+ */
+function Progress({ position, duration, look, onSeek }: { position: number; duration: number; look: Look; onSeek?: (seconds: number) => void }) {
+  const [drag, setDrag] = useState<number | null>(null);
+  const [sent, setSent] = useState<number | null>(null);
+  const width = useRef(0);
+  const latest = useRef({ duration, onSeek });
+  useLayoutEffect(() => {
+    latest.current = { duration, onSeek };
+  });
+
+  // The PC got there (or did not, in time): its place again.
+  useEffect(() => {
+    if (sent === null) return;
+    if (Math.abs(position - sent) <= SEEK_NEAR) {
+      setSent(null);
+      return;
+    }
+    const timer = setTimeout(() => setSent(null), SEEK_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [position, sent]);
+
+  const responder = useMemo(() => {
+    const at = (x: number) => seekSeconds(x, width.current, latest.current.duration);
+    let last = 0;
+    // Where the bar starts on the screen: the move is read from the page, as the finger may leave the bar.
+    let origin = 0;
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => latest.current.onSeek !== undefined,
+      onMoveShouldSetPanResponder: () => latest.current.onSeek !== undefined,
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
+      onPanResponderGrant: event => {
+        // locationX is relative to the bar: its children take no touches.
+        origin = event.nativeEvent.pageX - event.nativeEvent.locationX;
+        last = at(event.nativeEvent.locationX);
+        setDrag(last);
+      },
+      onPanResponderMove: (_event, gesture) => {
+        last = at(gesture.moveX - origin);
+        setDrag(last);
+      },
+      onPanResponderRelease: () => {
+        latest.current.onSeek?.(last);
+        setSent(last);
+        setDrag(null);
+      },
+      onPanResponderTerminate: () => setDrag(null),
+    });
+  }, []);
+
+  const shown = shownPosition(position, drag, sent);
+  const share = duration > 0 ? Math.min(1, shown / duration) : 0;
+  const dot = drag !== null ? SEEK_DOT_DRAGGED : SEEK_DOT;
   return (
-    <View style={[styles.progress, { height: scaled(PROGRESS_HEIGHT, look.scale) }]} accessibilityLabel={`${trackTime(position)} of ${trackTime(duration)}`}>
-      <View style={[styles.bar, { backgroundColor: look.track }]}>
+    <View
+      style={[styles.progress, { height: scaled(PROGRESS_HEIGHT, look.scale) }]}
+      accessibilityLabel={`${trackTime(shown)} of ${trackTime(duration)}`}
+      hitSlop={onSeek ? SEEK_SLOP : undefined}
+      onLayout={event => {
+        width.current = event.nativeEvent.layout.width;
+      }}
+      {...(onSeek ? responder.panHandlers : {})}>
+      <View pointerEvents="none" style={[styles.bar, { backgroundColor: look.track }]}>
         <View style={[styles.barFill, { width: `${share * 100}%`, backgroundColor: look.fill }]} />
       </View>
-      <View style={styles.times}>
+      {onSeek && (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.seekDot,
+            { width: dot, height: dot, borderRadius: dot / 2, top: 2 + 1.5 - dot / 2, left: `${share * 100}%`, marginLeft: -dot / 2, backgroundColor: look.fill },
+          ]}
+        />
+      )}
+      <View pointerEvents="none" style={styles.times}>
         <Text style={[styles.time, sized(look, 10, 12), look.shadow, { color: look.muted }]} allowFontScaling={false}>
-          {trackTime(position)}
+          {trackTime(shown)}
         </Text>
         <Text style={[styles.time, sized(look, 10, 12), look.shadow, { color: look.muted }]} allowFontScaling={false}>
           {trackTime(duration)}
@@ -582,11 +669,11 @@ const styles = StyleSheet.create({
   progress: { marginTop: MEDIA_GAP, justifyContent: 'space-between', paddingTop: 2 },
   bar: { height: 3, borderRadius: 1.5, overflow: 'hidden' },
   barFill: { height: 3 },
+  seekDot: { position: 'absolute' },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
   time: { fontVariant: ['tabular-nums'] },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 * CONTROLS_GAP },
   controlsBeside: { flex: 1, alignItems: 'center' },
-  volumeRow: { alignItems: 'center' },
   controls: { flexDirection: 'row', alignItems: 'center', gap: CONTROLS_GAP },
   button: { alignItems: 'center', justifyContent: 'center' },
   disc: { alignItems: 'center', justifyContent: 'center' },

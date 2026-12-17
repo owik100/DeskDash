@@ -12,6 +12,8 @@ export interface MediaNow {
   canPlayPause: boolean;
   canPrev: boolean;
   canNext: boolean;
+  /** media.seek works: the app lets the place in the track be changed (only with a duration). */
+  canSeek: boolean;
   /** The cover's id for /api/media/art/{id}; null when the track has none. */
   art: string | null;
   /** Seconds; both null when the app reports no time. */
@@ -41,6 +43,7 @@ export function readMediaNow(value: JsonValue | undefined): MediaNow | null {
     canPlayPause: flag(value.canPlayPause),
     canPrev: flag(value.canPrev),
     canNext: flag(value.canNext),
+    canSeek: flag(value.canSeek) && duration !== null,
     art: text(value.art),
     position,
     duration,
@@ -52,6 +55,25 @@ export function mediaArtUri(serverUrl: string, art: string | null): string | und
   if (art === null) return undefined;
   if (serverUrl === DEMO_URL) return demoArtUri(art);
   return `${serverUrl.replace(/\/+$/, '')}/api/media/art/${encodeURIComponent(art)}`;
+}
+
+/** The place in the track at x px of a progress bar `width` px wide, in whole seconds. */
+export function seekSeconds(x: number, width: number, duration: number): number {
+  const share = width > 0 ? Math.min(1, Math.max(0, x / width)) : 0;
+  return Math.round(share * duration);
+}
+
+/** The PC reports a place this close to where the user sent the track: the seek is done. */
+export const SEEK_NEAR = 2;
+
+/**
+ * Where the progress bar stands: where the finger is while dragging, then where the track was sent until the PC
+ * reports a place near it, then the PC's place.
+ */
+export function shownPosition(position: number, drag: number | null, sent: number | null): number {
+  if (drag !== null) return drag;
+  if (sent !== null && Math.abs(position - sent) > SEEK_NEAR) return sent;
+  return position;
 }
 
 /** A time in a track: "0:07", "3:25", "1:02:09". */

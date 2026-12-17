@@ -58,6 +58,7 @@ namespace DeskDash.Core.Tests.Providers
             now["canPlayPause"]!.GetValue<bool>().Should().BeTrue();
             now["canPrev"]!.GetValue<bool>().Should().BeTrue();
             now["canNext"]!.GetValue<bool>().Should().BeTrue();
+            now["canSeek"]!.GetValue<bool>().Should().BeTrue();
             now["position"]!.GetValue<int>().Should().Be(0);
             now["duration"]!.GetValue<int>().Should().Be(214);
         }
@@ -98,6 +99,7 @@ namespace DeskDash.Core.Tests.Providers
             now["position"].Should().BeNull();
             now["duration"].Should().BeNull();
             now["art"].Should().BeNull();
+            now["canSeek"]!.GetValue<bool>().Should().BeFalse("there is no place to go to without a length");
         }
 
         [Fact]
@@ -167,6 +169,8 @@ namespace DeskDash.Core.Tests.Providers
             public void Next() => inner.Next();
 
             public void Previous() => inner.Previous();
+
+            public void Seek(TimeSpan position) => inner.Seek(position);
         }
     }
 

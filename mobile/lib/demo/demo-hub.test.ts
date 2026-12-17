@@ -169,6 +169,11 @@ describe('DemoHub', () => {
     assert.deepEqual(await client.action('media.prev'), { ok: true });
     await settle(20);
     assert.equal(media().title, first.title, 'at the start of a track, previous goes back a track');
+
+    assert.deepEqual(await client.action('media.seek', 100), { ok: true });
+    await settle(20);
+    assert.equal(media().position, 100);
+    assert.equal((await client.action('media.seek', -3)).code, 'invalidArguments');
   });
 
   test('wrong values and unknown actions are refused, as by the server', async () => {

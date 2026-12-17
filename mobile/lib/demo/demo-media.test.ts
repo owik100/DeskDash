@@ -4,7 +4,7 @@ import { crc32, inflateSync } from 'node:zlib';
 import { describe, test } from 'node:test';
 
 import { readMediaNow } from '../media.ts';
-import { DEMO_TRACKS, demoArtUri, demoMediaNow, initialMedia, isDemoMedia, mediaAt, nextTrack, playPause, previousTrack } from './demo-media.ts';
+import { DEMO_TRACKS, demoArtUri, demoMediaNow, initialMedia, isDemoMedia, mediaAt, nextTrack, playPause, previousTrack, seekTrack } from './demo-media.ts';
 
 // Run with: npm test
 
@@ -42,6 +42,15 @@ describe('the demo music player', () => {
     assert.deepEqual(mediaAt(previousTrack(playing, T + 60), T + 60), { track: 2, position: 0 });
     assert.deepEqual(mediaAt(previousTrack(playing, T + 1), T + 1), { track: 1, position: 0 });
     assert.deepEqual(mediaAt(previousTrack({ track: 0, playing: false, at: 0 }, T), T), { track: 2, position: 0 }, 'before the first, the last');
+  });
+
+  test('seek goes to a place in the track that plays, kept inside it, and keeps playing or paused', () => {
+    const playing = { track: 1, playing: true, at: T };
+    assert.deepEqual(mediaAt(seekTrack(playing, T + 10, 120), T + 12), { track: 1, position: 122 });
+    assert.deepEqual(mediaAt(seekTrack(playing, T + 10, 9999), T + 10), { track: 2, position: 0 }, 'past the end, playing: the track ends');
+    const paused = seekTrack({ track: 0, playing: false, at: 5 }, T, 60.4);
+    assert.deepEqual(mediaAt(paused, T + 100), { track: 0, position: 60 });
+    assert.equal(readMediaNow(demoMediaNow(playing, T))?.canSeek, true);
   });
 
   test('what is stored is checked', () => {

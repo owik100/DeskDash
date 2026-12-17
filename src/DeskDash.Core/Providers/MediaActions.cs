@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DeskDash.Core.Actions;
+using DeskDash.Core.Data;
 using DeskDash.Core.Platform;
 
 namespace DeskDash.Core.Providers;
@@ -30,6 +31,22 @@ public sealed class MediaNextAction(IMediaController media) : IActionHandler
     public ValueTask<ActionOutcome> ExecuteAsync(JsonElement value, CancellationToken cancellationToken)
     {
         media.Next();
+        return ValueTask.FromResult(ActionOutcome.Success);
+    }
+}
+
+/// <summary>media.seek { "value": seconds }: a place in the current track, from its start (media.now's canSeek).</summary>
+public sealed class MediaSeekAction(IMediaController media) : IActionHandler
+{
+    public ActionInfo Info { get; } = new(
+        "media.seek",
+        "Go to a place in the track that plays now, in seconds from its start, when media.now's canSeek is true",
+        new ActionValue(DataValueType.Number, 0),
+        Feature: PlatformFeature.Media);
+
+    public ValueTask<ActionOutcome> ExecuteAsync(JsonElement value, CancellationToken cancellationToken)
+    {
+        media.Seek(TimeSpan.FromSeconds(value.GetDouble()));
         return ValueTask.FromResult(ActionOutcome.Success);
     }
 }

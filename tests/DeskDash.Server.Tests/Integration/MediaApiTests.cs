@@ -79,5 +79,18 @@ namespace DeskDash.Server.Tests.Integration
             var second = (await _server.WaitForDataAsync("media.now", v => v["media.now"]?["v"]?["title"]?.GetValue<string>() == "Glass Orchard"))["media.now"]!["v"]!;
             second["art"]!.GetValue<string>().Should().NotBe(first["art"]!.GetValue<string>());
         }
+
+        [Fact]
+        public async Task Seek_ThroughTheApi_MovesInTheTrack()
+        {
+            (await NowAsync())["canSeek"]!.GetValue<bool>().Should().BeTrue();
+            using var client = _server.CreateDeviceClient();
+            using var body = new StringContent("""{ "value": 120 }""", System.Text.Encoding.UTF8, "application/json");
+
+            var response = await client.PostAsync("/api/actions/media.seek", body, TestContext.Current.CancellationToken);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            await _server.WaitForDataAsync("media.now", v => v["media.now"]?["v"]?["position"]?.GetValue<int>() >= 120);
+        }
     }
 }

@@ -8,6 +8,7 @@ namespace DeskDash.Core.Platform;
 /// <param name="SourceName">The app's name for people, e.g. "Spotify" or "Edge".</param>
 /// <param name="Position">How far into the track; null when the app reports no timeline.</param>
 /// <param name="Duration">The track's length; null when the app reports no timeline (or a length of zero).</param>
+/// <param name="CanSeek">The app lets the position be changed (<see cref="IMediaController.Seek"/>).</param>
 public sealed record MediaSession(
     string Title,
     string? Artist,
@@ -19,7 +20,8 @@ public sealed record MediaSession(
     bool CanPrevious,
     bool CanNext,
     TimeSpan? Position,
-    TimeSpan? Duration);
+    TimeSpan? Duration,
+    bool CanSeek = false);
 
 /// <summary>The cover of the current track as the app gives it.</summary>
 /// <param name="ContentType">"image/png" or "image/jpeg".</param>
@@ -46,4 +48,7 @@ public interface IMediaController
     void Next();
 
     void Previous();
+
+    /// <summary>Goes to a place in the current track, from its start; past its end, to its end.</summary>
+    void Seek(TimeSpan position);
 }
