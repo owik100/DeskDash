@@ -46,7 +46,7 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('cpu.'), color: 'iris' },
   { match: key => key.startsWith('gpu.'), color: 'jade' },
   { match: key => key.startsWith('ram.'), color: 'violet' },
-  { match: key => key.startsWith('audio.') || key.startsWith('mic.'), color: 'sky' },
+  { match: key => key.startsWith('audio.') || key.startsWith('mic.') || key.startsWith('media.'), color: 'sky' },
   { match: key => key.startsWith('net.'), color: 'lime' },
   { match: key => key.startsWith('disk.'), color: 'teal' },
   // Green as a charged battery; the system (uptime) in the blue of the audio, as only rose is left, kept off data.

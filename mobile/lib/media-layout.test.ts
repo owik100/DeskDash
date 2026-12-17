@@ -11,7 +11,10 @@ import {
   controlsWidth,
   mediaLayout,
   playSize,
+  scaled,
+  textScale,
   titleHeight,
+  volumeButtonSize,
   volumeButtonsWidth,
   type MediaLayout,
   type MediaLayoutWants,
@@ -27,6 +30,17 @@ const phones = {
 } as const;
 type Phone = keyof typeof phones;
 const GAP = 8;
+
+/**
+ * The editor's preview (web/admin/src/editor/PhonePreview.tsx): portrait 380 px wide with 4 columns and rows 0.8 of a
+ * column; landscape 800 with 8 and 0.72. Its rows are a bit lower than on most phones.
+ */
+function editorRoom(landscape: boolean, columns: number, rows: number): [number, number] {
+  const [width, count, ratio] = landscape ? [800, 8, 0.72] : [380, 4, 0.8];
+  const cell = (width - 24 - (count - 1) * GAP) / count;
+  const row = Math.round(cell * ratio);
+  return [columns * cell + (columns - 1) * GAP - 28, rows * row + (rows - 1) * GAP - 28];
+}
 
 /** The room inside a card of columns × rows cells, as cardInner gives it (widgets/widget-card.tsx). */
 function room(phone: Phone, columns: number, rows: number, titled = false): [number, number] {
@@ -48,18 +62,39 @@ const everyPhone = Object.keys(phones) as Phone[];
 function usedHeight(layout: MediaLayout): number {
   const controls = playSize(layout.button);
   if (layout.mode !== 'stack') return controls;
+  const s = layout.textScale;
   const parts = [
-    layout.lines >= 1 ? titleHeight(layout.titleSize) : 0,
-    layout.lines >= 2 ? ARTIST_HEIGHT : 0,
-    layout.lines >= 3 ? ALBUM_HEIGHT : 0,
-    layout.source ? SOURCE_HEIGHT : 0,
-    layout.progress ? PROGRESS_HEIGHT : 0,
-    layout.volume === 'slider' ? SLIDER_HEIGHT : 0,
+    layout.lines >= 1 ? scaled(titleHeight(layout.titleSize), s) : 0,
+    layout.lines >= 2 ? scaled(ARTIST_HEIGHT, s) : 0,
+    layout.lines >= 3 ? scaled(ALBUM_HEIGHT, s) : 0,
+    layout.source ? scaled(SOURCE_HEIGHT, s) : 0,
+    layout.progress ? scaled(PROGRESS_HEIGHT, s) : 0,
+    layout.volume === 'slider' ? SLIDER_HEIGHT : layout.volume === 'row' ? volumeButtonSize(layout.button) : 0,
   ].filter(h => h > 0);
   return controls + parts.reduce((sum, h) => sum + h + MEDIA_GAP, 0);
 }
 
 describe('mediaLayout', () => {
+  test('follows the text size of the phone up to 1.3 times, and down to 0.85', () => {
+    assert.equal(textScale(1), 1);
+    assert.equal(textScale(1.15), 1.15);
+    assert.equal(textScale(2), 1.3);
+    assert.equal(textScale(0.5), 0.85);
+    assert.equal(textScale(Number.NaN), 1);
+  });
+
+  test('bigger text: the same card shows fewer lines, never more', () => {
+    for (const phone of everyPhone) {
+      for (const [columns, rows] of [[2, 1], [3, 1], [2, 2], [4, 2], [4, 3]] as const) {
+        // Without the volume: when bigger text pushes the slider out, the album may take its smaller room.
+        const normal = at(phone, columns, rows, { ...all, volume: false });
+        const big = at(phone, columns, rows, { ...all, volume: false, fontScale: 1.3 });
+        assert.ok(big.lines <= normal.lines, `${phone} ${columns}×${rows}`);
+        assert.equal(big.textScale, 1.3);
+      }
+    }
+  });
+
   test('1 × 1 and 1 × 2: only play/pause, as big as the card allows', () => {
     for (const phone of everyPhone) {
       for (const rows of [1, 2]) {
@@ -122,16 +157,51 @@ describe('mediaLayout', () => {
     }
   });
 
-  test('what is drawn always fits, at every size, with and without a title', () => {
+  test('the volume is the same in the editor as on the phones: − and + at 4 × 2 (no slider two rows high), the slider from 3 rows', () => {
+    for (const landscape of [false, true]) {
+      const editor = (columns: number, rows: number) => mediaLayout(...editorRoom(landscape, columns, rows), all).volume;
+      assert.notEqual(editor(3, 2), 'slider', `editor ${landscape}`);
+      assert.equal(editor(4, 2), 'buttons', `editor ${landscape}`);
+      for (const [c, r] of [[3, 3], [4, 3], [3, 4], [4, 4]] as const) assert.equal(editor(c, r), 'slider', `editor ${landscape} ${c}×${r}`);
+    }
+    for (const phone of everyPhone) {
+      assert.notEqual(at(phone, 3, 2).volume, 'slider', phone);
+      assert.equal(at(phone, 4, 2).volume, 'buttons', phone);
+      for (const [c, r] of [[3, 3], [4, 3], [3, 4], [4, 4]] as const) assert.equal(at(phone, c, r).volume, 'slider', `${phone} ${c}×${r}`);
+    }
+  });
+
+  test('volume as − and +: never the slider; beside the controls when they fit, else in a row of their own on a big card', () => {
+    const buttons = { ...all, volumeAs: 'buttons' } as const;
+    for (const phone of everyPhone) {
+      for (const [columns, rows] of [[4, 2], [3, 3], [4, 3], [3, 4], [4, 4]] as const) {
+        const volume = at(phone, columns, rows, buttons).volume;
+        assert.ok(volume === 'buttons' || volume === 'row', `${phone} ${columns}×${rows}: ${volume}`);
+      }
+      assert.equal(at(phone, 4, 2, buttons).volume, at(phone, 4, 2).volume, `${phone}: two rows high as before`);
+    }
+    for (const landscape of [false, true]) {
+      for (const [columns, rows] of [[3, 3], [4, 3], [4, 4]] as const) {
+        const volume = mediaLayout(...editorRoom(landscape, columns, rows), buttons).volume;
+        assert.ok(volume === 'buttons' || volume === 'row', `editor ${columns}×${rows}: ${volume}`);
+      }
+    }
+  });
+
+  test('what is drawn always fits, at every size, with and without a title, at any text size of the phone', () => {
     for (const phone of everyPhone) {
       for (let columns = 1; columns <= 4; columns++) {
         for (let rows = 1; rows <= 4; rows++) {
-          for (const titled of [false, true]) {
+          for (const [titled, fontScale, volumeAs] of [[false, 1, 'slider'], [true, 1, 'slider'], [false, 1.3, 'slider'], [true, 1.3, 'slider'], [false, 2, 'slider'], [false, 1, 'buttons'], [true, 1.3, 'buttons']] as const) {
             const [width, height] = room(phone, columns, rows, titled);
-            const layout = mediaLayout(width, height, all);
-            const name = `${phone} ${columns}×${rows}${titled ? ' titled' : ''}`;
+            const layout = mediaLayout(width, height, { ...all, fontScale, volumeAs });
+            const name = `${phone} ${columns}×${rows}${titled ? ' titled' : ''} text ×${fontScale}`;
+            if (layout.mode === 'beside') {
+              const text = scaled(titleHeight(layout.titleSize), layout.textScale) + (layout.lines === 2 ? scaled(ARTIST_HEIGHT, layout.textScale) : 0);
+              assert.ok(text <= height, `${name}: text ${text} > ${height}`);
+            }
             assert.ok(usedHeight(layout) <= height, `${name}: ${usedHeight(layout)} > ${height}`);
-            const volume = layout.volume === 'buttons' ? 2 * (volumeButtonsWidth(layout.button) + 6) : 0;
+            const volume = layout.volume === 'buttons' ? volumeButtonsWidth(layout.button) + 2 * 6 : 0;
             const width_ = layout.mode === 'play' ? playSize(layout.button) : controlsWidth(layout.button) + volume;
             assert.ok(width_ <= width, `${name}: ${width_} > ${width}`);
           }

@@ -15,6 +15,8 @@ const PATHS: Record<Area, string> = {
   audio: 'M4 9h4l5-4v14l-5-4H4z M16.5 9a4 4 0 0 1 0 6 M19 6.5a7.5 7.5 0 0 1 0 11',
   // A microphone on its stand.
   microphone: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M8 21h8',
+  // Two notes on a beam: what plays.
+  media: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
   // Download and upload: an arrow down beside an arrow up, as the speeds are shown (↓ ↑).
   network: 'M8 4v15 M4 15l4 4l4-4 M16 20V5 M12 9l4-4l4 4',
   // A drive: its case seen from the front, with the activity light and a slot.
@@ -79,7 +81,7 @@ export function TabIcon({ tab }: { tab: keyof typeof TAB_PATHS }) {
 
 /**
  * A small picture of how a widget kind looks, for the Kind tiles: a ring, a line chart, big digits, a switch, a
- * slider, − and + buttons, a list. Colors come from CSS classes (kind-track, kind-accent...), as SVG attributes do not take CSS
+ * slider, − and + buttons, a list, a player. Colors come from CSS classes (kind-track, kind-accent...), as SVG attributes do not take CSS
  * variables.
  */
 export function KindPicture({ kind }: { kind: string }) {
@@ -159,6 +161,17 @@ function picture(kind: string) {
         <>
           <path className="kind-accent" d="M10 12H36M31 7l5 5l-5 5" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
           <path className="kind-muted" d="M38 21H12M17 16l-5 5l5 5" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    case 'media':
+      return (
+        <>
+          {/* The cover behind, previous, play and next over it. */}
+          <rect className="kind-fill" x={4} y={3} width={40} height={26} rx={4} />
+          <path className="kind-muted" d="M12 12.5v7M18 12.5l-4.5 3.5l4.5 3.5z" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+          <circle className="kind-solid" cx={24} cy={16} r={6.5} />
+          <path className="kind-knob" d="M22.2 12.8v6.4l5-3.2z" />
+          <path className="kind-muted" d="M36 12.5v7M30 12.5l4.5 3.5l-4.5 3.5z" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
         </>
       );
     default:

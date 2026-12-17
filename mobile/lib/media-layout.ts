@@ -1,6 +1,8 @@
 /**
  * What a "Now playing" card shows at its size, and how big: the controls always, then, while there is room, the
- * title, the artist, the source app, the progress bar, the volume and the album, in that order. No React here:
+ * title, the artist, the volume, the source app, the progress bar and the album, in that order. The volume comes
+ * early so that it does not come and go between cards of nearly the same height (the editor's preview has a bit
+ * lower rows than most phones). No React here:
  * tested under Node (media-layout.test.ts) on real card sizes.
  */
 
@@ -19,8 +21,10 @@ export interface MediaLayout {
   source: boolean;
   /** A progress bar with the times, for a track with a length. */
   progress: boolean;
-  /** buttons: − and + at the right of the controls; slider: a row of its own. */
-  volume: 'none' | 'buttons' | 'slider';
+  /** buttons: − and + at the right of the controls; row: − and + in a row of their own; slider: a row of its own. */
+  volume: 'none' | 'buttons' | 'row' | 'slider';
+  /** What the text sizes and line heights are multiplied by: the phone's text size (textScale). */
+  textScale: number;
 }
 
 export interface MediaLayoutWants {
@@ -28,8 +32,26 @@ export interface MediaLayoutWants {
   timed: boolean;
   /** The widget has a volume to set (bind.volume and bind.setVolume). */
   volume: boolean;
+  /** The volume's look on a card big enough for the slider (option volumeAs); left out: slider. */
+  volumeAs?: 'slider' | 'buttons';
   /** The source is to be shown (option). */
   source: boolean;
+  /** The phone's text size setting (1 normal; useWindowDimensions().fontScale); left out: 1. */
+  fontScale?: number;
+}
+
+/** The phone's text size is followed this far up: bigger text would leave the card no room. */
+export const MAX_TEXT_SCALE = 1.3;
+const MIN_TEXT_SCALE = 0.85;
+
+/** The phone's text size setting, kept to what the card can take. */
+export function textScale(fontScale = 1): number {
+  return Number.isFinite(fontScale) ? Math.min(MAX_TEXT_SCALE, Math.max(MIN_TEXT_SCALE, fontScale)) : 1;
+}
+
+/** A text size or line height at the text scale, in whole px. */
+export function scaled(size: number, scale: number): number {
+  return Math.ceil(size * scale);
 }
 
 export const PLAY_SCALE = 1.25;
@@ -45,8 +67,12 @@ export const PROGRESS_HEIGHT = 18;
 export const SLIDER_HEIGHT = 44;
 /** The volume − and + buttons, as a share of the controls' size. */
 export const VOLUME_SCALE = 0.65;
-/** The volume's number between − and +. */
+/** The volume's number between − and +, and after the slider. */
 export const VOLUME_NUMBER_WIDTH = 28;
+/** The speaker before − and +. */
+export const VOLUME_BUTTONS_ICON = 14;
+/** The speaker before the volume slider. */
+export const VOLUME_ICON = 18;
 
 const MIN_BUTTON = 26;
 const MAX_BUTTON = 48;
@@ -56,6 +82,11 @@ const MIN_TEXT_BESIDE = 90;
 const LOW_BELOW = 100;
 /** The slider needs this much width to be of use. */
 const MIN_SLIDER_WIDTH = 180;
+/**
+ * Lower cards get no slider. Between the highest two-row card (about 160 px inside on a big phone) and the lowest
+ * three-row one (about 180 in the editor's preview and on a small phone on its side): the same on every screen.
+ */
+const MIN_SLIDER_CARD_HEIGHT = 170;
 
 export function titleHeight(size: number): number {
   return Math.round(size * 1.3);
@@ -71,16 +102,22 @@ export function controlsWidth(button: number): number {
   return 2 * button + playSize(button) + 2 * CONTROLS_GAP;
 }
 
-/** The width of the volume's −, number and +. */
+/** The size of the volume's − and + for controls of this size. */
+export function volumeButtonSize(button: number): number {
+  return Math.round(button * VOLUME_SCALE);
+}
+
+/** The width of the volume's speaker, −, number and +. */
 export function volumeButtonsWidth(button: number): number {
-  return 2 * Math.round(button * VOLUME_SCALE) + VOLUME_NUMBER_WIDTH;
+  return VOLUME_BUTTONS_ICON + 2 + 2 * volumeButtonSize(button) + VOLUME_NUMBER_WIDTH;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /** The layout for the room inside the card (cardInner), in px. */
 export function mediaLayout(width: number, height: number, wants: MediaLayoutWants): MediaLayout {
-  const none = { lines: 0, titleSize: 13, source: false, progress: false, volume: 'none' } as const;
+  const s = textScale(wants.fontScale);
+  const none = { lines: 0, titleSize: 13, source: false, progress: false, volume: 'none', textScale: s } as const;
   const playOnly = (): MediaLayout => ({
     ...none,
     mode: 'play',
@@ -93,14 +130,14 @@ export function mediaLayout(width: number, height: number, wants: MediaLayoutWan
   const besideButton = Math.round(clamp((height / PLAY_SCALE) * 0.8, MIN_BUTTON, 40));
   const besideText = width - controlsWidth(besideButton) - 12;
   if (height < LOW_BELOW && besideText >= MIN_TEXT_BESIDE) {
-    const lines = height >= titleHeight(14) + ARTIST_HEIGHT ? 2 : 1;
+    const lines = height >= scaled(titleHeight(14) + ARTIST_HEIGHT, s) ? 2 : 1;
     return { ...none, mode: 'beside', button: besideButton, lines, titleSize: 14 };
   }
 
   const titleSize = width >= 300 && height >= 200 ? 18 : width >= 200 ? 15 : 13;
   // Low: the controls take what the title leaves; else about a quarter of the height, so the text has room.
   const byWidth = (width - 2 * CONTROLS_GAP) / (2 + PLAY_SCALE);
-  const byHeight = height < LOW_BELOW ? (height - titleHeight(13) - MEDIA_GAP) / PLAY_SCALE : height * 0.28;
+  const byHeight = height < LOW_BELOW ? (height - scaled(titleHeight(13), s) - MEDIA_GAP) / PLAY_SCALE : height * 0.28;
   const stackButton = Math.floor(clamp(Math.min(byHeight, byWidth), MIN_BUTTON, MAX_BUTTON));
   let rest = height - playSize(stackButton);
   const fits = (need: number) => {
@@ -110,16 +147,23 @@ export function mediaLayout(width: number, height: number, wants: MediaLayoutWan
   };
 
   let lines: MediaLayout['lines'] = 0;
-  if (fits(titleHeight(titleSize))) lines = 1;
-  if (lines === 1 && fits(ARTIST_HEIGHT)) lines = 2;
-  const source = wants.source && lines === 2 && fits(SOURCE_HEIGHT);
-  const progress = wants.timed && lines >= 1 && fits(PROGRESS_HEIGHT);
+  if (fits(scaled(titleHeight(titleSize), s))) lines = 1;
+  if (lines === 1 && fits(scaled(ARTIST_HEIGHT, s))) lines = 2;
   let volume: MediaLayout['volume'] = 'none';
   if (wants.volume && lines >= 1) {
-    if (width >= MIN_SLIDER_WIDTH && fits(SLIDER_HEIGHT)) volume = 'slider';
-    else if (width >= controlsWidth(stackButton) + 2 * (volumeButtonsWidth(stackButton) + CONTROLS_GAP)) volume = 'buttons';
+    // The slider only on cards three rows high or more (on lower ones it would push out the source and the time), and
+    // there always, unless − and + are chosen (volumeAs): the same on every screen. − and + cost no height: beside the
+    // controls when the row is wide enough, else, when chosen, in a row of their own where the slider would go.
+    const buttonsFit = width >= controlsWidth(stackButton) + 2 * CONTROLS_GAP + volumeButtonsWidth(stackButton);
+    const sliderCard = width >= MIN_SLIDER_WIDTH && height >= MIN_SLIDER_CARD_HEIGHT;
+    const asButtons = wants.volumeAs === 'buttons';
+    if (!asButtons && sliderCard && fits(SLIDER_HEIGHT)) volume = 'slider';
+    else if (buttonsFit) volume = 'buttons';
+    else if (asButtons && sliderCard && fits(volumeButtonSize(stackButton))) volume = 'row';
   }
-  if (lines === 2 && fits(ALBUM_HEIGHT)) lines = 3;
+  const source = wants.source && lines === 2 && fits(scaled(SOURCE_HEIGHT, s));
+  const progress = wants.timed && lines >= 1 && fits(scaled(PROGRESS_HEIGHT, s));
+  if (lines === 2 && fits(scaled(ALBUM_HEIGHT, s))) lines = 3;
 
-  return { mode: 'stack', button: stackButton, lines, titleSize, source, progress, volume };
+  return { mode: 'stack', button: stackButton, lines, titleSize, source, progress, volume, textScale: s };
 }
