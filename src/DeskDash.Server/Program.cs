@@ -126,6 +126,7 @@ if (app.Environment.IsDevelopment())
 app.UseAdminPanel();
 
 app.MapDataApi();
+app.MapMedia();
 app.MapActions();
 app.MapDashboards();
 app.MapPairing();

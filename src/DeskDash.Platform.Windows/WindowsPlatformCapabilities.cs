@@ -55,7 +55,10 @@ public sealed class WindowsPlatformCapabilities : IPlatformCapabilities
         PlatformFeature.CpuUsage or
         PlatformFeature.RamUsage or
         PlatformFeature.Network or
-        PlatformFeature.Disks => CapabilityStatus.Available,
+        PlatformFeature.Disks or
+
+        // Windows 10 2004 and later (the server's minimum) all have the media sessions; nothing playing is a value (null).
+        PlatformFeature.Media => CapabilityStatus.Available,
 
         PlatformFeature.GpuUsage => Gpu(g => g.Usage, "No graphics card here reports its usage"),
         PlatformFeature.GpuTemperature => Gpu(g => g.Temperature, "No graphics card here has a temperature sensor DeskDash can read"),

@@ -19,6 +19,7 @@ public enum PlatformFeature
     CpuFan,
     Battery,
     Microphone,
+    Media,
 }
 
 public enum CapabilityState
