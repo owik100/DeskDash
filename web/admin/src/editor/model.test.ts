@@ -310,6 +310,13 @@ describe('changing the kind', () => {
     assert.deepEqual(kinds({ id: 'u', kind: 'value', bind: { value: 'system.uptime' } }), ['value']);
   });
 
+  it('offers Now playing only for media.now, and media.now only as Now playing', () => {
+    const withMedia = (key: string) => kindChoices({ id: 'm', kind: 'value', bind: { value: key } }, k => (k === 'media.now' ? { type: 'object' } : info[k])).map(k => k.kind);
+    assert.deepEqual(withMedia('media.now'), ['value', 'media'], 'its own kind stays');
+    assert.deepEqual(kindChoices({ id: 'm', kind: 'media', bind: { value: 'media.now' } }, () => ({ type: 'object' })).map(k => k.kind), ['media']);
+    assert.ok(!withMedia('audio.device').includes('media'), 'another object, e.g. the audio output');
+  });
+
   it('offers a switch only for data that can be set: plugged in or not is only shown', () => {
     assert.deepEqual(kinds({ id: 'p', kind: 'value', bind: { value: 'battery.plugged' } }), ['value']);
   });

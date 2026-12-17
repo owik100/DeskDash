@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { ButtonsWidget } from '@/widgets/buttons-widget';
 import { ChartWidget } from '@/widgets/chart-widget';
 import { GaugeWidget } from '@/widgets/gauge-widget';
+import { MediaWidget } from '@/widgets/media-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { SelectWidget } from '@/widgets/select-widget';
 import { SliderWidget } from '@/widgets/slider-widget';
@@ -21,6 +22,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   toggle: ToggleWidget,
   select: SelectWidget,
   swap: SwapWidget,
+  media: MediaWidget,
 };
 
 export function widgetComponent(kind: string): ComponentType<WidgetProps> {

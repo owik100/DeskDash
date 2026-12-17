@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { mediaArtUri, readMediaNow, trackTime } from './media.ts';
+
+const playing = {
+  title: 'Paper Lanterns',
+  artist: 'Northwind Quartet',
+  album: 'Low Tide',
+  source: { id: 'FakePlayer.exe', name: 'Fake Player' },
+  playing: true,
+  canPlayPause: true,
+  canPrev: true,
+  canNext: false,
+  art: '0123456789abcdef0123456789abcdef',
+  position: 12,
+  duration: 214,
+};
+
+test('readMediaNow takes the server value as it is', () => {
+  assert.deepEqual(readMediaNow(playing), playing);
+});
+
+test('readMediaNow: nothing playing, or not a media value, gives null', () => {
+  for (const value of [null, undefined, 'x', 3, [], true]) assert.equal(readMediaNow(value), null, String(value));
+});
+
+test('readMediaNow fills what is missing or of a wrong type with nothing', () => {
+  assert.deepEqual(readMediaNow({ title: 7, artist: '  ', source: 'x', position: 3 }), {
+    title: '',
+    artist: null,
+    album: null,
+    source: { id: '', name: '' },
+    playing: false,
+    canPlayPause: false,
+    canPrev: false,
+    canNext: false,
+    art: null,
+    position: null,
+    duration: null,
+  });
+});
+
+test('readMediaNow keeps the position within the track, and none without a length', () => {
+  assert.equal(readMediaNow({ ...playing, position: 300 })?.position, 214);
+  assert.equal(readMediaNow({ ...playing, position: null })?.position, 0);
+  assert.equal(readMediaNow({ ...playing, duration: null })?.position, null);
+});
+
+test('mediaArtUri: the server address with the cover id', () => {
+  assert.equal(mediaArtUri('http://192.168.0.10:5267', 'abc'), 'http://192.168.0.10:5267/api/media/art/abc');
+  assert.equal(mediaArtUri('http://pc:5267/', 'abc'), 'http://pc:5267/api/media/art/abc');
+  assert.equal(mediaArtUri('http://pc:5267', null), undefined);
+});
+
+test('trackTime', () => {
+  assert.equal(trackTime(0), '0:00');
+  assert.equal(trackTime(7.9), '0:07');
+  assert.equal(trackTime(205), '3:25');
+  assert.equal(trackTime(3729), '1:02:09');
+});

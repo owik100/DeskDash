@@ -17,7 +17,7 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 const SEND_EVERY_MS = 100;
 /** After letting go, the slider stays where the finger left it this long, unless the PC confirms sooner. */
 const HOLD_MS = 1500;
-const TOUCH_HEIGHT = 44;
+export const TOUCH_HEIGHT = 44;
 const MAX_NUMBER = 40;
 /** Under this the number does not fit above the track and only the track is shown. */
 const MIN_NUMBER = 14;
@@ -126,7 +126,7 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   );
 }
 
-interface SliderTrackProps {
+export interface SliderTrackProps {
   value: number | null;
   min: number;
   max: number;
@@ -149,7 +149,7 @@ interface SliderTrackProps {
  * The draggable track. Keeps the touch once it has it (also against the page swipe and the scroll view), and
  * reports only changes of the stepped value.
  */
-function SliderTrack(props: SliderTrackProps) {
+export function SliderTrack(props: SliderTrackProps) {
   // The responder lives as long as the track; it reads the newest props from here.
   const latest = useRef(props);
   useLayoutEffect(() => {

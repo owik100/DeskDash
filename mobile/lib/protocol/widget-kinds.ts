@@ -134,6 +134,11 @@ export interface WidgetKind {
   options: readonly WidgetOption[];
   /** It shows how a number changes (a ring, a chart): not offered for steady data (see isSteady). */
   showsChange?: boolean;
+  /**
+   * Only for these data keys (its main slot, bind.value), e.g. media.now for "Now playing": a kind made for one value
+   * of its own shape, not offered for other data of the same type.
+   */
+  forKeys?: readonly string[];
 }
 
 /**
@@ -423,6 +428,49 @@ export const WidgetKinds: readonly WidgetKind[] = [
         label: 'The two to swap',
         otherwise: 'None: the card asks for them',
         help: 'Tick exactly two: a tap on the card switches between them.',
+      },
+    ],
+  },
+  {
+    kind: 'media',
+    name: 'Now playing',
+    forKeys: ['media.now'],
+    description:
+      'What plays on the PC, its cover as the background, with play/pause, previous and next. The bigger the card, the more it shows: the title, the artist, the app, the time, the volume, the album.',
+    binds: [
+      { name: 'value', label: 'Now playing', target: 'key', types: ['object'], required: true },
+      {
+        name: 'volume',
+        label: 'Volume',
+        target: 'key',
+        types: ['number'],
+        required: false,
+        help: 'Shown with − and + on a wide card, as a slider on a big one; left empty, no volume.',
+      },
+      { name: 'setVolume', label: 'Sets the volume', target: 'action', value: 'number', required: false },
+    ],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 4, rows: 2 },
+    options: [
+      accent,
+      {
+        type: 'boolean',
+        name: 'source',
+        label: 'App playing',
+        help: 'Its name at the top of the card (Spotify, Edge...), when the card has room.',
+        default: true,
+      },
+      {
+        type: 'choice',
+        name: 'background',
+        label: 'Background',
+        help: 'The cover of what plays over the whole card, darkened at the bottom so the text reads.',
+        default: 'art',
+        choices: [
+          { value: 'art', label: 'Cover' },
+          { value: 'blurred', label: 'Blurred cover' },
+          { value: 'none', label: 'None' },
+        ],
       },
     ],
   },
