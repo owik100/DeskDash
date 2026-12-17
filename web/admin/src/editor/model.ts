@@ -446,10 +446,15 @@ export function kindChoices(widget: DashboardWidget, infoOf: (key: string) => Ke
 /** Whether the kind can show the widget's data (see kindChoices). */
 function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: string) => KeyInfo | undefined): boolean {
   if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
-  const info = widget.bind.value ? infoOf(widget.bind.value) : undefined;
+  // A kind made for certain data (Now playing for media.now) takes only it, and that data only such a kind.
+  const value = widget.bind.value;
+  const claimed = value !== undefined && WidgetKinds.some(k => k.forKeys?.includes(value));
+  if (kind.forKeys ? !(value !== undefined && kind.forKeys.includes(value)) : claimed) return false;
+  const info = value ? infoOf(value) : undefined;
   if (kind.showsChange && (isSteady(info) || info?.unit === 's')) return false;
   // A switch (or another kind that sets) only for data that can be set: on/off that is only shown (plugged in) stays a value.
-  if (info !== undefined && info.setBy === undefined && kind.binds.some(slot => slot.target === 'action')) return false;
+  // (Now playing's action is the volume's, not its data's: a kind made for its data passes.)
+  if (!kind.forKeys && info !== undefined && info.setBy === undefined && kind.binds.some(slot => slot.target === 'action')) return false;
   // A speed has no top to fill a ring up to (a 1 Gb/s card rarely gets near it), nor a time (uptime): a chart or a number shows it.
   if (kind.kind === 'gauge' && (isSpeed(info?.unit) || info?.unit === 's')) return false;
   return kind.binds.every(slot => {
