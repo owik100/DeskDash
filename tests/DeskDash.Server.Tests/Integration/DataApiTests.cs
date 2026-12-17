@@ -61,6 +61,7 @@ namespace DeskDash.Server.Tests.Integration
             var actions = catalog["actions"]!.AsArray().ToDictionary(a => a!["id"]!.GetValue<string>(), a => a!.AsObject());
             actions.Keys.Should().Equal(
                 "audio.setDefaultDevice", "audio.setMute", "audio.setVolume", "audio.toggleMute",
+                "media.next", "media.playPause", "media.prev",
                 "mic.setDefaultDevice", "mic.setMute", "mic.setVolume", "mic.toggleMute");
 
             var setVolume = actions["audio.setVolume"];

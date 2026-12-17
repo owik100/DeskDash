@@ -25,6 +25,8 @@ namespace DeskDash.Server.Tests.Integration
 
         public FakeMicrophoneController Microphone => Services.GetRequiredService<FakeMicrophoneController>();
 
+        public FakeMediaController Media => Services.GetRequiredService<FakeMediaController>();
+
         public FakePlatformCapabilities Capabilities => Services.GetRequiredService<FakePlatformCapabilities>();
 
         public DeskDash.Core.Data.IDataStore Store => Services.GetRequiredService<DeskDash.Core.Data.IDataStore>();

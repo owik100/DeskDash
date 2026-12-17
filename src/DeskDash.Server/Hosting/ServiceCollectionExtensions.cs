@@ -54,6 +54,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDataProvider>(sp => new DiskActivityProvider(sp.GetRequiredService<IDiskSource>()));
         services.AddSingleton<IDataProvider>(_ => new UptimeProvider());
         services.AddSingleton<IDataProvider>(sp => new BatteryProvider(sp.GetRequiredService<IBatterySource>()));
+        services.AddSingleton<MediaArtCache>();
+        services.AddSingleton<IDataProvider, MediaProvider>();
 
         services.AddSingleton<IDataStore>(sp =>
         {
@@ -74,6 +76,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, MicSetMuteAction>();
         services.AddSingleton<IActionHandler, MicToggleMuteAction>();
         services.AddSingleton<IActionHandler, MicSetDefaultDeviceAction>();
+        services.AddSingleton<IActionHandler, MediaPlayPauseAction>();
+        services.AddSingleton<IActionHandler, MediaNextAction>();
+        services.AddSingleton<IActionHandler, MediaPreviousAction>();
         services.AddSingleton<ActionDispatcher>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.

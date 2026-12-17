@@ -2,6 +2,7 @@ using DeskDash.Core.Platform;
 using DeskDash.Platform.Windows.Audio;
 using DeskDash.Platform.Windows.Disks;
 using DeskDash.Platform.Windows.Hardware;
+using DeskDash.Platform.Windows.Media;
 using DeskDash.Platform.Windows.Network;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -49,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPingSource>(_ => new SystemPingSource());
         services.AddSingleton<IAudioController, WindowsAudioController>();
         services.AddSingleton<IMicrophoneController, WindowsMicrophoneController>();
+        services.AddSingleton<IMediaController, WindowsMediaController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         return services;
     }
