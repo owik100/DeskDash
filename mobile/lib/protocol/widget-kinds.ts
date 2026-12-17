@@ -436,7 +436,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Now playing',
     forKeys: ['media.now'],
     description:
-      "What plays on the PC, its cover as the background or a small square, with play/pause, previous and next. The bigger the card, the more it shows: the title, the artist, the app, the time, the PC's volume, the album.",
+      "What plays on the PC, its cover as the background or a small square, with play/pause, previous and next, in the cover's color if you like. The bigger the card, the more it shows: the title, the artist, the app, the time, the PC's volume, the album.",
     // The volume is always the PC's (audio.volume, set by audio.setVolume; MEDIA_VOLUME in media-widget.tsx), shown
     // when the PC has one; the Volume option turns it off.
     binds: [{ name: 'value', label: 'Now playing', target: 'key', types: ['object'], required: true }],
@@ -444,6 +444,13 @@ export const WidgetKinds: readonly WidgetKind[] = [
     defaultSize: { columns: 4, rows: 2 },
     options: [
       accent,
+      {
+        type: 'boolean',
+        name: 'coverColor',
+        label: 'Color from cover',
+        help: "The card takes the main color of the cover and changes with the track; over the cover, the shade under the text does. The text stays readable. Without a cover: the accent.",
+        default: true,
+      },
       {
         type: 'choice',
         name: 'background',

@@ -15,12 +15,14 @@ export interface DemoTrack {
   duration: number;
   /** The cover's id in media.now; null: none (the widget then shows its color). */
   art: string | null;
+  /** The cover's main color, as the PC reads it (DeskDash.Core CoverColor) from the cover drawn here. */
+  color: string | null;
 }
 
 export const DEMO_TRACKS: readonly DemoTrack[] = [
-  { title: 'Paper Lanterns', artist: 'Northwind Quartet', album: 'Low Tide', source: { id: 'DemoPlayer.exe', name: 'Demo Player' }, duration: 214, art: 'demo-lanterns' },
-  { title: 'Glass Orchard', artist: 'Mira Sol', album: 'Glass Orchard', source: { id: 'DemoPlayer.exe', name: 'Demo Player' }, duration: 187, art: 'demo-orchard' },
-  { title: 'Night Shift Radio, live', artist: 'The Static Hours', album: null, source: { id: 'Browser', name: 'Browser' }, duration: 241, art: null },
+  { title: 'Paper Lanterns', artist: 'Northwind Quartet', album: 'Low Tide', source: { id: 'DemoPlayer.exe', name: 'Demo Player' }, duration: 214, art: 'demo-lanterns', color: '#2a5547' },
+  { title: 'Glass Orchard', artist: 'Mira Sol', album: 'Glass Orchard', source: { id: 'DemoPlayer.exe', name: 'Demo Player' }, duration: 187, art: 'demo-orchard', color: '#75748a' },
+  { title: 'Night Shift Radio, live', artist: 'The Static Hours', album: null, source: { id: 'Browser', name: 'Browser' }, duration: 241, art: null, color: null },
 ];
 
 const CYCLE = DEMO_TRACKS.reduce((sum, track) => sum + track.duration, 0);
@@ -78,6 +80,7 @@ export function demoMediaNow(media: DemoMedia, t: number): JsonValue {
     canNext: true,
     canSeek: true,
     art: now.art,
+    color: now.color,
     position: Math.floor(position),
     duration: now.duration,
   };

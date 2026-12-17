@@ -25,7 +25,8 @@ public sealed record MediaSession(
 
 /// <summary>The cover of the current track as the app gives it.</summary>
 /// <param name="ContentType">"image/png" or "image/jpeg".</param>
-public sealed record MediaArt(byte[] Bytes, string ContentType);
+/// <param name="Color">The cover's color as "#rrggbb" (<see cref="CoverColor"/>); null when it could not be read.</param>
+public sealed record MediaArt(byte[] Bytes, string ContentType, string? Color = null);
 
 /// <summary>
 /// Reads and controls the current media session. Expected failures (nothing playing, the app does not offer the

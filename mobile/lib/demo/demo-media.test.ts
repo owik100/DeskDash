@@ -53,6 +53,14 @@ describe('the demo music player', () => {
     assert.equal(readMediaNow(demoMediaNow(playing, T))?.canSeek, true);
   });
 
+  test('a track with a cover has its color in media.now, one without has none', () => {
+    for (const [index, track] of DEMO_TRACKS.entries()) {
+      const now = readMediaNow(demoMediaNow({ track: index, playing: false, at: 0 }, T));
+      assert.equal(now?.color, track.art === null ? null : track.color, track.title);
+      if (track.art !== null) assert.match(track.color ?? '', /^#[0-9a-f]{6}$/, track.title);
+    }
+  });
+
   test('what is stored is checked', () => {
     assert.ok(isDemoMedia({ track: 2, playing: false, at: 12 }));
     for (const value of [null, {}, { track: 3, playing: true, at: 0 }, { track: 0.5, playing: true, at: 0 }, { track: 0, playing: true, at: -1 }]) {

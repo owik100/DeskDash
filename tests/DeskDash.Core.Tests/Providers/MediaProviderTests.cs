@@ -99,6 +99,7 @@ namespace DeskDash.Core.Tests.Providers
             now["position"].Should().BeNull();
             now["duration"].Should().BeNull();
             now["art"].Should().BeNull();
+            now["color"].Should().BeNull("a color is the cover's");
             now["canSeek"]!.GetValue<bool>().Should().BeFalse("there is no place to go to without a length");
         }
 
@@ -124,6 +125,17 @@ namespace DeskDash.Core.Tests.Providers
             second.Should().NotBe(first);
             _arts.Get(first).Should().NotBeNull();
             _arts.Get(second).Should().NotBeNull();
+        }
+
+        [Fact]
+        public void Collect_Cover_ComesWithItsColor_EachTrackItsOwn()
+        {
+            var first = Now()["color"]!.GetValue<string>();
+            _media.Next();
+            var second = Now()["color"]!.GetValue<string>();
+
+            first.Should().MatchRegex("^#[0-9a-f]{6}$");
+            second.Should().MatchRegex("^#[0-9a-f]{6}$").And.NotBe(first);
         }
 
         [Fact]

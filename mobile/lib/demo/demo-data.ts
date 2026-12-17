@@ -214,8 +214,9 @@ export const DEMO_CATALOG: Catalog = {
       key: 'media.now',
       type: 'object',
       description:
-        'What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, position, duration }; ' +
-        "art is the cover's id for /api/media/art/{id}, position and duration are seconds (null when the app reports no time), " +
+        'What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, color, position, duration }; ' +
+        "art is the cover's id for /api/media/art/{id}, color its main color as #rrggbb (null without a cover), " +
+        'position and duration are seconds (null when the app reports no time), ' +
         'canSeek: media.seek works; null when nothing plays',
       cost: 'onDemand',
       state: 'available',

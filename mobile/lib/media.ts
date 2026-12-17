@@ -16,6 +16,8 @@ export interface MediaNow {
   canSeek: boolean;
   /** The cover's id for /api/media/art/{id}; null when the track has none. */
   art: string | null;
+  /** The cover's main color, "#rrggbb" (read on the PC); null without a cover or from an older server. */
+  color: string | null;
   /** Seconds; both null when the app reports no time. */
   position: number | null;
   duration: number | null;
@@ -45,6 +47,7 @@ export function readMediaNow(value: JsonValue | undefined): MediaNow | null {
     canNext: flag(value.canNext),
     canSeek: flag(value.canSeek) && duration !== null,
     art: text(value.art),
+    color: typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color) ? value.color.toLowerCase() : null,
     position,
     duration,
   };
