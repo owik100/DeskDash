@@ -1,10 +1,12 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
 import { useCatalogAction } from '@/lib/catalog';
+import { coverCard, coverShade } from '@/lib/cover-colors';
 import { useDeskClient } from '@/lib/desk-provider';
 import { SEEK_NEAR, mediaArtUri, readMediaNow, seekSeconds, shownPosition, trackTime, type MediaNow } from '@/lib/media';
 import {
@@ -51,6 +53,8 @@ const SEND_EVERY_MS = 100;
 const BLUR_RADIUS = 18;
 /** At least this dark at the top of a cover under a title. */
 const TITLE_SCRIM = 0.65;
+/** A new track's color fades in over the last one's this long. */
+const COLOR_FADE_MS = 300;
 
 /**
  * kind "media" ("Now playing"): what plays on the PC, its cover as the background or a small square, with
@@ -76,6 +80,8 @@ interface Look {
   track: string;
   /** Over a cover: a shadow under the letters. */
   shadow?: TextStyle;
+  /** An error under the title; left out: the theme's critical color. */
+  error?: string;
   /** The text scale of the layout: the phone's text size, kept to what the card takes. */
   scale: number;
 }
@@ -102,6 +108,8 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   // One tap of the volume's − or +.
   const volumeStep = optionNumber(widget, 'volumeStep') ?? 1;
   const showSource = optionBoolean(widget, 'source') ?? true;
+  // The cover's color (read on the PC), when the widget takes it; none without a cover: then the accent.
+  const coverColor = (optionBoolean(widget, 'coverColor') ?? true) ? (now?.color ?? null) : null;
   const volumeAction = useCatalogAction(MEDIA_VOLUME.setId);
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);
@@ -122,6 +130,9 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const artLoads = artUri !== undefined && artUri !== brokenArt;
   // The text and the controls over the cover (as the background).
   const onArt = artLoads && !square;
+  // Over the cover the color tints the shade under the text; else the card is in the color, with readable text.
+  const shade = coverColor !== null && onArt ? (coverShade(coverColor) ?? undefined) : undefined;
+  const card = coverColor !== null && !onArt ? coverCard(coverColor, theme.scheme) : null;
   const look: Look = onArt
     ? {
         text: ON_IMAGE_TEXT,
@@ -134,7 +145,9 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
         shadow: ON_ART_SHADOW,
         scale: layout.textScale,
       }
-    : { text: theme.text, muted: theme.muted, icon: theme.text, disc: accent, discIcon: theme.card, fill: accent, track: theme.track, scale: layout.textScale };
+    : card
+      ? { text: card.text, muted: card.muted, icon: card.text, disc: card.text, discIcon: card.background, fill: card.text, track: card.track, error: card.text, scale: layout.textScale }
+      : { text: theme.text, muted: theme.muted, icon: theme.text, disc: accent, discIcon: theme.card, fill: accent, track: theme.track, scale: layout.textScale };
 
   const playPause = useWidgetAction('media.playPause');
   const next = useWidgetAction('media.next');
@@ -172,14 +185,26 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   return (
     <WidgetCard
       title={title}
-      accent={accent}
+      accent={card ? card.text : accent}
       width={width}
       height={height}
       badge={value?.stale ? 'stale' : undefined}
       onImage={onArt}
+      ink={card ? { muted: card.muted, line: card.line } : undefined}
       background={
         onArt ? (
-          <Cover uri={artUri} blurred={background === 'blurred'} mode={layout.mode} titled={title !== undefined} width={width} height={height} onError={() => setBrokenArt(artUri)} />
+          <Cover
+            uri={artUri}
+            blurred={background === 'blurred'}
+            mode={layout.mode}
+            titled={title !== undefined}
+            shade={shade}
+            width={width}
+            height={height}
+            onError={() => setBrokenArt(artUri)}
+          />
+        ) : card ? (
+          <ColorFill color={card.background} />
         ) : (
           <Tint color={accent} />
         )
@@ -187,7 +212,7 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
       <View style={[styles.body, value?.stale && styles.stale]} accessibilityLabel={widgetName(widget.title, valueKey)}>
         {square ? (
           <View style={square.side === 'left' ? styles.squareLeft : styles.squareTop}>
-            <SquareCover size={square.size} uri={artLoads ? artUri : undefined} color={accent} onError={() => setBrokenArt(artUri)} />
+            <SquareCover size={square.size} uri={artLoads ? artUri : undefined} color={card ? card.text : accent} onError={() => setBrokenArt(artUri)} />
             <View style={{ width: square.restWidth, height: square.restHeight }}>{body}</View>
           </View>
         ) : (
@@ -305,6 +330,7 @@ function Cover({
   blurred,
   mode,
   titled,
+  shade,
   width,
   height,
   onError,
@@ -313,6 +339,8 @@ function Cover({
   blurred: boolean;
   mode: MediaLayout['mode'];
   titled: boolean;
+  /** The scrim's color (the cover's, made dark); left out: black. */
+  shade: string | undefined;
   /** The card's size: the scrim is drawn at it in px. */
   width: number;
   height: number;
@@ -341,12 +369,24 @@ function Cover({
         <Defs>
           <LinearGradient id={scrimId} x1="0" y1="0" x2={scrim.x2} y2={scrim.y2}>
             {scrim.stops.map(([offset, opacity]) => (
-              <Stop key={offset} offset={String(offset)} stopColor="#000000" stopOpacity={opacity} />
+              <Stop key={offset} offset={String(offset)} stopColor={shade ?? '#000000'} stopOpacity={opacity} />
             ))}
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width={width} height={height} fill={`url(#${scrimId})`} />
       </Svg>
+    </>
+  );
+}
+
+/** The card in the cover's color; a new track's color fades in over the last one's. */
+function ColorFill({ color }: { color: string }) {
+  const [colors, setColors] = useState({ before: color, now: color });
+  if (colors.now !== color) setColors({ before: colors.now, now: color });
+  return (
+    <>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.before }]} />
+      <Animated.View key={colors.now} entering={FadeIn.duration(COLOR_FADE_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: colors.now }]} />
     </>
   );
 }
@@ -372,7 +412,7 @@ function TrackText({ now, layout, look, error }: { now: MediaNow | null; layout:
       </Text>
       {layout.lines >= 2 && second && (
         <Text
-          style={[styles.artist, sized(look, 12, ARTIST_HEIGHT), look.shadow, { color: error ? theme.critical : look.muted }]}
+          style={[styles.artist, sized(look, 12, ARTIST_HEIGHT), look.shadow, { color: error ? (look.error ?? theme.critical) : look.muted }]}
           numberOfLines={1}
           allowFontScaling={false}>
           {second}

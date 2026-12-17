@@ -175,12 +175,17 @@ public sealed class FakeMediaController : IMediaController
         TimeSpan? Duration,
         MediaArt? Art);
 
-    /// <summary>A 96 × 96 PNG: a diagonal blend of two colors with a lighter disc, so each made-up track has its own.</summary>
+    /// <summary>
+    /// A 96 × 96 PNG: a diagonal blend of two colors with a lighter disc, so each made-up track has its own; with its
+    /// color, as a real controller reads it.
+    /// </summary>
     private static MediaArt Cover(int from, int to)
     {
         const int size = 96;
         var pixels = new byte[size * (1 + size * 3)];
+        var rgb = new byte[size * size * 3];
         var i = 0;
+        var j = 0;
         for (var y = 0; y < size; y++)
         {
             pixels[i++] = 0; // filter: none
@@ -195,7 +200,7 @@ public sealed class FakeMediaController : IMediaController
                     var a = (from >> shift) & 0xff;
                     var b = (to >> shift) & 0xff;
                     var c = a + (b - a) * t;
-                    pixels[i++] = (byte)Math.Round(c + (255 - c) * disc);
+                    pixels[i++] = rgb[j++] = (byte)Math.Round(c + (255 - c) * disc);
                 }
             }
         }
@@ -219,7 +224,7 @@ public sealed class FakeMediaController : IMediaController
         }
 
         Chunk(png, "IEND", []);
-        return new MediaArt(png.ToArray(), "image/png");
+        return new MediaArt(png.ToArray(), "image/png", CoverColor.Dominant(rgb, 3));
     }
 
     private static void Chunk(Stream png, string type, byte[] data)

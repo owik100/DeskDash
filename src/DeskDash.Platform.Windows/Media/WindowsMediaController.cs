@@ -218,7 +218,7 @@ public sealed class WindowsMediaController : IMediaController
             Wait(reader.LoadAsync((uint)stream.Size), "cover");
             var bytes = new byte[reader.UnconsumedBufferLength];
             reader.ReadBytes(bytes);
-            return ImageKind.Of(bytes) is { } type ? new MediaArt(bytes, type) : null;
+            return ImageKind.Of(bytes) is { } type ? new MediaArt(bytes, type, CoverPixels.Read(bytes) is { } pixels ? CoverColor.Dominant(pixels, 4) : null) : null;
         }
         catch (Exception e) when (e is PlatformException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {

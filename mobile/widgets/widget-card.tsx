@@ -70,6 +70,7 @@ export function WidgetCard({
   alert,
   background,
   onImage = false,
+  ink,
   children,
 }: {
   /** Left out: no header line (see cardInner). */
@@ -89,6 +90,8 @@ export function WidgetCard({
   background?: ReactNode;
   /** The background is a picture (a cover): the title and the badge light, with a shadow. Else theirs. */
   onImage?: boolean;
+  /** The background is a color of the widget's own (not over a picture): the title and the badge in these. */
+  ink?: { muted: string; line: string };
   children: ReactNode;
 }) {
   const theme = useTheme();
@@ -96,13 +99,13 @@ export function WidgetCard({
   const insets = cardInsets(width, height, title !== undefined);
   const radius = insets.compact ? shape.compactRadius : shape.radius;
   const bordered = shape.border === 'always' || theme.scheme === 'light';
-  const muted = onImage ? ON_IMAGE_TEXT : theme.muted;
+  const muted = onImage ? ON_IMAGE_TEXT : (ink?.muted ?? theme.muted);
   const badgeText = badge && (
     <Text
       style={[
         styles.badge,
         shape.badgeOutline ? styles.badgeOutline : styles.badgePlain,
-        { color: badgeColor ?? muted, borderColor: badgeColor ?? (onImage ? ON_IMAGE_MUTED : theme.line) },
+        { color: badgeColor ?? muted, borderColor: badgeColor ?? (onImage ? ON_IMAGE_MUTED : (ink?.line ?? theme.line)) },
         onImage && TITLE_SHADOW,
       ]}>
       {badge}

@@ -67,6 +67,7 @@ public sealed class MediaProvider : IDataProvider
     private readonly MediaArtCache _arts;
     private MediaArt? _lastArt;
     private string? _lastHash;
+    private string? _lastColor;
 
     public MediaProvider(IMediaController media, MediaArtCache arts)
     {
@@ -81,8 +82,9 @@ public sealed class MediaProvider : IDataProvider
         new(
             "media.now",
             DataValueType.Object,
-            "What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, position, duration }; "
-                + "art is the cover's id for /api/media/art/{id}, position and duration are seconds (null when the app reports no time), "
+            "What plays now: { title, artist, album, source: { id, name }, playing, canPlayPause, canPrev, canNext, canSeek, art, color, position, duration }; "
+                + "art is the cover's id for /api/media/art/{id}, color its main color as #rrggbb (null without a cover), "
+                + "position and duration are seconds (null when the app reports no time), "
                 + "canSeek: media.seek works; null when nothing plays",
             // What the user listens to is read only while a widget shows it, not all the time.
             Cost: DataCost.OnDemand,
@@ -99,15 +101,16 @@ public sealed class MediaProvider : IDataProvider
         {
             _lastArt = art;
             _lastHash = art is null ? null : _arts.Add(art);
+            _lastColor = art?.Color;
         }
 
         store.Publish(new Dictionary<string, JsonNode?>
         {
-            ["media.now"] = session is null ? null : Now(session, _lastHash),
+            ["media.now"] = session is null ? null : Now(session, _lastHash, _lastColor),
         });
     }
 
-    private static JsonObject Now(MediaSession session, string? art)
+    private static JsonObject Now(MediaSession session, string? art, string? color)
     {
         var duration = session.Duration is { } d && d > TimeSpan.Zero ? (int?)Math.Round(d.TotalSeconds) : null;
         var position = duration is { } length && session.Position is { } p
@@ -127,6 +130,7 @@ public sealed class MediaProvider : IDataProvider
             // Only with a timeline: a place to go to needs a length.
             ["canSeek"] = session.CanSeek && duration is not null,
             ["art"] = art,
+            ["color"] = color,
             ["position"] = position,
             ["duration"] = duration,
         };

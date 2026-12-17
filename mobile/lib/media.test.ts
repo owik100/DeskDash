@@ -15,6 +15,7 @@ const playing = {
   canNext: false,
   canSeek: true,
   art: '0123456789abcdef0123456789abcdef',
+  color: '#2f6f62',
   position: 12,
   duration: 214,
 };
@@ -39,6 +40,7 @@ test('readMediaNow fills what is missing or of a wrong type with nothing', () =>
     canNext: false,
     canSeek: false,
     art: null,
+    color: null,
     position: null,
     duration: null,
   });
@@ -48,6 +50,13 @@ test('readMediaNow keeps the position within the track, and none without a lengt
   assert.equal(readMediaNow({ ...playing, position: 300 })?.position, 214);
   assert.equal(readMediaNow({ ...playing, position: null })?.position, 0);
   assert.equal(readMediaNow({ ...playing, duration: null })?.position, null);
+});
+
+test('readMediaNow: the color only as #rrggbb, in lower case', () => {
+  assert.equal(readMediaNow({ ...playing, color: '#2F6F62' })?.color, '#2f6f62');
+  for (const color of ['red', '#fff', 7, null]) assert.equal(readMediaNow({ ...playing, color })?.color, null, String(color));
+  const { color: _color, ...older } = playing;
+  assert.equal(readMediaNow(older)?.color, null, 'an older server: no color');
 });
 
 test('mediaArtUri: the server address with the cover id', () => {
