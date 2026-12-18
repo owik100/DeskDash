@@ -351,8 +351,8 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
               {formatManualCode(code.manualCode)}
             </p>
             <p className="muted">
-              Check code: <span className="mono strong">{code.checkCode}</span> — the app shows the same when you type
-              the code by hand.
+              Check code: <span className="mono strong">{code.checkCode}</span> — the app shows the same in its settings
+              once paired.
             </p>
             <p className={expired ? 'warning-text' : 'muted'}>
               {expired
