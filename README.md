@@ -50,7 +50,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **Control what plays** | Play or pause, skip and go back in Spotify, a browser or any app in Windows' media controls, over the cover of the track and in its color, with its title, how far it is and the app's own volume as the widget grows; choose the app when several play. |
 | **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape, and put a clock or the device's battery in the top bar. |
 | **Get warned** | Set a warning and a critical level, for example 80 °C and 95 °C: the widget changes colour, can blink, and can play a sound. |
-| **Connect your way** | Pair once by scanning a QR code. Use Wi-Fi, or a USB cable with Wi-Fi off. |
+| **Connect your way** | Pair once by scanning a QR code, over an encrypted connection. Use Wi-Fi, or a USB cable with Wi-Fi off. |
 | **Forget about it** | DeskDash starts with Windows and sits in the tray. The screen of the device stays on while it shows a dashboard. |
 
 ## What you need
@@ -85,10 +85,12 @@ No PC at hand? Open the app and tap **Try the demo**: it shows a dashboard with 
 ### Pair your device
 
 1. On the PC, open the admin panel: click the DeskDash tray icon (or right-click it → **Open admin panel**). It opens in your browser and works only on this PC.
-2. Go to **Devices → Pair a device**. You get a QR code and a six-digit code, valid for 5 minutes.
-3. In the app, tap **Scan pairing code** and scan it, or **Enter the code by hand**.
+2. Go to **Devices → Pair a device**. You get a QR code and a 12-character code, valid for 5 minutes.
+3. In the app, tap **Scan pairing code** and scan it, or **Enter the code by hand**: the PC's address and the code. Before the code leaves the device, the PC proves it is the one showing it.
 
 A device pairs once and stays paired through restarts and updates.
+
+**Coming from DeskDash 0.2.0 or older?** Version 0.3.0 encrypts the connection: update both DeskDash on the PC and the app, then pair each device once more. The app shows **Pair again** until you do.
 
 | Over Wi-Fi | Over a USB cable |
 |---|---|
@@ -120,20 +122,21 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 **The device can't connect over Wi-Fi.** Make sure both are on the same network, and that your home network is set to **Private** in Windows (Settings → Network & internet → your network → Network profile type). If it still doesn't work, Windows Firewall is likely blocking DeskDash: the **Pair a device** window in the panel has "The phone can't connect?" with a one-line fix.
 
+**The phone's camera opens a page with a certificate warning.** Scan the code in the DeskDash app instead. Your PC has its own certificate that only the app knows to check, so a browser warns about it.
+
 **The tray dot is red.** Right-click the icon: the menu says why DeskDash stopped, and **Open logs folder** has the details.
 
 **The app says it doesn't fit your PC.** The app and DeskDash on the PC are too far apart in version: the message says which one to update.
 
 ## Your data and security
 
-Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards and logs (kept for 7 days). Nothing is sent to the internet.
+Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the connection's certificate and logs (kept for 7 days). Nothing is sent to the internet.
 
+- **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. A device trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
 - **Pairing** codes come only from the admin panel on your PC: one at a time, valid for 5 minutes, used once.
 - **Each device** has its own random token. The PC keeps only a hash of it, the device keeps it in encrypted storage, and removing a device in the panel cuts it off at once.
-- **The admin panel** opens only on your PC.
+- **The admin panel** opens only on your PC (port 5267, closed to the network).
 - **What you listen to** is read only while a device shows the Now playing widget. Covers are kept in memory, never on disk.
-
-DeskDash is made for your home network: **over Wi-Fi the traffic isn't encrypted yet**, so someone on the same network could read it. On a network you don't trust, use the USB cable. Encryption is planned.
 
 ## What's coming
 
@@ -142,7 +145,6 @@ DeskDash gets new widgets and features with every release. Planned, roughly in t
 - **Online data:** weather, crypto prices, your calendar and YouTube channel stats, next to your PC's readings.
 - **Buttons and actions:** launching apps and links, keyboard shortcuts, cut, copy and paste, a clock, and OBS (scenes, recording, streaming).
 - **Your own widgets** in HTML.
-- **Encrypted connections** (HTTPS with a certificate pinned at pairing).
 - **DeskDash on Google Play**, and a code-signed Windows program.
 - **More screens:** Linux, small ESP32 displays and e-ink.
 
