@@ -57,6 +57,14 @@ var capabilities = app.Services.GetRequiredService<IPlatformCapabilities>();
 app.Logger.LogInformation("Platform: {Platform}, elevated: {Elevated}", capabilities.Platform, capabilities.IsElevated);
 app.Logger.LogInformation("Data folder: {Path}", paths.DataDirectory);
 app.Logger.LogInformation("Log: {Path}", paths.LogsDirectory);
+// Read or made now, so a problem with its file shows at startup, before the first phone connects.
+app.Services.GetRequiredService<ServerCertificate>();
+if (app.Services.GetRequiredService<ListenSettings>().DevHttp)
+{
+    app.Logger.LogWarning(
+        "DEVELOPMENT: phones in the network may connect over plain HTTP, unencrypted (Server:DevHttp). " +
+        "For the app in Expo Go only; never on a computer people use.");
+}
 if (capabilities.Platform == "fake")
 {
     app.Logger.LogWarning(
@@ -143,10 +151,10 @@ catch (Exception ex) when (PortProblem.IsPortUnavailable(ex))
 {
     // Said in words for the console and the log; the tray explains the exit code (its menu shows no log).
     var listen = app.Services.GetRequiredService<ListenSettings>();
-    var where = listen.Override ?? $"port {listen.Port}";
+    var where = listen.Override ?? $"port {listen.Port} or {listen.SecurePort}";
     app.Logger.LogCritical(
         "DeskDash can't listen on {Where}: {Reason} Another program (or another DeskDash) uses it, or Windows keeps it " +
-        "for itself. Choose another port in {File}, e.g. \"Server\": {{ \"Port\": 5268 }}, then start DeskDash again.",
+        "for itself. Choose other ports in {File}, e.g. \"Server\": {{ \"Port\": 5277, \"SecurePort\": 5278 }}, then start DeskDash again.",
         where, ex.Message, paths.SettingsFile);
     Environment.ExitCode = ServerExitCodes.PortUnavailable;
     // Writes out the log (the file logger writes in batches) before the process ends.

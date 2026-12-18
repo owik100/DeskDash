@@ -9,15 +9,17 @@ namespace DeskDash.Server.Api.Admin;
 /// into settings.json that the server can't use. Every section is optional (left out: unchanged); names are compared
 /// ignoring case, as the server reads them; a name the server doesn't know is refused, so a typo isn't lost silently.
 /// <code>
-/// { "server": { "port": 5267 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 },
+/// { "server": { "port": 5267, "securePort": 5268 }, "libreHardwareMonitor": { "dataUrl": "" }, "demand": { "httpLeaseSeconds": 30 },
 ///   "usb": { "autoForward": false, "adbPath": "" }, "logs": { "writeToFile": true },
 ///   "network": { "adapter": "", "pingHost": "1.1.1.1" } }
 /// </code>
+/// "Server.DevHttp" is not here on purpose: development only, never set from the panel.
 /// </summary>
 public static class SettingsRules
 {
     public const string Server = "Server";
     public const string Port = "Port";
+    public const string SecurePort = "SecurePort";
     public const string LibreHardwareMonitor = "LibreHardwareMonitor";
     public const string DataUrl = "DataUrl";
     public const string CpuFan = "CpuFan";
@@ -34,7 +36,7 @@ public static class SettingsRules
 
     private static readonly Dictionary<string, string[]> Sections = new(StringComparer.OrdinalIgnoreCase)
     {
-        [Server] = [Port],
+        [Server] = [Port, SecurePort],
         [LibreHardwareMonitor] = [DataUrl, CpuFan],
         [Demand] = [HttpLeaseSeconds],
         [Usb] = [AutoForward, AdbPath],
@@ -67,6 +69,16 @@ public static class SettingsRules
             if (Get(server, Port) is { } port && !(IsWholeNumber(port, out var p) && p is >= 1 and <= 65535))
             {
                 errors.Add("Server.Port must be a whole number between 1 and 65535.");
+            }
+
+            if (Get(server, SecurePort) is { } securePort && !(IsWholeNumber(securePort, out var s) && s is >= 1 and <= 65535))
+            {
+                errors.Add("Server.SecurePort must be a whole number between 1 and 65535.");
+            }
+            else if (Get(server, Port) is { } both && IsWholeNumber(both, out var http) &&
+                     Get(server, SecurePort) is { } secure && IsWholeNumber(secure, out var https) && http == https)
+            {
+                errors.Add("Server.SecurePort must differ from Server.Port.");
             }
         }
 

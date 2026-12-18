@@ -111,6 +111,7 @@ public static class AdminEndpoints
         IServer server,
         UsbForwarder usb,
         ListenSettings listen,
+        ServerCertificate certificate,
         TimeProvider time)
     {
         var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses.ToList() ?? [];
@@ -133,10 +134,18 @@ public static class AdminEndpoints
             clients.All().Select(c => new ConnectedDeviceDto(c.DeviceId, c.Device, c.Address, c.ConnectedAt, c.App, c.Protocol)).ToList(),
             features,
             new DashboardsStatusDto(dashboards.All().Count, Problems(dashboards)),
-            UsbStatusOf(usb.Status, ServerPort.Of(server) ?? listen.Port),
+            UsbStatusOf(usb.Status, ServerPort.ForPhones(server) ?? listen.SecurePort),
             DeskProtocol.Version,
-            DeskProtocol.MinVersion);
+            DeskProtocol.MinVersion,
+            EncryptionOf(certificate, server, listen));
     }
+
+    /// <summary>The certificate phones pin, the HTTPS port and whether development lets phones in unencrypted.</summary>
+    public static EncryptionDto EncryptionOf(ServerCertificate certificate, IServer server, ListenSettings listen) => new(
+        certificate.Fingerprint,
+        certificate.CheckCode,
+        ServerPort.SecureOf(server) ?? (listen.Override is null ? listen.SecurePort : null),
+        listen.DevHttp);
 
     private static UsbStatusDto UsbStatusOf(UsbStatus status, int port) => new(
         ApiNames.Of(status.State),
@@ -240,17 +249,17 @@ public static class AdminEndpoints
     {
         var current = live.Current;
         var values = new SettingsValuesDto(
-            new ServerSettingsDto(current.Port),
+            new ServerSettingsDto(current.Port, current.SecurePort),
             new LhmSettingsDto(current.LibreHardwareMonitorDataUrl?.ToString() ?? "", current.CpuFan),
             new DemandSettingsDto(current.HttpLeaseSeconds),
             new UsbSettingsDto(current.UsbAutoForward, current.AdbPath),
             new LogsSettingsDto(current.LogsToFile),
             new NetworkSettingsDto(current.NetworkAdapter, current.PingHost));
 
-        var restart = running.Override is null && current.Port != running.Port;
+        var restart = running.Override is null && (current.Port != running.Port || current.SecurePort != running.SecurePort);
         return new AdminSettingsDto(
             values,
-            new RunningServerDto(running.Port, running.Override),
+            new RunningServerDto(running.Port, running.SecurePort, running.Override),
             restart,
             file.Path,
             live.FileError,

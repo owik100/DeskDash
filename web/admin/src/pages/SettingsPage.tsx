@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { AdminSettings, AdminStatus, UsbStatus } from '../admin-types';
+import type { AdminSettings, AdminStatus, Encryption, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { DataSourceFields, Setting } from '../data-source-fields';
@@ -10,7 +10,7 @@ import { setLeaveGuard } from '../leave-guard';
 import { showSetupAgain } from './StatusPage';
 import { useAdmin } from '../use-admin';
 import { usbDeviceText } from '../usb-pairing';
-import { changesTheAddress, formFrom, isChanged, toSettings, validate, type SettingsForm } from '../settings-form';
+import { changesTheAddress, formFrom, isChanged, movesThePanel, toSettings, validate, type SettingsForm } from '../settings-form';
 
 export function SettingsPage() {
   const settings = useAdmin<AdminSettings>('/api/admin/settings');
@@ -107,7 +107,7 @@ export function SettingsPage() {
           <h1>Settings</h1>
           <p className="muted">
             Saved to <span className="mono">{current?.file ?? 'settings.json'}</span>. Changes apply at once, except the
-            port.
+            ports.
           </p>
         </div>
         {/* settings.json is in the data folder: the server opens that one, never a path from the page. */}
@@ -143,10 +143,11 @@ export function SettingsPage() {
 
       {current?.restartRequired && (
         <div className="notice" role="status">
-          <p className="strong">Restart the server to apply the new address.</p>
+          <p className="strong">Restart the server to apply the new ports.</p>
           <p>
-            It listens on port {current.running.port}; after a restart on port {current.settings.server.port}. Restart it
-            with the tray icon (right-click → Restart), or stop and start it where you run it. Then the panel is at{' '}
+            It listens on ports {current.running.port} (this computer) and {current.running.securePort} (phones); after a
+            restart on {current.settings.server.port} and {current.settings.server.securePort}. Restart it with the tray
+            icon (right-click → Restart), or stop and start it where you run it. Then the panel is at{' '}
             <span className="mono">http://localhost:{current.settings.server.port}/admin/</span>.
           </p>
         </div>
@@ -184,10 +185,34 @@ export function SettingsPage() {
                     <p className="setting-note">
                       The address comes from <span className="mono">--urls</span> or <span className="mono">ASPNETCORE_URLS</span>{' '}
                       (<span className="mono">{current.running.addressOverride}</span>; Visual Studio sets it from
-                      launchSettings.json). The port below applies when the server runs without it.
+                      launchSettings.json). The ports below apply when the server runs without it.
                     </p>
                   )}
-                  <Setting id="port" label="Port" description="Applies after a restart." error={errors.port}>
+                  <Setting
+                    id="securePort"
+                    label="Port for devices"
+                    description="Phones and tablets connect here, encrypted (HTTPS), over Wi-Fi and a USB cable. Applies after a restart."
+                    error={errors.securePort}>
+                    <input
+                      id="securePort"
+                      className="input narrow"
+                      inputMode="numeric"
+                      value={form.securePort}
+                      aria-invalid={errors.securePort ? true : undefined}
+                      onChange={e => update({ securePort: e.target.value })}
+                    />
+                  </Setting>
+                  {baseline && changesTheAddress(form, baseline) && (
+                    <p className="setting-note warning-text">
+                      After the restart connected devices lose the connection: set the new port in the app, and allow it
+                      in Windows Firewall (Devices → Pair a device → The phone can't connect?).
+                    </p>
+                  )}
+                  <Setting
+                    id="port"
+                    label="Port for this computer"
+                    description="This panel and the tray, at http://localhost. Closed to the network. Applies after a restart."
+                    error={errors.port}>
                     <input
                       id="port"
                       className="input narrow"
@@ -197,15 +222,17 @@ export function SettingsPage() {
                       onChange={e => update({ port: e.target.value })}
                     />
                   </Setting>
-                  {baseline && changesTheAddress(form, baseline) && (
+                  {baseline && movesThePanel(form, baseline) && (
                     <p className="setting-note warning-text">
-                      After the restart connected devices lose the connection: set the new port in the app.
+                      After the restart this panel is at <span className="mono">http://localhost:{form.port.trim()}/admin/</span>.
                     </p>
                   )}
                 </div>
               </section>
 
-              {/* The port the server really listens on: Server.Port may differ while Visual Studio sets the address. */}
+              {status.data && <EncryptionSection encryption={status.data.encryption} onRenewed={status.reload} />}
+
+              {/* The port the server really listens on: Server.SecurePort may differ while --urls sets the addresses. */}
               <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
 
               <SetupAgainSection />
@@ -255,6 +282,53 @@ export function SettingsPage() {
       )}
 
     </>
+  );
+}
+
+/**
+ * The devices' connection: HTTPS with this computer's own certificate, which each device pins when it pairs. The check
+ * code is the certificate's for people to read; a new certificate unpairs every device.
+ */
+function EncryptionSection({ encryption, onRenewed }: { encryption: Encryption; onRenewed: () => void }) {
+  const [renewing, setRenewing] = useState(false);
+  const [error, setError] = useState<AdminError>();
+
+  async function renew() {
+    const ok = window.confirm(
+      'Make a new certificate? Every paired device is unpaired at once and has to pair again with a new code.',
+    );
+    if (!ok) return;
+    setRenewing(true);
+    setError(undefined);
+    try {
+      await adminFetch<Encryption>('/api/admin/certificate', { method: 'POST' });
+      onRenewed();
+    } catch (failure) {
+      setError(failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
+    } finally {
+      setRenewing(false);
+    }
+  }
+
+  return (
+    <section>
+      <h2>Encryption</h2>
+      <div className="card setting-rows">
+        <div className="setting">
+          <div className="grow">
+            <div className="setting-label">Certificate</div>
+            <div className="setting-description">
+              Devices connect encrypted, and only to this computer: pairing gives them this certificate. Check code{' '}
+              <span className="mono strong">{encryption.checkCode}</span>, also shown when pairing.
+            </div>
+          </div>
+          <button type="button" className="ghost" disabled={renewing} onClick={() => void renew()}>
+            {renewing ? 'Making…' : 'New certificate'}
+          </button>
+        </div>
+        {error && <ErrorNote error={error} />}
+      </div>
+    </section>
   );
 }
 

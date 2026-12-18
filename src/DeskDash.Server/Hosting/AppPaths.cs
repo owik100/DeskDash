@@ -21,6 +21,9 @@ public sealed record AppPaths(string DataDirectory)
     /// <summary>The admin key the panel opens with (see AdminKey).</summary>
     public string AdminKeyFile => DataFolder.AdminKey(DataDirectory);
 
+    /// <summary>The HTTPS certificate with its private key, encrypted for this Windows user (see ServerCertificate).</summary>
+    public string CertificateFile => Path.Combine(DataDirectory, "certificate.dat");
+
     /// <summary>%APPDATA%\DeskDash on Windows; see <see cref="DataFolder.Default"/>.</summary>
     public static string DefaultDataDirectory() => DataFolder.Default();
 }

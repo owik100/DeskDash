@@ -2,6 +2,7 @@ import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { edition } from '@edition';
 
+import type { AdminStatus } from './admin-types';
 import { useMissingAdminKey } from './api';
 import { Intro } from './intro';
 import { useConnection } from './desk';
@@ -14,6 +15,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { StatusPage } from './pages/StatusPage';
 import { isSection } from './sections';
 import { setThemePreference, useThemePreference, type ThemePreference } from './theme';
+import { useAdmin } from './use-admin';
 
 interface Section {
   id: string;
@@ -71,6 +73,7 @@ export function App() {
   const main = (
     <main className="content">
       <MissingKeyBanner />
+      {!simulation && <DevHttpBanner />}
       {/* A new boundary for every page, so leaving a broken page clears its error. */}
       <PageBoundary key={section.id}>{page}</PageBoundary>
     </main>
@@ -121,6 +124,19 @@ function MissingKeyBanner() {
       <strong>This browser has no admin key</strong>, which the panel needs while phones on USB are set up. Open the
       panel once from the link the DeskDash server shows in its console when it starts (<span className="mono">{keyLink()}</span>), then reload this
       page; the tray's Open admin panel opens it with the key too. The key is also in <span className="mono">admin.key</span> in the server's data folder.
+    </div>
+  );
+}
+
+/** Shown while development lets devices in the network connect unencrypted (Server:DevHttp, Visual Studio only). */
+function DevHttpBanner() {
+  const status = useAdmin<AdminStatus>('/api/admin/status');
+  if (!status.data?.encryption?.devHttp) return null;
+  return (
+    <div className="key-banner dev-banner" role="alert">
+      <strong>Unencrypted connections allowed (development).</strong> Devices in the network may also connect over plain
+      HTTP on port {window.location.port || '80'}, for the app in Expo Go. Set by <span className="mono">Server:DevHttp</span> in{' '}
+      <span className="mono">appsettings.Development.json</span>; a release never does this.
     </div>
   );
 }

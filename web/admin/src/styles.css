@@ -884,6 +884,10 @@ button:disabled {
   line-height: 1.5;
 }
 
+.dev-banner {
+  border-color: var(--critical);
+}
+
 /* Logs tab: the server's log, live. The card is the frame: tools on top, the lines under them. */
 .logs {
   padding: 0;

@@ -129,5 +129,7 @@ function status(server: SimulatedServer, version: string, startedAt: number, now
     usb: { state: 'off', port: 0, adb: null, message: null, devices: [], manualCommand: '' },
     protocol: PROTOCOL_VERSION,
     minProtocol: PROTOCOL_VERSION,
+    // The demo has no certificate: nothing leaves the browser.
+    encryption: { fingerprint: '', checkCode: '', securePort: null, devHttp: false },
   };
 }

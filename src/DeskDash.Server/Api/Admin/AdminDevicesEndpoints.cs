@@ -28,6 +28,12 @@ public static class AdminDevicesEndpoints
             .WithSummary("Forget the pairing code")
             .Produces(StatusCodes.Status204NoContent);
 
+        group.MapPost("/certificate", RenewCertificate)
+            .WithName("RenewCertificate")
+            .WithSummary("Make a new HTTPS certificate: every paired device is unpaired, since it pinned the old one, and has to pair again")
+            .Produces<EncryptionDto>()
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
+
         group.MapPost("/viewer-token", (ClientAccess access) => new ViewerTokenDto(access.ViewerToken))
             .WithName("GetViewerToken")
             .WithSummary("The token the panel and its preview connect with: reads data, runs no action; new at every server start");
@@ -54,15 +60,42 @@ public static class AdminDevicesEndpoints
         return group;
     }
 
-    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, ListenSettings listen)
+    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, ListenSettings listen, ServerCertificate certificate)
     {
         var code = codes.Create();
         var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
-        var addresses = ListenAddresses.Network(listening, ListenAddresses.Lan());
+        var network = ListenAddresses.Network(listening, ListenAddresses.Lan());
+        // Phones connect over HTTPS; plain HTTP addresses only when --urls gives no other.
+        var secure = network.Where(a => a.StartsWith("https://", StringComparison.Ordinal)).ToList();
+        var addresses = secure.Count > 0 ? secure : network;
         // A phone on a USB cable reaches the server at its own localhost, on the server's port (adb reverse). The panel
         // puts it in the QR code instead of the network ones when "I'm connecting with a USB cable" is ticked.
-        var usb = $"http://localhost:{ServerPort.Of(server) ?? listen.Port}";
-        return new PairingCodeDto(code.Code, code.ExpiresAt, addresses, usb);
+        var securePort = ServerPort.SecureOf(server) ?? (listen.Override is null ? listen.SecurePort : null);
+        var usb = securePort is int port ? $"https://localhost:{port}" : $"http://localhost:{ServerPort.Of(server) ?? listen.Port}";
+        return new PairingCodeDto(code.Code, code.ExpiresAt, addresses, usb, certificate.Fingerprint, certificate.CheckCode);
+    }
+
+    /// <summary>
+    /// A new certificate, then every device unpaired: each pinned the old certificate, so none could connect anyway,
+    /// and unpairing says so in the panel and closes what is open.
+    /// </summary>
+    private static IResult RenewCertificate(ServerCertificate certificate, DeviceRegistry devices, ConnectedClients clients, IServer server, ListenSettings listen)
+    {
+        certificate.Renew();
+        try
+        {
+            foreach (var device in devices.All())
+            {
+                devices.Remove(device.Id);
+                clients.Disconnect(device.Id);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return Results.Json(new ErrorDto($"The new certificate is in use, but the devices could not all be unpaired: {ex.Message}"), statusCode: StatusCodes.Status409Conflict);
+        }
+
+        return Results.Ok(AdminEndpoints.EncryptionOf(certificate, server, listen));
     }
 
     private static IResult CancelCode(PairingCodes codes)
@@ -159,9 +192,17 @@ public static class AdminDevicesEndpoints
 public sealed record ViewerTokenDto(string Token);
 
 /// <summary>Response of POST /api/admin/pairing: what the QR code carries.</summary>
-/// <param name="Addresses">Where a phone in the same network reaches the server ("http://192.168.0.102:5267"); may be empty.</param>
-/// <param name="UsbAddress">Where a phone on a USB cable reaches it ("http://localhost:5267"), once the cable is set up.</param>
-public sealed record PairingCodeDto(string Code, DateTimeOffset ExpiresAt, IReadOnlyList<string> Addresses, string UsbAddress);
+/// <param name="Addresses">Where a phone in the same network reaches the server ("https://192.168.0.102:5268"); may be empty.</param>
+/// <param name="UsbAddress">Where a phone on a USB cable reaches it ("https://localhost:5268"), once the cable is set up.</param>
+/// <param name="Fingerprint">The certificate's SHA-256, which the phone pins (see EncryptionDto).</param>
+/// <param name="CheckCode">Its first characters for people to read: "AB12 CD34 EF56".</param>
+public sealed record PairingCodeDto(
+    string Code,
+    DateTimeOffset ExpiresAt,
+    IReadOnlyList<string> Addresses,
+    string UsbAddress,
+    string Fingerprint,
+    string CheckCode);
 
 /// <summary>Response of GET /api/admin/devices.</summary>
 /// <param name="File">Full path of devices.json.</param>

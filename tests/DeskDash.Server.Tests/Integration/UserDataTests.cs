@@ -78,15 +78,28 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Theory]
-        [InlineData(null, "http://0.0.0.0:5267")]
-        [InlineData("6000", "http://0.0.0.0:6000")]
-        public void ListenAddress_EveryNetworkCard_OnThePort(string? port, string expected)
+        [InlineData(null, null, "http://localhost:5267;https://0.0.0.0:5268")]
+        [InlineData("6000", "6001", "http://localhost:6000;https://0.0.0.0:6001")]
+        public void ListenAddress_HttpForThisComputer_HttpsOnEveryNetworkCard(string? port, string? securePort, string expected)
         {
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?> { ["Server:Port"] = port })
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["Server:Port"] = port, ["Server:SecurePort"] = securePort })
                 .Build();
 
-            UserData.ListenAddress(configuration).Should().Be(expected);
+            UserData.ListenAddress(configuration, development: false).Should().Be(expected);
+        }
+
+        [Theory]
+        [InlineData(true, "http://0.0.0.0:5267;https://0.0.0.0:5268")]
+        [InlineData(false, "http://localhost:5267;https://0.0.0.0:5268")]
+        public void DevHttp_OpensTheHttpPortToTheNetwork_OnlyInDevelopment(bool development, string expected)
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["Server:DevHttp"] = "true" })
+                .Build();
+
+            UserData.ListenAddress(configuration, development).Should().Be(expected);
+            UserData.DevHttp(configuration, development).Should().Be(development);
         }
 
         [Theory]
@@ -99,7 +112,7 @@ namespace DeskDash.Server.Tests.Integration
                 .Build();
 
             // The problem is logged at startup (LiveSettings); a typo must not stop the server.
-            UserData.ListenAddress(configuration).Should().Be("http://0.0.0.0:5267");
+            UserData.ListenAddress(configuration, development: false).Should().Be("http://localhost:5267;https://0.0.0.0:5268");
         }
 
         [Fact]
