@@ -14,8 +14,8 @@ const version = (JSON.parse(readFileSync(path('package.json'), 'utf8')) as { ver
 
 /**
  * npm run build: the panel the server ships. npm run build:simulation (mode simulation): the web simulation's panel for
- * GitHub Pages, answered by a simulated server in the browser (src/simulation); scripts/build-simulation.mjs adds the
- * phone app beside it.
+ * GitHub Pages, answered by a simulated server in the browser (src/simulation), and the pairing page the panel's QR
+ * code points to (pair/index.html, /DeskDash/pair/); scripts/build-simulation.mjs adds the phone app beside them.
  */
 export default defineConfig(({ mode }) => {
   const simulation = mode === 'simulation';
@@ -54,6 +54,8 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: path(simulation ? '../../artifacts/simulation' : '../../src/DeskDash.Server/wwwroot/admin'),
       emptyOutDir: true,
+      // The pairing page lives on GitHub Pages only: the server never serves it.
+      rolldownOptions: simulation ? { input: { main: path('index.html'), pair: path('pair/index.html') } } : {},
     },
   };
 });

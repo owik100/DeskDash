@@ -2,6 +2,8 @@
 // artifacts/simulation, for GitHub Pages at https://owik100.github.io/DeskDash/:
 //   /DeskDash/         the admin panel, answered by a simulated server in the browser (web/admin, mode simulation)
 //   /DeskDash/phone/   the phone app in the demo on that server (mobile, EXPO_PUBLIC_SIMULATION=1)
+//   /DeskDash/pair/    the page the panel's pairing QR code points to: a phone's camera opens it, and it opens the app
+//                      (web/admin/pair, built with the panel)
 // Run from anywhere: node scripts/build-simulation.mjs (after npm ci in web/admin and mobile).
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, writeFileSync } from 'node:fs';
