@@ -16,7 +16,7 @@ import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { usePairing } from '@/hooks/use-pairing';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
 import { useAuthHeaders, useConnection, useNeedsPairing } from '@/lib/desk-provider';
-import { unpairSelf } from '@/lib/protocol/pair';
+import { checkCodeOf, unpairSelf } from '@/lib/protocol/pair';
 import { useDashboardList } from '@/lib/use-dashboard';
 
 const TEST_TIMEOUT_MS = 5000;
@@ -193,6 +193,9 @@ function ConnectionSection() {
           <View style={styles.connectionText}>
             <ThemedText>Paired as {pairing.name || 'this device'}</ThemedText>
             <ThemedText style={[styles.hint, { color: theme.muted }]}>{displayAddress(serverUrl || pairing.server)}</ThemedText>
+            <ThemedText style={[styles.hint, { color: theme.muted }]}>
+              {pairing.fingerprint ? `Encrypted · check code ${checkCodeOf(pairing.fingerprint)}` : 'Not encrypted (development)'}
+            </ThemedText>
             {!demo && connection.status === 'connected' && (
               <ThemedText style={[styles.hint, { color: theme.muted }]}>PC: DeskDash {connection.server}</ThemedText>
             )}
@@ -217,9 +220,9 @@ function ConnectionSection() {
   );
 }
 
-/** "http://192.168.0.102:5267" as people say it: 192.168.0.102:5267. */
+/** "https://192.168.0.102:5268" as people say it: 192.168.0.102:5268. */
 function displayAddress(url: string): string {
-  return url.replace(/^http:\/\//i, '');
+  return url.replace(/^https?:\/\//i, '');
 }
 
 /** The server's address, to fix by hand: the PC got a new IP, or the device moved to the USB cable and back. */
@@ -227,11 +230,13 @@ function AddressForm({ onDone }: { onDone: () => void }) {
   const colors = Colors[useColorScheme()];
   const theme = useTheme();
   const { serverUrl, setServerUrl } = useServerUrl();
+  const { pairing } = usePairing();
   const [input, setInput] = useState(serverUrl);
   const [test, setTest] = useState<TestState>({ kind: 'idle' });
   const authHeaders = useAuthHeaders();
 
-  const normalized = normalizeServerUrl(input);
+  // An encrypted pairing goes on over https:// (only the pinned certificate is trusted there).
+  const normalized = normalizeServerUrl(input, pairing?.fingerprint ? 'https' : 'http');
   const invalid = input.trim() !== '' && normalized === null;
   const dirty = normalized !== null && normalized !== serverUrl;
 
@@ -276,7 +281,7 @@ function AddressForm({ onDone }: { onDone: () => void }) {
           setTest({ kind: 'idle' });
         }}
         onSubmitEditing={save}
-        placeholder="192.168.0.102:5267"
+        placeholder="192.168.0.102:5268"
         placeholderTextColor={colors.icon}
         autoCapitalize="none"
         autoCorrect={false}
@@ -288,8 +293,8 @@ function AddressForm({ onDone }: { onDone: () => void }) {
       />
       <ThemedText style={[styles.hint, { color: invalid ? theme.critical : colors.icon }]}>
         {invalid
-          ? 'Enter an address like 192.168.0.102:5267 or http://my-pc:5267'
-          : 'The PC running DeskDash, with port: the address the admin panel shows under Devices → Pair a device. On a USB cable (Android; tick "I\'m connecting with a USB cable" there): localhost with the server\'s port, e.g. localhost:5267.'}
+          ? 'Enter an address like 192.168.0.102:5268 or https://my-pc:5268'
+          : 'The PC running DeskDash, with port: the address the admin panel shows under Devices → Pair a device. On a USB cable (Android; tick "I\'m connecting with a USB cable" there): localhost with the port for devices, e.g. localhost:5268.'}
       </ThemedText>
 
       <View style={styles.buttons}>

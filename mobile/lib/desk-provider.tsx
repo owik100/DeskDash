@@ -10,7 +10,8 @@ import { DEMO_URL } from '@/lib/demo/demo-data';
 import { DemoHub } from '@/lib/demo/demo-hub';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { DeskClient, type ConnectionState } from '@/lib/protocol/client';
-import { isNotPaired } from '@/lib/protocol/pair';
+import { changedCertificate, isNotPaired, needsNewPairing } from '@/lib/protocol/pair';
+import { tls } from '@/modules/deskdash-tls';
 
 /** The app's version (app.json), sent in Hello for the admin panel's device list. */
 const APP_VERSION = Constants.expoConfig?.version;
@@ -21,12 +22,13 @@ const DeskContext = createContext<DeskClient | null>(null);
  * Keeps one {@link DeskClient} for the server address from the settings and the phone's token from pairing:
  * connected while the app is in the foreground, closed in the background, and connected again at once when the app
  * comes back. A phone that is not paired gets no client: the server would refuse it. In the demo the client talks
- * to a made-up server in the app (lib/demo).
+ * to a made-up server in the app (lib/demo). Nor does a pairing from before DeskDash encrypted the connection: it has
+ * to pair again (useConnection says so).
  */
 export function DeskProvider({ children }: { children: ReactNode }) {
   const { serverUrl } = useServerUrl();
   const { pairing, loaded } = usePairing();
-  const token = pairing?.token ?? null;
+  const token = pairing && !needsNewPairing(pairing, __DEV__) ? pairing.token : null;
   const demo = useDemo();
   const client = useMemo(() => {
     if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), app: APP_VERSION, token: () => 'demo', createHub: () => new DemoHub(SIMULATION ? { server: browserServer() } : {}) });
@@ -58,18 +60,42 @@ export function useDeskClient(): DeskClient | null {
   return useContext(DeskContext);
 }
 
-export type DeskConnection = ConnectionState | { status: 'noServer' } | { status: 'notPaired' };
+export type DeskConnection =
+  | ConnectionState
+  | { status: 'noServer' }
+  | { status: 'notPaired' }
+  /**
+   * The pairing can't be used any more. encryption: it was made before DeskDash encrypted the connection;
+   * certificate: the computer has a new certificate (Settings → New certificate there), which unpaired every device.
+   */
+  | { status: 'pairAgain'; reason: 'encryption' | 'certificate' };
 
 const NO_SERVER: DeskConnection = { status: 'noServer' };
 const NOT_PAIRED: DeskConnection = { status: 'notPaired' };
+const PAIR_AGAIN_ENCRYPTION: DeskConnection = { status: 'pairAgain', reason: 'encryption' };
+const PAIR_AGAIN_CERTIFICATE: DeskConnection = { status: 'pairAgain', reason: 'certificate' };
 const noop = () => () => {};
 
 /** State of the connection to the server, for a status line or a banner. */
 export function useConnection(): DeskConnection {
   const client = useDeskClient();
+  const { serverUrl } = useServerUrl();
   const { pairing, loaded } = usePairing();
-  const none = loaded && !pairing && Platform.OS !== 'web' ? NOT_PAIRED : NO_SERVER;
-  return useSyncExternalStore(client?.onStateChange ?? noop, client?.getState ?? (() => none));
+  const demo = useDemo();
+  const none =
+    loaded && Platform.OS !== 'web' && !demo && (!pairing || needsNewPairing(pairing, __DEV__))
+      ? pairing
+        ? PAIR_AGAIN_ENCRYPTION
+        : NOT_PAIRED
+      : NO_SERVER;
+  const state = useSyncExternalStore(client?.onStateChange ?? noop, client?.getState ?? (() => none));
+  // A refused certificate shows as a connection that keeps failing (and trying again): the pinning says whether it
+  // was the computer's new one.
+  const failing = state.status === 'waiting' || (state.status === 'connecting' && state.retry);
+  if (failing && !demo && tls && changedCertificate(serverUrl, pairing?.fingerprint, (host, port) => tls!.rejectedFingerprint(host, port))) {
+    return PAIR_AGAIN_CERTIFICATE;
+  }
+  return state;
 }
 
 /**
@@ -78,7 +104,11 @@ export function useConnection(): DeskConnection {
  */
 export function useNeedsPairing(): boolean {
   const connection = useConnection();
-  return connection.status === 'notPaired' || (connection.status === 'refused' && isNotPaired(connection.error));
+  return (
+    connection.status === 'notPaired' ||
+    connection.status === 'pairAgain' ||
+    (connection.status === 'refused' && isNotPaired(connection.error))
+  );
 }
 
 /**

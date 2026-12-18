@@ -73,7 +73,7 @@ export interface HubLike {
 }
 
 export interface DeskClientOptions {
-  /** Server address, e.g. http://192.168.0.102:5267. */
+  /** Server address, e.g. https://192.168.0.102:5268. */
   url: string;
   /** Name shown in the server log, e.g. "Pixel 7". */
   device: string;

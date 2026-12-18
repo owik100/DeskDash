@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 const STORAGE_KEY = 'deskdash.serverUrl';
 
 interface ServerUrlContextValue {
-  /** Saved server address, e.g. http://192.168.0.102:5267, or '' when not set yet. */
+  /** Saved server address, e.g. https://192.168.0.102:5268, or '' when not set yet. */
   serverUrl: string;
   /** False until the saved value has been read from storage. */
   loaded: boolean;
@@ -15,13 +15,13 @@ interface ServerUrlContextValue {
 const ServerUrlContext = createContext<ServerUrlContextValue | null>(null);
 
 /**
- * Normalizes user input: trims, adds http:// when no scheme is given, drops trailing slashes.
- * Returns null when the result is not a valid http(s) address.
+ * Normalizes user input: trims, adds the scheme when none is given (http, or https for pairing), drops trailing
+ * slashes. Returns null when the result is not a valid http(s) address.
  */
-export function normalizeServerUrl(input: string): string | null {
+export function normalizeServerUrl(input: string, scheme: 'http' | 'https' = 'http'): string | null {
   let url = input.trim();
   if (url === '') return null;
-  if (!/^https?:\/\//i.test(url)) url = `http://${url}`;
+  if (!/^https?:\/\//i.test(url)) url = `${scheme}://${url}`;
   url = url.replace(/\/+$/, '');
   return /^https?:\/\/[^\s/:]+(:\d{1,5})?$/i.test(url) ? url : null;
 }

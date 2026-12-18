@@ -2,6 +2,8 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { tls } from '@/modules/deskdash-tls';
+
 const STORAGE_KEY = 'deskdash.pairing';
 
 /** What the phone got when it paired: its token opens the server's data and actions. */
@@ -12,6 +14,11 @@ export interface Pairing {
   name: string;
   /** The address that answered when it paired. */
   server: string;
+  /**
+   * The SHA-256 of the computer's certificate, pinned: the app trusts no other there. Absent in a pairing from before
+   * DeskDash encrypted the connection, and in a development pairing over plain HTTP.
+   */
+  fingerprint?: string;
 }
 
 interface PairingContextValue {
@@ -26,7 +33,10 @@ interface PairingContextValue {
 
 const PairingContext = createContext<PairingContextValue | null>(null);
 
-/** The pairing, kept in the phone's secure storage (Android Keystore, iOS Keychain), not in plain app storage. */
+/**
+ * The pairing, kept in the phone's secure storage (Android Keystore, iOS Keychain), not in plain app storage. Its
+ * fingerprint is pinned (modules/deskdash-tls) before anything connects: the pairing counts as read only after that.
+ */
 export function PairingProvider({ children }: { children: ReactNode }) {
   const [pairing, setPairing] = useState<Pairing | null>(null);
   const [loaded, setLoaded] = useState(Platform.OS === 'web');
@@ -34,18 +44,24 @@ export function PairingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     SecureStore.getItemAsync(STORAGE_KEY)
-      .then(text => setPairing(parse(text)))
+      .then(text => {
+        const saved = parse(text);
+        pin(saved);
+        setPairing(saved);
+      })
       .catch(err => console.warn('Could not read the pairing:', err))
       .finally(() => setLoaded(true));
   }, []);
 
   const savePairing = useCallback(async (next: Pairing) => {
     await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
+    pin(next);
     setPairing(next);
   }, []);
 
   const forgetPairing = useCallback(async () => {
     await SecureStore.deleteItemAsync(STORAGE_KEY);
+    pin(null);
     setPairing(null);
   }, []);
 
@@ -59,13 +75,23 @@ export function usePairing(): PairingContextValue {
   return value;
 }
 
+/** The pinning's fingerprints: the pairing's, or none. */
+export function pinnedFingerprints(pairing: Pairing | null): string[] {
+  return pairing?.fingerprint ? [pairing.fingerprint] : [];
+}
+
+function pin(pairing: Pairing | null) {
+  tls?.setPins(pinnedFingerprints(pairing));
+}
+
 function parse(text: string | null): Pairing | null {
   if (!text) return null;
   try {
     const value = JSON.parse(text) as Partial<Pairing>;
-    return typeof value.token === 'string' && typeof value.deviceId === 'string'
-      ? { token: value.token, deviceId: value.deviceId, name: value.name ?? '', server: value.server ?? '' }
-      : null;
+    if (typeof value.token !== 'string' || typeof value.deviceId !== 'string') return null;
+    const pairing: Pairing = { token: value.token, deviceId: value.deviceId, name: value.name ?? '', server: value.server ?? '' };
+    if (typeof value.fingerprint === 'string') pairing.fingerprint = value.fingerprint;
+    return pairing;
   } catch {
     return null;
   }

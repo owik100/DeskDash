@@ -22,9 +22,11 @@ export function StartScreen() {
   const theme = useTheme();
   const { demo, setDemo } = useAppStart();
   const { pairing } = usePairing();
-  const removed = useConnection().status === 'refused';
-  // A device the computer removed has no dashboards to go back to.
-  const paired = pairing !== null && !removed;
+  const connection = useConnection();
+  const removed = connection.status === 'refused';
+  const again = connection.status === 'pairAgain' ? connection.reason : null;
+  // A device the computer removed, or whose pairing no longer works, has no dashboards to go back to.
+  const paired = pairing !== null && !removed && !again;
 
   // Into or out of the demo, then to the dashboard (from app/start.tsx: back down to it).
   function demoTo(on: boolean) {
@@ -38,13 +40,17 @@ export function StartScreen() {
         <View style={styles.tile}>
           <BrandMark size={72} />
         </View>
-        <Text style={[styles.title, { color: theme.text }]}>{removed ? 'Pair again' : 'Connect to your PC'}</Text>
+        <Text style={[styles.title, { color: theme.text }]}>{removed || again ? 'Pair again' : 'Connect to your PC'}</Text>
         <Text style={[styles.lead, { color: theme.muted }]}>
-          {removed
-            ? 'The computer does not know this device any more: it was removed in the admin panel, or this is another computer.'
-            : paired && pairing
-              ? `Paired as ${pairing.name || 'this device'}. Pair with another PC, or set one up.`
-              : 'Pair this device with DeskDash on your computer to see its dashboards.'}
+          {again === 'encryption'
+            ? 'DeskDash now encrypts the connection between this device and your computer. Pair this device once more: scan the code in the admin panel under Devices.'
+            : again === 'certificate'
+              ? 'The computer has a new certificate (made in its settings), so every device has to pair again. Scan the new code in the admin panel under Devices.'
+              : removed
+                ? 'The computer does not know this device any more: it was removed in the admin panel, or this is another computer.'
+                : paired && pairing
+                  ? `Paired as ${pairing.name || 'this device'}. Pair with another PC, or set one up.`
+                  : 'Pair this device with DeskDash on your computer to see its dashboards.'}
         </Text>
 
         <Pressable

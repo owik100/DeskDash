@@ -41,3 +41,6 @@ app-example
 # generated native folders
 /ios
 /android
+
+# Build output of the local native modules (modules/*)
+modules/*/android/build/

@@ -4,12 +4,13 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { usePairing } from '@/hooks/use-pairing';
+import { pinnedFingerprints, usePairing, type Pairing } from '@/hooks/use-pairing';
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { deviceName } from '@/lib/desk-provider';
-import { pair } from '@/lib/protocol/pair';
-import { parsePairingLink } from '@/lib/protocol/pairing-link';
+import { isManualCode, normalizeManualCode, pairByHand, pairWithLink, type SecurePairOutcome } from '@/lib/protocol/pair';
+import { formatManualCode, parsePairingLink } from '@/lib/protocol/pairing-link';
+import { tls } from '@/modules/deskdash-tls';
 
 type Status = { kind: 'idle' } | { kind: 'pairing' } | { kind: 'error'; message: string };
 
@@ -17,31 +18,36 @@ type Status = { kind: 'idle' } | { kind: 'pairing' } | { kind: 'error'; message:
 const SCAN_PAUSE_MS = 2500;
 
 /**
- * Pairing with the computer: scan the QR code from the admin panel (Devices → Pair a device), or type its six digits
- * with the server's address. The code goes to POST /api/pair; the token that comes back is kept in secure storage
- * and the address becomes the server address. Two ways, one at a time: the camera, with a link to typing for when
+ * Pairing with the computer: scan the QR code from the admin panel (Devices → Pair a device), or type its 12-character
+ * code with the server's address. The connection is encrypted with the computer's own certificate: the QR code
+ * carries its fingerprint, and for a typed code the server first proves it knows the code (lib/protocol/pair.ts).
+ * The code goes to POST /api/pair; the token that comes back is kept in secure storage with the fingerprint, and the
+ * address becomes the server address. Two ways, one at a time: the camera, with a link to typing for when
  * scanning fails or the camera is not allowed; and with ?mode=manual (that link, or the start screen's "Enter the
  * code by hand") the typed code, without the camera.
  */
 export default function PairScreen() {
   const theme = useTheme();
   const { serverUrl, setServerUrl } = useServerUrl();
-  const { savePairing } = usePairing();
+  const { pairing, savePairing } = usePairing();
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
-  const [address, setAddress] = useState(serverUrl);
+  // An address from before DeskDash encrypted the connection (http://) would only fail; in development it is fine.
+  const [address, setAddress] = useState(__DEV__ || serverUrl.startsWith('https:') ? serverUrl : '');
   const [code, setCode] = useState('');
   const pausedUntil = useRef(0);
   const manual = useLocalSearchParams<{ mode?: string }>().mode === 'manual';
 
-  async function run(servers: string[], pairingCode: string) {
+  async function run(attempt: (pinned: string[]) => Promise<SecurePairOutcome>) {
     setStatus({ kind: 'pairing' });
-    const outcome = await pair(servers, pairingCode, deviceName());
+    const outcome = await attempt(pinnedFingerprints(pairing));
     if (!outcome.ok) {
       setStatus({ kind: 'error', message: outcome.error });
       pausedUntil.current = Date.now() + SCAN_PAUSE_MS;
       return;
     }
-    await savePairing({ token: outcome.token, deviceId: outcome.deviceId, name: outcome.name, server: outcome.server });
+    const next: Pairing = { token: outcome.token, deviceId: outcome.deviceId, name: outcome.name, server: outcome.server };
+    if (outcome.fingerprint) next.fingerprint = outcome.fingerprint;
+    await savePairing(next);
     await setServerUrl(outcome.server);
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -55,12 +61,14 @@ export default function PairScreen() {
       pausedUntil.current = Date.now() + SCAN_PAUSE_MS;
       return;
     }
-    void run(link.servers, link.code);
+    void run(pinned => pairWithLink(link, deviceName(), tls, pinned, __DEV__));
   }
 
-  const server = normalizeServerUrl(address);
-  const digits = code.replace(/\D/g, '');
-  const canType = server !== null && digits.length === 6 && status.kind !== 'pairing';
+  const server = normalizeServerUrl(address, 'https');
+  const typed = normalizeManualCode(code);
+  const canType = server !== null && isManualCode(typed) && status.kind !== 'pairing';
+  // A character the code never has (0, O, 1, I, L or another sign): said at once, not after the server refuses.
+  const misfit = /[^ABCDEFGHJKMNPQRSTUVWXYZ2-9]/.test(typed);
 
   if (Platform.OS === 'web') {
     return (
@@ -76,7 +84,7 @@ export default function PairScreen() {
       <ScrollView contentContainerStyle={styles.padded} keyboardShouldPersistTaps="handled">
         <Text style={[styles.lead, { color: theme.text }]}>
           {manual
-            ? 'On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Type the address and the six digits it shows.'
+            ? 'On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Type the address and the 12-character code it shows.'
             : 'On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Then scan its code.'}
         </Text>
 
@@ -115,7 +123,7 @@ export default function PairScreen() {
         <TextInput
           value={address}
           onChangeText={setAddress}
-          placeholder="http://192.168.0.102:5267"
+          placeholder="https://192.168.0.102:5268"
           placeholderTextColor={theme.muted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -125,22 +133,30 @@ export default function PairScreen() {
         />
         <Text style={[styles.hint, { color: theme.muted }]}>
           The address shown under the code in the panel. On a USB cable (Android; tick &quot;I&apos;m connecting with
-          a USB cable&quot; there): localhost with the server&apos;s port, e.g. localhost:5267.
+          a USB cable&quot; there): localhost with the port for devices, e.g. localhost:5268.
         </Text>
         <TextInput
           value={code}
-          // Digits only, six at most; a pasted "123 456" keeps all six (a maxLength would cut it before this).
-          onChangeText={text => setCode(text.replace(/\D/g, '').slice(0, 6))}
-          placeholder="123456"
+          // Capitals, grouped in fours as the panel shows them; a pasted "k7qm 4xpa 9trd" keeps all twelve (a
+          // maxLength would cut it before this).
+          onChangeText={text => setCode(formatManualCode(normalizeManualCode(text).slice(0, 12)))}
+          placeholder="K7QM-4XPA-9TRD"
           placeholderTextColor={theme.muted}
-          keyboardType="number-pad"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          autoComplete="off"
           accessibilityLabel="Pairing code"
           style={[styles.input, styles.code, { color: theme.text, borderColor: theme.line, backgroundColor: theme.card }]}
         />
+        <Text style={[styles.hint, { color: misfit ? theme.critical : theme.muted }]}>
+          {misfit
+            ? 'The code has no 0, O, 1, I or L, and only letters and digits: check what the panel shows.'
+            : 'Before the code is sent, the computer proves it is the one showing it.'}
+        </Text>
         <Pressable
           onPress={() => {
             Keyboard.dismiss();
-            if (server) void run([server], digits);
+            if (server) void run(pinned => pairByHand(server, typed, deviceName(), tls, pinned, __DEV__));
           }}
           disabled={!canType}
           accessibilityRole="button"
