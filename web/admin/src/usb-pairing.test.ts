@@ -5,10 +5,11 @@ import type { PairingCode, UsbDevice, UsbStatus } from './admin-types.ts';
 import { pairingAddresses, usbSummary } from './usb-pairing.ts';
 
 const code: PairingCode = {
-  code: '123456',
+  code: 'ABCDEFGHJKLMNPQRSTUVWXYZ',
+  manualCode: 'K7QM4XPA9TRD',
   expiresAt: '2026-12-11T10:00:00Z',
-  addresses: ['http://192.168.0.5:52687'],
-  usbAddress: 'http://localhost:52687',
+  addresses: ['https://192.168.0.5:52687'],
+  usbAddress: 'https://localhost:52687',
   fingerprint: 'ab'.repeat(32),
   checkCode: 'ABAB ABAB ABAB',
 };
@@ -26,8 +27,8 @@ const device = (state: string, forwarded = false, error: string | null = null): 
 
 describe('pairingAddresses', () => {
   it('puts only the cable address in the code over USB, else the network ones', () => {
-    assert.deepEqual(pairingAddresses(code, true), ['http://localhost:52687']);
-    assert.deepEqual(pairingAddresses(code, false), ['http://192.168.0.5:52687']);
+    assert.deepEqual(pairingAddresses(code, true), ['https://localhost:52687']);
+    assert.deepEqual(pairingAddresses(code, false), ['https://192.168.0.5:52687']);
   });
 });
 

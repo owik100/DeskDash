@@ -21,7 +21,7 @@ public static class AdminDevicesEndpoints
     {
         group.MapPost("/pairing", CreateCode)
             .WithName("CreatePairingCode")
-            .WithSummary("A new one-time pairing code (replaces the previous one) with the addresses a phone can reach: in the network, and through a USB cable");
+            .WithSummary("A new pairing session (replaces the previous one): the long code for the QR link and the 12-character code to type, with the addresses a phone can reach (network and USB)");
 
         group.MapDelete("/pairing", CancelCode)
             .WithName("CancelPairingCode")
@@ -62,7 +62,7 @@ public static class AdminDevicesEndpoints
 
     private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, ListenSettings listen, ServerCertificate certificate)
     {
-        var code = codes.Create();
+        var session = codes.Create();
         var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
         var network = ListenAddresses.Network(listening, ListenAddresses.Lan());
         // Phones connect over HTTPS; plain HTTP addresses only when --urls gives no other.
@@ -72,7 +72,9 @@ public static class AdminDevicesEndpoints
         // puts it in the QR code instead of the network ones when "I'm connecting with a USB cable" is ticked.
         var securePort = ServerPort.SecureOf(server) ?? (listen.Override is null ? listen.SecurePort : null);
         var usb = securePort is int port ? $"https://localhost:{port}" : $"http://localhost:{ServerPort.Of(server) ?? listen.Port}";
-        return new PairingCodeDto(code.Code, code.ExpiresAt, addresses, usb, certificate.Fingerprint, certificate.CheckCode);
+        // Development lets the app in Expo Go connect over plain HTTP on this port; the QR link tells it so with "dev".
+        int? devPort = listen.DevHttp ? ServerPort.Of(server) ?? listen.Port : null;
+        return new PairingCodeDto(session.LongCode, session.ManualCode, session.ExpiresAt, addresses, usb, certificate.Fingerprint, certificate.CheckCode, devPort);
     }
 
     /// <summary>
@@ -191,18 +193,23 @@ public static class AdminDevicesEndpoints
 /// <summary>Response of POST /api/admin/viewer-token.</summary>
 public sealed record ViewerTokenDto(string Token);
 
-/// <summary>Response of POST /api/admin/pairing: what the QR code carries.</summary>
+/// <summary>Response of POST /api/admin/pairing: what the QR code carries, and the code to type by hand.</summary>
+/// <param name="Code">The long one-time code in the QR link: base32, 26 characters.</param>
+/// <param name="ManualCode">The other one-time code, to type by hand: 12 characters, no 0/O, 1/I or L; e.g. "K7QM4XPA9TRD".</param>
 /// <param name="Addresses">Where a phone in the same network reaches the server ("https://192.168.0.102:5268"); may be empty.</param>
 /// <param name="UsbAddress">Where a phone on a USB cable reaches it ("https://localhost:5268"), once the cable is set up.</param>
 /// <param name="Fingerprint">The certificate's SHA-256, which the phone pins (see EncryptionDto).</param>
 /// <param name="CheckCode">Its first characters for people to read: "AB12 CD34 EF56".</param>
+/// <param name="DevPort">Development only: the plain HTTP port for the app in Expo Go (Server:DevHttp); null otherwise.</param>
 public sealed record PairingCodeDto(
     string Code,
+    string ManualCode,
     DateTimeOffset ExpiresAt,
     IReadOnlyList<string> Addresses,
     string UsbAddress,
     string Fingerprint,
-    string CheckCode);
+    string CheckCode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DevPort = null);
 
 /// <summary>Response of GET /api/admin/devices.</summary>
 /// <param name="File">Full path of devices.json.</param>

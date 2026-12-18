@@ -147,7 +147,7 @@ namespace DeskDash.Server.Tests.Integration
         {
             await using var hub = await StartHubAsync();
 
-            var hello = () => hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "stranger", token }, Ct);
+            var hello = () => hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "stranger", token }, Ct);
 
             (await hello.Should().ThrowAsync<HubException>()).Which.Message.Should().Contain("not paired");
             var subscribe = () => hub.InvokeAsync("Subscribe", new[] { "cpu.usage" }, Ct);
@@ -161,7 +161,7 @@ namespace DeskDash.Server.Tests.Integration
             var paired = registry.Add("Pixel 7");
             await using var hub = await StartHubAsync();
 
-            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "whatever it says", token = paired.Token }, Ct);
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "whatever it says", token = paired.Token }, Ct);
 
             var device = (await StatusDevicesAsync()).Should().ContainSingle().Subject!;
             device["device"]!.GetValue<string>().Should().Be("Pixel 7");
@@ -178,7 +178,7 @@ namespace DeskDash.Server.Tests.Integration
         public async Task TheViewer_ReadsButRunsNoAction_AndIsNotListed()
         {
             await using var hub = await StartHubAsync();
-            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Admin panel", kind = "admin", token = _server.ViewerToken() }, Ct);
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "Admin panel", kind = "admin", token = _server.ViewerToken() }, Ct);
 
             await hub.InvokeAsync("Subscribe", new[] { "cpu.usage" }, Ct);
             var action = () => hub.InvokeAsync<JsonElement>("Action", "audio.toggleMute", null, Ct);
@@ -199,7 +199,7 @@ namespace DeskDash.Server.Tests.Integration
                 closed.TrySetResult();
                 return Task.CompletedTask;
             };
-            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Pixel 7", token = paired.Token }, Ct);
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "Pixel 7", token = paired.Token }, Ct);
             using var admin = _server.CreateClient();
             admin.DefaultRequestHeaders.AddAdmin(_server);
 
@@ -246,7 +246,7 @@ namespace DeskDash.Server.Tests.Integration
                 closed.TrySetResult();
                 return Task.CompletedTask;
             };
-            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Pixel 7", token = phone.Token }, Ct);
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "Pixel 7", token = phone.Token }, Ct);
 
             (await SendAsync("DELETE", "/api/devices/me", phone.Token)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
@@ -264,7 +264,7 @@ namespace DeskDash.Server.Tests.Integration
             await using var hub = await StartHubAsync();
             var changed = System.Threading.Channels.Channel.CreateUnbounded<bool>();
             hub.On("DashboardsChanged", () => changed.Writer.TryWrite(true));
-            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "Pixel 7", token = paired.Token }, Ct);
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "Pixel 7", token = paired.Token }, Ct);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
 

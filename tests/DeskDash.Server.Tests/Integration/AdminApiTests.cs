@@ -335,7 +335,7 @@ namespace DeskDash.Server.Tests.Integration
             device["device"]!.GetValue<string>().Should().Be("test-phone");
             device["address"]!.GetValue<string>().Should().Be("127.0.0.1");
             device["app"]!.GetValue<string>().Should().Be("0.1.0");
-            device["protocol"]!.GetValue<int>().Should().Be(1);
+            device["protocol"]!.GetValue<int>().Should().Be(DeskProtocol.Version);
             status["features"]!.AsArray().Select(f => (string)f!["feature"]!).Should().Contain(["cpuUsage", "cpuTemperature", "audioVolume"]);
             status["dashboards"]!.ToJsonString().Should().Be("""{"count":1,"problems":[]}""");
         }
@@ -347,7 +347,7 @@ namespace DeskDash.Server.Tests.Integration
             {
                 var connected = (await Json(await _admin.GetAsync("/api/admin/devices", Ct)))["devices"]!.AsArray().Single()!;
                 connected["app"]!.GetValue<string>().Should().Be("0.2.0");
-                connected["protocol"]!.GetValue<int>().Should().Be(1);
+                connected["protocol"]!.GetValue<int>().Should().Be(DeskProtocol.Version);
             }
 
             var deadline = DateTime.UtcNow + Wait;
@@ -785,7 +785,7 @@ namespace DeskDash.Server.Tests.Integration
             await hub.StartAsync(Ct);
             // The panel connects with the viewer token, a phone with its own from pairing.
             var token = kind == "admin" ? _server.ViewerToken() : _server.PairDevice(device);
-            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = 1, device, kind, token, app }, Ct);
+            await hub.InvokeAsync<JsonNode>("Hello", new { protocol = DeskProtocol.Version, device, kind, token, app }, Ct);
             return hub;
         }
 

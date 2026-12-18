@@ -105,9 +105,12 @@ export interface AdminDevices {
   fileError?: string;
 }
 
-/** POST /api/admin/pairing: a one-time code and the addresses phones reach the server at. */
+/** POST /api/admin/pairing: the one-time codes and the addresses phones reach the server at. */
 export interface PairingCode {
+  /** The long code for the QR link: base32, 26 characters. */
   code: string;
+  /** The 12 characters to type by hand (no 0/O, 1/I or L), e.g. "K7QM4XPA9TRD". */
+  manualCode: string;
   /** ISO time. */
   expiresAt: string;
   /** e.g. ["https://192.168.0.5:5268"]; empty when the server listens on this computer only. */
@@ -118,6 +121,8 @@ export interface PairingCode {
   fingerprint: string;
   /** Its first characters for people to read, e.g. "AB12 CD34 EF56". */
   checkCode: string;
+  /** Development only: the plain HTTP port the app in Expo Go connects to; absent otherwise. */
+  devPort?: number;
 }
 
 export interface FeatureStatus {

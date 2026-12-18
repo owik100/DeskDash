@@ -19,7 +19,7 @@ import type {
  * it in Hello, saying which of the two to update. Raise it only for a change an older server can't cope with, after
  * the server takes the new version; a test of the admin panel checks that this one is in the server's range.
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /**
  * Seconds of readings kept per number key for charts: the chart's minute and a little more. Kept by time, not by

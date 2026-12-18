@@ -37,9 +37,12 @@ namespace DeskDash.Server.Tests.Integration
         /// <summary>Phones on USB set up by the server ("Usb:AutoForward"): the admin panel then needs the admin key.</summary>
         public bool UsbAutoForward { get; init; }
 
+        /// <summary>Starts in the Development environment with "Server": { "DevHttp": true }.</summary>
+        public bool DevHttp { get; init; }
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Testing");
+            builder.UseEnvironment(DevHttp ? "Development" : "Testing");
             builder.UseSetting("Platform", "fake");
             builder.UseSetting("DataDir", DataDirectory);
             builder.UseSetting("Admin:PanelPath", Path.Combine(DataDirectory, "admin-panel"));
@@ -47,6 +50,11 @@ namespace DeskDash.Server.Tests.Integration
             if (UsbAutoForward)
             {
                 builder.UseSetting(DeskDash.Server.Api.Admin.AdminKey.RequiredSetting, "true");
+            }
+
+            if (DevHttp)
+            {
+                builder.UseSetting("Server:DevHttp", "true");
             }
 
             // In case the setting is read before UseSetting applies: the last registration wins.
