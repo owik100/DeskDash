@@ -86,7 +86,7 @@ No PC at hand? Open the app and tap **Try the demo**: it shows a dashboard with 
 
 1. On the PC, open the admin panel: click the DeskDash tray icon (or right-click it → **Open admin panel**). It opens in your browser and works only on this PC.
 2. Go to **Devices → Pair a device**. You get a QR code and a 12-character code, valid for 5 minutes.
-3. In the app, tap **Scan pairing code** and scan it, or **Enter the code by hand**: the PC's address and the code. Before the code leaves the device, the PC proves it is the one showing it.
+3. In the app, tap **Scan pairing code** and scan it, or **Enter the code by hand**: the PC's address and the code. Before the code leaves the device, the PC proves it is the one showing it. The phone's own camera works too: the code opens a page that opens the app, which asks before it pairs.
 
 A device pairs once and stays paired through restarts and updates.
 
@@ -122,8 +122,6 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 **The device can't connect over Wi-Fi.** Make sure both are on the same network, and that your home network is set to **Private** in Windows (Settings → Network & internet → your network → Network profile type). If it still doesn't work, Windows Firewall is likely blocking DeskDash: the **Pair a device** window in the panel has "The phone can't connect?" with a one-line fix.
 
-**The phone's camera opens a page with a certificate warning.** Scan the code in the DeskDash app instead. Your PC has its own certificate that only the app knows to check, so a browser warns about it.
-
 **The tray dot is red.** Right-click the icon: the menu says why DeskDash stopped, and **Open logs folder** has the details.
 
 **The app says it doesn't fit your PC.** The app and DeskDash on the PC are too far apart in version: the message says which one to update.
@@ -132,7 +130,7 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the connection's certificate and logs (kept for 7 days). Nothing is sent to the internet.
 
-- **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. A device trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
+- **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. A device trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. Scanned with the phone's camera, the QR code opens a page on GitHub (owik100.github.io/DeskDash/pair): the pairing data is after the `#` in its address, which the browser sends to no server, and the page hands it to the app. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
 - **Pairing** codes come only from the admin panel on your PC: one at a time, valid for 5 minutes, used once.
 - **Each device** has its own random token. The PC keeps only a hash of it, the device keeps it in encrypted storage, and removing a device in the panel cuts it off at once.
 - **The admin panel** opens only on your PC (port 5267, closed to the network).

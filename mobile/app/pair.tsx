@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -8,8 +8,8 @@ import { pinnedFingerprints, usePairing, type Pairing } from '@/hooks/use-pairin
 import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { deviceName } from '@/lib/desk-provider';
-import { isManualCode, normalizeManualCode, pairByHand, pairWithLink, type SecurePairOutcome } from '@/lib/protocol/pair';
-import { formatManualCode, parsePairingLink } from '@/lib/protocol/pairing-link';
+import { checkCodeOf, isManualCode, normalizeManualCode, pairByHand, pairWithLink, type SecurePairOutcome } from '@/lib/protocol/pair';
+import { formatManualCode, fromParams, parsePairingLink, type PairingLink } from '@/lib/protocol/pairing-link';
 import { tls } from '@/modules/deskdash-tls';
 
 type Status = { kind: 'idle' } | { kind: 'pairing' } | { kind: 'error'; message: string };
@@ -24,7 +24,9 @@ const SCAN_PAUSE_MS = 2500;
  * The code goes to POST /api/pair; the token that comes back is kept in secure storage with the fingerprint, and the
  * address becomes the server address. Two ways, one at a time: the camera, with a link to typing for when
  * scanning fails or the camera is not allowed; and with ?mode=manual (that link, or the start screen's "Enter the
- * code by hand") the typed code, without the camera.
+ * code by hand") the typed code, without the camera. A third way comes from outside: the pairing page on GitHub
+ * Pages (a QR code scanned with the phone's own camera) opens deskdash://pair?pair=…&fp=…&a=…, and the screen asks
+ * before it pairs: a link can come from anywhere, so the user checks the check code against the panel.
  */
 export default function PairScreen() {
   const theme = useTheme();
@@ -35,7 +37,13 @@ export default function PairScreen() {
   const [address, setAddress] = useState(__DEV__ || serverUrl.startsWith('https:') ? serverUrl : '');
   const [code, setCode] = useState('');
   const pausedUntil = useRef(0);
-  const manual = useLocalSearchParams<{ mode?: string }>().mode === 'manual';
+  const { mode, pair: pairCode, fp, a, dev } = useLocalSearchParams<{ mode?: string; pair?: string; fp?: string; a?: string; dev?: string }>();
+  const manual = mode === 'manual';
+  // Opened by the pairing page: the same data as the QR code, waiting for the user's yes.
+  const opened = useMemo(() => {
+    const values: Record<string, string | undefined> = { pair: pairCode, fp, a, dev };
+    return pairCode ? fromParams(name => values[name], null) : null;
+  }, [pairCode, fp, a, dev]);
 
   async function run(attempt: (pinned: string[]) => Promise<SecurePairOutcome>) {
     setStatus({ kind: 'pairing' });
@@ -88,7 +96,19 @@ export default function PairScreen() {
             : 'On the computer, open the DeskDash admin panel, go to Devices and choose Pair a device. Then scan its code.'}
         </Text>
 
-        {!manual && <Scanner onScanned={scanned} />}
+        {opened && !manual ? (
+          <OpenedLink
+            link={opened}
+            busy={status.kind === 'pairing'}
+            onPair={() => void run(pinned => pairWithLink(opened, deviceName(), tls, pinned, __DEV__))}
+            onCancel={() => {
+              setStatus({ kind: 'idle' });
+              router.setParams({ pair: undefined, fp: undefined, a: undefined, dev: undefined });
+            }}
+          />
+        ) : (
+          !manual && <Scanner onScanned={scanned} />
+        )}
 
         {status.kind === 'pairing' && (
           <View style={styles.row}>
@@ -171,6 +191,44 @@ export default function PairScreen() {
   }
 }
 
+/** The pairing page's link, for the user to check and accept: where it leads and the certificate's check code. */
+function OpenedLink({ link, busy, onPair, onCancel }: { link: PairingLink; busy: boolean; onPair: () => void; onCancel: () => void }) {
+  const theme = useTheme();
+  const hosts = link.servers.map(s => s.replace(/^https?:\/\//, '')).join(', ');
+
+  return (
+    <View style={[styles.opened, { backgroundColor: theme.card, borderColor: theme.line }]}>
+      <Text style={[styles.openedTitle, { color: theme.text }]}>Pair with this computer?</Text>
+      <Text style={[styles.hint, { color: theme.muted }]}>{hosts}</Text>
+      {link.fingerprint && (
+        <>
+          <Text style={[styles.hint, { color: theme.muted }]}>Check code</Text>
+          <Text style={[styles.checkCode, { color: theme.text }]}>{checkCodeOf(link.fingerprint)}</Text>
+          <Text style={[styles.hint, { color: theme.muted }]}>
+            The same as under the QR code in the admin panel on your computer? Then pair.
+          </Text>
+        </>
+      )}
+      <View style={styles.row}>
+        <Pressable
+          onPress={onPair}
+          disabled={busy}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.button, { backgroundColor: theme.accent, opacity: busy ? 0.4 : pressed ? 0.7 : 1 }]}>
+          <Text style={[styles.buttonText, { color: theme.bg }]}>Pair</Text>
+        </Pressable>
+        <Pressable
+          onPress={onCancel}
+          disabled={busy}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.button, { borderWidth: 1, borderColor: theme.accent, opacity: pressed ? 0.7 : 1 }]}>
+          <Text style={[styles.buttonText, { color: theme.accent }]}>Scan instead</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 /** The camera reading QR codes, once the phone allows it; how to allow it otherwise. */
 function Scanner({ onScanned }: { onScanned: (result: BarcodeScanningResult) => void }) {
   const theme = useTheme();
@@ -225,4 +283,7 @@ const styles = StyleSheet.create({
   button: { alignSelf: 'flex-start', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, marginTop: 4 },
   buttonText: { fontSize: 15, fontWeight: '600' },
   centered: { alignSelf: 'center' },
+  opened: { borderWidth: 1, borderRadius: 14, padding: 16, gap: 6 },
+  openedTitle: { fontSize: 18, fontWeight: '600' },
+  checkCode: { fontSize: 22, fontWeight: '600', letterSpacing: 1, fontVariant: ['tabular-nums'] },
 });

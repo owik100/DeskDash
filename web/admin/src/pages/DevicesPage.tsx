@@ -346,7 +346,10 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
             {link ? <QrCode text={link} label="Pairing QR code" /> : <p className="muted">No QR code: phones can't reach this server.</p>}
           </div>
           <div className="pairing-text">
-            <p>In the DeskDash app, tap Scan pairing code and scan this code, or choose Enter the code by hand and type:</p>
+            <p>
+              In the DeskDash app, tap Scan pairing code and scan this code (the phone's camera works too: it opens a
+              page that opens the app), or choose Enter the code by hand and type:
+            </p>
             <p className="pairing-code" aria-label="Pairing code">
               {formatManualCode(code.manualCode)}
             </p>
