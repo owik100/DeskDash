@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { pairingLink } from '@protocol/pairing-link';
+import { formatManualCode, pairingLink } from '@protocol/pairing-link';
 
 import type { AdminDashboards, AdminDevice, AdminDevices, AdminStatus, PairingCode } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
@@ -334,7 +334,7 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
   const secondsLeft = code ? Math.max(0, Math.ceil((Date.parse(code.expiresAt) - now) / 1000)) : 0;
   const expired = code !== undefined && secondsLeft === 0;
   const addresses = code ? pairingAddresses(code, overUsb) : [];
-  const link = code && addresses.length > 0 ? pairingLink(code.code, addresses) : null;
+  const link = code && addresses.length > 0 ? pairingLink(code, addresses) : null;
 
   return (
     <dialog ref={dialog} className="dialog pairing" onClose={closed} aria-labelledby="pairing-title">
@@ -346,9 +346,13 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
             {link ? <QrCode text={link} label="Pairing QR code" /> : <p className="muted">No QR code: phones can't reach this server.</p>}
           </div>
           <div className="pairing-text">
-            <p>In the DeskDash app, tap Scan pairing code and scan this code, or choose Enter the code by hand:</p>
+            <p>In the DeskDash app, tap Scan pairing code and scan this code, or choose Enter the code by hand and type:</p>
             <p className="pairing-code" aria-label="Pairing code">
-              {code.code.slice(0, 3)} {code.code.slice(3)}
+              {formatManualCode(code.manualCode)}
+            </p>
+            <p className="muted">
+              Check code: <span className="mono strong">{code.checkCode}</span> — the app shows the same when you type
+              the code by hand.
             </p>
             <p className={expired ? 'warning-text' : 'muted'}>
               {expired

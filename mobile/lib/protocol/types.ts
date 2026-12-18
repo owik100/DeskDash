@@ -1,5 +1,5 @@
 /**
- * Messages of the DeskDash protocol, version 1, as the server sends and expects them (camelCase JSON).
+ * Messages of the DeskDash protocol, version 2, as the server sends and expects them (camelCase JSON).
  * Mirror of the server: DeskDash.Server/Api/ApiModels.cs, Transports/SignalR/DeskMessages.cs and
  * DeskDash.Core/Dashboards/Dashboard.cs. Only types here: values that exist at run time live in client.ts.
  */

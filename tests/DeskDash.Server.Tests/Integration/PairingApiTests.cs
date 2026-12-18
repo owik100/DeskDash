@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Devices;
 using DeskDash.Server.Api.Admin;
+using DeskDash.Server.Hosting;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -65,7 +67,8 @@ namespace DeskDash.Server.Tests.Integration
         public async Task APhoneInTheLan_PairsWithTheCodeFromThePanel()
         {
             var code = await NewCodeAsync();
-            code["code"]!.GetValue<string>().Should().MatchRegex("^[0-9]{6}$");
+            code["code"]!.GetValue<string>().Should().MatchRegex("^[A-Z2-7]{26}$").And.HaveLength(26, "the long code in the QR link is 128 bits in base32");
+            code["manualCode"]!.GetValue<string>().Should().MatchRegex("^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$").And.HaveLength(12);
             code["expiresAt"].Should().NotBeNull();
             code["addresses"].Should().BeOfType<JsonArray>();
             code["addresses"]!.AsArray().Select(a => a!.GetValue<string>()).Should().NotContain(a => a.Contains("//localhost:"), "the cable has its own address");
@@ -73,6 +76,7 @@ namespace DeskDash.Server.Tests.Integration
             var certificate = _server.Services.GetRequiredService<DeskDash.Server.Hosting.ServerCertificate>();
             code["fingerprint"]!.GetValue<string>().Should().Be(certificate.Fingerprint, "the QR code pins the certificate");
             code["checkCode"]!.GetValue<string>().Should().Be(certificate.CheckCode);
+            code["devPort"].Should().BeNull("plain HTTP is off outside development");
 
             var response = await PairAsync(code["code"]!.GetValue<string>(), "Pixel 7");
 
@@ -103,6 +107,18 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task APairingCode_AcceptsTheManualCodeTypedWithHyphensAndLowercase()
+        {
+            var manual = (await NewCodeAsync())["manualCode"]!.GetValue<string>();
+            var typed = string.Join('-', manual.Chunk(4).Select(c => new string(c))).ToLowerInvariant();
+
+            var response = await PairAsync(typed, "Pixel 7");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Json(response))["name"]!.GetValue<string>().Should().Be("Pixel 7");
+        }
+
+        [Fact]
         public async Task WithoutACode_NothingPairs()
         {
             var response = await PairAsync("123456", "Pixel 7");
@@ -115,7 +131,7 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task AWrongCode_IsRefused_AndFiveEndTheCode()
+        public async Task AWrongCode_IsRefused_AndTheLimitEndsTheCode()
         {
             var code = (await NewCodeAsync())["code"]!.GetValue<string>();
             var wrong = code == "000000" ? "000001" : "000000";
@@ -176,7 +192,7 @@ namespace DeskDash.Server.Tests.Integration
             response.StatusCode.Should().Be(HttpStatusCode.Conflict);
             (await Json(response))["error"]!.GetValue<string>().Should().Contain("devices.json");
             File.ReadAllText(DevicesFile).Should().Be("{ broken");
-            _server.Services.GetRequiredService<PairingCodes>().Current!.Code.Should().Be(code);
+            _server.Services.GetRequiredService<PairingCodes>().Current!.LongCode.Should().Be(code);
 
             var list = await Json(await AdminHttp.GetAsync("/api/admin/devices", Ct));
             list["fileError"]!.GetValue<string>().Should().Contain("devices.json");
@@ -260,8 +276,82 @@ namespace DeskDash.Server.Tests.Integration
             _server.Services.GetRequiredService<PairingCodes>().Current.Should().BeNull();
         }
 
+        [Fact]
+        public async Task ManualPairing_ProvesTheCertificateWithTheManualCode_ThenPairs()
+        {
+            var code = await NewCodeAsync();
+            var manual = code["manualCode"]!.GetValue<string>();
+            var fingerprint = code["fingerprint"]!.GetValue<string>();
+            const string nonce = "00112233445566778899aabbccddeeff";
+
+            var proofResponse = await PhoneHttp.PostAsJsonAsync("/api/pair/proof", new { nonce }, Ct);
+
+            proofResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+            var proof = (await Json(proofResponse))["proof"]!.GetValue<string>();
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(manual));
+            proof.Should().Be(Convert.ToHexStringLower(hmac.ComputeHash(Encoding.UTF8.GetBytes(nonce + fingerprint))));
+
+            (await PairAsync(manual, "Pixel 7")).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        [Fact]
+        public async Task TheProof_CountsTowardTheLimit_AndTheLimitEndsTheSession()
+        {
+            var code = await NewCodeAsync();
+            var nonce = new string('a', 32);
+
+            for (var i = 1; i < PairingCodes.MaxWrongTries; i++)
+            {
+                (await ProofAsync(nonce)).StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+
+            var last = await ProofAsync(nonce);
+            last.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await Json(last))["code"]!.GetValue<string>().Should().Be("tooManyTries");
+            (await PairAsync(code["code"]!.GetValue<string>(), "Pixel 7")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
+        public async Task WithoutACode_NoProofIsGiven()
+        {
+            var response = await ProofAsync(new string('a', 32));
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await Json(response))["code"]!.GetValue<string>().Should().Be("noCode");
+        }
+
         [Theory]
-        [InlineData("/app?pair=123456&a=192.168.1.7:5267")]
+        [InlineData("")]
+        [InlineData("xyz")]
+        [InlineData("00112233445566778899aabbccddee")]
+        [InlineData("00112233445566778899aabbccddeeff00")]
+        public async Task TheProof_RefusesANonceThatIsNot16Bytes(string nonce)
+        {
+            await NewCodeAsync();
+
+            var response = await ProofAsync(nonce);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Json(response))["error"]!.GetValue<string>().Should().Contain("nonce");
+            _server.Services.GetRequiredService<PairingCodes>().Current.Should().NotBeNull("a malformed request is not a try");
+        }
+
+        [Fact]
+        public async Task WithDevHttp_ThePairingCodeSaysThePlainHttpPort()
+        {
+            await using var server = new FakeServerFactory { DevHttp = true };
+            using var admin = server.CreateClient();
+            admin.DefaultRequestHeaders.AddAdmin(server);
+
+            var response = await admin.PostAsync("/api/admin/pairing", null, Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var code = await Json(response);
+            code["devPort"]!.GetValue<int>().Should().Be(UserData.DefaultPort);
+        }
+
+        [Theory]
+        [InlineData("/app?pair=ABCDEFGHJKLMNPQRSTUVWXYZ&fp=0123456789abcdef")]
         [InlineData("/app/")]
         public async Task TheLinkInTheQrCode_OpensAPageThatSaysToUseTheApp(string path)
         {
@@ -270,7 +360,10 @@ namespace DeskDash.Server.Tests.Integration
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
             var html = await response.Content.ReadAsStringAsync(Ct);
-            html.Should().Contain("DeskDash app").And.NotContain("123456", "the page never repeats the code");
+            html.Should().Contain("DeskDash app")
+                .And.Contain("certificate", "the browser's warning is expected")
+                .And.Contain("12-character")
+                .And.NotContain("ABCDEFGHJKLMNPQRSTUVWXYZ", "the page never repeats the code");
         }
 
         private async Task<JsonObject> NewCodeAsync()
@@ -282,6 +375,9 @@ namespace DeskDash.Server.Tests.Integration
 
         private Task<HttpResponseMessage> PairAsync(string code, string name) =>
             PhoneHttp.PostAsJsonAsync("/api/pair", new { code, name }, Ct);
+
+        private Task<HttpResponseMessage> ProofAsync(string nonce) =>
+            PhoneHttp.PostAsJsonAsync("/api/pair/proof", new { nonce }, Ct);
 
         /// <summary>Pairs a device the way the phone will, and returns its token.</summary>
         private async Task<string> PairPhoneAsync(string name)

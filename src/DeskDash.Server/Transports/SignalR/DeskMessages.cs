@@ -2,7 +2,7 @@ using DeskDash.Server.Api;
 
 namespace DeskDash.Server.Transports.SignalR;
 
-/// <summary>First call of every client: { "protocol": 1, "device": "Pixel 7", "token": "..." }.</summary>
+/// <summary>First call of every client: { "protocol": 2, "device": "Pixel 7", "token": "..." }.</summary>
 /// <param name="Device">A name for the log; a paired device is shown under the name it has in devices.json.</param>
 /// <param name="Token">
 /// The device's token from pairing, or the viewer token of the admin panel and its preview. Required: without a
@@ -15,7 +15,7 @@ namespace DeskDash.Server.Transports.SignalR;
 /// </param>
 public sealed record HelloMessage(int Protocol, string? Device, string? Token, string? Kind = null, string? App = null);
 
-/// <summary>Answer to <see cref="HelloMessage"/>: { "protocol": 1, "server": "1.0.0" }.</summary>
+/// <summary>Answer to <see cref="HelloMessage"/>: { "protocol": 2, "server": "1.0.0" }.</summary>
 /// <param name="Protocol">The protocol version this connection uses: the one the client asked for.</param>
 /// <param name="Server">The server's version, e.g. for the app's settings.</param>
 public sealed record WelcomeMessage(int Protocol, string Server);
@@ -73,10 +73,10 @@ public interface IDeskClient
 public static class DeskProtocol
 {
     /// <summary>The oldest protocol the server still takes.</summary>
-    public const int MinVersion = 1;
+    public const int MinVersion = 2;
 
     /// <summary>The newest protocol, the one the server speaks.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>The versions taken, for messages: "1" or "1 to 3".</summary>
     public static string Range => MinVersion == Version ? $"{Version}" : $"{MinVersion} to {Version}";

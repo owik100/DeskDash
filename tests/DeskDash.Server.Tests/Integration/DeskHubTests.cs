@@ -89,7 +89,7 @@ namespace DeskDash.Server.Tests.Integration
         {
             var welcome = await HelloAsync();
 
-            welcome.GetProperty("protocol").GetInt32().Should().Be(1);
+            welcome.GetProperty("protocol").GetInt32().Should().Be(DeskProtocol.Version);
             welcome.GetProperty("server").GetString().Should().NotBeNullOrWhiteSpace();
         }
 
@@ -234,7 +234,7 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         private Task<JsonElement> HelloAsync() =>
-            _hub.InvokeAsync<JsonElement>("Hello", new { protocol = 1, device = "test-phone", token = _server.PairDevice() }, Ct);
+            _hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "test-phone", token = _server.PairDevice() }, Ct);
 
         private async Task<JsonElement> NextDataAsync()
         {

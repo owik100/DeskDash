@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 
-import { DeskClient, isDataKey, type HubLike } from './client.ts';
+import { DeskClient, PROTOCOL_VERSION, isDataKey, type HubLike } from './client.ts';
 import type { ActionResult, DataMessage, HistoryMessage, WelcomeMessage } from './types';
 
 // Run with: npm test (Node strips the types itself; no React Native here).
@@ -12,7 +12,7 @@ class FakeHub implements HubLike {
   readonly calls: { method: string; args: unknown[] }[] = [];
   /** Errors for the next start() calls, in order; undefined lets a start succeed. */
   readonly startErrors: (Error | undefined)[] = [];
-  hello: WelcomeMessage | Error = { protocol: 1, server: '1.2.3' };
+  hello: WelcomeMessage | Error = { protocol: PROTOCOL_VERSION, server: '1.2.3' };
   actionResult: ActionResult = { ok: true };
   subscribeError: Error | undefined;
   connected = false;
@@ -123,7 +123,7 @@ describe('connection', () => {
     await connected();
 
     assert.equal(hubUrl, 'http://pc:5267/hubs/desk');
-    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: 1, device: 'test phone', token: null }]]);
+    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: PROTOCOL_VERSION, device: 'test phone', token: null }]]);
     assert.deepEqual(client.getState(), { status: 'connected', server: '1.2.3' });
   });
 
@@ -132,7 +132,7 @@ describe('connection', () => {
 
     await connected();
 
-    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: 1, device: 'test phone', token: null, app: '0.1.0' }]]);
+    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: PROTOCOL_VERSION, device: 'test phone', token: null, app: '0.1.0' }]]);
   });
 
   test('state listeners hear every change', async () => {
@@ -231,7 +231,7 @@ describe('connection', () => {
     await settle();
 
     assert.equal(client.getState().status, 'waiting');
-    hub.hello = { protocol: 1, server: '1.2.3' };
+    hub.hello = { protocol: PROTOCOL_VERSION, server: '1.2.3' };
     await settle(30);
     assert.equal(client.getState().status, 'connected');
   });
@@ -493,7 +493,7 @@ describe('kind', () => {
 
     await connected();
 
-    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: 1, device: 'Admin panel', token: null, kind: 'admin' }]]);
+    assert.deepEqual(hub.argsOf('Hello'), [[{ protocol: PROTOCOL_VERSION, device: 'Admin panel', token: null, kind: 'admin' }]]);
   });
 });
 
