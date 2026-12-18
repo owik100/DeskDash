@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { SettingsValues } from './admin-types.ts';
-import { adapterChoices, changesTheAddress, fanChoices, formFrom, isChanged, parseNumber, toSettings, validate } from './settings-form.ts';
+import { adapterChoices, changesTheAddress, fanChoices, formFrom, isChanged, movesThePanel, parseNumber, toSettings, validate } from './settings-form.ts';
 
 const SAVED: SettingsValues = {
-  server: { port: 5267 },
+  server: { port: 5267, securePort: 5268 },
   libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json', cpuFan: '' },
   demand: { httpLeaseSeconds: 30 },
   usb: { autoForward: false, adbPath: '' },
@@ -32,6 +32,13 @@ describe('validate', () => {
     for (const host of ['http://example.com', 'not a host', 'a/b', '-x.com', 'x-.com', '1.2.3.4:27015', 'dead:beef', ':::::', '1::2::3', 'fe80::1%12', '[::1]', 'zażółć.pl', 'a'.repeat(254)]) assert.ok(validate({ ...valid, pingHost: host }).pingHost, host);
   });
 
+  it('takes an HTTPS port other than the one for this computer, as the server does', () => {
+    assert.ok(validate({ ...valid, securePort: '0' }).securePort);
+    assert.ok(validate({ ...valid, securePort: '' }).securePort);
+    assert.match(validate({ ...valid, securePort: '5267' }).securePort ?? '', /Another port/);
+    assert.equal(validate({ ...valid, port: '6000', securePort: '6001' }).securePort, undefined);
+  });
+
   it('allows an empty address (turned off)', () => {
     assert.deepEqual(validate({ ...valid, dataUrl: ' ', port: '6000' }), {});
   });
@@ -49,6 +56,7 @@ describe('toSettings', () => {
     assert.deepEqual(
       toSettings({
         port: ' 6000 ',
+        securePort: ' 6001 ',
         dataUrl: ' http://localhost:9000/data.json ',
         usbAutoForward: true,
         adbPath: ' D:/sdk ',
@@ -57,7 +65,7 @@ describe('toSettings', () => {
         cpuFan: ' /lpc/a/0/fan/0 ',
       }),
       {
-        server: { port: 6000 },
+        server: { port: 6000, securePort: 6001 },
         libreHardwareMonitor: { dataUrl: 'http://localhost:9000/data.json', cpuFan: '/lpc/a/0/fan/0' },
         usb: { autoForward: true, adbPath: 'D:/sdk' },
         network: { adapter: '{abc}', pingHost: '192.168.0.1' },
@@ -75,6 +83,7 @@ describe('isChanged and changesTheAddress', () => {
 
   it('compares what would be saved, not how it is typed', () => {
     assert.equal(isChanged({ ...saved, port: ' 5267.0 ' }, saved), false);
+    assert.equal(isChanged({ ...saved, securePort: '6001' }, saved), true);
     assert.equal(isChanged({ ...saved, dataUrl: '' }, saved), true);
     assert.equal(isChanged({ ...saved, usbAutoForward: true }, saved), true);
     assert.equal(isChanged({ ...saved, adbPath: '  ' }, saved), false);
@@ -84,9 +93,12 @@ describe('isChanged and changesTheAddress', () => {
     assert.equal(isChanged({ ...saved, pingHost: '8.8.8.8' }, saved), true);
   });
 
-  it('says when phones need the new address', () => {
+  it('says when phones need the new address: the HTTPS port is theirs, the HTTP port the panel\'s', () => {
     assert.equal(changesTheAddress({ ...saved, dataUrl: '' }, saved), false);
-    assert.equal(changesTheAddress({ ...saved, port: '6000' }, saved), true);
+    assert.equal(changesTheAddress({ ...saved, securePort: '6001' }, saved), true);
+    assert.equal(changesTheAddress({ ...saved, port: '6000' }, saved), false);
+    assert.equal(movesThePanel({ ...saved, port: '6000' }, saved), true);
+    assert.equal(movesThePanel({ ...saved, securePort: '6001' }, saved), false);
   });
 });
 

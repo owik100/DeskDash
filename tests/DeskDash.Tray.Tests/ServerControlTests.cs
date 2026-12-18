@@ -146,7 +146,7 @@ namespace DeskDash.Tray.Tests
             await _control.RefreshAsync(Ct);
 
             _control.View.State.Should().Be(ServerState.Stopped);
-            _control.View.Problem.Should().Contain("port is used by another program")
+            _control.View.Problem.Should().Contain("ports are used by another program")
                 .And.Contain(Path.Combine(_folder.Path, "settings.json"));
         }
 

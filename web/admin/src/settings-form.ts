@@ -17,6 +17,7 @@ export const DEFAULT_LHM_URL = 'http://localhost:8085/data.json';
 /** Text as typed: numbers stay strings until saved, so a half-typed "8" or "" is not lost. */
 export interface SettingsForm {
   port: string;
+  securePort: string;
   dataUrl: string;
   usbAutoForward: boolean;
   adbPath: string;
@@ -29,11 +30,12 @@ export interface SettingsForm {
 }
 
 /** Field name ("port", "dataUrl") to what is wrong with it. */
-export type FormErrors = Partial<Record<'port' | 'dataUrl' | 'pingHost', string>>;
+export type FormErrors = Partial<Record<'port' | 'securePort' | 'dataUrl' | 'pingHost', string>>;
 
 export function formFrom(settings: SettingsValues): SettingsForm {
   return {
     port: String(settings.server.port),
+    securePort: String(settings.server.securePort),
     dataUrl: settings.libreHardwareMonitor.dataUrl,
     usbAutoForward: settings.usb.autoForward,
     adbPath: settings.usb.adbPath,
@@ -87,8 +89,15 @@ export function validate(form: SettingsForm): FormErrors {
   const errors: FormErrors = {};
 
   const port = parseNumber(form.port);
-  if (port === undefined || !Number.isInteger(port) || port < 1 || port > 65535) {
+  if (!isPort(port)) {
     errors.port = 'A whole number from 1 to 65535.';
+  }
+
+  const securePort = parseNumber(form.securePort);
+  if (!isPort(securePort)) {
+    errors.securePort = 'A whole number from 1 to 65535.';
+  } else if (securePort === port) {
+    errors.securePort = 'Another port than the one for this computer.';
   }
 
   const url = form.dataUrl.trim();
@@ -104,10 +113,14 @@ export function validate(form: SettingsForm): FormErrors {
   return errors;
 }
 
+function isPort(port: number | undefined): port is number {
+  return port !== undefined && Number.isInteger(port) && port >= 1 && port <= 65535;
+}
+
 /** The body of PUT /api/admin/settings; call only when {@link validate} found nothing. */
 export function toSettings(form: SettingsForm): SettingsChange {
   return {
-    server: { port: parseNumber(form.port) ?? 0 },
+    server: { port: parseNumber(form.port) ?? 0, securePort: parseNumber(form.securePort) ?? 0 },
     libreHardwareMonitor: { dataUrl: form.dataUrl.trim(), cpuFan: form.cpuFan.trim() },
     usb: { autoForward: form.usbAutoForward, adbPath: form.adbPath.trim() },
     network: { adapter: form.networkAdapter.trim(), pingHost: form.pingHost.trim() },
@@ -119,6 +132,7 @@ export function isChanged(form: SettingsForm, saved: SettingsForm): boolean {
   return (
     form.dataUrl.trim() !== saved.dataUrl.trim() ||
     !sameNumber(form.port, saved.port) ||
+    !sameNumber(form.securePort, saved.securePort) ||
     form.usbAutoForward !== saved.usbAutoForward ||
     form.adbPath.trim() !== saved.adbPath.trim() ||
     form.networkAdapter.trim() !== saved.networkAdapter.trim() ||
@@ -133,8 +147,13 @@ function sameNumber(a: string, b: string): boolean {
   return x === undefined || y === undefined ? a.trim() === b.trim() : x === y;
 }
 
-/** Whether saving changes where phones connect (the port), so they need the new address after a restart. */
+/** Whether saving changes where phones connect (the HTTPS port), so they need the new address after a restart. */
 export function changesTheAddress(form: SettingsForm, saved: SettingsForm): boolean {
+  return !sameNumber(form.securePort, saved.securePort);
+}
+
+/** Whether saving moves the panel (the HTTP port for this computer), which opens at the new address after a restart. */
+export function movesThePanel(form: SettingsForm, saved: SettingsForm): boolean {
   return !sameNumber(form.port, saved.port);
 }
 

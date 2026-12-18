@@ -28,6 +28,19 @@ export interface AdminStatus {
   protocol: number;
   /** The oldest protocol version the server still takes from an app. */
   minProtocol: number;
+  encryption: Encryption;
+}
+
+/** The phones' connection: HTTPS with the server's own certificate, which pairing pins. */
+export interface Encryption {
+  /** SHA-256 of the certificate, 64 lowercase hex characters. */
+  fingerprint: string;
+  /** Its first characters for people to read, e.g. "AB12 CD34 EF56". */
+  checkCode: string;
+  /** The HTTPS port phones connect to; null when --urls gives no https address. */
+  securePort: number | null;
+  /** Development lets phones connect unencrypted too (Server:DevHttp). */
+  devHttp: boolean;
 }
 
 /** Phones on a USB cable (Settings → Phones on USB). */
@@ -97,10 +110,14 @@ export interface PairingCode {
   code: string;
   /** ISO time. */
   expiresAt: string;
-  /** e.g. ["http://192.168.0.5:5267"]; empty when the server listens on this computer only. */
+  /** e.g. ["https://192.168.0.5:5268"]; empty when the server listens on this computer only. */
   addresses: string[];
-  /** Where a device on a USB cable reaches the server, e.g. "http://localhost:5267". */
+  /** Where a device on a USB cable reaches the server, e.g. "https://localhost:5268". */
   usbAddress: string;
+  /** The certificate's SHA-256, which the phone pins. */
+  fingerprint: string;
+  /** Its first characters for people to read, e.g. "AB12 CD34 EF56". */
+  checkCode: string;
 }
 
 export interface FeatureStatus {
@@ -151,7 +168,8 @@ export interface AdminSettings {
 }
 
 export interface SettingsValues {
-  server: { port: number };
+  /** port: plain HTTP for this computer only (the panel); securePort: HTTPS for phones in the network. */
+  server: { port: number; securePort: number };
   /**
    * dataUrl "" turns the LibreHardwareMonitor web server off; cpuFan is the motherboard fan cpu.fan reads (its id in the
    * app; "" takes only one named "CPU").
@@ -229,6 +247,7 @@ export type SettingsChange = Omit<SettingsValues, 'demand' | 'logs'>;
 
 export interface RunningServer {
   port: number;
+  securePort: number;
   /** The address from --urls or ASPNETCORE_URLS (Visual Studio: launchSettings.json); while set, the port is not used. */
   addressOverride: string | null;
 }

@@ -71,8 +71,9 @@ public sealed class SettingsFile
 }
 
 /// <summary>
-/// The address the server listens on since it started: from "Server" (<see cref="Port"/>),
-/// unless --urls or ASPNETCORE_URLS give one (<see cref="Override"/>; Visual Studio sets it from launchSettings.json).
-/// Changes to "Server" apply after a restart.
+/// What the server listens on since it started: from "Server" (<see cref="Port"/> over HTTP for this computer,
+/// <see cref="SecurePort"/> over HTTPS for the network), unless --urls or ASPNETCORE_URLS give the addresses
+/// (<see cref="Override"/>). Changes to "Server" apply after a restart.
 /// </summary>
-public sealed record ListenSettings(int Port, string? Override);
+/// <param name="DevHttp">Phones in the network may connect over plain HTTP too (development only; see DeskSettings.DevHttp).</param>
+public sealed record ListenSettings(int Port, int SecurePort, string? Override, bool DevHttp = false);

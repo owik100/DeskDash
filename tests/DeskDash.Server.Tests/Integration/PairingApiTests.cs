@@ -69,7 +69,10 @@ namespace DeskDash.Server.Tests.Integration
             code["expiresAt"].Should().NotBeNull();
             code["addresses"].Should().BeOfType<JsonArray>();
             code["addresses"]!.AsArray().Select(a => a!.GetValue<string>()).Should().NotContain(a => a.Contains("//localhost:"), "the cable has its own address");
-            code["usbAddress"]!.GetValue<string>().Should().MatchRegex(@"^http://localhost:[0-9]+$");
+            code["usbAddress"]!.GetValue<string>().Should().MatchRegex(@"^https://localhost:[0-9]+$", "the cable is encrypted too");
+            var certificate = _server.Services.GetRequiredService<DeskDash.Server.Hosting.ServerCertificate>();
+            code["fingerprint"]!.GetValue<string>().Should().Be(certificate.Fingerprint, "the QR code pins the certificate");
+            code["checkCode"]!.GetValue<string>().Should().Be(certificate.CheckCode);
 
             var response = await PairAsync(code["code"]!.GetValue<string>(), "Pixel 7");
 

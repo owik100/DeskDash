@@ -18,6 +18,11 @@ namespace DeskDash.Server.Hosting;
 /// <param name="NetworkAdapter">The id of the network card net.down and net.up measure; "" adds up the connected physical ones.</param>
 /// <param name="PingHost">The host net.ping.time pings (a name or an IP address); "" turns the ping off.</param>
 /// <param name="CpuFan">The SensorId of the motherboard fan cpu.fan reads (LibreHardwareMonitor app); "" takes only one named "CPU".</param>
+/// <param name="SecurePort">The HTTPS port phones connect to, on every network card; <see cref="Port"/> is plain HTTP for this computer only.</param>
+/// <param name="DevHttp">
+/// Development only: <see cref="Port"/> also takes phones in the network, unencrypted, for the app in Expo Go (which
+/// can't pin the certificate). Read only in the Development environment (appsettings.Development.json); never in the panel.
+/// </param>
 public sealed record DeskSettings(
     int Port,
     Uri? LibreHardwareMonitorDataUrl,
@@ -27,7 +32,9 @@ public sealed record DeskSettings(
     bool LogsToFile,
     string NetworkAdapter = "",
     string PingHost = DeskSettings.DefaultPingHost,
-    string CpuFan = "")
+    string CpuFan = "",
+    int SecurePort = UserData.DefaultSecurePort,
+    bool DevHttp = false)
 {
     /// <summary>Cloudflare's public DNS: answers pings from anywhere, quickly.</summary>
     public const string DefaultPingHost = "1.1.1.1";
@@ -52,7 +59,7 @@ public sealed record DeskSettings(
     private const double DemandSeconds = 30;
 
     /// <summary>
-    /// "Server": { "Port" }, "LibreHardwareMonitor": { "DataUrl", "CpuFan" }, "Demand": { "HttpLeaseSeconds" },
+    /// "Server": { "Port", "SecurePort", "DevHttp" }, "LibreHardwareMonitor": { "DataUrl", "CpuFan" }, "Demand": { "HttpLeaseSeconds" },
     /// "Usb": { "AutoForward", "AdbPath" }, "Logs": { "WriteToFile" }, "Network": { "Adapter", "PingHost" }. Other sections
     /// are not read here; an old settings.json with "Thresholds" (now set per widget in the dashboards) still works,
     /// the section is simply not used.
@@ -72,6 +79,39 @@ public sealed record DeskSettings(
             else
             {
                 errors.Add($"Server.Port must be a whole number between 1 and 65535, not '{portText}'; using {port}.");
+            }
+        }
+
+        var securePort = fallback.SecurePort;
+        if (configuration["Server:SecurePort"] is { } securePortText)
+        {
+            if (int.TryParse(securePortText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var p) && p is >= 1 and <= 65535)
+            {
+                securePort = p;
+            }
+            else
+            {
+                errors.Add($"Server.SecurePort must be a whole number between 1 and 65535, not '{securePortText}'; using {securePort}.");
+            }
+        }
+
+        if (securePort == port)
+        {
+            var other = port < 65535 ? port + 1 : port - 1;
+            errors.Add($"Server.SecurePort must differ from Server.Port ({port}); using {other}.");
+            securePort = other;
+        }
+
+        var devHttp = fallback.DevHttp;
+        if (configuration["Server:DevHttp"] is { } devText)
+        {
+            if (bool.TryParse(devText, out var on))
+            {
+                devHttp = on;
+            }
+            else
+            {
+                errors.Add($"Server.DevHttp must be true or false, not '{devText}'; using {(devHttp ? "true" : "false")}.");
             }
         }
 
@@ -151,7 +191,7 @@ public sealed record DeskSettings(
         }
 
         problems = errors;
-        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim(), pingHost, cpuFan.Trim());
+        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim(), pingHost, cpuFan.Trim(), securePort, devHttp);
     }
 
     /// <summary>

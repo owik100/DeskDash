@@ -5,6 +5,8 @@ namespace DeskDash.Server.Api.Admin;
 /// <summary>
 /// Lets through only requests made on this computer by the admin panel; the rest get 403 { error, code }:
 /// <list type="bullet">
+/// <item>the request came over plain HTTP: the HTTPS port is the phones' (and, through adb reverse, a USB phone's),
+/// never the panel's ("notLocal");</item>
 /// <item>the connection comes from a loopback address (127.0.0.1, ::1): other computers in the LAN are refused
 /// (code "notLocal");</item>
 /// <item>the Host header is localhost, 127.0.0.1 or [::1]: a web page using DNS rebinding sends its own host name
@@ -83,6 +85,11 @@ public sealed class AdminGuard : IEndpointFilter
     /// </summary>
     public static string? PageRefusal(HttpContext context)
     {
+        if (context.Request.IsHttps)
+        {
+            return "The admin panel and its API are only at http://localhost on this computer, not over HTTPS.";
+        }
+
         var address = context.Connection.RemoteIpAddress;
         if (address is null || !IPAddress.IsLoopback(address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address))
         {

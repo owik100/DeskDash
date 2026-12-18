@@ -20,12 +20,22 @@ public sealed record AdminStatusDto(
     DashboardsStatusDto Dashboards,
     UsbStatusDto Usb,
     int Protocol,
-    int MinProtocol);
+    int MinProtocol,
+    EncryptionDto Encryption);
+
+/// <summary>
+/// The phones' connection: HTTPS with the server's own certificate, which pairing pins.
+/// </summary>
+/// <param name="Fingerprint">SHA-256 of the certificate, 64 lowercase hex characters.</param>
+/// <param name="CheckCode">Its first characters for people to read: "AB12 CD34 EF56".</param>
+/// <param name="SecurePort">The HTTPS port phones connect to; null when --urls gives no https address.</param>
+/// <param name="DevHttp">Development lets phones connect unencrypted too (the panel shows a warning).</param>
+public sealed record EncryptionDto(string Fingerprint, string CheckCode, int? SecurePort, bool DevHttp);
 
 /// <summary>
 /// Phones on a USB cable. State: "off", "noAdb", "starting", "watching" or "error"; Message says why it does not
-/// watch. Port: the port the server listens on, which the phones reach at localhost (not Server.Port while --urls or
-/// ASPNETCORE_URLS set another). ManualCommand: what to type by hand while it is off.
+/// watch. Port: the HTTPS port the server listens on, which the phones reach at localhost (not Server.SecurePort while
+/// --urls or ASPNETCORE_URLS set another). ManualCommand: what to type by hand while it is off.
 /// </summary>
 public sealed record UsbStatusDto(
     string State,
@@ -111,8 +121,11 @@ public sealed record LogsSettingsDto(bool WriteToFile);
 /// <summary>Phones on a USB cable set up automatically (adb reverse); AdbPath "" finds adb.</summary>
 public sealed record UsbSettingsDto(bool AutoForward, string AdbPath);
 
-/// <summary>The port; it applies after a restart. The server listens on every network card.</summary>
-public sealed record ServerSettingsDto(int Port);
+/// <summary>
+/// The ports; they apply after a restart. Port: plain HTTP for this computer only (the panel); SecurePort: HTTPS on
+/// every network card (phones).
+/// </summary>
+public sealed record ServerSettingsDto(int Port, int SecurePort);
 
 /// <summary>
 /// The LibreHardwareMonitor web server's data.json for the CPU temperature, power and fan ("" turns it off), and the
@@ -131,7 +144,7 @@ public sealed record DemandSettingsDto(double HttpLeaseSeconds);
 /// The address from --urls or ASPNETCORE_URLS (Visual Studio sets it from launchSettings.json); while set, Server.Port
 /// is not used. Null otherwise.
 /// </param>
-public sealed record RunningServerDto(int Port, string? AddressOverride);
+public sealed record RunningServerDto(int Port, int SecurePort, string? AddressOverride);
 
 /// <summary>A refused change with every problem found: { "error": "...", "problems": [ "..." ] }.</summary>
 public sealed record ProblemsDto(string Error, IReadOnlyList<string> Problems);

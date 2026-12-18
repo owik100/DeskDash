@@ -6,15 +6,16 @@ using DeskDash.Server.Api.Admin;
 namespace DeskDash.Server.Hosting;
 
 /// <summary>
-/// The addresses to type in, for the startup log: "http://0.0.0.0:5267" means every network card, which is not
-/// something a phone can connect to, so it is shown as localhost plus this computer's addresses in the LAN.
+/// The addresses to type in, for the startup log: "https://0.0.0.0:5268" means every network card, which is not
+/// something a phone can connect to, so it is shown as this computer's addresses in the LAN. Plain HTTP is the
+/// computer's own (the panel at localhost); HTTPS is the phones'.
 /// </summary>
 public static class ListenAddresses
 {
     /// <summary>
     /// The text for the log: one line for this computer, one per LAN address. Never the admin key: the log goes to
     /// files that people attach to bug reports (see <see cref="AdminKeyLink"/> for the console).
-    /// <paramref name="listening"/>: as the server reports them ("http://0.0.0.0:5267", "http://localhost:5267", "http://[::]:5267").
+    /// <paramref name="listening"/>: as the server reports them ("http://localhost:5267", "https://0.0.0.0:5268", "http://[::]:5267").
     /// </summary>
     public static string Describe(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan)
     {
@@ -55,13 +56,16 @@ public static class ListenAddresses
     }
 
     /// <summary>
-    /// The addresses a phone in the same network can connect to ("http://192.168.0.102:5267"), for the pairing QR
-    /// code. Empty when the server listens on this computer only.
+    /// The addresses a phone in the same network can connect to ("https://192.168.0.102:5268"; plain HTTP too while
+    /// development allows it, or --urls gives it), for the admin status. Empty when the server listens on this computer only.
     /// </summary>
     public static IReadOnlyList<string> Network(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan) =>
         Split(listening, lan).Network;
 
-    /// <summary>The addresses for a browser on this computer ("http://localhost:5267"), for the admin status.</summary>
+    /// <summary>
+    /// The addresses for a browser on this computer ("http://localhost:5267"), for the admin status and the panel's
+    /// link. Plain HTTP only: the panel does not answer over HTTPS (see AdminGuard).
+    /// </summary>
     public static IReadOnlyList<string> Local(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan) =>
         Split(listening, lan).Local;
 
@@ -78,14 +82,22 @@ public static class ListenAddresses
             }
 
             var host = uri.Host.Trim('[', ']');
+            var http = uri.Scheme == Uri.UriSchemeHttp;
             if (host is "0.0.0.0" or "::")
             {
-                local.Add($"{uri.Scheme}://localhost:{uri.Port}");
+                if (http)
+                {
+                    local.Add($"{uri.Scheme}://localhost:{uri.Port}");
+                }
+
                 network.AddRange(lan.Select(ip => $"{uri.Scheme}://{ip}:{uri.Port}"));
             }
             else if (host is "localhost" || (IPAddress.TryParse(host, out var ip) && IPAddress.IsLoopback(ip)))
             {
-                local.Add($"{uri.Scheme}://localhost:{uri.Port}");
+                if (http)
+                {
+                    local.Add($"{uri.Scheme}://localhost:{uri.Port}");
+                }
             }
             else
             {

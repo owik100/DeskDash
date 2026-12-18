@@ -200,8 +200,9 @@ function ConnectHelp({ address }: { address: string }) {
       <ol className="setup-steps">
         <li>The phone and this computer must be on the same network (not a guest network).</li>
         <li>
-          In the phone's browser open <span className="mono">{address}/app</span>. If a DeskDash page opens, the network
-          is fine: scan the code in the app.
+          In the phone's browser open <span className="mono">{address}/app</span>. If it warns about the connection's
+          certificate, or a DeskDash page opens, the network is fine: close it and scan the code in the app. (The warning
+          is expected: the app checks this computer's own certificate, the browser doesn't know it.)
         </li>
         <li>
           If it doesn't open, Windows Firewall blocks the port. Allow it once: open a terminal as administrator and run

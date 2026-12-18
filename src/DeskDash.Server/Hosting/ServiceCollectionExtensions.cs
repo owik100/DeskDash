@@ -152,7 +152,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp =>
         {
             var server = sp.GetRequiredService<IServer>();
-            return new UsbForwarder(sp.GetRequiredService<IAdb>(), () => ServerPort.Of(server), sp.GetRequiredService<ILogger<UsbForwarder>>());
+            // The HTTPS port: a phone on the cable connects encrypted too, with the same pinned certificate.
+            return new UsbForwarder(sp.GetRequiredService<IAdb>(), () => ServerPort.ForPhones(server), sp.GetRequiredService<ILogger<UsbForwarder>>());
         });
         // Only to remove the forwards when the server stops.
         services.AddHostedService(sp => sp.GetRequiredService<UsbForwarder>());

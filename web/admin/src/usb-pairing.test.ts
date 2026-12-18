@@ -9,6 +9,8 @@ const code: PairingCode = {
   expiresAt: '2026-12-11T10:00:00Z',
   addresses: ['http://192.168.0.5:52687'],
   usbAddress: 'http://localhost:52687',
+  fingerprint: 'ab'.repeat(32),
+  checkCode: 'ABAB ABAB ABAB',
 };
 
 const status = (state: UsbStatus['state'], devices: UsbDevice[] = [], message: string | null = null): UsbStatus => ({

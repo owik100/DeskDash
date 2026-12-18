@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using DeskDash.Core.Devices;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
@@ -14,6 +15,7 @@ using DeskDash.Server.Usb;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,6 +52,68 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         // Guard
+
+        [Fact]
+        public async Task OverHttps_IsRefused_EvenFromThisComputer()
+        {
+            // The HTTPS port is the phones', also a phone on a USB cable (adb reverse: loopback, Host localhost).
+            using var https = _server.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+            https.DefaultRequestHeaders.AddAdmin(_server);
+
+            var response = await https.GetAsync("/api/admin/status", Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await Json(response))["code"]!.GetValue<string>().Should().Be("notLocal");
+            (await https.GetAsync("/admin/", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        // Encryption
+
+        [Fact]
+        public async Task Status_HasTheCertificatesFingerprint_AndCheckCode()
+        {
+            var certificate = _server.Services.GetRequiredService<DeskDash.Server.Hosting.ServerCertificate>();
+
+            var encryption = (await Json(await _admin.GetAsync("/api/admin/status", Ct)))["encryption"]!;
+
+            encryption["fingerprint"]!.GetValue<string>().Should().Be(certificate.Fingerprint).And.MatchRegex("^[0-9a-f]{64}$");
+            encryption["checkCode"]!.GetValue<string>().Should().Be(certificate.CheckCode).And.MatchRegex("^[0-9A-F]{4} [0-9A-F]{4} [0-9A-F]{4}$");
+            encryption["securePort"]!.GetValue<int>().Should().Be(5268);
+            encryption["devHttp"]!.GetValue<bool>().Should().BeFalse("only in development");
+        }
+
+        [Fact]
+        public async Task ANewCertificate_UnpairsEveryDevice()
+        {
+            var old = _server.Services.GetRequiredService<DeskDash.Server.Hosting.ServerCertificate>().Fingerprint;
+            using var phone = _server.CreateDeviceClient("Pixel 7");
+            _server.PairDevice("Tablet");
+            (await phone.GetAsync("/api/devices/me", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var response = await _admin.PostAsync("/api/admin/certificate", null, Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            var encryption = await Json(response);
+            encryption["fingerprint"]!.GetValue<string>().Should().NotBe(old);
+            _server.Services.GetRequiredService<DeviceRegistry>().All().Should().BeEmpty("each pinned the old certificate");
+            (await phone.GetAsync("/api/devices/me", Ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+
+        [Fact]
+        public async Task Settings_HaveBothPorts_AndAChangedSecurePortNeedsARestart()
+        {
+            var before = await Json(await _admin.GetAsync("/api/admin/settings", Ct));
+            before["settings"]!["server"]!["securePort"]!.GetValue<int>().Should().Be(5268);
+            before["running"]!["securePort"]!.GetValue<int>().Should().Be(5268);
+
+            var saved = await _admin.PutAsync("/api/admin/settings",
+                new StringContent("""{ "server": { "port": 5267, "securePort": 6001 } }""", Encoding.UTF8, "application/json"), Ct);
+
+            saved.StatusCode.Should().Be(HttpStatusCode.OK);
+            var after = await Json(saved);
+            after["settings"]!["server"]!["securePort"]!.GetValue<int>().Should().Be(6001);
+            after["restartRequired"]!.GetValue<bool>().Should().BeTrue();
+        }
 
         [Fact]
         public async Task WithoutTheHeader_IsRefused()

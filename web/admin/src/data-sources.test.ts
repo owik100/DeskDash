@@ -5,7 +5,7 @@ import { DATA_SOURCES, changedSources, isDefault, sourceChange, sourceChanged, s
 import { formFrom } from './settings-form.ts';
 
 const saved = formFrom({
-  server: { port: 5267 },
+  server: { port: 5267, securePort: 5268 },
   libreHardwareMonitor: { dataUrl: 'http://localhost:8085/data.json', cpuFan: '' },
   demand: { httpLeaseSeconds: 30 },
   usb: { autoForward: false, adbPath: '' },

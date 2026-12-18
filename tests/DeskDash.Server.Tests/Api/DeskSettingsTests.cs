@@ -145,6 +145,35 @@ namespace DeskDash.Server.Tests.Api
         }
 
         [Fact]
+        public void SecurePort_IsReadFromTheServerSection_5268ByDefault()
+        {
+            DeskSettings.Read(Layers("{}"), DeskSettings.Defaults, out _).SecurePort.Should().Be(5268);
+            DeskSettings.Read(Layers("""{ "Server": { "SecurePort": 6001 } }"""), DeskSettings.Defaults, out var problems).SecurePort.Should().Be(6001);
+            problems.Should().BeEmpty();
+        }
+
+        [Theory]
+        [InlineData("""{ "Server": { "Port": 6000, "SecurePort": 6000 } }""", 6001)]
+        [InlineData("""{ "Server": { "Port": 5268 } }""", 5269)]
+        [InlineData("""{ "Server": { "Port": 65535, "SecurePort": 65535 } }""", 65534)]
+        public void SecurePort_TheSameAsPort_IsReported_AndMovedNextToIt(string json, int expected)
+        {
+            var settings = DeskSettings.Read(Layers(json), DeskSettings.Defaults, out var problems);
+
+            settings.SecurePort.Should().Be(expected);
+            problems.Should().ContainSingle().Which.Should().Contain("must differ from Server.Port");
+        }
+
+        [Fact]
+        public void DevHttp_IsOffByDefault_AndReadAsTrueOrFalse()
+        {
+            DeskSettings.Read(Layers("{}"), DeskSettings.Defaults, out _).DevHttp.Should().BeFalse();
+            DeskSettings.Read(Layers("""{ "Server": { "DevHttp": true } }"""), DeskSettings.Defaults, out _).DevHttp.Should().BeTrue();
+            DeskSettings.Read(Layers("""{ "Server": { "DevHttp": "yes" } }"""), DeskSettings.Defaults, out var problems).DevHttp.Should().BeFalse();
+            problems.Should().ContainSingle().Which.Should().Contain("Server.DevHttp");
+        }
+
+        [Fact]
         public void AHugeLease_IsRefused_SoTheServerStillStarts()
         {
             // Past about 9.2e11 s, TimeSpan.FromSeconds throws while the server starts.
