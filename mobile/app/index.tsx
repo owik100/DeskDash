@@ -71,7 +71,9 @@ function DashboardContent() {
   const { loaded, demo, setDemo } = useAppStart();
   const [refreshing, setRefreshing] = useState(false);
 
-  useDashboardOrientation(state.status === 'ready' && dashboardGrid(state.dashboard).landscape);
+  useDashboardOrientation(
+    state.status === 'ready' && !needsPairing && !refusal && dashboardGrid(state.dashboard).landscape,
+  );
   useScreenStaysOn(state.status === 'ready' && !needsPairing);
   useDashboardFullScreen(state.status === 'ready' && !needsPairing && !refusal);
 

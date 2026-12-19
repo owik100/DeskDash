@@ -121,6 +121,16 @@ export function formatManualCode(code: string): string {
   return code.match(/.{1,4}/g)?.join('-') ?? code;
 }
 
+/** The manual code in its twelve slots, for the typing mask: "K7QM4" becomes "K7QM-4___-____". */
+export function maskManualCode(code: string): string {
+  let out = '';
+  for (let i = 0; i < 12; i++) {
+    if (i > 0 && i % 4 === 0) out += '-';
+    out += i < code.length ? code[i] : '_';
+  }
+  return out;
+}
+
 function query(link: { code: string; fingerprint?: string; devPort?: number }, hosts: readonly string[]): string {
   const parts = [`pair=${encodeURIComponent(link.code)}`];
   if (link.fingerprint) parts.push(`fp=${encodeURIComponent(link.fingerprint)}`);

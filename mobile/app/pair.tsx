@@ -9,7 +9,7 @@ import { normalizeServerUrl, useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { deviceName } from '@/lib/desk-provider';
 import { checkCodeOf, isManualCode, normalizeManualCode, pairByHand, pairWithLink, type SecurePairOutcome } from '@/lib/protocol/pair';
-import { formatManualCode, fromParams, parsePairingLink, type PairingLink } from '@/lib/protocol/pairing-link';
+import { formatManualCode, fromParams, maskManualCode, parsePairingLink, type PairingLink } from '@/lib/protocol/pairing-link';
 import { tls } from '@/modules/deskdash-tls';
 
 type Status = { kind: 'idle' } | { kind: 'pairing' } | { kind: 'error'; message: string };
@@ -155,19 +155,34 @@ export default function PairScreen() {
           The address shown under the code in the panel. On a USB cable (Android; tick &quot;I&apos;m connecting with
           a USB cable&quot; there): localhost with the port for devices, e.g. localhost:5268.
         </Text>
-        <TextInput
-          value={code}
-          // Capitals, grouped in fours as the panel shows them; a pasted "k7qm 4xpa 9trd" keeps all twelve (a
-          // maxLength would cut it before this).
-          onChangeText={text => setCode(formatManualCode(normalizeManualCode(text).slice(0, 12)))}
-          placeholder="K7QM-4XPA-9TRD"
-          placeholderTextColor={theme.muted}
-          autoCapitalize="characters"
-          autoCorrect={false}
-          autoComplete="off"
-          accessibilityLabel="Pairing code"
-          style={[styles.input, styles.code, { color: theme.text, borderColor: theme.line, backgroundColor: theme.card }]}
-        />
+        <View style={[styles.fieldBox, { borderColor: theme.line, backgroundColor: theme.card }]}>
+          <TextInput
+            value={code}
+            // Capitals, grouped in fours as the panel shows them; a pasted "k7qm 4xpa 9trd" keeps all twelve (a
+            // maxLength would cut it before this). The text is transparent: the mask below shows it in its slots.
+            onChangeText={text => setCode(formatManualCode(normalizeManualCode(text).slice(0, 12)))}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            autoComplete="off"
+            selectionColor={theme.accent}
+            cursorColor={theme.accent}
+            accessibilityLabel="Pairing code"
+            style={[styles.fieldText, styles.code, { color: 'transparent' }]}
+          />
+          <View
+            pointerEvents="none"
+            style={styles.codeMask}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants">
+            <Text numberOfLines={1} style={[styles.code, { color: theme.muted }]}>
+              {maskManualCode(typed).split('').map((ch, i) => (
+                <Text key={i} style={ch === '_' || ch === '-' ? undefined : { color: theme.text }}>
+                  {ch}
+                </Text>
+              ))}
+            </Text>
+          </View>
+        </View>
         <Text style={[styles.hint, { color: misfit ? theme.critical : theme.muted }]}>
           {misfit
             ? 'The code has no 0, O, 1, I or L, and only letters and digits: check what the panel shows.'
@@ -278,7 +293,14 @@ const styles = StyleSheet.create({
   link: { alignSelf: 'center', paddingVertical: 10 },
   linkText: { fontSize: 15, fontWeight: '600' },
   input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
-  code: { fontSize: 22, letterSpacing: 4 },
+  fieldBox: { borderWidth: 1, borderRadius: 8 },
+  fieldText: { paddingHorizontal: 12, paddingVertical: 10 },
+  codeMask: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingVertical: 10 },
+  code: {
+    fontSize: 22,
+    letterSpacing: 4,
+    fontFamily: Platform.select({ android: 'monospace', ios: 'Menlo', default: 'monospace' }),
+  },
   hint: { fontSize: 13, lineHeight: 18 },
   button: { alignSelf: 'flex-start', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, marginTop: 4 },
   buttonText: { fontSize: 15, fontWeight: '600' },

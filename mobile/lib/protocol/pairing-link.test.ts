@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { PAIR_PAGE, androidAppLink, appLink, formatManualCode, fromParams, pairingLink, parsePairingLink } from './pairing-link.ts';
+import { PAIR_PAGE, androidAppLink, appLink, formatManualCode, fromParams, maskManualCode, pairingLink, parsePairingLink } from './pairing-link.ts';
 
 const fingerprint = 'ab'.repeat(32);
 /** 26 characters of base32, as POST /api/admin/pairing gives. */
@@ -108,5 +108,13 @@ describe('pairing link', () => {
 describe('formatManualCode', () => {
   test('groups the manual code in fours', () => {
     assert.equal(formatManualCode('K7QM4XPA9TRD'), 'K7QM-4XPA-9TRD');
+  });
+});
+
+describe('maskManualCode', () => {
+  test('fills twelve slots in groups of four', () => {
+    assert.equal(maskManualCode(''), '____-____-____');
+    assert.equal(maskManualCode('K7QM4'), 'K7QM-4___-____');
+    assert.equal(maskManualCode('K7QM4XPA9TRD'), 'K7QM-4XPA-9TRD');
   });
 });

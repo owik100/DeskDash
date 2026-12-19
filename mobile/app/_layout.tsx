@@ -1,4 +1,5 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, type Theme } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -61,6 +62,7 @@ export default function RootLayout() {
 function Shell() {
   const colorScheme = useColorScheme();
   const { loaded } = useAppStart();
+  const pathname = usePathname();
   // The opening at every start of the app on the phone; not in the browser preview.
   const [intro, setIntro] = useState(Platform.OS !== 'web');
   const introDone = useCallback(() => setIntro(false), []);
@@ -68,6 +70,11 @@ function Shell() {
   useEffect(() => {
     if (Platform.OS === 'web') SplashScreen.hideAsync().catch(() => {});
   }, []);
+
+  // Only a dashboard (app/index.tsx) may turn the phone sideways; every other screen stays upright.
+  useEffect(() => {
+    if (pathname !== '/') ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  }, [pathname]);
 
   return (
     <ThemeProvider value={navigationThemes[colorScheme]}>
