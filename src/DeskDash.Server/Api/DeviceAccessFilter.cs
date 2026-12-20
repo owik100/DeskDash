@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using DeskDash.Core.Devices;
 using DeskDash.Server.Api.Admin;
+using DeskDash.Server.Hosting;
 using Microsoft.Net.Http.Headers;
 
 namespace DeskDash.Server.Api;
@@ -14,12 +15,14 @@ namespace DeskDash.Server.Api;
 public sealed class DeviceAccessFilter : IEndpointFilter
 {
     private readonly ClientAccess _access;
+    private readonly LiveSettings _live;
     private readonly ILogger<DeviceAccessFilter> _logger;
     private readonly bool _runsActions;
 
-    private DeviceAccessFilter(ClientAccess access, ILogger<DeviceAccessFilter> logger, bool runsActions)
+    private DeviceAccessFilter(ClientAccess access, LiveSettings live, ILogger<DeviceAccessFilter> logger, bool runsActions)
     {
         _access = access;
+        _live = live;
         _logger = logger;
         _runsActions = runsActions;
     }
@@ -32,6 +35,7 @@ public sealed class DeviceAccessFilter : IEndpointFilter
 
     private static DeviceAccessFilter Create(IServiceProvider services, bool runsActions) => new(
         services.GetRequiredService<ClientAccess>(),
+        services.GetRequiredService<LiveSettings>(),
         services.GetRequiredService<ILogger<DeviceAccessFilter>>(),
         runsActions);
 
@@ -60,6 +64,12 @@ public sealed class DeviceAccessFilter : IEndpointFilter
 
         if (BrowserSession.TokenOf(http.Request) is { Length: > 0 })
         {
+            if (!_live.Current.BrowserEnabled)
+            {
+                return ValueTask.FromResult<object?>(Results.Json(
+                    new ErrorDto("Browser access is turned off in Settings."), statusCode: StatusCodes.Status404NotFound));
+            }
+
             if (!BrowserSession.IsSameOrigin(http.Request))
             {
                 _logger.LogWarning("Refused {Method} {Path} from {Address}: browser cookie from another origin", http.Request.Method, http.Request.Path, http.Connection.RemoteIpAddress);

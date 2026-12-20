@@ -82,10 +82,15 @@ public static class AdminDevicesEndpoints
         return new PairingCodeDto(session.LongCode, session.ManualCode, session.ExpiresAt, addresses, usb, certificate.Fingerprint, certificate.CheckCode, devPort);
     }
 
-    private static BrowserPairingCodeDto CreateBrowserCode(BrowserPairingCodes codes, IServer server)
+    private static IResult CreateBrowserCode(BrowserPairingCodes codes, IServer server, LiveSettings live)
     {
+        if (!live.Current.BrowserEnabled)
+        {
+            return Results.NotFound(new ErrorDto("Browser access is turned off in Settings."));
+        }
+
         var session = codes.Create();
-        return new BrowserPairingCodeDto(BrowserPairingCodes.Format(session.Code), session.ExpiresAt, SecureNetworkAddresses(server));
+        return Results.Ok(new BrowserPairingCodeDto(BrowserPairingCodes.Format(session.Code), session.ExpiresAt, SecureNetworkAddresses(server)));
     }
 
     private static IResult CancelBrowserCode(BrowserPairingCodes codes)

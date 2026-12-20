@@ -33,6 +33,8 @@ public static class SettingsRules
     public const string Network = "Network";
     public const string Adapter = "Adapter";
     public const string PingHost = "PingHost";
+    public const string Browser = "Browser";
+    public const string Enabled = "Enabled";
 
     private static readonly Dictionary<string, string[]> Sections = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -42,6 +44,7 @@ public static class SettingsRules
         [Usb] = [AutoForward, AdbPath],
         [Logs] = [WriteToFile],
         [Network] = [Adapter, PingHost],
+        [Browser] = [Enabled],
     };
 
     public static IReadOnlyList<string> Validate(JsonObject settings)
@@ -132,6 +135,12 @@ public static class SettingsRules
             Get(logs, WriteToFile)?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
         {
             errors.Add("Logs.WriteToFile must be true or false.");
+        }
+
+        if (Section(settings, Browser) is { } browser && Has(browser, Enabled) &&
+            Get(browser, Enabled)?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            errors.Add("Browser.Enabled must be true or false.");
         }
 
         return errors;

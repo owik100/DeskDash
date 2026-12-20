@@ -95,6 +95,8 @@ export interface AdminDevice {
   app?: string;
   /** The protocol version of its connection, while connected. */
   protocol?: number;
+  /** "browser" for a browser session; absent (or "app") for a native app. */
+  kind?: 'app' | 'browser';
 }
 
 export interface AdminDevices {
@@ -103,6 +105,16 @@ export interface AdminDevices {
   file: string;
   /** Why devices.json can't be read; no device is paired while it is set. */
   fileError?: string;
+}
+
+/** POST /api/admin/browsers/pairing: the short code to type, and where a browser opens. */
+export interface BrowserPairingCode {
+  /** 8 characters with a hyphen, e.g. "ABCD-EFGH". */
+  code: string;
+  /** ISO time. */
+  expiresAt: string;
+  /** e.g. ["https://192.168.0.5:5268"]; empty when the server listens on this computer only. */
+  addresses: string[];
 }
 
 /** POST /api/admin/pairing: the one-time codes and the addresses phones reach the server at. */
@@ -190,6 +202,8 @@ export interface SettingsValues {
    * net.ping.time pings ("" for none).
    */
   network: { adapter: string; pingHost: string };
+  /** Dashboard in a web browser (iPhone, computers); off by default. */
+  browser: { enabled: boolean };
 }
 
 /** A motherboard fan the LibreHardwareMonitor app reports (GET /api/admin/lhm/fans), in the app's order. */

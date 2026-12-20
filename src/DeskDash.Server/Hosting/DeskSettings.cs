@@ -23,6 +23,7 @@ namespace DeskDash.Server.Hosting;
 /// Development only: <see cref="Port"/> also takes phones in the network, unencrypted, for the app in Expo Go (which
 /// can't pin the certificate). Read only in the Development environment (appsettings.Development.json); never in the panel.
 /// </param>
+/// <param name="BrowserEnabled">Dashboard in a web browser (iPhone, computers); off by default: its endpoints answer 404.</param>
 public sealed record DeskSettings(
     int Port,
     Uri? LibreHardwareMonitorDataUrl,
@@ -34,7 +35,8 @@ public sealed record DeskSettings(
     string PingHost = DeskSettings.DefaultPingHost,
     string CpuFan = "",
     int SecurePort = UserData.DefaultSecurePort,
-    bool DevHttp = false)
+    bool DevHttp = false,
+    bool BrowserEnabled = false)
 {
     /// <summary>Cloudflare's public DNS: answers pings from anywhere, quickly.</summary>
     public const string DefaultPingHost = "1.1.1.1";
@@ -175,6 +177,19 @@ public sealed record DeskSettings(
             }
         }
 
+        var browserEnabled = fallback.BrowserEnabled;
+        if (configuration["Browser:Enabled"] is { } browserText)
+        {
+            if (bool.TryParse(browserText, out var on))
+            {
+                browserEnabled = on;
+            }
+            else
+            {
+                errors.Add($"Browser.Enabled must be true or false, not '{browserText}'; using {(browserEnabled ? "true" : "false")}.");
+            }
+        }
+
         var networkAdapter = configuration["Network:Adapter"] ?? fallback.NetworkAdapter;
 
         var pingHost = fallback.PingHost;
@@ -191,7 +206,7 @@ public sealed record DeskSettings(
         }
 
         problems = errors;
-        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim(), pingHost, cpuFan.Trim(), securePort, devHttp);
+        return new DeskSettings(port, dataUrl, lease, usb, adbPath.Trim(), logsToFile, networkAdapter.Trim(), pingHost, cpuFan.Trim(), securePort, devHttp, browserEnabled);
     }
 
     /// <summary>

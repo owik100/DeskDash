@@ -1,4 +1,5 @@
 using DeskDash.Core.Devices;
+using DeskDash.Server.Hosting;
 
 namespace DeskDash.Server.Api;
 
@@ -31,9 +32,15 @@ public static class BrowserPairingEndpoints
         HttpResponse response,
         BrowserPairingCodes codes,
         DeviceRegistry devices,
+        LiveSettings live,
         ILogger<BrowserPairingCodes> logger,
         CancellationToken cancellationToken)
     {
+        if (!live.Current.BrowserEnabled)
+        {
+            return Results.NotFound(new ErrorDto("Browser access is turned off in Settings."));
+        }
+
         var (body, refusal) = await RequestBody.ReadJsonAsync<PairRequestDto>(request, MaxBodyBytes, PairShape, cancellationToken);
         if (body is null)
         {

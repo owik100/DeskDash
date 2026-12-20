@@ -27,6 +27,7 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "libreHardwareMonitor": { "cpuFan": "/lpc/it8689e/0/fan/0" } }""")]
         [InlineData("""{ "LibreHardwareMonitor": { "DataUrl": "", "CpuFan": "" } }""")]
         [InlineData("""{ "network": { "pingHost": "fe80::1" } }""")]
+        [InlineData("""{ "browser": { "enabled": true } }""")]
         public void Valid(string json)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().BeEmpty();
@@ -58,6 +59,7 @@ namespace DeskDash.Server.Tests.Api
         [InlineData("""{ "usb": { "serial": "R1" } }""", "Unknown setting 'Usb.serial'")]
         [InlineData("""{ "libreHardwareMonitor": { "cpuFan": 5 } }""", "LibreHardwareMonitor.CpuFan must be text: a fan's id, or empty for automatic.")]
         [InlineData("""{ "logs": { "writeToFile": "no" } }""", "Logs.WriteToFile must be true or false")]
+        [InlineData("""{ "browser": { "enabled": "yes" } }""", "Browser.Enabled must be true or false")]
         public void Invalid(string json, string error)
         {
             SettingsRules.Validate(JsonNode.Parse(json)!.AsObject()).Should().ContainSingle().Which.Should().Contain(error);

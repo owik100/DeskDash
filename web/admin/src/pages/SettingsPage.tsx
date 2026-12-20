@@ -235,6 +235,30 @@ export function SettingsPage() {
               {/* The port the server really listens on: Server.SecurePort may differ while --urls sets the addresses. */}
               <UsbSection form={form} update={update} usb={status.data?.usb} port={status.data?.usb.port ?? current.running.port} />
 
+              <section>
+                <h2>Browser access</h2>
+                <div className="card setting-rows">
+                  <div className="setting">
+                    <div className="grow">
+                      <label className="setting-label" htmlFor="browserEnabled">
+                        Dashboard in a web browser
+                      </label>
+                      <div className="setting-description">
+                        Off by default. When on, a browser (for example Safari on iPhone) can pair in Devices &rarr; Add a
+                        browser and show dashboards over HTTPS, with the light actions (audio, microphone, media).
+                      </div>
+                    </div>
+                    <input
+                      id="browserEnabled"
+                      type="checkbox"
+                      className="switch"
+                      checked={form.browserEnabled}
+                      onChange={e => update({ browserEnabled: e.target.checked })}
+                    />
+                  </div>
+                </div>
+              </section>
+
               <SetupAgainSection />
             </>
           )}

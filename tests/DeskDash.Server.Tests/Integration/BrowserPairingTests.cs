@@ -26,6 +26,7 @@ namespace DeskDash.Server.Tests.Integration
         private readonly FakeServerFactory _server = new();
         private HttpClient? _admin;
         private HttpClient? _browser;
+        private bool _browserEnabled;
 
         private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -226,6 +227,35 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task BrowserAccessIsOffByDefault_AndItsEndpointsAnswer404()
+        {
+            await using var off = new FakeServerFactory();
+            using var admin = off.CreateClient();
+            admin.DefaultRequestHeaders.AddAdmin(off);
+            using var browser = off.CreateClient();
+            browser.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, Lan);
+
+            var createCode = await admin.PostAsync("/api/admin/browsers/pairing", null, Ct);
+            var pair = await browser.PostAsJsonAsync("/api/pair/browser", new { code = "ABCD-EFGH", name = "Safari" }, Ct);
+
+            createCode.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            pair.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
+        public async Task TurningBrowserAccessOff_StopsAnExistingBrowserSessionAtOnce()
+        {
+            var token = CookieToken(await PairBrowserAsync((await NewCodeAsync())["code"]!.GetValue<string>(), "Browser"));
+            using var before = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token);
+            (await BrowserHttp.SendAsync(before, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var change = await AdminHttp.PutAsJsonAsync("/api/admin/settings", new { browser = new { enabled = false } }, Ct);
+            change.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var after = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token);
+            (await BrowserHttp.SendAsync(after, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
         public async Task TheAdminBrowserPairing_IsRefusedFromAnotherComputer()
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "/api/admin/browsers/pairing");
@@ -243,6 +273,7 @@ namespace DeskDash.Server.Tests.Integration
         [InlineData("[1, 2]")]
         public async Task ABodyThatIsNotAnObject_IsRefused(string body)
         {
+            await NewCodeAsync();
             var response = await BrowserHttp.PostAsync("/api/pair/browser", new StringContent(body, Encoding.UTF8, "text/plain"), Ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -251,6 +282,13 @@ namespace DeskDash.Server.Tests.Integration
 
         private async Task<JsonObject> NewCodeAsync()
         {
+            if (!_browserEnabled)
+            {
+                var enable = await AdminHttp.PutAsJsonAsync("/api/admin/settings", new { browser = new { enabled = true } }, Ct);
+                enable.StatusCode.Should().Be(HttpStatusCode.OK);
+                _browserEnabled = true;
+            }
+
             var response = await AdminHttp.PostAsync("/api/admin/browsers/pairing", null, Ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return await Json(response);

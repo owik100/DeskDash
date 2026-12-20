@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { formatManualCode, pairingLink } from '@protocol/pairing-link';
 
-import type { AdminDashboards, AdminDevice, AdminDevices, AdminStatus, PairingCode } from '../admin-types';
+import type { AdminDashboards, AdminDevice, AdminDevices, AdminSettings, AdminStatus, BrowserPairingCode, PairingCode } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { formatAgo } from '../format';
@@ -24,8 +24,10 @@ function asAdminError(failure: unknown): AdminError {
 
 export function DevicesPage() {
   const [pairing, setPairing] = useState(false);
+  const [browserPairing, setBrowserPairing] = useState(false);
   const { data, error, loading, reload } = useAdmin<AdminDevices>('/api/admin/devices', pairing ? PAIRING_REFRESH_MS : REFRESH_MS);
   const dashboards = useAdmin<AdminDashboards>('/api/admin/dashboards').data?.dashboards ?? [];
+  const browserEnabled = useAdmin<AdminSettings>('/api/admin/settings').data?.settings.browser.enabled ?? false;
   const [actionError, setActionError] = useState<AdminError>();
   const [paired, setPaired] = useState<AdminDevice>();
 
@@ -82,9 +84,16 @@ export function DevicesPage() {
           <h1>Devices</h1>
         </div>
         {data && !data.fileError && (
-          <button type="button" className="primary" onClick={startPairing}>
-            Pair a device
-          </button>
+          <>
+            <button type="button" className="primary" onClick={startPairing}>
+              Pair a device
+            </button>
+            {browserEnabled && (
+              <button type="button" className="ghost" onClick={() => setBrowserPairing(true)}>
+                Add a browser
+              </button>
+            )}
+          </>
         )}
       </header>
       {error && <ErrorNote error={error} />}
@@ -104,6 +113,7 @@ export function DevicesPage() {
         </div>
       )}
       {pairing && <PairingDialog onClose={() => setPairing(false)} />}
+      {browserPairing && <BrowserPairingDialog onClose={() => setBrowserPairing(false)} />}
       {data && (
         <section className="card rows-card">
           {data.devices.length === 0 ? (
@@ -115,6 +125,7 @@ export function DevicesPage() {
                 <div className="grow">
                   <NameField device={device} onSave={name => void change(device, name, device.dashboardId)} />
                   <div className="muted small-text" title={device.address ? `From ${device.address}` : undefined}>
+                    {device.kind === 'browser' ? 'Browser · ' : ''}
                     {device.connected
                       ? ['Connected', connectedBy(device.address), appText(device.app, device.protocol)].filter(Boolean).join(' · ')
                       : 'Not connected'}
@@ -267,6 +278,105 @@ function UsbReadiness() {
       </span>
       <span className={`badge ${badge}`}>{summary.tone === 'ready' ? 'Ready' : summary.tone === 'problem' ? 'Needs you' : 'Waiting'}</span>
     </p>
+  );
+}
+
+/**
+ * Browser pairing: a short one-time code and the address to open in the browser (for example Safari on iPhone),
+ * valid for 5 minutes. Closing the window cancels the code on the server.
+ */
+function BrowserPairingDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [code, setCode] = useState<BrowserPairingCode>();
+  const [error, setError] = useState<AdminError>();
+  const [now, setNow] = useState(Date.now());
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  function closed() {
+    void adminFetch('/api/admin/browsers/pairing', { method: 'DELETE' }).catch(() => {});
+    onClose();
+  }
+
+  useEffect(() => {
+    let current = true;
+    setCode(undefined);
+    setError(undefined);
+    adminFetch<BrowserPairingCode>('/api/admin/browsers/pairing', { method: 'POST' })
+      .then(answer => {
+        if (current) setCode(answer);
+      })
+      .catch((failure: unknown) => {
+        if (current) setError(asAdminError(failure));
+      });
+    return () => {
+      current = false;
+    };
+  }, [version]);
+
+  useEffect(() => {
+    if (!code) return;
+    const end = Date.parse(code.expiresAt);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      const at = Date.now();
+      setNow(at);
+      const rest = end - at;
+      if (rest > 0) timer = setTimeout(tick, (rest % 1000 || 1000) + 20);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [code]);
+
+  const secondsLeft = code ? Math.max(0, Math.ceil((Date.parse(code.expiresAt) - now) / 1000)) : 0;
+  const expired = code !== undefined && secondsLeft === 0;
+  const link = code && code.addresses.length > 0 ? `${code.addresses[0]}/app` : null;
+
+  return (
+    <dialog ref={dialog} className="dialog pairing" onClose={closed} aria-labelledby="browser-pairing-title">
+      <h2 id="browser-pairing-title">Add a browser</h2>
+      {error && <ErrorNote error={error} />}
+      {code && (
+        <div className="pairing-body">
+          <div className={expired ? 'qr-box expired' : 'qr-box'}>
+            {link ? <QrCode text={link} label="Browser address QR code" /> : <p className="muted">No address: this server is open on this computer only.</p>}
+          </div>
+          <div className="pairing-text">
+            <p>
+              Open the address in the browser on the device (for example Safari on iPhone). If it warns about the
+              certificate, continue after checking the check code in Settings. Then enter this code on the page:
+            </p>
+            <p className="pairing-code" aria-label="Browser pairing code">
+              {code.code}
+            </p>
+            {link ? (
+              <p className="muted">
+                Address: <span className="mono">{link}</span>
+              </p>
+            ) : (
+              <p className="warning-text">The server listens on this computer only, so a browser on another device can&apos;t connect.</p>
+            )}
+            <p className={expired ? 'warning-text' : 'muted'}>
+              {expired
+                ? 'The code expired.'
+                : `Works once, for ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} more.`}
+            </p>
+            <p className="muted">The browser gets the light actions only: audio, microphone and media.</p>
+          </div>
+        </div>
+      )}
+      <div className="save-actions">
+        <button type="button" className="ghost" onClick={() => setVersion(v => v + 1)}>
+          New code
+        </button>
+        <button type="button" className="primary" onClick={() => dialog.current?.close()}>
+          Close
+        </button>
+      </div>
+    </dialog>
   );
 }
 

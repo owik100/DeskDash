@@ -165,6 +165,15 @@ namespace DeskDash.Server.Tests.Api
         }
 
         [Fact]
+        public void Browser_IsOffByDefault_AndReadAsTrueOrFalse()
+        {
+            DeskSettings.Read(Layers("{}"), DeskSettings.Defaults, out _).BrowserEnabled.Should().BeFalse();
+            DeskSettings.Read(Layers("""{ "Browser": { "Enabled": true } }"""), DeskSettings.Defaults, out _).BrowserEnabled.Should().BeTrue();
+            DeskSettings.Read(Layers("""{ "Browser": { "Enabled": "yes" } }"""), DeskSettings.Defaults, out var problems).BrowserEnabled.Should().BeFalse();
+            problems.Should().ContainSingle().Which.Should().Contain("Browser.Enabled");
+        }
+
+        [Fact]
         public void DevHttp_IsOffByDefault_AndReadAsTrueOrFalse()
         {
             DeskSettings.Read(Layers("{}"), DeskSettings.Defaults, out _).DevHttp.Should().BeFalse();

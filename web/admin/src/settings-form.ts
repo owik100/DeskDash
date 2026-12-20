@@ -27,6 +27,7 @@ export interface SettingsForm {
   pingHost: string;
   /** The CPU fan's id in LibreHardwareMonitor; "" for not chosen (only a fan named CPU). */
   cpuFan: string;
+  browserEnabled: boolean;
 }
 
 /** Field name ("port", "dataUrl") to what is wrong with it. */
@@ -42,6 +43,7 @@ export function formFrom(settings: SettingsValues): SettingsForm {
     networkAdapter: settings.network.adapter,
     pingHost: settings.network.pingHost,
     cpuFan: settings.libreHardwareMonitor.cpuFan,
+    browserEnabled: settings.browser.enabled,
   };
 }
 
@@ -124,6 +126,7 @@ export function toSettings(form: SettingsForm): SettingsChange {
     libreHardwareMonitor: { dataUrl: form.dataUrl.trim(), cpuFan: form.cpuFan.trim() },
     usb: { autoForward: form.usbAutoForward, adbPath: form.adbPath.trim() },
     network: { adapter: form.networkAdapter.trim(), pingHost: form.pingHost.trim() },
+    browser: { enabled: form.browserEnabled },
   };
 }
 
@@ -137,7 +140,8 @@ export function isChanged(form: SettingsForm, saved: SettingsForm): boolean {
     form.adbPath.trim() !== saved.adbPath.trim() ||
     form.networkAdapter.trim() !== saved.networkAdapter.trim() ||
     form.pingHost.trim() !== saved.pingHost.trim() ||
-    form.cpuFan.trim() !== saved.cpuFan.trim()
+    form.cpuFan.trim() !== saved.cpuFan.trim() ||
+    form.browserEnabled !== saved.browserEnabled
   );
 }
 
