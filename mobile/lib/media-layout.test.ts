@@ -36,8 +36,8 @@ type Phone = keyof typeof phones;
 const GAP = 8;
 
 /**
- * The editor's preview (web/admin/src/editor/PhonePreview.tsx, mobile/lib/preview-geometry.ts), matched to the large
- * phone (412 × 915) in both profiles.
+ * The editor's preview (web/admin/src/editor/PhonePreview.tsx, mobile/lib/preview-geometry.ts), matched to a Xiaomi
+ * Mi 9T (393 × 852 points) in both profiles.
  */
 function editorRoom(landscape: boolean, columns: number, rows: number): [number, number] {
   const grid = previewGrid(landscape, landscape ? 8 : 4, landscape ? 4 : 8);
@@ -47,9 +47,14 @@ function editorRoom(landscape: boolean, columns: number, rows: number): [number,
   return [width - 2 * padding, height - 2 * padding];
 }
 
-/** The editor's preview rooms are the large phone's rooms, so widgets choose the same parts in both. */
-function largePhoneRoom(landscape: boolean, columns: number, rows: number): [number, number] {
-  return room(landscape ? 'large landscape' : 'large portrait', columns, rows);
+/** The editor's preview rooms are the Mi 9T's rooms, so widgets choose the same parts in both. */
+function mi9tRoom(landscape: boolean, columns: number, rows: number): [number, number] {
+  const [cellWidth, cellHeight] = landscape ? [96.5, 75.25] : [86.25, 91];
+  const width = columns * cellWidth + (columns - 1) * GAP;
+  const height = rows * cellHeight + (rows - 1) * GAP;
+  const compact = Math.min(width, height) < 120;
+  const padding = compact ? 8 : 14;
+  return [width - 2 * padding, height - 2 * padding];
 }
 
 /** The room inside a card of columns × rows cells, as cardInner gives it (widgets/widget-card.tsx). */
@@ -84,14 +89,25 @@ function usedHeight(layout: MediaLayout): number {
 }
 
 describe('mediaLayout', () => {
-  test('the editor preview has the large phone’s card sizes in both profiles', () => {
+  test('the editor preview has the Mi 9T’s card sizes in both profiles', () => {
     for (const landscape of [false, true]) {
       for (const [columns, rows] of [[1, 1], [2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [5, 2], [2, 5], [4, 4]] as const) {
         const editor = editorRoom(landscape, columns, rows);
-        const phone = largePhoneRoom(landscape, columns, rows);
+        const phone = mi9tRoom(landscape, columns, rows);
         assert.ok(Math.abs(editor[0] - phone[0]) <= 1, `${landscape ? 'landscape' : 'portrait'} ${columns}×${rows}: width ${editor[0]} vs ${phone[0]}`);
         assert.ok(Math.abs(editor[1] - phone[1]) <= 1, `${landscape ? 'landscape' : 'portrait'} ${columns}×${rows}: height ${editor[1]} vs ${phone[1]}`);
       }
+    }
+  });
+
+  test('the small square cover goes on top on the Mi 9T where the editor puts it there too (2 × 3, 2 × 2, 3 × 3 landscape)', () => {
+    const side = (landscape: boolean, columns: number, rows: number, roomOf: typeof editorRoom) => {
+      const [width, height] = roomOf(landscape, columns, rows);
+      return coverSquare(width, height)?.side;
+    };
+    for (const [landscape, columns, rows] of [[false, 2, 3], [true, 2, 2], [true, 3, 3]] as const) {
+      assert.equal(side(landscape, columns, rows, editorRoom), 'top', `${landscape ? 'landscape' : 'portrait'} ${columns}×${rows}`);
+      assert.equal(side(landscape, columns, rows, mi9tRoom), 'top', `Mi 9T ${landscape ? 'landscape' : 'portrait'} ${columns}×${rows}`);
     }
   });
 

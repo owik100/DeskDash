@@ -312,6 +312,25 @@ function MediaBody({
       {now?.source.name ?? ''}
     </Text>
   );
+  const stackControls = (
+    <View style={[styles.controlsRow, layout.lines > 0 && { marginTop: MEDIA_GAP }]}>
+      {layout.volume !== 'none' && volume ? (
+        <>
+          {/* The controls in the middle of what the volume leaves; the volume at the right. */}
+          <View style={styles.controlsBeside}>{controls}</View>
+          <Volume
+            kind={layout.volume}
+            {...volume}
+            button={layout.button}
+            width={layout.volume === 'slider' ? sliderBesideWidth(width, layout.button) : width}
+            look={look}
+          />
+        </>
+      ) : (
+        controls
+      )}
+    </View>
+  );
   return (
     <>
       {layout.mode === 'play' && <View style={styles.center}>{controls}</View>}
@@ -335,45 +354,48 @@ function MediaBody({
         </View>
       )}
       {layout.mode === 'stack' && (
-        <View style={styles.stack}>
-          {layout.source && onPickSource ? (
-            <Pressable
-              onPress={onPickSource}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={`Playing in ${now?.source.name ?? 'an app'}. Choose the app`}
-              style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}>
-              {sourceText}
-              <Icon name="down" size={scaled(10, look.scale)} color={onArt ? ON_IMAGE_MUTED : look.muted} />
-            </Pressable>
-          ) : layout.source ? (
-            sourceText
+        <View style={[styles.stack, now === null && styles.stackEmpty]}>
+          {now === null ? (
+            <>
+              {/* Nothing playing: the text in the middle of the room above the controls, instead of just over them. */}
+              <View style={styles.emptyCenter}>
+                {layout.lines > 0 && (
+                  <Text
+                    style={[styles.title, sized(look, layout.titleSize, titleHeight(layout.titleSize)), look.shadow, styles.nothing, { color: look.muted }]}
+                    numberOfLines={1}
+                    allowFontScaling={false}>
+                    Nothing playing
+                  </Text>
+                )}
+              </View>
+              {stackControls}
+            </>
           ) : (
-            <View />
-          )}
-          <View>
-            <TrackText now={now} layout={layout} look={look} error={error} />
-            {layout.progress && now?.duration != null && (
-              <Progress position={now.position ?? 0} duration={now.duration} look={look} onSeek={seek} />
-            )}
-            <View style={[styles.controlsRow, layout.lines > 0 && { marginTop: MEDIA_GAP }]}>
-              {layout.volume !== 'none' && volume ? (
-                <>
-                  {/* The controls in the middle of what the volume leaves; the volume at the right. */}
-                  <View style={styles.controlsBeside}>{controls}</View>
-                  <Volume
-                    kind={layout.volume}
-                    {...volume}
-                    button={layout.button}
-                    width={layout.volume === 'slider' ? sliderBesideWidth(width, layout.button) : width}
-                    look={look}
-                  />
-                </>
+            <>
+              {layout.source && onPickSource ? (
+                <Pressable
+                  onPress={onPickSource}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Playing in ${now.source.name}. Choose the app`}
+                  style={({ pressed }) => [styles.sourceRow, pressed && styles.pressed]}>
+                  {sourceText}
+                  <Icon name="down" size={scaled(10, look.scale)} color={onArt ? ON_IMAGE_MUTED : look.muted} />
+                </Pressable>
+              ) : layout.source ? (
+                sourceText
               ) : (
-                controls
+                <View />
               )}
-            </View>
-          </View>
+              <View>
+                <TrackText now={now} layout={layout} look={look} error={error} />
+                {layout.progress && now.duration != null && (
+                  <Progress position={now.position ?? 0} duration={now.duration} look={look} onSeek={seek} />
+                )}
+                {stackControls}
+              </View>
+            </>
+          )}
         </View>
       )}
     </>
@@ -880,6 +902,8 @@ const styles = StyleSheet.create({
   besideControls: { flexDirection: 'row', alignItems: 'center', gap: 2 * CONTROLS_GAP },
   besideText: { flex: 1 },
   stack: { flex: 1, justifyContent: 'space-between' },
+  stackEmpty: { justifyContent: 'flex-start' },
+  emptyCenter: { flex: 1, justifyContent: 'center' },
   source: { fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
   // The app's name with a ▾: touch it to choose another app.
   sourceRow: { flexDirection: 'row', alignItems: 'center', gap: 3, alignSelf: 'flex-start', maxWidth: '100%' },
