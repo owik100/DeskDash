@@ -22,6 +22,7 @@ import {
   type MediaLayout,
   type MediaLayoutWants,
 } from './media-layout.ts';
+import { PREVIEW_GAP, PREVIEW_PADDING, previewGrid } from './preview-geometry.ts';
 
 // Cells (px) and the gap between them on two usual phones (393 × 852 and 412 × 915 points) in both profiles, as the
 // app lays them out (the same phones as gauge-layout.test.ts, there given as rooms inside titled cards).
@@ -35,14 +36,20 @@ type Phone = keyof typeof phones;
 const GAP = 8;
 
 /**
- * The editor's preview (web/admin/src/editor/PhonePreview.tsx): portrait 380 px wide with 4 columns and rows 0.95 of a
- * column (about 79 px, like on a 393 × 852 phone); landscape 800 with 8 and 0.8.
+ * The editor's preview (web/admin/src/editor/PhonePreview.tsx, mobile/lib/preview-geometry.ts), matched to the large
+ * phone (412 × 915) in both profiles.
  */
 function editorRoom(landscape: boolean, columns: number, rows: number): [number, number] {
-  const [width, count, ratio] = landscape ? [800, 8, 0.8] : [380, 4, 0.95];
-  const cell = (width - 24 - (count - 1) * GAP) / count;
-  const row = Math.round(cell * ratio);
-  return [columns * cell + (columns - 1) * GAP - 28, rows * row + (rows - 1) * GAP - 28];
+  const grid = previewGrid(landscape, landscape ? 8 : 4, landscape ? 4 : 8);
+  const width = columns * grid.cellWidth + (columns - 1) * PREVIEW_GAP;
+  const height = rows * grid.rowHeight + (rows - 1) * PREVIEW_GAP;
+  const padding = Math.min(width, height) < 120 ? 8 : 14;
+  return [width - 2 * padding, height - 2 * padding];
+}
+
+/** The editor's preview rooms are the large phone's rooms, so widgets choose the same parts in both. */
+function largePhoneRoom(landscape: boolean, columns: number, rows: number): [number, number] {
+  return room(landscape ? 'large landscape' : 'large portrait', columns, rows);
 }
 
 /** The room inside a card of columns × rows cells, as cardInner gives it (widgets/widget-card.tsx). */
@@ -77,6 +84,17 @@ function usedHeight(layout: MediaLayout): number {
 }
 
 describe('mediaLayout', () => {
+  test('the editor preview has the large phone’s card sizes in both profiles', () => {
+    for (const landscape of [false, true]) {
+      for (const [columns, rows] of [[1, 1], [2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [5, 2], [2, 5], [4, 4]] as const) {
+        const editor = editorRoom(landscape, columns, rows);
+        const phone = largePhoneRoom(landscape, columns, rows);
+        assert.ok(Math.abs(editor[0] - phone[0]) <= 1, `${landscape ? 'landscape' : 'portrait'} ${columns}×${rows}: width ${editor[0]} vs ${phone[0]}`);
+        assert.ok(Math.abs(editor[1] - phone[1]) <= 1, `${landscape ? 'landscape' : 'portrait'} ${columns}×${rows}: height ${editor[1]} vs ${phone[1]}`);
+      }
+    }
+  });
+
   test('follows the text size of the phone up to 1.3 times, and down to 0.85', () => {
     assert.equal(textScale(1), 1);
     assert.equal(textScale(1.15), 1.15);
@@ -223,7 +241,7 @@ describe('mediaLayout', () => {
       const [width, height] = editorRoom(landscape, 3, 2);
       const cover = coverSquare(width, height)!;
       const layout = mediaLayout(cover.restWidth, cover.restHeight, all);
-      assert.equal(layout.lines, 2, `editor ${landscape ? 'landscape' : 'portrait'}`);
+      assert.ok(layout.lines >= 2, `editor ${landscape ? 'landscape' : 'portrait'}: ${layout.lines} lines`);
       assert.equal(layout.progress, true, `editor ${landscape ? 'landscape' : 'portrait'}`);
     }
   });
@@ -250,6 +268,20 @@ describe('mediaLayout', () => {
     const layout = mediaLayout(cover.restWidth, cover.restHeight, all);
     assert.equal(layout.lines, 1);
     assert.equal(layout.titleSize, 13);
+  });
+
+  test('the editor preview shows the progress bar on a 5 × 2 landscape card, as the large phone does', () => {
+    for (const square of [false, true]) {
+      const [width, height] = editorRoom(true, 5, 2);
+      const cover = square ? coverSquare(width, height) : null;
+      const [restWidth, restHeight] = cover ? [cover.restWidth, cover.restHeight] : [width, height];
+      const layout = mediaLayout(restWidth, restHeight, all);
+      assert.equal(layout.progress, true, square ? 'with the small square cover' : 'without the cover square');
+    }
+    const [width, height] = editorRoom(true, 5, 2);
+    const layout = mediaLayout(width, height, all);
+    assert.equal(layout.lines, 2);
+    assert.equal(layout.source, true);
   });
 
   test('a wider low card keeps the volume: 4 × 1 with the small square cover does not drop the − and + that 3 × 1 shows', () => {

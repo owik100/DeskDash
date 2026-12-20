@@ -12,18 +12,14 @@ import { useScheme } from '../theme';
 import { SAMPLE_BATTERY, batteryBadge } from '../../../../mobile/lib/battery-badge.ts';
 import { clockFormatOf, clockText, msToNextMinute } from '../../../../mobile/lib/clock-text.ts';
 import { pageBarMode, pageIndicator } from '../../../../mobile/lib/page-indicator.ts';
+import {
+  PREVIEW_GAP as GAP,
+  PREVIEW_PADDING as PADDING,
+  previewGrid,
+} from '../../../../mobile/lib/preview-geometry.ts';
 import { AreaIcon } from './icons';
 import { gridOf, headSelection, nextHeadKind, previewMode } from './model';
 import { keyGroup } from './presets';
-
-/**
- * Screen widths in the editor; cells keep the proportions they have on a phone: portrait rows are about 79 px like on
- * a 393 × 852 phone (so widgets choose the same parts, e.g. the progress bar), landscape rows sit between the usual
- * phones.
- */
-const SCREEN = { portrait: { width: 380, cellRatio: 0.95 }, landscape: { width: 800, cellRatio: 0.8 } };
-const PADDING = 12;
-const GAP = 8;
 /** Above the grid: the bar with the pages and the mini widgets (its min-height and its margin in the CSS). */
 const HEAD_HEIGHT = 30 + 10;
 
@@ -54,11 +50,12 @@ interface Props {
  */
 export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout }: Props) {
   const grid = gridOf(dashboard);
-  const screen = grid.landscape ? SCREEN.landscape : SCREEN.portrait;
-  const gridWidth = screen.width - 2 * PADDING;
-  const cellWidth = (gridWidth - (grid.columns - 1) * GAP) / grid.columns;
-  const rowHeight = Math.round(cellWidth * screen.cellRatio);
-  const gridHeight = grid.rows * rowHeight + (grid.rows - 1) * GAP;
+  const metrics = previewGrid(grid.landscape, grid.columns, grid.rows);
+  const screen = { width: metrics.screenWidth };
+  const gridWidth = metrics.width;
+  const cellWidth = metrics.cellWidth;
+  const rowHeight = metrics.rowHeight;
+  const gridHeight = metrics.height;
   const page = dashboard.pages[pageIndex];
   const head = dashboard.head ?? [];
   const mode = previewMode(previewBuilt, simple);
