@@ -28,6 +28,15 @@ public static class AdminDevicesEndpoints
             .WithSummary("Forget the pairing code")
             .Produces(StatusCodes.Status204NoContent);
 
+        group.MapPost("/browsers/pairing", CreateBrowserCode)
+            .WithName("CreateBrowserPairingCode")
+            .WithSummary("A new browser pairing code (replaces the previous one): 8 characters, valid 5 minutes, used once; the separate code pool from the phone's");
+
+        group.MapDelete("/browsers/pairing", CancelBrowserCode)
+            .WithName("CancelBrowserPairingCode")
+            .WithSummary("Forget the browser pairing code")
+            .Produces(StatusCodes.Status204NoContent);
+
         group.MapPost("/certificate", RenewCertificate)
             .WithName("RenewCertificate")
             .WithSummary("Make a new HTTPS certificate: every paired device is unpaired, since it pinned the old one, and has to pair again")
@@ -63,11 +72,7 @@ public static class AdminDevicesEndpoints
     private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, ListenSettings listen, ServerCertificate certificate)
     {
         var session = codes.Create();
-        var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
-        var network = ListenAddresses.Network(listening, ListenAddresses.Lan());
-        // Phones connect over HTTPS; plain HTTP addresses only when --urls gives no other.
-        var secure = network.Where(a => a.StartsWith("https://", StringComparison.Ordinal)).ToList();
-        var addresses = secure.Count > 0 ? secure : network;
+        var addresses = SecureNetworkAddresses(server);
         // A phone on a USB cable reaches the server at its own localhost, on the server's port (adb reverse). The panel
         // puts it in the QR code instead of the network ones when "I'm connecting with a USB cable" is ticked.
         var securePort = ServerPort.SecureOf(server) ?? (listen.Override is null ? listen.SecurePort : null);
@@ -75,6 +80,27 @@ public static class AdminDevicesEndpoints
         // Development lets the app in Expo Go connect over plain HTTP on this port; the QR link tells it so with "dev".
         int? devPort = listen.DevHttp ? ServerPort.Of(server) ?? listen.Port : null;
         return new PairingCodeDto(session.LongCode, session.ManualCode, session.ExpiresAt, addresses, usb, certificate.Fingerprint, certificate.CheckCode, devPort);
+    }
+
+    private static BrowserPairingCodeDto CreateBrowserCode(BrowserPairingCodes codes, IServer server)
+    {
+        var session = codes.Create();
+        return new BrowserPairingCodeDto(BrowserPairingCodes.Format(session.Code), session.ExpiresAt, SecureNetworkAddresses(server));
+    }
+
+    private static IResult CancelBrowserCode(BrowserPairingCodes codes)
+    {
+        codes.Cancel();
+        return Results.NoContent();
+    }
+
+    private static IReadOnlyList<string> SecureNetworkAddresses(IServer server)
+    {
+        var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
+        var network = ListenAddresses.Network(listening, ListenAddresses.Lan());
+        // Browsers (and phones) connect over HTTPS; plain HTTP addresses only when --urls gives no other.
+        var secure = network.Where(a => a.StartsWith("https://", StringComparison.Ordinal)).ToList();
+        return secure.Count > 0 ? secure : network;
     }
 
     /// <summary>
@@ -211,6 +237,11 @@ public sealed record PairingCodeDto(
     string CheckCode,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DevPort = null);
 
+/// <summary>Response of POST /api/admin/browsers/pairing: the short code to type and where the browser opens.</summary>
+/// <param name="Code">8 characters with a hyphen, e.g. "ABCD-EFGH" (case, spaces and hyphens are ignored when entered).</param>
+/// <param name="Addresses">Where a browser in the same network reaches the server ("https://192.168.0.102:5268"); may be empty.</param>
+public sealed record BrowserPairingCodeDto(string Code, DateTimeOffset ExpiresAt, IReadOnlyList<string> Addresses);
+
 /// <summary>Response of GET /api/admin/devices.</summary>
 /// <param name="File">Full path of devices.json.</param>
 /// <param name="FileError">Why devices.json can't be read; while set, no device is paired and nothing can be changed.</param>
@@ -232,11 +263,12 @@ public sealed record AdminDeviceDto(
     bool Connected,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Address,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? App,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Protocol)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Protocol,
+    string Kind = "app")
 {
     /// <param name="connection">Its oldest open connection, or null.</param>
     public static AdminDeviceDto From(PairedDevice device, ConnectedClient? connection) =>
-        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address, connection?.App, connection?.Protocol);
+        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address, connection?.App, connection?.Protocol, ApiNames.Of(device.Kind));
 }
 
 /// <summary>Body of PUT /api/admin/devices/{id}; dashboardId null or "" for none.</summary>

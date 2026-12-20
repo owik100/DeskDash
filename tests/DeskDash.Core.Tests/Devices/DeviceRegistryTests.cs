@@ -43,8 +43,30 @@ namespace DeskDash.Core.Tests.Devices
             paired.Device.Name.Should().Be("Pixel 7");
             paired.Device.PairedAt.Should().Be(_time.Now);
             paired.Device.DashboardId.Should().BeNull();
+            paired.Device.Kind.Should().Be(DeviceKind.App);
             paired.Token.Length.Should().BeGreaterThanOrEqualTo(40, "32 random bytes");
             registry.FindByToken(paired.Token).Should().Be(paired.Device);
+        }
+
+        [Fact]
+        public void ABrowser_IsMarkedInTheFile_AndKnownAfterARestart()
+        {
+            var registry = NewRegistry();
+
+            var paired = registry.Add("Safari on iPhone", DeviceKind.Browser);
+
+            paired.Device.Kind.Should().Be(DeviceKind.Browser);
+            JsonNode.Parse(File.ReadAllText(FilePath))!["devices"]![0]!["kind"]!.GetValue<string>().Should().Be("browser");
+            NewRegistry().FindByToken(paired.Token)!.Kind.Should().Be(DeviceKind.Browser);
+        }
+
+        [Fact]
+        public void ADeviceFromBeforeKinds_IsAnApp()
+        {
+            Directory.CreateDirectory(_folder);
+            File.WriteAllText(FilePath, """{ "devices": [ { "id": "a", "name": "Old phone", "tokenHash": "1" } ] }""");
+
+            NewRegistry().All().Single().Kind.Should().Be(DeviceKind.App);
         }
 
         [Fact]

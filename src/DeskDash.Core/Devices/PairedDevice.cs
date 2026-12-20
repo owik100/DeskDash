@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace DeskDash.Core.Devices;
 
 /// <summary>
@@ -8,7 +10,15 @@ namespace DeskDash.Core.Devices;
 /// <param name="Name">What the device called itself when pairing ("Pixel 7"); the panel can rename it.</param>
 /// <param name="TokenHash">SHA-256 of the token, lowercase hex.</param>
 /// <param name="DashboardId">The dashboard the device shows, set in the panel; null lets the device choose.</param>
-public sealed record PairedDevice(string Id, string Name, string TokenHash, string? DashboardId, DateTimeOffset PairedAt);
+public sealed record PairedDevice(string Id, string Name, string TokenHash, string? DashboardId, DateTimeOffset PairedAt)
+{
+    /// <summary>
+    /// What kind of client it is; <see cref="DeviceKind.App"/> for app devices and for devices.json written before
+    /// kinds existed.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public DeviceKind Kind { get; init; } = DeviceKind.App;
+}
 
 /// <summary>A device just paired, with its token: the only time the token exists outside the device.</summary>
 public sealed record NewDevice(PairedDevice Device, string Token);

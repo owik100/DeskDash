@@ -74,9 +74,13 @@ public sealed class DeskHub : Hub<IDeskClient>
                 $"DeskDash on this PC is older than the app (protocol {hello.Protocol}; the PC takes {DeskProtocol.Range}). Update DeskDash on the PC.");
         }
 
-        var address = Context.GetHttpContext()?.Connection.RemoteIpAddress;
+        var http = Context.GetHttpContext();
+        var address = http?.Connection.RemoteIpAddress;
         var given = NameForLog(hello.Device);
-        if (_access.Identify(hello.Token) is not { } identity)
+        var identity = string.IsNullOrEmpty(hello.Token) && http is not null && BrowserSession.IsSameOrigin(http.Request)
+            ? BrowserSession.Identify(http, _access)
+            : _access.Identify(hello.Token);
+        if (identity is null)
         {
             _logger.LogWarning("{Device} from {Address} refused: not paired ({ConnectionId})", given, address, Context.ConnectionId);
             throw new HubException(Api.DeviceAccessFilter.NotPaired);

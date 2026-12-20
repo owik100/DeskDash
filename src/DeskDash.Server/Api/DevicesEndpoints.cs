@@ -28,7 +28,7 @@ public static class DevicesEndpoints
         app.MapDelete("/api/devices/me", UnpairSelf)
             .WithTags("Devices")
             .WithName("UnpairOwnDevice")
-            .WithSummary("The paired device asking unpairs itself: its token stops working and its connections are closed")
+            .WithSummary("The paired device or browser asking unpairs itself: its token stops working and its connections are closed")
             .AddEndpointFilter(DeviceAccessFilter.Reading(app.ServiceProvider))
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ErrorDto>(StatusCodes.Status404NotFound)
@@ -37,7 +37,7 @@ public static class DevicesEndpoints
         return app;
     }
 
-    private static IResult UnpairSelf(HttpContext context, DeviceRegistry devices, ConnectedClients clients)
+    private static IResult UnpairSelf(HttpContext context, HttpResponse response, DeviceRegistry devices, ConnectedClients clients)
     {
         if (DeviceAccessFilter.IdentityOf(context)?.Device is not { } device)
         {
@@ -54,6 +54,11 @@ public static class DevicesEndpoints
         }
 
         clients.Disconnect(device.Id);
+        if (device.Kind == DeviceKind.Browser)
+        {
+            BrowserSession.ClearCookie(response);
+        }
+
         return Results.NoContent();
     }
 }
