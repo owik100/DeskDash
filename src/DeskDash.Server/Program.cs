@@ -138,6 +138,7 @@ app.MapMedia();
 app.MapActions();
 app.MapDashboards();
 app.MapPairing();
+app.MapBrowserPairing();
 app.MapDevices();
 app.MapAppPage();
 app.MapAdmin();

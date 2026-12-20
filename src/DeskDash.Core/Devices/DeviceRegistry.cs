@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace DeskDash.Core.Devices;
@@ -24,6 +25,7 @@ public sealed class DeviceRegistry
         WriteIndented = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     private readonly TimeProvider _time;
@@ -88,9 +90,10 @@ public sealed class DeviceRegistry
     }
 
     /// <summary>Pairs a new device: a new id and token; only the token's hash is saved.</summary>
+    /// <param name="kind">App (default) or browser session (its token is kept in an HttpOnly cookie).</param>
     /// <exception cref="InvalidDataException">devices.json can't be read; it is left as it is.</exception>
     /// <exception cref="IOException">devices.json can't be written.</exception>
-    public NewDevice Add(string name)
+    public NewDevice Add(string name, DeviceKind kind = DeviceKind.App)
     {
         var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(TokenBytes));
         lock (_gate)
@@ -103,7 +106,7 @@ public sealed class DeviceRegistry
             }
             while (devices.Any(d => d.Id == id));
 
-            var device = new PairedDevice(id, CleanName(name), HashOf(token), null, _time.GetUtcNow());
+            var device = new PairedDevice(id, CleanName(name), HashOf(token), null, _time.GetUtcNow()) { Kind = kind };
             Save([.. devices, device]);
             _logger.LogInformation("Paired {Name} ({Id})", device.Name, device.Id);
             return new NewDevice(device, token);

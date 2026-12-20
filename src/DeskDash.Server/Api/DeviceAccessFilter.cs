@@ -49,23 +49,53 @@ public sealed class DeviceAccessFilter : IEndpointFilter
         {
             var identity = _access.Identify(token);
             http.Items[IdentityItem] = identity;
-            switch (identity)
+            return identity switch
             {
-                case { CanRunActions: true }:
-                    return next(context);
-                case { } when !_runsActions:
-                    return next(context);
-                case { }:
-                    return Refuse(StatusCodes.Status403Forbidden, "This connection can only read data, not run actions.", "readOnly");
-            }
+                null => Refused(http, notPaired: true),
+                { CanRunActions: true } => next(context),
+                _ when !_runsActions => next(context),
+                _ => Refused(http, notPaired: false),
+            };
         }
-        else if (AdminGuard.Refusal(http) is null)
+
+        if (BrowserSession.TokenOf(http.Request) is { Length: > 0 })
+        {
+            if (!BrowserSession.IsSameOrigin(http.Request))
+            {
+                _logger.LogWarning("Refused {Method} {Path} from {Address}: browser cookie from another origin", http.Request.Method, http.Request.Path, http.Connection.RemoteIpAddress);
+                return ValueTask.FromResult<object?>(Results.Json(
+                    new AccessRefusedDto("The browser session cookie can only be used by the DeskDash page on this server.", "crossSite"),
+                    statusCode: StatusCodes.Status403Forbidden));
+            }
+
+            var identity = BrowserSession.Identify(http, _access);
+            http.Items[IdentityItem] = identity;
+            return identity switch
+            {
+                null => Refused(http, notPaired: true),
+                { CanRunActions: true } => next(context),
+                _ when !_runsActions => next(context),
+                _ => Refused(http, notPaired: false),
+            };
+        }
+
+        if (AdminGuard.Refusal(http) is null)
         {
             return next(context);
         }
 
-        _logger.LogWarning("Refused {Method} {Path} from {Address}: not paired", http.Request.Method, http.Request.Path, http.Connection.RemoteIpAddress);
-        return Refuse(StatusCodes.Status401Unauthorized, NotPaired, "notPaired");
+        return Refused(http, notPaired: true);
+    }
+
+    private ValueTask<object?> Refused(HttpContext http, bool notPaired)
+    {
+        if (notPaired)
+        {
+            _logger.LogWarning("Refused {Method} {Path} from {Address}: not paired", http.Request.Method, http.Request.Path, http.Connection.RemoteIpAddress);
+            return Refuse(StatusCodes.Status401Unauthorized, NotPaired, "notPaired");
+        }
+
+        return Refuse(StatusCodes.Status403Forbidden, "This connection can only read data, not run actions.", "readOnly");
     }
 
     public const string NotPaired =

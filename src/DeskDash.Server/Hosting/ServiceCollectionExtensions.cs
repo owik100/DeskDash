@@ -140,6 +140,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<DeviceRegistry>>()));
         services.AddSingleton<PairingCodes>();
+        services.AddSingleton<BrowserPairingCodes>();
         services.AddSingleton<ClientAccess>();
         // Needed while phones on USB are set up; read from the settings in use, so a broken settings.json keeps it.
         services.AddSingleton(sp => new AdminKey(
