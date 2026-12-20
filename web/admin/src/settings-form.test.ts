@@ -11,6 +11,7 @@ const SAVED: SettingsValues = {
   usb: { autoForward: false, adbPath: '' },
   logs: { writeToFile: true },
   network: { adapter: '', pingHost: '1.1.1.1' },
+  browser: { enabled: false },
 };
 
 describe('validate', () => {
@@ -63,12 +64,14 @@ describe('toSettings', () => {
         networkAdapter: ' {abc} ',
         pingHost: ' 192.168.0.1 ',
         cpuFan: ' /lpc/a/0/fan/0 ',
+        browserEnabled: true,
       }),
       {
         server: { port: 6000, securePort: 6001 },
         libreHardwareMonitor: { dataUrl: 'http://localhost:9000/data.json', cpuFan: '/lpc/a/0/fan/0' },
         usb: { autoForward: true, adbPath: 'D:/sdk' },
         network: { adapter: '{abc}', pingHost: '192.168.0.1' },
+        browser: { enabled: true },
       },
     );
   });
@@ -91,6 +94,7 @@ describe('isChanged and changesTheAddress', () => {
     assert.equal(isChanged({ ...saved, networkAdapter: ' ' }, saved), false);
     assert.equal(isChanged({ ...saved, pingHost: ' 1.1.1.1 ' }, saved), false);
     assert.equal(isChanged({ ...saved, pingHost: '8.8.8.8' }, saved), true);
+    assert.equal(isChanged({ ...saved, browserEnabled: true }, saved), true);
   });
 
   it('says when phones need the new address: the HTTPS port is theirs, the HTTP port the panel\'s', () => {

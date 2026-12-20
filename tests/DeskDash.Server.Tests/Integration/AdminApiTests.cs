@@ -400,8 +400,9 @@ namespace DeskDash.Server.Tests.Integration
 
             settings["settings"]!["server"]!["port"]!.GetValue<int>().Should().Be(5267);
             settings["settings"]!["demand"]!["httpLeaseSeconds"]!.GetValue<double>().Should().Be(30);
-            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb", "logs", "network");
+            settings["settings"]!.AsObject().Select(p => p.Key).Should().Equal("server", "libreHardwareMonitor", "demand", "usb", "logs", "network", "browser");
             settings["settings"]!["network"]!.ToJsonString().Should().Be("""{"adapter":"","pingHost":"1.1.1.1"}""");
+            settings["settings"]!["browser"]!.ToJsonString().Should().Be("""{"enabled":false}""", "browser access is off by default");
             settings["settings"]!["libreHardwareMonitor"]!["cpuFan"]!.GetValue<string>().Should().Be("", "automatic until one is chosen");
             settings["settings"]!["logs"]!.ToJsonString().Should().Be("""{"writeToFile":true}""");
             settings["settings"]!["usb"]!.ToJsonString().Should().Be("""{"autoForward":false,"adbPath":""}""");

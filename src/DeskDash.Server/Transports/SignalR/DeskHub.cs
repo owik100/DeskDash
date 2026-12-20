@@ -24,6 +24,7 @@ public sealed class DeskHub : Hub<IDeskClient>
     private readonly ActionDispatcher _actions;
     private readonly ConnectedClients _clients;
     private readonly ClientAccess _access;
+    private readonly LiveSettings _live;
     private readonly TimeProvider _time;
     private readonly ILogger<DeskHub> _logger;
 
@@ -33,10 +34,12 @@ public sealed class DeskHub : Hub<IDeskClient>
         ActionDispatcher actions,
         ConnectedClients clients,
         ClientAccess access,
+        LiveSettings live,
         TimeProvider time,
         ILogger<DeskHub> logger)
     {
         _access = access;
+        _live = live;
         _demand = demand;
         _broadcaster = broadcaster;
         _actions = actions;
@@ -77,9 +80,25 @@ public sealed class DeskHub : Hub<IDeskClient>
         var http = Context.GetHttpContext();
         var address = http?.Connection.RemoteIpAddress;
         var given = NameForLog(hello.Device);
-        var identity = string.IsNullOrEmpty(hello.Token) && http is not null && BrowserSession.IsSameOrigin(http.Request)
-            ? BrowserSession.Identify(http, _access)
-            : _access.Identify(hello.Token);
+        ClientIdentity? identity;
+        if (!string.IsNullOrEmpty(hello.Token))
+        {
+            identity = _access.Identify(hello.Token);
+        }
+        else if (http is not null && BrowserSession.TokenOf(http.Request) is { Length: > 0 })
+        {
+            if (!_live.Current.BrowserEnabled)
+            {
+                throw new HubException("Browser access is turned off in Settings.");
+            }
+
+            identity = BrowserSession.IsSameOrigin(http.Request) ? BrowserSession.Identify(http, _access) : null;
+        }
+        else
+        {
+            identity = null;
+        }
+
         if (identity is null)
         {
             _logger.LogWarning("{Device} from {Address} refused: not paired ({ConnectionId})", given, address, Context.ConnectionId);

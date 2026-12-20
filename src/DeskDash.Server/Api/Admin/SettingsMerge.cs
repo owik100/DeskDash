@@ -39,8 +39,8 @@ public static class SettingsMerge
     }
 
     private static string SectionName(string name) =>
-        new[] { SettingsRules.Server, SettingsRules.LibreHardwareMonitor, SettingsRules.Demand, SettingsRules.Usb, SettingsRules.Logs, SettingsRules.Network }.First(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+        new[] { SettingsRules.Server, SettingsRules.LibreHardwareMonitor, SettingsRules.Demand, SettingsRules.Usb, SettingsRules.Logs, SettingsRules.Network, SettingsRules.Browser }.First(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
 
     private static string FieldName(string name) =>
-        new[] { Port, SecurePort, DataUrl, CpuFan, HttpLeaseSeconds, AutoForward, AdbPath, WriteToFile, Adapter, PingHost }.First(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+        new[] { Port, SecurePort, DataUrl, CpuFan, HttpLeaseSeconds, AutoForward, AdbPath, WriteToFile, Adapter, PingHost, Enabled }.First(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
 }

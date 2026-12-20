@@ -104,7 +104,11 @@ public sealed record SettingsValuesDto(
     DemandSettingsDto Demand,
     UsbSettingsDto Usb,
     LogsSettingsDto Logs,
-    NetworkSettingsDto Network);
+    NetworkSettingsDto Network,
+    BrowserSettingsDto Browser);
+
+/// <summary>Dashboard in a web browser (off by default: its pairing and cookie endpoints answer 404).</summary>
+public sealed record BrowserSettingsDto(bool Enabled);
 
 /// <summary>
 /// The id of the network card the speed is measured on ("" adds up the connected physical cards), and the host the

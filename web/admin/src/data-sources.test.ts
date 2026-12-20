@@ -11,6 +11,7 @@ const saved = formFrom({
   usb: { autoForward: false, adbPath: '' },
   logs: { writeToFile: true },
   network: { adapter: '', pingHost: '1.1.1.1' },
+  browser: { enabled: false },
 });
 
 describe('data sources', () => {
