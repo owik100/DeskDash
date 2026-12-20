@@ -35,11 +35,11 @@ type Phone = keyof typeof phones;
 const GAP = 8;
 
 /**
- * The editor's preview (web/admin/src/editor/PhonePreview.tsx): portrait 380 px wide with 4 columns and rows 0.8 of a
- * column; landscape 800 with 8 and 0.72. Its rows are a bit lower than on most phones.
+ * The editor's preview (web/admin/src/editor/PhonePreview.tsx): portrait 380 px wide with 4 columns and rows 0.95 of a
+ * column (about 79 px, like on a 393 × 852 phone); landscape 800 with 8 and 0.8.
  */
 function editorRoom(landscape: boolean, columns: number, rows: number): [number, number] {
-  const [width, count, ratio] = landscape ? [800, 8, 0.72] : [380, 4, 0.8];
+  const [width, count, ratio] = landscape ? [800, 8, 0.8] : [380, 4, 0.95];
   const cell = (width - 24 - (count - 1) * GAP) / count;
   const row = Math.round(cell * ratio);
   return [columns * cell + (columns - 1) * GAP - 28, rows * row + (rows - 1) * GAP - 28];
@@ -63,7 +63,7 @@ const everyPhone = Object.keys(phones) as Phone[];
 
 /** The height the layout takes: what the widget draws, with the gaps. */
 function usedHeight(layout: MediaLayout): number {
-  if (layout.mode !== 'stack') return playSize(layout.button);
+  if (layout.mode !== 'stack') return controlsRowHeight(layout);
   const controls = controlsRowHeight(layout);
   const s = layout.textScale;
   const parts = [
@@ -216,6 +216,74 @@ describe('mediaLayout', () => {
       assert.equal(coverSquare(...room(phone, 4, 2))?.side, 'left', `${phone} 4×2`);
       assert.equal(coverSquare(...room(phone, 2, 4))?.side, 'top', `${phone} 2×4`);
     }
+  });
+
+  test('the editor preview shows the progress bar on a 3 × 2 card with the small square cover, as the phones do', () => {
+    for (const landscape of [false, true]) {
+      const [width, height] = editorRoom(landscape, 3, 2);
+      const cover = coverSquare(width, height)!;
+      const layout = mediaLayout(cover.restWidth, cover.restHeight, all);
+      assert.equal(layout.lines, 2, `editor ${landscape ? 'landscape' : 'portrait'}`);
+      assert.equal(layout.progress, true, `editor ${landscape ? 'landscape' : 'portrait'}`);
+    }
+  });
+
+  test('a wider card keeps the track title: 3 × 1 with the small square cover shows it when 2 × 1 does', () => {
+    for (const phone of everyPhone) {
+      for (const titled of [false, true]) {
+        const layout = (columns: 2 | 3) => {
+          const [width, height] = room(phone, columns, 1, titled);
+          const cover = coverSquare(width, height);
+          const [restWidth, restHeight] = cover ? [cover.restWidth, cover.restHeight] : [width, height];
+          return mediaLayout(restWidth, restHeight, all);
+        };
+        const narrow = layout(2);
+        const wide = layout(3);
+        if (narrow.lines > 0) {
+          assert.ok(wide.lines > 0, `${phone}${titled ? ' titled' : ''}: 2 × 1 has the title, 3 × 1 has ${wide.lines} lines`);
+        }
+      }
+    }
+    // Large phones: 2 × 1 (titled) and 3 × 1 used to raise the title to 15 px and drop it; it stays at 13 px.
+    const [width, height] = room('large portrait', 3, 1, true);
+    const cover = coverSquare(width, height)!;
+    const layout = mediaLayout(cover.restWidth, cover.restHeight, all);
+    assert.equal(layout.lines, 1);
+    assert.equal(layout.titleSize, 13);
+  });
+
+  test('a wider low card keeps the volume: 4 × 1 with the small square cover does not drop the − and + that 3 × 1 shows', () => {
+    const check = (name: string, narrow: MediaLayout, wide: MediaLayout) => {
+      if (narrow.volume !== 'none') {
+        assert.notEqual(wide.volume, 'none', `${name}: 3 × 1 shows ${narrow.volume}, 4 × 1 lost it`);
+      }
+    };
+    for (const phone of everyPhone) {
+      for (const titled of [false, true]) {
+        const layout = (columns: 3 | 4) => {
+          const [width, height] = room(phone, columns, 1, titled);
+          const cover = coverSquare(width, height);
+          const [restWidth, restHeight] = cover ? [cover.restWidth, cover.restHeight] : [width, height];
+          return mediaLayout(restWidth, restHeight, all);
+        };
+        check(`${phone}${titled ? ' titled' : ''}`, layout(3), layout(4));
+      }
+    }
+    for (const landscape of [false, true]) {
+      const layout = (columns: 3 | 4) => {
+        const [width, height] = editorRoom(landscape, columns, 1);
+        const cover = coverSquare(width, height);
+        const [restWidth, restHeight] = cover ? [cover.restWidth, cover.restHeight] : [width, height];
+        return mediaLayout(restWidth, restHeight, all);
+      };
+      check(`editor ${landscape ? 'landscape' : 'portrait'}`, layout(3), layout(4));
+    }
+    // The landscape editor with the small square cover: − and + stay beside the controls on 4 × 1, as on 3 × 1.
+    const [width, height] = editorRoom(true, 4, 1);
+    const cover = coverSquare(width, height)!;
+    const wide = mediaLayout(cover.restWidth, cover.restHeight, all);
+    assert.equal(wide.mode, 'beside');
+    assert.equal(wide.volume, 'buttons');
   });
 
   test('the small square cover and what is beside it fit, and the controls keep their row', () => {

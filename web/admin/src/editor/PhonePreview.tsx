@@ -16,8 +16,12 @@ import { AreaIcon } from './icons';
 import { gridOf, headSelection, nextHeadKind, previewMode } from './model';
 import { keyGroup } from './presets';
 
-/** Screen widths in the editor; cells keep about the proportions they have on a phone (85 × 68 px upright). */
-const SCREEN = { portrait: { width: 380, cellRatio: 0.8 }, landscape: { width: 800, cellRatio: 0.72 } };
+/**
+ * Screen widths in the editor; cells keep the proportions they have on a phone: portrait rows are about 79 px like on
+ * a 393 × 852 phone (so widgets choose the same parts, e.g. the progress bar), landscape rows sit between the usual
+ * phones.
+ */
+const SCREEN = { portrait: { width: 380, cellRatio: 0.95 }, landscape: { width: 800, cellRatio: 0.8 } };
 const PADDING = 12;
 const GAP = 8;
 /** Above the grid: the bar with the pages and the mini widgets (its min-height and its margin in the CSS). */

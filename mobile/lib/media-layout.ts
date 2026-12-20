@@ -76,7 +76,9 @@ export const VOLUME_ICON = 18;
 const MIN_BUTTON = 26;
 const MAX_BUTTON = 48;
 /** Narrower than this, the text has no room beside the controls. */
-const MIN_TEXT_BESIDE = 90;
+export const MIN_TEXT_BESIDE = 90;
+/** Between the text and the controls in beside mode. */
+export const BESIDE_GAP = 12;
 /** Lower than this (px), the card is a row high. */
 const LOW_BELOW = 100;
 /** The slider beside the controls, with its speaker and number, needs this much width to be of use. */
@@ -131,16 +133,26 @@ export function controlsRowHeight(layout: Pick<MediaLayout, 'button' | 'volume'>
  * The volume beside the controls, and the controls' size: the slider wherever it has room (at any height), else
  * − and +; the controls get a little smaller when either needs it.
  */
-function volumeBeside(width: number, button: number, as: MediaLayoutWants['volumeAs']): { volume: MediaLayout['volume']; button: number } {
+function volumeBeside(
+  width: number,
+  button: number,
+  as: MediaLayoutWants['volumeAs'],
+  minFloor = MIN_BUTTON_WITH_VOLUME,
+): { volume: MediaLayout['volume']; button: number } {
   if (as !== 'buttons') {
     for (let size = button; size >= Math.min(button, MIN_BUTTON_WITH_SLIDER); size--) {
       if (besideControls(width, size) >= MIN_SLIDER_BESIDE) return { volume: 'slider', button: size };
     }
   }
-  for (let size = button; size >= Math.min(button, MIN_BUTTON_WITH_VOLUME); size--) {
+  for (let size = button; size >= Math.min(button, minFloor); size--) {
     if (width >= controlsWidth(size) + 2 * CONTROLS_GAP + volumeButtonsWidth(size)) return { volume: 'buttons', button: size };
   }
   return { volume: 'none', button };
+}
+
+/** The width the controls and the volume may take at the right of the text in beside mode (the text keeps its room). */
+export function besideRightWidth(width: number): number {
+  return width - MIN_TEXT_BESIDE - BESIDE_GAP;
 }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -196,36 +208,55 @@ export function mediaLayout(width: number, height: number, wants: MediaLayoutWan
 
   if (width < controlsWidth(MIN_BUTTON) || height < playSize(MIN_BUTTON)) return playOnly();
 
-  // Wide and low (a row high): the text beside the controls.
+  // Wide and low (a row high): the text beside the controls, the volume beside the controls too when it fits.
   const besideButton = Math.round(clamp((height / PLAY_SCALE) * 0.8, MIN_BUTTON, 40));
-  const besideText = width - controlsWidth(besideButton) - 12;
+  const besideText = width - controlsWidth(besideButton) - BESIDE_GAP;
   if (height < LOW_BELOW && besideText >= MIN_TEXT_BESIDE) {
     const lines = height >= scaled(titleHeight(14) + ARTIST_HEIGHT, s) ? 2 : 1;
-    return { ...none, mode: 'beside', button: besideButton, lines, titleSize: 14 };
+    const rightWidth = besideRightWidth(width);
+    let besideVolume =
+      wants.volume && rightWidth > 0
+        ? volumeBeside(rightWidth, besideButton, wants.volumeAs, MIN_BUTTON)
+        : { volume: 'none' as const, button: besideButton };
+    if (besideVolume.volume === 'slider' && controlsRowHeight(besideVolume) > height) {
+      besideVolume = volumeBeside(rightWidth, besideButton, 'buttons', MIN_BUTTON);
+    }
+    return { ...none, mode: 'beside', button: besideVolume.button, lines, titleSize: 14, volume: besideVolume.volume };
   }
 
-  const titleSize = width >= 300 && height >= 200 ? 18 : width >= 200 ? 15 : 13;
+  const preferredTitleSize = width >= 300 && height >= 200 ? 18 : width >= 200 ? 15 : 13;
   // Low: the controls take what the title leaves; else about a quarter of the height, so the text has room.
   const byWidth = (width - 2 * CONTROLS_GAP) / (2 + PLAY_SCALE);
   const byHeight = height < LOW_BELOW ? (height - scaled(titleHeight(13), s) - MEDIA_GAP) / PLAY_SCALE : height * 0.28;
   const fullButton = Math.floor(clamp(Math.min(byHeight, byWidth), MIN_BUTTON, MAX_BUTTON));
   const beside = wants.volume ? volumeBeside(width, fullButton, wants.volumeAs) : { volume: 'none' as const, button: fullButton };
-  const stackButton = beside.button;
-  let rest = height - controlsRowHeight(beside);
-  const fits = (need: number) => {
-    if (rest < need + MEDIA_GAP) return false;
-    rest -= need + MEDIA_GAP;
-    return true;
+  const stackWith = (titleSize: number, withVolume: boolean): MediaLayout => {
+    const choice = withVolume ? beside : { volume: 'none' as const, button: fullButton };
+    let rest = height - controlsRowHeight(choice);
+    const fits = (need: number) => {
+      if (rest < need + MEDIA_GAP) return false;
+      rest -= need + MEDIA_GAP;
+      return true;
+    };
+
+    let lines: MediaLayout['lines'] = 0;
+    if (fits(scaled(titleHeight(titleSize), s))) lines = 1;
+    if (lines === 1 && fits(scaled(ARTIST_HEIGHT, s))) lines = 2;
+    // Only with the title: a card too small for it shows just the controls.
+    const volume = lines >= 1 ? choice.volume : 'none';
+    const source = wants.source && lines === 2 && fits(scaled(SOURCE_HEIGHT, s));
+    const progress = wants.timed && lines >= 1 && fits(scaled(PROGRESS_HEIGHT, s));
+    if (lines === 2 && fits(scaled(ALBUM_HEIGHT, s))) lines = 3;
+
+    return { mode: 'stack', button: choice.button, lines, titleSize, source, progress, volume, textScale: s };
   };
-
-  let lines: MediaLayout['lines'] = 0;
-  if (fits(scaled(titleHeight(titleSize), s))) lines = 1;
-  if (lines === 1 && fits(scaled(ARTIST_HEIGHT, s))) lines = 2;
-  // Only with the title: a card too small for it shows just the controls.
-  const volume = lines >= 1 ? beside.volume : 'none';
-  const source = wants.source && lines === 2 && fits(scaled(SOURCE_HEIGHT, s));
-  const progress = wants.timed && lines >= 1 && fits(scaled(PROGRESS_HEIGHT, s));
-  if (lines === 2 && fits(scaled(ALBUM_HEIGHT, s))) lines = 3;
-
-  return { mode: 'stack', button: stackButton, lines, titleSize, source, progress, volume, textScale: s };
+  // A wider card raises the title size and may fit the volume beside the controls; if that would push the title
+  // out, keep the title with the smaller size or without the volume instead of showing it on the narrower card only.
+  const candidates: MediaLayout[] = [stackWith(preferredTitleSize, wants.volume)];
+  if (preferredTitleSize !== 13) candidates.push(stackWith(13, wants.volume));
+  if (wants.volume && beside.volume !== 'none') {
+    candidates.push(stackWith(preferredTitleSize, false));
+    if (preferredTitleSize !== 13) candidates.push(stackWith(13, false));
+  }
+  return candidates.find(layout => layout.lines >= 1) ?? candidates[0];
 }

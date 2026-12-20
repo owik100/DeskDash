@@ -30,6 +30,7 @@ import {
   VOLUME_BUTTONS_ICON,
   VOLUME_ICON,
   VOLUME_NUMBER_WIDTH,
+  besideRightWidth,
   coverSquare,
   sliderBesideWidth,
   mediaLayout,
@@ -317,7 +318,20 @@ function MediaBody({
       {layout.mode === 'beside' && (
         <View style={styles.beside}>
           <TrackText now={now} layout={layout} look={look} error={error} />
-          {controls}
+          {layout.volume !== 'none' && volume ? (
+            <View style={styles.besideControls}>
+              {controls}
+              <Volume
+                kind={layout.volume}
+                {...volume}
+                button={layout.button}
+                width={layout.volume === 'slider' ? sliderBesideWidth(besideRightWidth(width), layout.button) : width}
+                look={look}
+              />
+            </View>
+          ) : (
+            controls
+          )}
         </View>
       )}
       {layout.mode === 'stack' && (
@@ -863,6 +877,7 @@ const styles = StyleSheet.create({
   stale: { opacity: 0.45 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   beside: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  besideControls: { flexDirection: 'row', alignItems: 'center', gap: 2 * CONTROLS_GAP },
   besideText: { flex: 1 },
   stack: { flex: 1, justifyContent: 'space-between' },
   source: { fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
