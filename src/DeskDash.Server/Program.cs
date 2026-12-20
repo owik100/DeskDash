@@ -132,6 +132,8 @@ if (app.Environment.IsDevelopment())
 
 // The admin panel's files at /admin (this computer only); its API is /api/admin.
 app.UseAdminPanel();
+// The browser client at /app (on the HTTPS port; 404 while Browser.Enabled is off).
+app.UseBrowserApp();
 
 app.MapDataApi();
 app.MapMedia();
@@ -140,7 +142,6 @@ app.MapDashboards();
 app.MapPairing();
 app.MapBrowserPairing();
 app.MapDevices();
-app.MapAppPage();
 app.MapAdmin();
 app.MapHub<DeskHub>("/hubs/desk");
 

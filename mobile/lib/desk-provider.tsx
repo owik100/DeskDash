@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { BROWSER_CLIENT } from '@/constants/browser-client';
 import { SIMULATION } from '@/constants/simulation';
 import { useDemo } from '@/hooks/use-app-start';
 import { usePairing } from '@/hooks/use-pairing';
@@ -28,14 +29,19 @@ const DeskContext = createContext<DeskClient | null>(null);
 export function DeskProvider({ children }: { children: ReactNode }) {
   const { serverUrl } = useServerUrl();
   const { pairing, loaded } = usePairing();
-  const token = pairing && !needsNewPairing(pairing, __DEV__) ? pairing.token : null;
+  const token = pairing && (BROWSER_CLIENT || !needsNewPairing(pairing, __DEV__)) ? pairing.token : null;
+  const browserPaired = BROWSER_CLIENT && pairing !== null;
   const demo = useDemo();
   const client = useMemo(() => {
     if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), app: APP_VERSION, token: () => 'demo', createHub: () => new DemoHub(SIMULATION ? { server: browserServer() } : {}) });
     if (!serverUrl || !loaded) return null;
+    if (BROWSER_CLIENT) {
+      return browserPaired ? new DeskClient({ url: serverUrl, device: deviceName(), app: APP_VERSION }) : null;
+    }
+
     const source = tokenSource(serverUrl, token);
     return source ? new DeskClient({ url: serverUrl, device: deviceName(), app: APP_VERSION, token: source }) : null;
-  }, [demo, serverUrl, loaded, token]);
+  }, [demo, serverUrl, loaded, token, browserPaired]);
 
   useEffect(() => {
     if (!client) return;
@@ -82,12 +88,15 @@ export function useConnection(): DeskConnection {
   const { serverUrl } = useServerUrl();
   const { pairing, loaded } = usePairing();
   const demo = useDemo();
-  const none =
-    loaded && Platform.OS !== 'web' && !demo && (!pairing || needsNewPairing(pairing, __DEV__))
-      ? pairing
-        ? PAIR_AGAIN_ENCRYPTION
-        : NOT_PAIRED
-      : NO_SERVER;
+  let none: DeskConnection = NO_SERVER;
+  if (loaded && !demo) {
+    if (BROWSER_CLIENT) {
+      if (!pairing) none = NOT_PAIRED;
+    } else if (Platform.OS !== 'web' && (!pairing || needsNewPairing(pairing, __DEV__))) {
+      none = pairing ? PAIR_AGAIN_ENCRYPTION : NOT_PAIRED;
+    }
+  }
+
   const state = useSyncExternalStore(client?.onStateChange ?? noop, client?.getState ?? (() => none));
   // A refused certificate shows as a connection that keeps failing (and trying again): the pinning says whether it
   // was the computer's new one.
@@ -120,7 +129,7 @@ export function useAuthHeaders(): () => Record<string, string> {
   const { pairing } = usePairing();
   const token = pairing?.token;
   return useCallback(
-    () => (token ? { Authorization: `Bearer ${token}` } : (client?.authHeaders() ?? {})),
+    () => (BROWSER_CLIENT ? {} : token ? { Authorization: `Bearer ${token}` } : (client?.authHeaders() ?? {})),
     [token, client],
   );
 }
@@ -131,6 +140,7 @@ export function useAuthHeaders(): () => Record<string, string> {
  * admin API for the viewer token, which reads data and runs no action.
  */
 function tokenSource(serverUrl: string, token: string | null): (() => Promise<string | null>) | undefined {
+  if (BROWSER_CLIENT) return undefined;
   if (Platform.OS !== 'web') return token ? async () => token : undefined;
   return async () => {
     const response = await fetch(`${serverUrl}/api/admin/viewer-token`, { method: 'POST', headers: { 'X-DeskDash-Admin': '1' } });

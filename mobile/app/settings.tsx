@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppFooter } from '@/components/app-footer';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { BROWSER_CLIENT } from '@/constants/browser-client';
 import { Colors } from '@/constants/theme';
 import { useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -15,6 +16,7 @@ import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { usePairing } from '@/hooks/use-pairing';
 import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-theme-preference';
+import { unpairBrowser } from '@/lib/browser';
 import { useAuthHeaders, useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { checkCodeOf, unpairSelf } from '@/lib/protocol/pair';
 import { useDashboardList } from '@/lib/use-dashboard';
@@ -166,19 +168,34 @@ function ConnectionSection() {
   async function unpair() {
     if (!pairing) return;
     setBusy(true);
-    const outcome = await unpairSelf(serverUrl || pairing.server, pairing.token);
+    const outcome = BROWSER_CLIENT
+      ? (await unpairBrowser(serverUrl || pairing.server))
+        ? 'ok'
+        : 'unreachable'
+      : await unpairSelf(serverUrl || pairing.server, pairing.token);
     await forgetPairing();
     setBusy(false);
     setChanging(false);
+    if (BROWSER_CLIENT) {
+      router.replace('/');
+    }
+
     if (outcome === 'unreachable') {
-      Alert.alert(
-        'Unpaired on this device only',
-        'The computer could not be reached, so it still lists this device under Devices. Remove it there in the admin panel.',
-      );
+      const message =
+        'The computer could not be reached, so it still lists this device under Devices. Remove it there in the admin panel.';
+      if (BROWSER_CLIENT) window.alert(`Unpaired on this device only.\n\n${message}`);
+      else Alert.alert('Unpaired on this device only', message);
     }
   }
 
   function confirmUnpair() {
+    if (BROWSER_CLIENT) {
+      if (window.confirm('Unpair this browser? It stops getting data from the computer until it pairs again.')) {
+        void unpair();
+      }
+      return;
+    }
+
     Alert.alert('Unpair this device?', 'It stops getting data from the computer until it pairs again.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Unpair', style: 'destructive', onPress: () => void unpair() },
@@ -194,13 +211,17 @@ function ConnectionSection() {
             <ThemedText>Paired as {pairing.name || 'this device'}</ThemedText>
             <ThemedText style={[styles.hint, { color: theme.muted }]}>{displayAddress(serverUrl || pairing.server)}</ThemedText>
             <ThemedText style={[styles.hint, { color: theme.muted }]}>
-              {pairing.fingerprint ? `Encrypted · check code ${checkCodeOf(pairing.fingerprint)}` : 'Not encrypted (development)'}
+              {pairing.fingerprint
+                ? `Encrypted · check code ${checkCodeOf(pairing.fingerprint)}`
+                : BROWSER_CLIENT
+                  ? 'Encrypted with HTTPS in the browser'
+                  : 'Not encrypted (development)'}
             </ThemedText>
             {!demo && connection.status === 'connected' && (
               <ThemedText style={[styles.hint, { color: theme.muted }]}>PC: DeskDash {connection.server}</ThemedText>
             )}
           </View>
-          {!changing && <Button title="Change" onPress={() => setChanging(true)} colors={colors} outline />}
+          {!changing && !BROWSER_CLIENT && <Button title="Change" onPress={() => setChanging(true)} colors={colors} outline />}
         </View>
       ) : (
         <ThemedText style={[styles.hint, { color: theme.muted }]}>
@@ -208,12 +229,12 @@ function ConnectionSection() {
         </ThemedText>
       )}
 
-      {pairing && changing && <AddressForm onDone={() => setChanging(false)} />}
+      {pairing && changing && !BROWSER_CLIENT && <AddressForm onDone={() => setChanging(false)} />}
 
       {(pairing || !startShown) && (
         <View style={styles.buttons}>
           {pairing && <Button title="Unpair" onPress={confirmUnpair} disabled={busy} colors={colors} outline />}
-          {!startShown && <Button title="Open start screen" onPress={() => router.push('/start')} colors={colors} outline />}
+          {!startShown && !BROWSER_CLIENT && <Button title="Open start screen" onPress={() => router.push('/start')} colors={colors} outline />}
         </View>
       )}
     </>

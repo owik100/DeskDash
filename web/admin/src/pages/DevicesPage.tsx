@@ -25,18 +25,25 @@ function asAdminError(failure: unknown): AdminError {
 export function DevicesPage() {
   const [pairing, setPairing] = useState(false);
   const [browserPairing, setBrowserPairing] = useState(false);
-  const { data, error, loading, reload } = useAdmin<AdminDevices>('/api/admin/devices', pairing ? PAIRING_REFRESH_MS : REFRESH_MS);
+  const { data, error, loading, reload } = useAdmin<AdminDevices>('/api/admin/devices', pairing || browserPairing ? PAIRING_REFRESH_MS : REFRESH_MS);
   const dashboards = useAdmin<AdminDashboards>('/api/admin/dashboards').data?.dashboards ?? [];
   const browserEnabled = useAdmin<AdminSettings>('/api/admin/settings').data?.settings.browser.enabled ?? false;
   const [actionError, setActionError] = useState<AdminError>();
   const [paired, setPaired] = useState<AdminDevice>();
 
-  // Ids known when the window opened: a new one in the list is the phone that just paired.
+  // Ids known when the window opened: a new one in the list is the device that just paired.
   const knownIds = useRef<Set<string>>(new Set());
+  const browserKnownIds = useRef<Set<string>>(new Set());
   function startPairing() {
     knownIds.current = new Set(data?.devices.map(d => d.id));
     setPaired(undefined);
     setPairing(true);
+  }
+
+  function startBrowserPairing() {
+    browserKnownIds.current = new Set(data?.devices.map(d => d.id));
+    setPaired(undefined);
+    setBrowserPairing(true);
   }
 
   // Asked for on the Status page: opened once the list is in (the devices known before pairing).
@@ -55,6 +62,15 @@ export function DevicesPage() {
       setPairing(false);
     }
   }, [pairing, data]);
+
+  useEffect(() => {
+    if (!browserPairing || !data) return;
+    const added = data.devices.find(d => !browserKnownIds.current.has(d.id));
+    if (added) {
+      setPaired(added);
+      setBrowserPairing(false);
+    }
+  }, [browserPairing, data]);
 
   async function change(device: AdminDevice, name: string, dashboardId: string | undefined) {
     setActionError(undefined);
@@ -89,7 +105,7 @@ export function DevicesPage() {
               Pair a device
             </button>
             {browserEnabled && (
-              <button type="button" className="ghost" onClick={() => setBrowserPairing(true)}>
+              <button type="button" className="ghost" onClick={startBrowserPairing}>
                 Add a browser
               </button>
             )}

@@ -36,9 +36,10 @@ function Invoke-Step([string]$Name, [scriptblock]$Block) {
 if (-not $SkipWeb) {
     Invoke-Step 'Admin panel' { Push-Location (Join-Path $root 'web\admin'); try { npm run build } finally { Pop-Location } }
     Invoke-Step 'Dashboard preview' { Push-Location (Join-Path $root 'mobile'); try { npm run build:preview } finally { Pop-Location } }
+    Invoke-Step 'Browser app' { Push-Location (Join-Path $root 'mobile'); try { npm run build:app } finally { Pop-Location } }
 }
 
-foreach ($page in 'admin', 'preview') {
+foreach ($page in 'admin', 'preview', 'app') {
     if (-not (Test-Path (Join-Path $root "src\DeskDash.Server\wwwroot\$page\index.html"))) {
         throw "src\DeskDash.Server\wwwroot\$page is not built: run without -SkipWeb."
     }
