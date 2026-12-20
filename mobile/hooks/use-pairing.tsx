@@ -2,6 +2,8 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { BROWSER_CLIENT } from '@/constants/browser-client';
+import { browserOrigin, readBrowserSession } from '@/lib/browser';
 import { tls } from '@/modules/deskdash-tls';
 
 const STORAGE_KEY = 'deskdash.pairing';
@@ -19,6 +21,8 @@ export interface Pairing {
    * DeskDash encrypted the connection, and in a development pairing over plain HTTP.
    */
   fingerprint?: string;
+  /** A browser session: the token is in the HttpOnly cookie, not in the app. */
+  browser?: boolean;
 }
 
 interface PairingContextValue {
@@ -39,10 +43,30 @@ const PairingContext = createContext<PairingContextValue | null>(null);
  */
 export function PairingProvider({ children }: { children: ReactNode }) {
   const [pairing, setPairing] = useState<Pairing | null>(null);
-  const [loaded, setLoaded] = useState(Platform.OS === 'web');
+  const [loaded, setLoaded] = useState(Platform.OS === 'web' && !BROWSER_CLIENT);
 
   useEffect(() => {
-    if (Platform.OS === 'web') return;
+    if (Platform.OS === 'web') {
+      if (!BROWSER_CLIENT) return;
+      let live = true;
+      readBrowserSession()
+        .then(info => {
+          if (!live) return;
+          setPairing(
+            info
+              ? { token: '', deviceId: info.deviceId, name: info.name, server: browserOrigin(), browser: true }
+              : null,
+          );
+        })
+        .catch(err => console.warn('Could not read the browser session:', err))
+        .finally(() => {
+          if (live) setLoaded(true);
+        });
+      return () => {
+        live = false;
+      };
+    }
+
     SecureStore.getItemAsync(STORAGE_KEY)
       .then(text => {
         const saved = parse(text);
@@ -54,12 +78,22 @@ export function PairingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const savePairing = useCallback(async (next: Pairing) => {
+    if (BROWSER_CLIENT) {
+      setPairing(next);
+      return;
+    }
+
     await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(next));
     pin(next);
     setPairing(next);
   }, []);
 
   const forgetPairing = useCallback(async () => {
+    if (BROWSER_CLIENT) {
+      setPairing(null);
+      return;
+    }
+
     await SecureStore.deleteItemAsync(STORAGE_KEY);
     pin(null);
     setPairing(null);

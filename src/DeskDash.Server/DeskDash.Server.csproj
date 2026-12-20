@@ -26,6 +26,7 @@
        of Content by default. -->
   <ItemGroup>
     <Content Include="wwwroot\preview\assets\node_modules\**" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="wwwroot\app\assets\node_modules\**" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
@@ -56,6 +57,8 @@
     <UpToDateCheckOutput Include="wwwroot\admin\index.html" Set="Admin" />
     <UpToDateCheckInput Include="@(DeskDashPreviewInput)" Set="Preview" />
     <UpToDateCheckOutput Include="wwwroot\preview\index.html" Set="Preview" />
+    <UpToDateCheckInput Include="@(DeskDashPreviewInput)" Set="BrowserApp" />
+    <UpToDateCheckOutput Include="wwwroot\app\index.html" Set="BrowserApp" />
   </ItemGroup>
 
   <Target Name="DeskDashBuildAdmin" BeforeTargets="BeforeBuild" Condition="'$(DeskDashBuildWeb)' == 'true' and '$(DesignTimeBuild)' != 'true'"
@@ -68,6 +71,12 @@
           Inputs="@(DeskDashPreviewInput)" Outputs="$(MSBuildProjectDirectory)\wwwroot\preview\index.html">
     <Warning Condition="!Exists('$(DeskDashMobile)node_modules')" Text="The dashboard preview was not built: run npm install in mobile." />
     <Exec Condition="Exists('$(DeskDashMobile)node_modules')" Command="npm run build:preview" WorkingDirectory="$(DeskDashMobile)" />
+  </Target>
+
+  <Target Name="DeskDashBuildBrowserApp" BeforeTargets="BeforeBuild" Condition="'$(DeskDashBuildWeb)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="@(DeskDashPreviewInput)" Outputs="$(MSBuildProjectDirectory)\wwwroot\app\index.html">
+    <Warning Condition="!Exists('$(DeskDashMobile)node_modules')" Text="The browser app was not built: run npm install in mobile." />
+    <Exec Condition="Exists('$(DeskDashMobile)node_modules')" Command="npm run build:app" WorkingDirectory="$(DeskDashMobile)" />
   </Target>
 
   <ItemGroup>

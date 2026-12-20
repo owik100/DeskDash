@@ -1,5 +1,5 @@
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, {
   Easing,
@@ -46,6 +46,7 @@ const SIZE = 200;
  */
 export function Intro({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const reduced = useReducedMotion();
+  const clipId = `deskdash-intro${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const progress = useSharedValue(0);
   const opacity = useSharedValue(1);
   const scale = useSharedValue(1);
@@ -80,11 +81,11 @@ export function Intro({ ready, onDone }: { ready: boolean; onDone: () => void })
       <Animated.View style={grow}>
         <Svg width={SIZE} height={SIZE} viewBox={MARK_VIEW_BOX}>
           <Defs>
-            <ClipPath id="deskdash-intro">
+            <ClipPath id={clipId}>
               <Path fillRule="evenodd" clipRule="evenodd" d={MARK_CLIP} />
             </ClipPath>
           </Defs>
-          <G clipPath="url(#deskdash-intro)">
+          <G clipPath={`url(#${clipId})`}>
             {BAR_YS.map((y, index) => (
               <Bar key={y} y={y} index={index} progress={progress} />
             ))}

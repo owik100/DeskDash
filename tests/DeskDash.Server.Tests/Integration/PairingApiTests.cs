@@ -353,17 +353,9 @@ namespace DeskDash.Server.Tests.Integration
         [Theory]
         [InlineData("/app?pair=ABCDEFGHJKLMNPQRSTUVWXYZ&fp=0123456789abcdef")]
         [InlineData("/app/")]
-        public async Task TheLinkInTheQrCode_OpensAPageThatSaysToUseTheApp(string path)
+        public async Task TheBrowserApp_Is404WhileBrowserAccessIsOff(string path)
         {
-            var response = await PhoneHttp.GetAsync(path, Ct);
-
-            response.StatusCode.Should().Be(HttpStatusCode.OK);
-            response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
-            var html = await response.Content.ReadAsStringAsync(Ct);
-            html.Should().Contain("DeskDash app")
-                .And.Contain("certificate", "the browser's warning is expected")
-                .And.Contain("12-character")
-                .And.NotContain("ABCDEFGHJKLMNPQRSTUVWXYZ", "the page never repeats the code");
+            (await PhoneHttp.GetAsync(path, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
 
         private async Task<JsonObject> NewCodeAsync()

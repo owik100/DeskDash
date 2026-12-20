@@ -22,10 +22,12 @@ import {
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BrowserPair } from '@/components/browser-pair';
 import { HeadWidgets } from '@/components/head-widgets';
 import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { BROWSER_CLIENT } from '@/constants/browser-client';
 import { SIMULATION } from '@/constants/simulation';
 import { useAppStart } from '@/hooks/use-app-start';
 import { useConnectionAlert } from '@/hooks/use-connection-alert';
@@ -100,7 +102,7 @@ function DashboardContent() {
   if (needsPairing) {
     return (
       <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top', 'bottom', 'left', 'right']}>
-        <StartScreen />
+        {BROWSER_CLIENT ? <BrowserPair /> : <StartScreen />}
       </SafeAreaView>
     );
   }

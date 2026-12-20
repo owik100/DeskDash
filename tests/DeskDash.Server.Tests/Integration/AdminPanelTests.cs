@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using FluentAssertions;
 using DeskDash.Server.Api.Admin;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -21,6 +22,8 @@ namespace DeskDash.Server.Tests.Integration
         private string PanelFolder => Path.Combine(_server.DataDirectory, "admin-panel");
 
         private string PreviewFolder => Path.Combine(_server.DataDirectory, "preview");
+
+        private string AppFolder => Path.Combine(_server.DataDirectory, "app");
 
         public ValueTask InitializeAsync()
         {
@@ -176,6 +179,52 @@ namespace DeskDash.Server.Tests.Integration
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("only on the computer running the server");
+        }
+
+        [Fact]
+        public async Task BrowserApp_NotBuilt_WhenEnabled_SaysHowToBuildIt()
+        {
+            await using var server = new FakeServerFactory();
+            using var admin = server.CreateClient();
+            admin.DefaultRequestHeaders.AddAdmin(server);
+            (await admin.PutAsJsonAsync("/api/admin/settings", new { browser = new { enabled = true } }, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            Directory.CreateDirectory(Path.Combine(server.DataDirectory, "app"));
+            using var browser = server.CreateClient();
+            browser.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, "192.168.0.50");
+
+            var response = await browser.GetAsync("/app/", Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("npm run build:app");
+        }
+
+        [Fact]
+        public async Task BrowserApp_WhenEnabled_ServesIndexAssetsAndOwnPathsFromTheNetwork()
+        {
+            await using var server = new FakeServerFactory();
+            using var admin = server.CreateClient();
+            admin.DefaultRequestHeaders.AddAdmin(server);
+            (await admin.PutAsJsonAsync("/api/admin/settings", new { browser = new { enabled = true } }, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            var folder = Path.Combine(server.DataDirectory, "app");
+            Directory.CreateDirectory(Path.Combine(folder, "_expo"));
+            File.WriteAllText(Path.Combine(folder, "index.html"), "<!DOCTYPE html><title>browser</title>");
+            File.WriteAllText(Path.Combine(folder, "_expo", "entry-abc.js"), "console.log('app')");
+            using var browser = server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            browser.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, "192.168.0.50");
+
+            var root = await browser.GetAsync("/app", Ct);
+            var index = await browser.GetAsync("/app/", Ct);
+            var script = await browser.GetAsync("/app/_expo/entry-abc.js", Ct);
+            var settings = await browser.GetAsync("/app/settings", Ct);
+
+            root.StatusCode.Should().Be(HttpStatusCode.Redirect);
+            root.Headers.Location!.ToString().Should().Be("/app/");
+            index.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await index.Content.ReadAsStringAsync(Ct)).Should().Contain("<title>browser</title>");
+            script.StatusCode.Should().Be(HttpStatusCode.OK);
+            script.Headers.CacheControl!.ToString().Should().Contain("immutable");
+            settings.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await settings.Content.ReadAsStringAsync(Ct)).Should().Contain("<title>browser</title>", "the app shows its own path");
         }
 
         private void BuildPanel()

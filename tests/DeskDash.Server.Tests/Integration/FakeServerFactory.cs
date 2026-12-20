@@ -47,6 +47,7 @@ namespace DeskDash.Server.Tests.Integration
             builder.UseSetting("DataDir", DataDirectory);
             builder.UseSetting("Admin:PanelPath", Path.Combine(DataDirectory, "admin-panel"));
             builder.UseSetting("Admin:PreviewPath", Path.Combine(DataDirectory, "preview"));
+            builder.UseSetting("Admin:AppPath", Path.Combine(DataDirectory, "app"));
             if (UsbAutoForward)
             {
                 builder.UseSetting(DeskDash.Server.Api.Admin.AdminKey.RequiredSetting, "true");
