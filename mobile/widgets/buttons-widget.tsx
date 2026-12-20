@@ -9,6 +9,8 @@ import {
   BUTTONS_GAP,
   DETAILS_FROM,
   DETAILS_HEIGHT,
+  REPEAT_AFTER_MS,
+  REPEAT_EVERY_MS,
   buttonsLayout,
   formatNumber,
   stepValue,
@@ -28,9 +30,6 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 const SEND_EVERY_MS = 100;
 /** After letting go, the number stays where the taps left it this long, unless the PC confirms sooner. */
 const HOLD_MS = 1500;
-/** Holding a button repeats it after this long, then every REPEAT_EVERY_MS. */
-const REPEAT_AFTER_MS = 400;
-const REPEAT_EVERY_MS = 100;
 /** The height of an action's error under the number. */
 const ERROR_HEIGHT = 14;
 

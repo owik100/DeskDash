@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { Themes, type ThemeTokens } from '@/constants/theme';
+import { type ThemeTokens } from '@/constants/theme';
+import { themeFor } from '@/constants/widget-styles';
 import {
   ThemePreferenceContext,
   type ThemePreference,
@@ -46,8 +47,5 @@ export function useThemePreference(): ThemePreferenceContextValue {
 export function useTheme(): ThemeTokens {
   const scheme = useColorScheme();
   const look = useDashboardLook();
-  return useMemo(() => {
-    const colors = look?.colors?.[scheme];
-    return colors ? { ...Themes[scheme], ...colors } : Themes[scheme];
-  }, [scheme, look]);
+  return useMemo(() => themeFor(scheme, look), [scheme, look]);
 }

@@ -41,7 +41,7 @@ import {
 } from '@/lib/media-layout';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useData } from '@/lib/use-data';
-import { stepValue, throttle, widgetName, widgetTitle } from '@/lib/widget-logic';
+import { REPEAT_AFTER_MS, REPEAT_EVERY_MS, stepValue, throttle, widgetName, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { OptionSheet } from '@/widgets/select-widget';
 import { SliderTrack } from '@/widgets/slider-widget';
@@ -125,7 +125,9 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const volumeStep = optionNumber(widget, 'volumeStep') ?? 1;
   const showSource = optionBoolean(widget, 'source') ?? true;
   // The cover's color (read on the PC), when the widget takes it; none without a cover: then the accent.
-  const coverColor = (optionBoolean(widget, 'coverColor') ?? true) ? (now?.color ?? null) : null;
+  const colorFromCover = optionBoolean(widget, 'coverColor') ?? true;
+  const coverColor = colorFromCover ? (now?.color ?? null) : null;
+  const cardColor = colorFromCover ? (coverColor ?? accent) : null;
   const volumeOf = optionString(widget, 'volumeOf') === 'pc' ? 'pc' : 'app';
   const volumeAction = useCatalogAction(MEDIA_VOLUME.setId);
   const appVolumeAction = useCatalogAction(APP_VOLUME);
@@ -150,9 +152,10 @@ function Media({ widget, width, height, valueKey }: WidgetProps & { valueKey: st
   const artLoads = artUri !== undefined && artUri !== brokenArt;
   // The text and the controls over the cover (as the background).
   const onArt = artLoads && !square;
-  // Over the cover the color tints the shade under the text; else the card is in the color, with readable text.
+  // Over the cover the color tints the shade under the text; else the card is in the color, darkened for white
+  // controls: the player looks the same in the light and the dark theme, as it does in the editor's preview.
   const shade = coverColor !== null && onArt ? (coverShade(coverColor) ?? undefined) : undefined;
-  const card = coverColor !== null && !onArt ? coverCard(coverColor, theme.scheme) : null;
+  const card = cardColor !== null && !onArt ? coverCard(cardColor, 'dark') : null;
   const look: Look = onArt
     ? {
         text: ON_IMAGE_TEXT,
@@ -633,24 +636,34 @@ function ControlButton({
   size,
   label,
   enabled,
+  dimmed = !enabled,
   onPress,
+  onPressIn,
+  onPressOut,
   children,
 }: {
   size: number;
   label: string;
   enabled: boolean;
-  onPress: () => void;
+  /** Drawn faded, e.g. − and + at the end of the volume's range; still pressable, so letting go counts. */
+  dimmed?: boolean;
+  onPress?: () => void;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   children: ReactNode;
 }) {
   return (
     <Pressable
       onPress={enabled ? onPress : undefined}
+      onPressIn={enabled ? onPressIn : undefined}
+      onPressOut={enabled ? onPressOut : undefined}
       disabled={!enabled}
+      cancelable={onPressIn === undefined}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !enabled }}
       hitSlop={4}
-      style={({ pressed }) => [styles.button, { width: size, height: size, opacity: !enabled ? 0.35 : pressed ? 0.6 : 1 }]}>
+      style={({ pressed }) => [styles.button, { width: size, height: size, opacity: dimmed ? 0.35 : pressed ? 0.6 : 1 }]}>
       {children}
     </Pressable>
   );
@@ -713,9 +726,25 @@ function Volume({
   const whose = owner === 'pc' ? 'PC volume' : 'App volume';
   const { shown, hold } = useOptimistic(server, HOLD_MS);
   const [drag, setDrag] = useState<number | null>(null);
-  const current = drag ?? shown;
+  // While − or + is held, the taps decide; values from the PC wait (no jumping back and forth).
+  const [pressing, setPressing] = useState<number | null>(null);
+  const current = drag ?? pressing ?? shown;
   const send = useMemo(() => throttle<number>(v => void run(v), SEND_EVERY_MS), [run]);
+  // The timers read the newest value from here; moved: whether the taps changed it since the button went down.
+  const latest = useRef(current);
+  useLayoutEffect(() => {
+    latest.current = current;
+  });
+  const moved = useRef(false);
+  const timers = useRef<{ after?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval> }>({});
+  const stopRepeat = () => {
+    clearTimeout(timers.current.after);
+    clearInterval(timers.current.every);
+    timers.current = {};
+  };
+  // A new sender (the action changed) or the card going: what is waiting still goes to the PC.
   useEffect(() => () => send.flush(), [send]);
+  useEffect(() => () => stopRepeat(), []);
 
   const number = (
     <Text style={[styles.volumeNumber, look.shadow, { color: look.muted }]} numberOfLines={1} allowFontScaling={false}>
@@ -759,22 +788,52 @@ function Volume({
   }
 
   const size = volumeButtonSize(button);
-  const tap = (direction: 1 | -1) => {
-    if (current === null) return;
-    const next = stepValue(current, direction, step, min, max);
-    if (next === current) return;
-    hold(next);
-    void run(next);
+  const move = (direction: 1 | -1) => {
+    if (latest.current === null) return;
+    const next = stepValue(latest.current, direction, step, min, max);
+    if (next === latest.current) return;
+    latest.current = next;
+    moved.current = true;
+    setPressing(next);
+    send(next);
   };
+  const press = (direction: 1 | -1) => {
+    stopRepeat();
+    move(direction);
+    // Held down, it keeps going after a moment, like fast taps, until the finger lifts or the range's end.
+    timers.current.after = setTimeout(() => {
+      timers.current.every = setInterval(() => move(direction), REPEAT_EVERY_MS);
+    }, REPEAT_AFTER_MS);
+  };
+  const release = () => {
+    stopRepeat();
+    send.flush();
+    if (moved.current && latest.current !== null) hold(latest.current);
+    moved.current = false;
+    setPressing(null);
+  };
+  const canPress = current !== null;
   return (
     <View style={styles.volume}>
       <Speaker size={VOLUME_BUTTONS_ICON} color={look.muted} />
       <View style={{ width: 2 }} />
-      <ControlButton size={size} label={`${whose} down`} enabled={current !== null && current > min} onPress={() => tap(-1)}>
+      <ControlButton
+        size={size}
+        label={`${whose} down`}
+        enabled={canPress}
+        dimmed={!canPress || current <= min}
+        onPressIn={() => press(-1)}
+        onPressOut={release}>
         <Icon name="minus" size={size * 0.6} color={look.icon} />
       </ControlButton>
       {number}
-      <ControlButton size={size} label={`${whose} up`} enabled={current !== null && current < max} onPress={() => tap(1)}>
+      <ControlButton
+        size={size}
+        label={`${whose} up`}
+        enabled={canPress}
+        dimmed={!canPress || current >= max}
+        onPressIn={() => press(1)}
+        onPressOut={release}>
         <Icon name="plus" size={size * 0.6} color={look.icon} />
       </ControlButton>
     </View>

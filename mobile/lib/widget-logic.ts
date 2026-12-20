@@ -184,6 +184,10 @@ export function stepValue(current: number, direction: 1 | -1, step: number, min:
 /** The gap between a − or + button and the number, each side (px). */
 export const BUTTONS_GAP = 6;
 
+/** Holding a − or + button repeats it after this long, then every REPEAT_EVERY_MS. */
+export const REPEAT_AFTER_MS = 400;
+export const REPEAT_EVERY_MS = 100;
+
 /**
  * Sizes of a "buttons" widget in the card's inner box: the − and + buttons (square, at most 56 px, a quarter of the
  * width so the number keeps half, never taller than the box) and the number's font size, so that `text` (the number

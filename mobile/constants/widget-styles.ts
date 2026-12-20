@@ -11,7 +11,7 @@
  * Plain values with a relative import: the admin panel lists the styles from here too (alias @widget-styles).
  */
 
-import { NeonNeutrals, NeonPalette, schemePalette, type Scheme, type ThemeTokens } from './theme.ts';
+import { NeonNeutrals, NeonPalette, Themes, schemePalette, type Scheme, type ThemeTokens } from './theme.ts';
 
 export type WidgetStyleId = 'basic' | 'neon';
 
@@ -97,6 +97,15 @@ export const WidgetStyles: Record<WidgetStyleId, WidgetStyle> = {
   },
 };
 
+
+/**
+ * The colors in use for a scheme: on a dashboard the widget style's own over the app's theme, elsewhere the app's
+ * theme itself (style null). Shared by useTheme() and the theme tests.
+ */
+export function themeFor(scheme: Scheme, style: WidgetStyle | null): ThemeTokens {
+  const colors = style?.colors?.[scheme];
+  return colors ? { ...Themes[scheme], ...colors } : Themes[scheme];
+}
 
 export const DEFAULT_WIDGET_STYLE: WidgetStyleId = 'basic';
 
