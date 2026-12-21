@@ -51,7 +51,7 @@ public sealed class DeviceAccessFilter : IEndpointFilter
         var http = context.HttpContext;
         if (BearerToken(http.Request) is { } token)
         {
-            var identity = _access.Identify(token);
+            var identity = _access.IdentifyBearer(token);
             http.Items[IdentityItem] = identity;
             return identity switch
             {

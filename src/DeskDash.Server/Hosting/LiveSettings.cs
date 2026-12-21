@@ -1,7 +1,9 @@
+using DeskDash.Core.Devices;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Platform.Windows.Hardware;
 using DeskDash.Server.Logs;
+using DeskDash.Server.Transports.SignalR;
 using DeskDash.Server.Usb;
 using Microsoft.Extensions.Primitives;
 
@@ -24,6 +26,8 @@ public sealed class LiveSettings : IHostedService, IDisposable
     private readonly LogSwitch? _logs;
     private readonly NetworkProvider? _network;
     private readonly PingProvider? _ping;
+    private readonly ConnectedClients? _clients;
+    private readonly DeviceRegistry? _devices;
     private readonly ILogger<LiveSettings> _logger;
     private readonly Lock _gate = new();
     private IDisposable? _watch;
@@ -47,6 +51,8 @@ public sealed class LiveSettings : IHostedService, IDisposable
         _logs = services.GetService<LogSwitch>();
         _network = services.GetService<NetworkProvider>();
         _ping = services.GetService<PingProvider>();
+        _clients = services.GetService<ConnectedClients>();
+        _devices = services.GetService<DeviceRegistry>();
         _logger = logger;
         _fileError = file.Check();
         _current = DeskSettings.Read(configuration, DeskSettings.Defaults, out _problems);
@@ -146,6 +152,34 @@ public sealed class LiveSettings : IHostedService, IDisposable
         if (_logs is not null)
         {
             _logs.WriteToFile = settings.LogsToFile;
+        }
+
+        if (!settings.BrowserEnabled)
+        {
+            DisconnectBrowsers();
+        }
+    }
+
+    /// <summary>Browser access off: close the open hub connections of every paired browser at once.</summary>
+    private void DisconnectBrowsers()
+    {
+        if (_clients is null || _devices is null)
+        {
+            return;
+        }
+
+        foreach (var device in _devices.All())
+        {
+            if (device.Kind != DeviceKind.Browser)
+            {
+                continue;
+            }
+
+            var closed = _clients.Disconnect(device.Id);
+            if (closed > 0)
+            {
+                _logger.LogInformation("Browser access is off: closed {Count} connection(s) of {Name}", closed, device.Name);
+            }
         }
     }
 
