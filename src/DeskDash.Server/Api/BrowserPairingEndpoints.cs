@@ -4,22 +4,24 @@ using DeskDash.Server.Hosting;
 namespace DeskDash.Server.Api;
 
 /// <summary>
-/// POST /api/pair/browser: a browser exchanges the short one-time code shown in the admin panel (Devices → Add a
-/// browser) for a session cookie. The token is never in the response body: it goes only into the HttpOnly cookie
-/// (<see cref="BrowserSession"/>). Open to the network: the one-time code is what proves the user allowed it.
+/// POST /api/pair/browser: a browser exchanges the one-time pairing code shown in the admin panel (Devices → Pair a
+/// device: the long code from the QR link, or the 12-character code) for a session cookie. The same code pool as the
+/// phone's <see cref="PairingCodes"/>: one code pairs either the app or the browser, once. The token is never in the
+/// response body: it goes only into the HttpOnly cookie (<see cref="BrowserSession"/>). Open to the network: the
+/// one-time code is what proves the user allowed it.
 /// </summary>
 public static class BrowserPairingEndpoints
 {
     private const int MaxBodyBytes = 4 * 1024;
 
-    private const string PairShape = "{ \"code\": \"ABCD-EFGH\", \"name\": \"Safari on iPhone\" }";
+    private const string PairShape = "{ \"code\": \"K7QM-4XPA-9TRD\", \"name\": \"Safari on iPhone\" }";
 
     public static IEndpointRouteBuilder MapBrowserPairing(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/pair/browser", PairBrowserAsync)
             .WithTags("Pairing")
             .WithName("PairBrowser")
-            .WithSummary("Exchange the short browser pairing code from the admin panel for a session cookie (HttpOnly, Secure, SameSite=Strict); the code works once")
+            .WithSummary("Exchange the pairing code from the admin panel for a session cookie (HttpOnly, Secure, SameSite=Strict); the code works once")
             .Produces<BrowserPairedDto>()
             .Produces<ErrorDto>(StatusCodes.Status400BadRequest)
             .Produces<AccessRefusedDto>(StatusCodes.Status403Forbidden)
@@ -30,10 +32,10 @@ public static class BrowserPairingEndpoints
     private static async Task<IResult> PairBrowserAsync(
         HttpRequest request,
         HttpResponse response,
-        BrowserPairingCodes codes,
+        PairingCodes codes,
         DeviceRegistry devices,
         LiveSettings live,
-        ILogger<BrowserPairingCodes> logger,
+        ILogger<PairingCodes> logger,
         CancellationToken cancellationToken)
     {
         if (!live.Current.BrowserEnabled)
@@ -78,9 +80,9 @@ public static class BrowserPairingEndpoints
 
     private static string Refusal(RedeemResult result) => result switch
     {
-        RedeemResult.NoCode => "No browser pairing code is waiting: open Devices → Pair a browser in the admin panel on the computer and try again.",
+        RedeemResult.NoCode => "No pairing code is waiting: open Devices → Pair a device in the admin panel on the computer and try again.",
         RedeemResult.WrongCode => "The code is wrong.",
-        _ => $"The code was tried {BrowserPairingCodes.MaxWrongTries} times, so it no longer works: get a new one in the admin panel under Devices → Pair a browser.",
+        _ => $"The code was tried {PairingCodes.MaxWrongTries} times, so it no longer works: get a new one in the admin panel under Devices → Pair a device.",
     };
 }
 

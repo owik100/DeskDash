@@ -18,12 +18,6 @@ export function browserOrigin(): string {
   return typeof window === 'undefined' ? '' : window.location.origin;
 }
 
-/** Masks a typed browser code as "ABCD-EFGH": capitals and digits only, eight characters, a hyphen after four. */
-export function formatBrowserCodeInput(text: string): string {
-  const clean = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-  return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
-}
-
 /** GET /api/devices/me with the session cookie; null when this browser is not paired (401) or browser access is off (404). */
 export async function readBrowserSession(base: string = browserOrigin(), fetchImpl: typeof fetch = fetch): Promise<BrowserSessionInfo | null> {
   const response = await fetchImpl(`${base}/api/devices/me`, {
@@ -39,7 +33,7 @@ export async function readBrowserSession(base: string = browserOrigin(), fetchIm
   return { deviceId, name: body.name, ...(typeof body.dashboardId === 'string' ? { dashboardId: body.dashboardId } : {}) };
 }
 
-/** POST /api/pair/browser: exchanges the short code and name for the session cookie (set by the server). */
+/** POST /api/pair/browser: exchanges the pairing code (long from the QR link, or the 12-character one) and name for the session cookie (set by the server). */
 export async function pairBrowser(
   base: string,
   code: string,

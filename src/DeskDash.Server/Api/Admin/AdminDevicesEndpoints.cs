@@ -28,15 +28,6 @@ public static class AdminDevicesEndpoints
             .WithSummary("Forget the pairing code")
             .Produces(StatusCodes.Status204NoContent);
 
-        group.MapPost("/browsers/pairing", CreateBrowserCode)
-            .WithName("CreateBrowserPairingCode")
-            .WithSummary("A new browser pairing code (replaces the previous one): 8 characters, valid 5 minutes, used once; the separate code pool from the phone's");
-
-        group.MapDelete("/browsers/pairing", CancelBrowserCode)
-            .WithName("CancelBrowserPairingCode")
-            .WithSummary("Forget the browser pairing code")
-            .Produces(StatusCodes.Status204NoContent);
-
         group.MapPost("/certificate", RenewCertificate)
             .WithName("RenewCertificate")
             .WithSummary("Make a new HTTPS certificate: every paired device is unpaired, since it pinned the old one, and has to pair again")
@@ -69,7 +60,7 @@ public static class AdminDevicesEndpoints
         return group;
     }
 
-    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, ListenSettings listen, ServerCertificate certificate)
+    private static PairingCodeDto CreateCode(PairingCodes codes, IServer server, ListenSettings listen, ServerCertificate certificate, LiveSettings live)
     {
         var session = codes.Create();
         var addresses = SecureNetworkAddresses(server);
@@ -79,24 +70,8 @@ public static class AdminDevicesEndpoints
         var usb = securePort is int port ? $"https://localhost:{port}" : $"http://localhost:{ServerPort.Of(server) ?? listen.Port}";
         // Development lets the app in Expo Go connect over plain HTTP on this port; the QR link tells it so with "dev".
         int? devPort = listen.DevHttp ? ServerPort.Of(server) ?? listen.Port : null;
-        return new PairingCodeDto(session.LongCode, session.ManualCode, session.ExpiresAt, addresses, usb, certificate.Fingerprint, certificate.CheckCode, devPort);
-    }
-
-    private static IResult CreateBrowserCode(BrowserPairingCodes codes, IServer server, LiveSettings live, ServerCertificate certificate)
-    {
-        if (!live.Current.BrowserEnabled)
-        {
-            return Results.NotFound(new ErrorDto("Browser access is turned off in Settings."));
-        }
-
-        var session = codes.Create();
-        return Results.Ok(new BrowserPairingCodeDto(BrowserPairingCodes.Format(session.Code), session.ExpiresAt, SecureNetworkAddresses(server), certificate.CheckCode));
-    }
-
-    private static IResult CancelBrowserCode(BrowserPairingCodes codes)
-    {
-        codes.Cancel();
-        return Results.NoContent();
+        return new PairingCodeDto(session.LongCode, session.ManualCode, session.ExpiresAt, addresses, usb, certificate.Fingerprint,
+            certificate.CheckCode, devPort, live.Current.BrowserEnabled);
     }
 
     private static IReadOnlyList<string> SecureNetworkAddresses(IServer server) =>
@@ -226,6 +201,7 @@ public sealed record ViewerTokenDto(string Token);
 /// <param name="Fingerprint">The certificate's SHA-256, which the phone pins (see EncryptionDto).</param>
 /// <param name="CheckCode">Its first characters for people to read: "AB12 CD34 EF56".</param>
 /// <param name="DevPort">Development only: the plain HTTP port for the app in Expo Go (Server:DevHttp); null otherwise.</param>
+/// <param name="BrowserEnabled">Whether Browser access is on in Settings: the same code can then pair a browser too.</param>
 public sealed record PairingCodeDto(
     string Code,
     string ManualCode,
@@ -234,13 +210,8 @@ public sealed record PairingCodeDto(
     string UsbAddress,
     string Fingerprint,
     string CheckCode,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DevPort = null);
-
-/// <summary>Response of POST /api/admin/browsers/pairing: the short code to type and where the browser opens.</summary>
-/// <param name="Code">8 characters with a hyphen, e.g. "ABCD-EFGH" (case, spaces and hyphens are ignored when entered).</param>
-/// <param name="Addresses">Where a browser in the same network reaches the server ("https://192.168.0.102:5268"); may be empty.</param>
-/// <param name="CheckCode">The certificate's check code to compare with the browser's certificate warning.</param>
-public sealed record BrowserPairingCodeDto(string Code, DateTimeOffset ExpiresAt, IReadOnlyList<string> Addresses, string CheckCode);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? DevPort = null,
+    bool BrowserEnabled = false);
 
 /// <summary>Response of GET /api/admin/devices.</summary>
 /// <param name="File">Full path of devices.json.</param>

@@ -111,6 +111,9 @@ public sealed class DeviceAccessFilter : IEndpointFilter
     public const string NotPaired =
         "This device is not paired with the server, or was removed. Pair it in the admin panel under Devices.";
 
+    /// <summary>Refusal for an action a browser session may not run.</summary>
+    public const string BrowserActionRefused = "This browser session cannot run this action.";
+
     /// <summary>The token of "Authorization: Bearer &lt;token&gt;", or null.</summary>
     public static string? BearerToken(HttpRequest request)
     {

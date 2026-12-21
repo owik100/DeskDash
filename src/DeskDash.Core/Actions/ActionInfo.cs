@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DeskDash.Core.Data;
 using DeskDash.Core.Platform;
 
@@ -11,12 +12,14 @@ namespace DeskDash.Core.Actions;
 /// <param name="Value">The "value" argument, or null when the action takes none (e.g. "audio.toggleMute").</param>
 /// <param name="Confirm">Whether the client must ask for confirmation first (hold the button).</param>
 /// <param name="Feature">Platform feature the action needs; null = always available.</param>
+/// <param name="Class">Light actions are for every paired client; strong actions are withheld from browser sessions.</param>
 public sealed record ActionInfo(
     string Id,
     string Description,
     ActionValue? Value = null,
     ActionConfirm Confirm = ActionConfirm.None,
-    PlatformFeature? Feature = null);
+    PlatformFeature? Feature = null,
+    [property: JsonIgnore] ActionClass Class = ActionClass.Light);
 
 /// <summary>
 /// The single argument of an action: { "value": ... }. A widget bound to an action sends only this,
@@ -33,4 +36,15 @@ public enum ActionConfirm
 
     /// <summary>The client must require holding the button, e.g. for shutting the PC down.</summary>
     Hold,
+}
+
+/// <summary>
+/// How much an action can do to the computer. Light actions (audio, microphone, media) are available to every paired
+/// client, including a browser session. Strong actions (programs, scripts, typing, power) can do harm if a session
+/// is taken over, so a browser session may not run them; mark them explicitly with <see cref="Strong"/>.
+/// </summary>
+public enum ActionClass
+{
+    Light,
+    Strong,
 }

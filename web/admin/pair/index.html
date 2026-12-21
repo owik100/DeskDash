@@ -74,6 +74,16 @@
         text-align: center;
         text-decoration: none;
       }
+      .button.secondary {
+        background: var(--card);
+        color: var(--text);
+        border: 1px solid var(--line);
+      }
+      #browser-on {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
       #pairing {
         display: flex;
         flex-direction: column;
@@ -122,23 +132,29 @@
           the app (Scan pairing code).
         </p>
         <p id="android-only" class="muted" hidden>DeskDash has an app for Android only, for now.</p>
-        <p class="muted">
-          Want to use DeskDash in a web browser instead (for example Safari on iPhone)? On your computer, open
-          <strong>Settings → Browser access</strong> and turn it on, then open <strong>Devices → Pair a browser</strong>
-          and enter the code shown there on the address it gives you (<code>https://…/app</code>).
+        <div id="browser-on" hidden>
+          <a id="open-browser" class="button secondary" href="#">Open in this browser</a>
+          <p class="muted">
+            The same code pairs this browser. If the browser warns about the certificate, check the code above before
+            continuing.
+          </p>
+        </div>
+        <p id="browser-off" class="muted" hidden>
+          Want to use DeskDash in a web browser instead (for example Safari on iPhone)? On your computer, turn on
+          <strong>Settings → Browser access</strong>, then open <strong>Devices → Pair a device</strong> and scan this
+          code again.
         </p>
       </section>
 
       <section id="not-a-link" hidden>
         <p class="lead">
           This page opens from the QR code in DeskDash's admin panel: on your computer, open the admin panel and go to
-          Devices → Pair a device. To use DeskDash in a web browser instead, turn on <strong>Settings → Browser
-          access</strong> and use <strong>Devices → Pair a browser</strong>.
+          Devices → Pair a device. To use DeskDash in a web browser, turn on <strong>Settings → Browser access</strong>
+          there and scan the code again; choose Open in this browser.
         </p>
       </section>
 
       <p class="muted">
-        The pairing data stays on this device: it is after the “#” in the address, which a browser sends to no server.
         <a href="https://github.com/owik100/DeskDash">About DeskDash</a>
       </p>
     </main>

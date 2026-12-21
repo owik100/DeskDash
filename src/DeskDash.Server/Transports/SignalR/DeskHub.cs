@@ -201,6 +201,11 @@ public sealed class DeskHub : Hub<IDeskClient>
             throw new HubException("This connection can only read data, not run actions.");
         }
 
+        if (Context.Items[IdentityItem] is ClientIdentity { Device: { Kind: DeviceKind.Browser } } && _actions.ClassOf(action) == ActionClass.Strong)
+        {
+            throw new HubException(DeviceAccessFilter.BrowserActionRefused);
+        }
+
         var outcome = await _actions.ExecuteAsync(action ?? "", args, Context.ConnectionAborted);
         return ActionResultDto.From(outcome);
     }

@@ -52,6 +52,10 @@ public sealed partial class ActionDispatcher
     public CapabilityStatus GetStatus(ActionInfo info) =>
         info.Feature is { } feature ? _capabilities.GetStatus(feature) : CapabilityStatus.Available;
 
+    /// <summary>An action's class, or null when no handler is registered under that id.</summary>
+    public ActionClass? ClassOf(string? actionId) =>
+        actionId is not null && _handlers.TryGetValue(actionId, out var handler) ? handler.Info.Class : null;
+
     /// <summary>
     /// Runs the action. <paramref name="args"/> is the JSON object sent by the client ({ "value": ... });
     /// null or an empty object for actions without a value. Never throws, except on cancellation.

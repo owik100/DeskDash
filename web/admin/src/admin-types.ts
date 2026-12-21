@@ -107,19 +107,7 @@ export interface AdminDevices {
   fileError?: string;
 }
 
-/** POST /api/admin/browsers/pairing: the short code to type, and where a browser opens. */
-export interface BrowserPairingCode {
-  /** 8 characters with a hyphen, e.g. "ABCD-EFGH". */
-  code: string;
-  /** ISO time. */
-  expiresAt: string;
-  /** e.g. ["https://192.168.0.5:5268"]; empty when the server listens on this computer only. */
-  addresses: string[];
-  /** The certificate's check code to compare with the browser's certificate warning. */
-  checkCode: string;
-}
-
-/** POST /api/admin/pairing: the one-time codes and the addresses phones reach the server at. */
+/** POST /api/admin/pairing: the one-time codes and the addresses phones and browsers reach the server at. */
 export interface PairingCode {
   /** The long code for the QR link: base32, 26 characters. */
   code: string;
@@ -137,6 +125,8 @@ export interface PairingCode {
   checkCode: string;
   /** Development only: the plain HTTP port the app in Expo Go connects to; absent otherwise. */
   devPort?: number;
+  /** Browser access is on in Settings: the same code can pair a browser too. */
+  browserEnabled: boolean;
 }
 
 export interface FeatureStatus {

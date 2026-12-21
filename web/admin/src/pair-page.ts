@@ -5,7 +5,7 @@
  * (deskdash://pair?…), which asks before it pairs.
  */
 import { checkCodeOf } from '@protocol/pair';
-import { ANDROID_RELEASES, PAIR_PAGE, androidAppLink, appLink, parsePairingLink } from '@protocol/pairing-link';
+import { ANDROID_RELEASES, PAIR_PAGE, androidAppLink, appLink, browserAppLink, parsePairingLink } from '@protocol/pairing-link';
 
 function show() {
   const link = parsePairingLink(`${PAIR_PAGE}${location.hash}`);
@@ -20,6 +20,10 @@ function show() {
   element('check-code').textContent = link.fingerprint ? checkCodeOf(link.fingerprint) : '—';
   element('get-app').hidden = !android;
   element('android-only').hidden = android;
+  const browser = link.browser ? browserAppLink(link) : null;
+  element('browser-on').hidden = browser === null;
+  element('browser-off').hidden = browser !== null;
+  if (browser) (element('open-browser') as HTMLAnchorElement).href = browser;
 }
 
 addEventListener('hashchange', show);
