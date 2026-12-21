@@ -733,7 +733,7 @@ button:disabled {
   color: var(--bg);
 }
 
-/* The big actions in the Devices header (Pair a device, Pair a browser). */
+/* The big action in the Devices header (Pair a device). */
 .action-button {
   display: inline-flex;
   align-items: center;
@@ -822,6 +822,15 @@ button:disabled {
   gap: 10px;
 }
 
+.pairing-qr {
+  flex: none;
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
 .qr-box {
   flex: none;
   width: 220px;
@@ -831,6 +840,12 @@ button:disabled {
   justify-content: center;
   border-radius: 10px;
   overflow: hidden;
+}
+
+.qr-caption {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
 }
 
 /* An expired code must not be scanned. */

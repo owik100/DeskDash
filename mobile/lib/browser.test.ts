@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { formatBrowserCodeInput, pairBrowser, readBrowserSession, unpairBrowser } from './browser.ts';
+import { pairBrowser, readBrowserSession, unpairBrowser } from './browser.ts';
 
 type Reply = { status: number; body?: unknown };
 
@@ -19,16 +19,6 @@ function fakeFetch(reply: Reply, seen?: { url?: string; init?: RequestInit }): t
   }) as typeof fetch;
 }
 
-describe('formatBrowserCodeInput', () => {
-  test('masks the code as ABCD-EFGH while typing', () => {
-    assert.equal(formatBrowserCodeInput('abc'), 'ABC');
-    assert.equal(formatBrowserCodeInput('abcdefgh'), 'ABCD-EFGH');
-    assert.equal(formatBrowserCodeInput('abcd-efgh'), 'ABCD-EFGH');
-    assert.equal(formatBrowserCodeInput('ab cd ef gh xx'), 'ABCD-EFGH');
-    assert.equal(formatBrowserCodeInput('ab-cd'), 'ABCD');
-  });
-});
-
 describe('browser client calls', () => {
   test('readBrowserSession returns the device with the cookie and null when not paired or off', async () => {
     const seen: { url?: string; init?: RequestInit } = {};
@@ -42,12 +32,12 @@ describe('browser client calls', () => {
 
   test('pairBrowser posts the code and name with the cookie and reports the server refusal', async () => {
     const seen: { url?: string; init?: RequestInit } = {};
-    const ok = await pairBrowser('https://pc:5268', 'ABCD-EFGH', 'Safari', fakeFetch({ status: 200, body: { deviceId: 'd1', name: 'Safari' } }, seen));
+    const ok = await pairBrowser('https://pc:5268', 'K7QM-4XPA-9TRD', 'Safari', fakeFetch({ status: 200, body: { deviceId: 'd1', name: 'Safari' } }, seen));
     assert.deepEqual(ok, { ok: true, deviceId: 'd1', name: 'Safari' });
     assert.equal(seen.url, 'https://pc:5268/api/pair/browser');
     assert.equal(seen.init?.method, 'POST');
     assert.equal(seen.init?.credentials, 'include');
-    assert.deepEqual(JSON.parse(String(seen.init?.body)), { code: 'ABCD-EFGH', name: 'Safari' });
+    assert.deepEqual(JSON.parse(String(seen.init?.body)), { code: 'K7QM-4XPA-9TRD', name: 'Safari' });
 
     const refused = await pairBrowser('https://pc:5268', 'NOPE', 'Safari', fakeFetch({ status: 403, body: { error: 'The code is wrong.', code: 'wrongCode' } }));
     assert.deepEqual(refused, { ok: false, error: 'The code is wrong.', code: 'wrongCode' });

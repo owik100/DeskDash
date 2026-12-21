@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DeskDash.Core.Actions;
+using DeskDash.Core.Devices;
 
 namespace DeskDash.Server.Api;
 
@@ -21,7 +22,8 @@ public static class ActionsEndpoints
             .WithDescription(
                 "200 { ok: true }; on failure { ok: false, error, code } with 404 (unknownAction), 400 (invalidArguments " +
                 "or malformed JSON), 409 (unavailable on this machine), 422 (failed, e.g. no audio device) or 500 (internal). " +
-                "Paired devices only: 401 { error, code: notPaired } without a device token, 403 (readOnly) with the viewer token.")
+                "Paired devices only: 401 { error, code: notPaired } without a device token, 403 (readOnly) with the viewer " +
+                "token, and 403 (notAllowed) when a browser session asks for an action it may not run.")
             .AddEndpointFilter(DeviceAccessFilter.Acting(app.ServiceProvider))
             .Produces<AccessRefusedDto>(StatusCodes.Status401Unauthorized)
             .Produces<AccessRefusedDto>(StatusCodes.Status403Forbidden);
@@ -33,6 +35,11 @@ public static class ActionsEndpoints
         if (request.ContentLength > MaxBodyBytes)
         {
             return Results.Json(new ActionResultDto(false, "Body too large", ApiNames.Of(ActionErrorCode.InvalidArguments)), statusCode: StatusCodes.Status413PayloadTooLarge);
+        }
+
+        if (DeviceAccessFilter.IdentityOf(request.HttpContext)?.Device is { Kind: DeviceKind.Browser } && dispatcher.ClassOf(actionId) == ActionClass.Strong)
+        {
+            return Results.Json(new AccessRefusedDto(DeviceAccessFilter.BrowserActionRefused, "notAllowed"), statusCode: StatusCodes.Status403Forbidden);
         }
 
         using var reader = new StreamReader(request.Body);

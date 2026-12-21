@@ -16,8 +16,9 @@ using Xunit;
 namespace DeskDash.Server.Tests.Integration
 {
     /// <summary>
-    /// Browser pairing: the short code from the admin panel, exchanged for a session cookie (HttpOnly, Secure,
-    /// SameSite=Strict, __Host-), which opens the device API and SignalR without a token in a header or message.
+    /// Browser pairing: the same one-time code as the phone app (from Devices → Pair a device, in the QR link or the
+    /// 12-character code), exchanged at /api/pair/browser for a session cookie (HttpOnly, Secure, SameSite=Strict,
+    /// __Host-), which opens the device API and SignalR without a token in a header or message.
     /// </summary>
     public sealed class BrowserPairingTests : IAsyncLifetime
     {
@@ -70,15 +71,20 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task AdminCreatesAShortCode_AndTheBrowserExchangesItForACookie()
+        public async Task APairingCode_AlsoPairsABrowser_WithASessionCookie()
         {
             var code = await NewCodeAsync();
-            code["code"]!.GetValue<string>().Should().MatchRegex("^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$");
+            code["code"]!.GetValue<string>().Should().MatchRegex("^[A-Z2-7]{26}$");
+            code["manualCode"]!.GetValue<string>().Should().MatchRegex("^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$");
+            code["browserEnabled"]!.GetValue<bool>().Should().BeTrue("the same dialog offers the browser");
             code["expiresAt"].Should().NotBeNull();
             code["addresses"].Should().BeOfType<JsonArray>();
             code["checkCode"]!.GetValue<string>().Should().Be(_server.Services.GetRequiredService<DeskDash.Server.Hosting.ServerCertificate>().CheckCode);
 
-            var response = await PairBrowserAsync(code["code"]!.GetValue<string>(), "Safari on iPhone");
+            // The 12-character code, typed with hyphens and in lowercase, pairs a browser too.
+            var manual = code["manualCode"]!.GetValue<string>();
+            var typed = string.Join('-', manual.Chunk(4).Select(c => new string(c))).ToLowerInvariant();
+            var response = await PairBrowserAsync(typed, "Safari on iPhone");
 
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var body = await Json(response);
@@ -106,35 +112,41 @@ namespace DeskDash.Server.Tests.Integration
             var muted = _server.Audio.GetVolume()!.IsMuted;
             using var action = await CookieRequestAsync(HttpMethod.Post, "/api/actions/audio.toggleMute", token);
             var actionResponse = await BrowserHttp.SendAsync(action, Ct);
-            actionResponse.StatusCode.Should().Be(HttpStatusCode.OK, "light actions work for a browser");
+            actionResponse.StatusCode.Should().Be(HttpStatusCode.OK, "actions work for a browser");
             _server.Audio.GetVolume()!.IsMuted.Should().Be(!muted);
         }
 
         [Fact]
-        public async Task TheBrowserCode_IsInASeparatePoolFromThePhoneCode()
+        public async Task OneCode_PairsEitherABrowserOrThePhone_AndIsUsedUp()
         {
-            var phone = await AdminHttp.PostAsync("/api/admin/pairing", null, Ct);
-            phone.StatusCode.Should().Be(HttpStatusCode.OK);
-            var browser = await NewCodeAsync();
+            var code = await NewCodeValueAsync();
 
-            _server.Services.GetRequiredService<PairingCodes>().Current.Should().NotBeNull("the phone code stays");
-            _server.Services.GetRequiredService<BrowserPairingCodes>().Current.Should().NotBeNull("the browser code is its own");
-            (await PairBrowserAsync(browser["code"]!.GetValue<string>(), "Browser")).StatusCode.Should().Be(HttpStatusCode.OK);
-            _server.Services.GetRequiredService<PairingCodes>().Current.Should().NotBeNull("pairing a browser does not use the phone code");
+            _server.Services.GetRequiredService<PairingCodes>().Current.Should().NotBeNull();
+            (await PairBrowserAsync(code, "Browser")).StatusCode.Should().Be(HttpStatusCode.OK);
+            _server.Services.GetRequiredService<PairingCodes>().Current.Should().BeNull("the browser used the code up");
+            _server.Services.GetRequiredService<DeviceRegistry>().All().Single().Kind.Should().Be(DeviceKind.Browser);
+
+            var again = await PairPhoneAsync(code, "Pixel 7");
+            again.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await Json(again))["code"]!.GetValue<string>().Should().Be("noCode");
+
+            var fresh = await NewCodeValueAsync();
+            (await PairPhoneAsync(fresh, "Pixel 7")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await PairBrowserAsync(fresh, "Browser")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
         [Fact]
-        public async Task TheBrowserCode_WorksOnce_AndWrongTriesEndIt()
+        public async Task TheCode_WorksOnce_AndWrongTriesEndIt()
         {
-            var code = (await NewCodeAsync())["code"]!.GetValue<string>();
+            var code = await NewCodeValueAsync();
             (await PairBrowserAsync(code, "Browser")).StatusCode.Should().Be(HttpStatusCode.OK);
             var again = await PairBrowserAsync(code, "Someone else");
             again.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await Json(again))["code"]!.GetValue<string>().Should().Be("noCode");
 
-            var fresh = (await NewCodeAsync())["code"]!.GetValue<string>();
-            var wrong = fresh == "AAAAAAAA-AAAAAAAA" ? "BBBBBBBB-BBBBBBBB" : "AAAAAAAA-AAAAAAAA";
-            for (var i = 1; i < BrowserPairingCodes.MaxWrongTries; i++)
+            var fresh = (await NewCodeAsync())["manualCode"]!.GetValue<string>();
+            var wrong = fresh == "AAAAAAAAAAAA" ? "BBBBBBBBBBBB" : "AAAAAAAAAAAA";
+            for (var i = 1; i < PairingCodes.MaxWrongTries; i++)
             {
                 (await Json(await PairBrowserAsync(wrong, "Guesser")))["code"]!.GetValue<string>().Should().Be("wrongCode");
             }
@@ -146,11 +158,11 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task CancellingTheBrowserCode_StopsIt()
+        public async Task CancellingTheCode_StopsIt()
         {
-            var code = (await NewCodeAsync())["code"]!.GetValue<string>();
+            var code = await NewCodeValueAsync();
 
-            (await AdminHttp.DeleteAsync("/api/admin/browsers/pairing", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await AdminHttp.DeleteAsync("/api/admin/pairing", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
             (await PairBrowserAsync(code, "Browser")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
@@ -158,7 +170,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task TheCookie_IsRefusedFromAnotherOriginOrSite()
         {
-            var token = CookieToken(await PairBrowserAsync((await NewCodeAsync())["code"]!.GetValue<string>(), "Browser"));
+            var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Browser"));
 
             using var evilOrigin = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token, origin: "https://evil.example");
             var badOrigin = await BrowserHttp.SendAsync(evilOrigin, Ct);
@@ -178,7 +190,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task ARevokedBrowser_LosesAccess_AndTheAdminListMarksItAsBrowser()
         {
-            var token = CookieToken(await PairBrowserAsync((await NewCodeAsync())["code"]!.GetValue<string>(), "Safari on iPhone"));
+            var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Safari on iPhone"));
 
             var listed = (await Json(await AdminHttp.GetAsync("/api/admin/devices", Ct)))["devices"]!.AsArray().Single()!;
             listed["kind"]!.GetValue<string>().Should().Be("browser");
@@ -193,7 +205,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task ABrowser_UnpairsItself_AndTheCookieIsCleared()
         {
-            var token = CookieToken(await PairBrowserAsync((await NewCodeAsync())["code"]!.GetValue<string>(), "Browser"));
+            var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Browser"));
 
             using var unpair = await CookieRequestAsync(HttpMethod.Delete, "/api/devices/me", token);
             var response = await BrowserHttp.SendAsync(unpair, Ct);
@@ -207,7 +219,7 @@ namespace DeskDash.Server.Tests.Integration
         [Fact]
         public async Task ABrowser_ConnectsToSignalRWithTheCookieOnly()
         {
-            var token = CookieToken(await PairBrowserAsync((await NewCodeAsync())["code"]!.GetValue<string>(), "Safari"));
+            var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Safari"));
             await using var hub = new HubConnectionBuilder()
                 .WithUrl(new Uri(_server.Server.BaseAddress, "hubs/desk"), options =>
                 {
@@ -228,7 +240,7 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task BrowserAccessIsOffByDefault_AndItsEndpointsAnswer404()
+        public async Task BrowserAccessIsOffByDefault_AndBrowserPairingAnswers404()
         {
             await using var off = new FakeServerFactory();
             using var admin = off.CreateClient();
@@ -236,17 +248,19 @@ namespace DeskDash.Server.Tests.Integration
             using var browser = off.CreateClient();
             browser.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, Lan);
 
-            var createCode = await admin.PostAsync("/api/admin/browsers/pairing", null, Ct);
-            var pair = await browser.PostAsJsonAsync("/api/pair/browser", new { code = "ABCD-EFGH", name = "Safari" }, Ct);
+            var createCode = await admin.PostAsync("/api/admin/pairing", null, Ct);
+            createCode.StatusCode.Should().Be(HttpStatusCode.OK);
+            var code = await Json(createCode);
+            code["browserEnabled"]!.GetValue<bool>().Should().BeFalse();
+            var pair = await browser.PostAsJsonAsync("/api/pair/browser", new { code = code["code"]!.GetValue<string>(), name = "Safari" }, Ct);
 
-            createCode.StatusCode.Should().Be(HttpStatusCode.NotFound);
             pair.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
 
         [Fact]
         public async Task TurningBrowserAccessOff_StopsAnExistingBrowserSessionAtOnce()
         {
-            var token = CookieToken(await PairBrowserAsync((await NewCodeAsync())["code"]!.GetValue<string>(), "Browser"));
+            var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Browser"));
             using var before = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token);
             (await BrowserHttp.SendAsync(before, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -257,15 +271,15 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task TheAdminBrowserPairing_IsRefusedFromAnotherComputer()
+        public async Task TheAdminPairingCode_IsRefusedFromAnotherComputer()
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/admin/browsers/pairing");
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/admin/pairing");
             request.Headers.AddAdmin(_server);
 
             var response = await BrowserHttp.SendAsync(request, Ct);
 
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            _server.Services.GetRequiredService<BrowserPairingCodes>().Current.Should().BeNull();
+            _server.Services.GetRequiredService<PairingCodes>().Current.Should().BeNull();
         }
 
         [Theory]
@@ -290,13 +304,22 @@ namespace DeskDash.Server.Tests.Integration
                 _browserEnabled = true;
             }
 
-            var response = await AdminHttp.PostAsync("/api/admin/browsers/pairing", null, Ct);
+            var response = await AdminHttp.PostAsync("/api/admin/pairing", null, Ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             return await Json(response);
         }
 
+        private async Task<string> NewCodeValueAsync() => (await NewCodeAsync())["code"]!.GetValue<string>();
+
         private Task<HttpResponseMessage> PairBrowserAsync(string code, string name) =>
             BrowserHttp.PostAsJsonAsync("/api/pair/browser", new { code, name }, Ct);
+
+        private async Task<HttpResponseMessage> PairPhoneAsync(string code, string name)
+        {
+            using var phone = _server.CreateClient();
+            phone.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, Lan);
+            return await phone.PostAsJsonAsync("/api/pair", new { code, name }, Ct);
+        }
 
         private static string TokenOf(string setCookie)
         {

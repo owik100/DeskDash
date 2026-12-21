@@ -73,6 +73,19 @@ namespace DeskDash.Core.Tests.Actions
         }
 
         [Fact]
+        public void ClassOf_ReportsEachActionsClass()
+        {
+            var dispatcher = Dispatcher(
+                new TestAction(new ActionInfo("test.light", "")),
+                new TestAction(new ActionInfo("test.strong", "", Class: ActionClass.Strong)));
+
+            dispatcher.ClassOf("test.light").Should().Be(ActionClass.Light);
+            dispatcher.ClassOf("test.strong").Should().Be(ActionClass.Strong);
+            dispatcher.ClassOf("test.nope").Should().BeNull();
+            dispatcher.ClassOf(null).Should().BeNull();
+        }
+
+        [Fact]
         public void Actions_AreSortedById()
         {
             var dispatcher = Dispatcher(new TestAction(new ActionInfo("b.x", "")), new TestAction(new ActionInfo("a.y", "")));

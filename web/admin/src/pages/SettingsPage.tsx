@@ -244,8 +244,8 @@ export function SettingsPage() {
                         Dashboard in a web browser
                       </label>
                       <div className="setting-description">
-                        Off by default. When on, a browser (for example Safari on iPhone) can pair in Devices &rarr; Add a
-                        browser and show dashboards over HTTPS, with the light actions (audio, microphone, media).
+                        Off by default. When on, a browser (for example Safari on iPhone) can pair with the same code in
+                        Devices &rarr; Pair a device and show dashboards over HTTPS.
                       </div>
                     </div>
                     <input

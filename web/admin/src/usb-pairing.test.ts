@@ -11,6 +11,7 @@ const code: PairingCode = {
   addresses: ['https://192.168.0.5:52687'],
   usbAddress: 'https://localhost:52687',
   fingerprint: 'ab'.repeat(32),
+  browserEnabled: false,
   checkCode: 'ABAB ABAB ABAB',
 };
 

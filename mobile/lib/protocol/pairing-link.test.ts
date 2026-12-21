@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { PAIR_PAGE, androidAppLink, appLink, formatManualCode, fromParams, maskManualCode, pairingLink, parsePairingLink } from './pairing-link.ts';
+import { PAIR_PAGE, androidAppLink, appLink, browserAppLink, formatManualCode, fromParams, maskManualCode, pairingLink, parsePairingLink } from './pairing-link.ts';
 
 const fingerprint = 'ab'.repeat(32);
 /** 26 characters of base32, as POST /api/admin/pairing gives. */
@@ -22,6 +22,39 @@ describe('pairing link', () => {
       pairingLink({ ...code, devPort: 5267 }, ['https://192.168.0.5:5268']),
       `${PAIR_PAGE}#pair=${longCode}&fp=${fingerprint}&a=192.168.0.5:5268&dev=5267`,
     );
+  });
+
+  test('with browser access on, the link marks it and the page offers the browser client', () => {
+    const link = pairingLink({ ...code, browser: true }, ['https://192.168.0.5:5268', 'https://10.0.0.3:5268'])!;
+
+    assert.equal(
+      link,
+      `${PAIR_PAGE}#pair=${longCode}&fp=${fingerprint}&a=192.168.0.5:5268,10.0.0.3:5268&web=1`,
+    );
+    const parsed = parsePairingLink(link)!;
+    assert.deepEqual(parsed, {
+      code: longCode,
+      servers: ['https://192.168.0.5:5268', 'https://10.0.0.3:5268'],
+      fingerprint,
+      browser: true,
+    });
+
+    const browserLink = browserAppLink(parsed);
+    assert.equal(browserLink, `https://192.168.0.5:5268/app#pair=${longCode}&fp=${fingerprint}`);
+    assert.deepEqual(parsePairingLink(browserLink), {
+      code: longCode,
+      servers: ['https://192.168.0.5:5268'],
+      fingerprint,
+    });
+    assert.equal(appLink(parsed), `deskdash://pair?pair=${longCode}&fp=${fingerprint}&a=192.168.0.5:5268,10.0.0.3:5268`);
+  });
+
+  test('the browser link reads with a trailing slash too', () => {
+    assert.deepEqual(parsePairingLink(`https://192.168.0.5:5268/app/#pair=${longCode}&fp=${fingerprint}`), {
+      code: longCode,
+      servers: ['https://192.168.0.5:5268'],
+      fingerprint,
+    });
   });
 
   test('without an https address there is no link', () => {
@@ -91,6 +124,7 @@ describe('pairing link', () => {
       `https://192.168.0.5:5268/app?pair=${longCode}&fp=${fingerprint}&dev=x`,
       `${PAIR_PAGE}#pair=${longCode}&fp=${fingerprint}`,
       `${PAIR_PAGE}#fp=${fingerprint}&a=192.168.0.5:5268`,
+      `https://192.168.0.5:5268/app#pair=${longCode}&fp=abc`,
       `https://example.com/pair/#pair=${longCode}&fp=${fingerprint}&a=192.168.0.5:5268`,
     ]) {
       assert.equal(parsePairingLink(text), null, text);

@@ -1,14 +1,15 @@
-// The pairing QR code: one link the admin panel shows and the phone app reads (later also a browser client).
-//   https://owik100.github.io/DeskDash/pair/#pair=<long code>&fp=<fingerprint>&a=192.168.0.5:5268,10.0.0.3:5268&dev=5267
+// The pairing QR code: one link the admin panel shows and the phone app and browser both read.
+//   https://owik100.github.io/DeskDash/pair/#pair=<long code>&fp=<fingerprint>&a=192.168.0.5:5268,10.0.0.3:5268&dev=5267&web=1
 // It points to a page on GitHub Pages (web/admin/pair), so a phone's own camera opens a real page instead of the
-// computer's certificate warning; the page opens the app with the same data (deskdash://pair?pair=…&fp=…&a=…). The
-// data is after "#", which a browser never sends to any server. The app's own scanner reads the link without the
-// internet. "pair" is the long one-time code from POST /api/admin/pairing, which the phone exchanges for its token at
-// POST /api/pair. "fp" is the SHA-256 of the server's certificate, which the phone pins: the QR code on the user's
-// screen is what makes it trustworthy. "a" lists the server's addresses (host:port, over https) for the phone to try
-// in order. "dev" (development only, Server:DevHttp) is the plain HTTP port the app in Expo Go connects to instead.
-// Links to the server's own page, https://<ip>:<port>/app?pair=…&fp=…&a=…, and from before HTTPS (http://, six
-// digits, no fingerprint) are read too.
+// computer's certificate warning; the page opens the app with the same data (deskdash://pair?pair=…&fp=…&a=…) or,
+// when "web=1" (Browser access is on), the browser client at https://<ip>:<port>/app#pair=…&fp=…. The data is after
+// "#", which a browser never sends to any server. The app's own scanner reads the link without the internet. "pair" is
+// the long one-time code from POST /api/admin/pairing, which either the phone (POST /api/pair) or the browser
+// (POST /api/pair/browser) exchanges for its session. "fp" is the SHA-256 of the server's certificate, which the phone
+// pins: the QR code on the user's screen is what makes it trustworthy. "a" lists the server's addresses (host:port,
+// over https) for the phone to try in order. "dev" (development only, Server:DevHttp) is the plain HTTP port the app
+// in Expo Go connects to instead. Links to the server's own page, https://<ip>:<port>/app?pair=…&fp=…&a=… (or the
+// pairing data after "#"), and from before HTTPS (http://, six digits, no fingerprint) are read too.
 // One module for every end: the panel writes the link with it (alias @protocol), the page and the app read it.
 
 /** Where the QR code points: the page on GitHub Pages that opens the app. */
@@ -17,7 +18,7 @@ export const PAIR_PAGE = 'https://owik100.github.io/DeskDash/pair/';
 /** The app's own link that the page opens: deskdash://pair?… (app.json "scheme", the app's /pair screen). */
 export const APP_LINK = 'deskdash://pair';
 
-/** The server's own page for a scanned code (src/DeskDash.Server/Hosting/AppPage.cs); the browser client to come. */
+/** The browser client's path on the server (src/DeskDash.Server/Hosting/BrowserApp.cs). */
 export const PAIRING_PATH = '/app';
 
 /** What the panel needs to write the link: from POST /api/admin/pairing. */
@@ -28,6 +29,8 @@ export interface PairingLinkCode {
   fingerprint: string;
   /** Development only: the plain HTTP port for the app in Expo Go. */
   devPort?: number;
+  /** Browser access is on, so the pairing page also offers to open the browser client. */
+  browser?: boolean;
 }
 
 export interface PairingLink {
@@ -39,6 +42,8 @@ export interface PairingLink {
   fingerprint?: string;
   /** Development only: the plain HTTP port for the app in Expo Go. */
   devPort?: number;
+  /** Browser access is on: the pairing page offers "Open in this browser" too. */
+  browser?: boolean;
 }
 
 /** The link for the QR code; null without an https address (the server listens on this computer only). */
@@ -48,12 +53,24 @@ export function pairingLink(code: PairingLinkCode, servers: readonly string[]): 
     .filter((s): s is URL => s !== null && s.protocol === 'https:')
     .map(s => s.host);
   if (hosts.length === 0) return null;
-  return `${PAIR_PAGE}#${query({ code: code.code, fingerprint: code.fingerprint, devPort: code.devPort }, hosts)}`;
+  return `${PAIR_PAGE}#${query({ code: code.code, fingerprint: code.fingerprint, devPort: code.devPort, browser: code.browser }, hosts)}`;
 }
 
 /** The app's link with the same data, for the GitHub page's "Open in DeskDash". */
 export function appLink(link: PairingLink): string {
-  return `${APP_LINK}?${query(link, link.servers.map(s => new URL(s).host))}`;
+  return `${APP_LINK}?${query({ code: link.code, fingerprint: link.fingerprint, devPort: link.devPort }, link.servers.map(s => new URL(s).host))}`;
+}
+
+/**
+ * The browser client's link with the same code and fingerprint, for the pairing page's "Open in this browser". The
+ * data goes after "#", so it never reaches the server in a URL or a log; the browser reads it and posts the code at
+ * /api/pair/browser.
+ */
+export function browserAppLink(link: PairingLink): string {
+  const server = link.servers.find(s => s.startsWith('https://')) ?? link.servers[0];
+  const parts = [`pair=${encodeURIComponent(link.code)}`];
+  if (link.fingerprint) parts.push(`fp=${encodeURIComponent(link.fingerprint)}`);
+  return `${new URL(server).origin}${PAIRING_PATH}#${parts.join('&')}`;
 }
 
 /** The app's id in Android (app.json android.package). */
@@ -83,7 +100,10 @@ export function parsePairingLink(text: string): PairingLink | null {
   } catch {
     return null;
   }
-  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.pathname !== PAIRING_PATH) return null;
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || (url.pathname !== PAIRING_PATH && url.pathname !== `${PAIRING_PATH}/`))
+    return null;
+  const hash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash;
+  if (/(^|&)pair=/.test(hash)) return fromParams(paramGetter(hash), url);
   return fromParams(name => url.searchParams.get(name), url);
 }
 
@@ -113,6 +133,7 @@ export function fromParams(get: (name: string) => string | null | undefined, fir
   const link: PairingLink = { code, servers };
   if (fp !== null) link.fingerprint = fp.toLowerCase();
   if (dev !== undefined) link.devPort = dev;
+  if (get('web') === '1') link.browser = true;
   return link;
 }
 
@@ -131,11 +152,12 @@ export function maskManualCode(code: string): string {
   return out;
 }
 
-function query(link: { code: string; fingerprint?: string; devPort?: number }, hosts: readonly string[]): string {
+function query(link: { code: string; fingerprint?: string; devPort?: number; browser?: boolean }, hosts: readonly string[]): string {
   const parts = [`pair=${encodeURIComponent(link.code)}`];
   if (link.fingerprint) parts.push(`fp=${encodeURIComponent(link.fingerprint)}`);
   parts.push(`a=${hosts.join(',')}`);
   if (link.devPort) parts.push(`dev=${link.devPort}`);
+  if (link.browser) parts.push('web=1');
   return parts.join('&');
 }
 

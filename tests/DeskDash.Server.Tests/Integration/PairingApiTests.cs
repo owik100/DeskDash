@@ -77,6 +77,7 @@ namespace DeskDash.Server.Tests.Integration
             code["fingerprint"]!.GetValue<string>().Should().Be(certificate.Fingerprint, "the QR code pins the certificate");
             code["checkCode"]!.GetValue<string>().Should().Be(certificate.CheckCode);
             code["devPort"].Should().BeNull("plain HTTP is off outside development");
+            code["browserEnabled"]!.GetValue<bool>().Should().BeFalse("browser access is off by default");
 
             var response = await PairAsync(code["code"]!.GetValue<string>(), "Pixel 7");
 
