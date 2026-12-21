@@ -115,6 +115,8 @@ export interface BrowserPairingCode {
   expiresAt: string;
   /** e.g. ["https://192.168.0.5:5268"]; empty when the server listens on this computer only. */
   addresses: string[];
+  /** The certificate's check code to compare with the browser's certificate warning. */
+  checkCode: string;
 }
 
 /** POST /api/admin/pairing: the one-time codes and the addresses phones reach the server at. */

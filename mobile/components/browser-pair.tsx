@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { browserOrigin, formatBrowserCodeInput, pairBrowser } from '@/lib/browser';
 
 /**
- * What an unpaired browser shows instead of a dashboard: the short code from Devices → Add a browser on the
+ * What an unpaired browser shows instead of a dashboard: the short code from Devices → Pair a browser on the
  * computer. Pairing sets the HttpOnly session cookie; after that the dashboard loads by itself.
  */
 export function BrowserPair() {
@@ -26,7 +26,7 @@ export function BrowserPair() {
     if (busy) return;
     const typed = code.trim();
     if (!typed) {
-      setError('Type the 8-character code from Devices → Add a browser on the computer.');
+      setError('Type the 8-character code from Devices → Pair a browser on the computer.');
       return;
     }
 
@@ -52,7 +52,7 @@ export function BrowserPair() {
         </View>
         <Text style={[styles.title, { color: theme.text }]}>Connect this browser</Text>
         <Text style={[styles.lead, { color: theme.muted }]}>
-          On the computer, open Devices → Add a browser and type the code shown there.
+          On the computer, open Devices → Pair a browser and type the code shown there.
         </Text>
 
         <Text style={[styles.label, { color: theme.muted }]}>Name on the computer</Text>

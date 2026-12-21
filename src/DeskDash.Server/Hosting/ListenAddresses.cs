@@ -20,6 +20,7 @@ public static class ListenAddresses
     public static string Describe(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan)
     {
         var (local, network) = Split(listening, lan);
+        network = DeviceAddresses(network);
         var lines = new List<string> { "DeskDash server is running." };
         lines.AddRange(local.Select(a => $"  This computer:          {a}"));
         if (local.Count > 0)
@@ -60,7 +61,17 @@ public static class ListenAddresses
     /// development allows it, or --urls gives it), for the admin status. Empty when the server listens on this computer only.
     /// </summary>
     public static IReadOnlyList<string> Network(IEnumerable<string> listening, IReadOnlyList<IPAddress> lan) =>
-        Split(listening, lan).Network;
+        DeviceAddresses(Split(listening, lan).Network);
+
+    /// <summary>
+    /// The addresses devices (phones, browsers) use: HTTPS when the server has any, never the panel's plain HTTP port
+    /// beside it; plain HTTP only when --urls gives no HTTPS address at all.
+    /// </summary>
+    private static List<string> DeviceAddresses(List<string> network)
+    {
+        var secure = network.Where(a => a.StartsWith("https://", StringComparison.OrdinalIgnoreCase)).ToList();
+        return secure.Count > 0 ? secure : network;
+    }
 
     /// <summary>
     /// The addresses for a browser on this computer ("http://localhost:5267"), for the admin status and the panel's

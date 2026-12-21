@@ -82,7 +82,7 @@ public static class AdminDevicesEndpoints
         return new PairingCodeDto(session.LongCode, session.ManualCode, session.ExpiresAt, addresses, usb, certificate.Fingerprint, certificate.CheckCode, devPort);
     }
 
-    private static IResult CreateBrowserCode(BrowserPairingCodes codes, IServer server, LiveSettings live)
+    private static IResult CreateBrowserCode(BrowserPairingCodes codes, IServer server, LiveSettings live, ServerCertificate certificate)
     {
         if (!live.Current.BrowserEnabled)
         {
@@ -90,7 +90,7 @@ public static class AdminDevicesEndpoints
         }
 
         var session = codes.Create();
-        return Results.Ok(new BrowserPairingCodeDto(BrowserPairingCodes.Format(session.Code), session.ExpiresAt, SecureNetworkAddresses(server)));
+        return Results.Ok(new BrowserPairingCodeDto(BrowserPairingCodes.Format(session.Code), session.ExpiresAt, SecureNetworkAddresses(server), certificate.CheckCode));
     }
 
     private static IResult CancelBrowserCode(BrowserPairingCodes codes)
@@ -99,14 +99,8 @@ public static class AdminDevicesEndpoints
         return Results.NoContent();
     }
 
-    private static IReadOnlyList<string> SecureNetworkAddresses(IServer server)
-    {
-        var listening = server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
-        var network = ListenAddresses.Network(listening, ListenAddresses.Lan());
-        // Browsers (and phones) connect over HTTPS; plain HTTP addresses only when --urls gives no other.
-        var secure = network.Where(a => a.StartsWith("https://", StringComparison.Ordinal)).ToList();
-        return secure.Count > 0 ? secure : network;
-    }
+    private static IReadOnlyList<string> SecureNetworkAddresses(IServer server) =>
+        ListenAddresses.Network(server.Features.Get<IServerAddressesFeature>()?.Addresses ?? [], ListenAddresses.Lan());
 
     /// <summary>
     /// A new certificate, then every device unpaired: each pinned the old certificate, so none could connect anyway,
@@ -245,7 +239,8 @@ public sealed record PairingCodeDto(
 /// <summary>Response of POST /api/admin/browsers/pairing: the short code to type and where the browser opens.</summary>
 /// <param name="Code">8 characters with a hyphen, e.g. "ABCD-EFGH" (case, spaces and hyphens are ignored when entered).</param>
 /// <param name="Addresses">Where a browser in the same network reaches the server ("https://192.168.0.102:5268"); may be empty.</param>
-public sealed record BrowserPairingCodeDto(string Code, DateTimeOffset ExpiresAt, IReadOnlyList<string> Addresses);
+/// <param name="CheckCode">The certificate's check code to compare with the browser's certificate warning.</param>
+public sealed record BrowserPairingCodeDto(string Code, DateTimeOffset ExpiresAt, IReadOnlyList<string> Addresses, string CheckCode);
 
 /// <summary>Response of GET /api/admin/devices.</summary>
 /// <param name="File">Full path of devices.json.</param>

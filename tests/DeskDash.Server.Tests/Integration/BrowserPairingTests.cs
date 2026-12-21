@@ -76,6 +76,7 @@ namespace DeskDash.Server.Tests.Integration
             code["code"]!.GetValue<string>().Should().MatchRegex("^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$");
             code["expiresAt"].Should().NotBeNull();
             code["addresses"].Should().BeOfType<JsonArray>();
+            code["checkCode"]!.GetValue<string>().Should().Be(_server.Services.GetRequiredService<DeskDash.Server.Hosting.ServerCertificate>().CheckCode);
 
             var response = await PairBrowserAsync(code["code"]!.GetValue<string>(), "Safari on iPhone");
 

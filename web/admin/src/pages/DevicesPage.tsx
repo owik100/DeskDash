@@ -101,12 +101,20 @@ export function DevicesPage() {
         </div>
         {data && !data.fileError && (
           <>
-            <button type="button" className="primary" onClick={startPairing}>
+            <button type="button" className="primary action-button" onClick={startPairing}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+                <path d="M11 18.5h2" />
+              </svg>
               Pair a device
             </button>
             {browserEnabled && (
-              <button type="button" className="ghost" onClick={startBrowserPairing}>
-                Add a browser
+              <button type="button" className="primary action-button" onClick={startBrowserPairing}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18M12 3c2.8 3.2 2.8 14.8 0 18M12 3c-2.8 3.2-2.8 14.8 0 18" />
+                </svg>
+                Pair a browser
               </button>
             )}
           </>
@@ -353,7 +361,7 @@ function BrowserPairingDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <dialog ref={dialog} className="dialog pairing" onClose={closed} aria-labelledby="browser-pairing-title">
-      <h2 id="browser-pairing-title">Add a browser</h2>
+      <h2 id="browser-pairing-title">Pair a browser</h2>
       {error && <ErrorNote error={error} />}
       {code && (
         <div className="pairing-body">
@@ -375,6 +383,10 @@ function BrowserPairingDialog({ onClose }: { onClose: () => void }) {
             ) : (
               <p className="warning-text">The server listens on this computer only, so a browser on another device can&apos;t connect.</p>
             )}
+            <p className="muted">
+              Check code: <span className="mono strong">{code.checkCode}</span> — compare it with the warning shown by the
+              browser.
+            </p>
             <p className={expired ? 'warning-text' : 'muted'}>
               {expired
                 ? 'The code expired.'
