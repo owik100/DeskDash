@@ -159,10 +159,14 @@ function useDashboardOrientation(landscape: boolean) {
  */
 function useScreenStaysOn(shown: boolean) {
   const { keepScreenOn } = useScreenSettings();
-  const on = shown && keepScreenOn && Platform.OS !== 'web';
+  const on = shown && keepScreenOn;
   useFocusEffect(
     useCallback(() => {
       if (!on) return;
+      if (Platform.OS === 'web') {
+        return keepWebScreenAwake();
+      }
+
       activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
       return () => void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
     }, [on]),
@@ -170,6 +174,48 @@ function useScreenStaysOn(shown: boolean) {
 }
 
 const KEEP_AWAKE_TAG = 'deskdash.dashboard';
+
+interface WakeLockSentinelLike {
+  release(): Promise<void>;
+  addEventListener(type: 'release', listener: () => void): void;
+}
+
+/** The browser's Wake Lock API keeps the screen on while a dashboard is shown; returns the release function. */
+function keepWebScreenAwake(): () => void {
+  const wakeLock = (navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<WakeLockSentinelLike> } }).wakeLock;
+  if (!wakeLock) return () => {};
+  let sentinel: WakeLockSentinelLike | null = null;
+  let stopped = false;
+  const acquire = async () => {
+    if (stopped || sentinel || document.visibilityState !== 'visible') return;
+    try {
+      const lock = await wakeLock.request('screen');
+      if (stopped) {
+        void lock.release().catch(() => {});
+        return;
+      }
+
+      sentinel = lock;
+      lock.addEventListener('release', () => {
+        sentinel = null;
+      });
+    } catch {
+      // Not allowed yet (e.g. the page is not visible): the next visibility change tries again.
+    }
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') void acquire();
+  };
+  void acquire();
+  document.addEventListener('visibilitychange', onVisibility);
+  return () => {
+    stopped = true;
+    document.removeEventListener('visibilitychange', onVisibility);
+    const lock = sentinel;
+    sentinel = null;
+    void lock?.release().catch(() => {});
+  };
+}
 
 /**
  * While a dashboard is on screen, it fills it: Android's status and navigation bars hide, and a swipe from the edge

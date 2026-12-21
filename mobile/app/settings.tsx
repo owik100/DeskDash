@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppFooter } from '@/components/app-footer';
@@ -99,21 +99,23 @@ function ScreenSetting() {
         accessibilityLabel="Keep the screen on while a dashboard is shown"
       />
     </View>
-    <View style={styles.switchRow}>
-      <View style={styles.connectionText}>
-        <ThemedText>Full screen</ThemedText>
-        <ThemedText style={[styles.hint, { color: theme.muted }]}>
-          A dashboard fills the screen, without the status and navigation bars. Swipe from the edge to show them for a moment.
-        </ThemedText>
+    {Platform.OS !== 'web' && (
+      <View style={styles.switchRow}>
+        <View style={styles.connectionText}>
+          <ThemedText>Full screen</ThemedText>
+          <ThemedText style={[styles.hint, { color: theme.muted }]}>
+            A dashboard fills the screen, without the status and navigation bars. Swipe from the edge to show them for a moment.
+          </ThemedText>
+        </View>
+        <Switch
+          value={fullScreen}
+          onValueChange={setFullScreen}
+          trackColor={{ false: theme.track, true: theme.accent }}
+          thumbColor={theme.card}
+          accessibilityLabel="Show a dashboard full screen"
+        />
       </View>
-      <Switch
-        value={fullScreen}
-        onValueChange={setFullScreen}
-        trackColor={{ false: theme.track, true: theme.accent }}
-        thumbColor={theme.card}
-        accessibilityLabel="Show a dashboard full screen"
-      />
-    </View>
+    )}
     </>
   );
 }

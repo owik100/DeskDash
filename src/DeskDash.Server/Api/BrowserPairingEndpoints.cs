@@ -78,9 +78,9 @@ public static class BrowserPairingEndpoints
 
     private static string Refusal(RedeemResult result) => result switch
     {
-        RedeemResult.NoCode => "No browser pairing code is waiting: open Devices → Add a browser in the admin panel on the computer and try again.",
+        RedeemResult.NoCode => "No browser pairing code is waiting: open Devices → Pair a browser in the admin panel on the computer and try again.",
         RedeemResult.WrongCode => "The code is wrong.",
-        _ => $"The code was tried {BrowserPairingCodes.MaxWrongTries} times, so it no longer works: get a new one in the admin panel under Devices → Add a browser.",
+        _ => $"The code was tried {BrowserPairingCodes.MaxWrongTries} times, so it no longer works: get a new one in the admin panel under Devices → Pair a browser.",
     };
 }
 

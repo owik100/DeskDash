@@ -74,6 +74,16 @@ namespace DeskDash.Server.Tests.Platform
         }
 
         [Fact]
+        public void WhenHttpAndHttpsBothReachTheLan_DevicesGetOnlyHttps()
+        {
+            string[] listening = ["http://0.0.0.0:5267", "https://0.0.0.0:5268"];
+
+            ListenAddresses.Network(listening, Lan).Should().Equal("https://192.168.0.102:5268");
+            ListenAddresses.Describe(listening, Lan).Should().Contain("Phone (same network):   https://192.168.0.102:5268")
+                .And.NotContain("http://192.168.0.102:5267");
+        }
+
+        [Fact]
         public void HttpsOnLoopback_IsNotThePanels()
         {
             ListenAddresses.Local(["https://localhost:5268", "https://127.0.0.1:5268"], Lan).Should().BeEmpty();

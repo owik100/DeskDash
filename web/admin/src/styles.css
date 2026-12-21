@@ -733,6 +733,22 @@ button:disabled {
   color: var(--bg);
 }
 
+/* The big actions in the Devices header (Pair a device, Pair a browser). */
+.action-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.action-button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
 .ghost {
   border: 1px solid var(--line);
   background: transparent;
