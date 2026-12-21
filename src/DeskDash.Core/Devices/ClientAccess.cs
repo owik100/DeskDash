@@ -40,6 +40,16 @@ public sealed class ClientAccess
 
         return _devices.FindByToken(token) is { } device ? new ClientIdentity(ClientRole.Device, device) : null;
     }
+
+    /// <summary>
+    /// The client holding a Bearer token: a paired app or the viewer. A browser session's token travels only in its
+    /// HttpOnly cookie (<see cref="BrowserSession"/>), never as a Bearer token.
+    /// </summary>
+    public ClientIdentity? IdentifyBearer(string? token)
+    {
+        var identity = Identify(token);
+        return identity?.Device is { Kind: DeviceKind.Browser } ? null : identity;
+    }
 }
 
 public enum ClientRole

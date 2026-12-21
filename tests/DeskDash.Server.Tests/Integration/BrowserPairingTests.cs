@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -9,6 +10,7 @@ using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Transports.SignalR;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -264,10 +266,54 @@ namespace DeskDash.Server.Tests.Integration
             using var before = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token);
             (await BrowserHttp.SendAsync(before, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
 
+            var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var hub = new HubConnectionBuilder()
+                .WithUrl(new Uri(_server.Server.BaseAddress, "hubs/desk"), options =>
+                {
+                    options.HttpMessageHandlerFactory = _ => _server.Server.CreateHandler();
+                    options.Transports = HttpTransportType.LongPolling;
+                    options.Headers["Cookie"] = $"{BrowserSession.CookieName}={token}";
+                })
+                .Build();
+            hub.Closed += _ =>
+            {
+                closed.TrySetResult(true);
+                return Task.CompletedTask;
+            };
+            await hub.StartAsync(Ct);
+            await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "Browser" }, Ct);
+            await hub.InvokeAsync("Subscribe", new[] { "audio.volume" }, Ct);
+
             var change = await AdminHttp.PutAsJsonAsync("/api/admin/settings", new { browser = new { enabled = false } }, Ct);
             change.StatusCode.Should().Be(HttpStatusCode.OK);
+            var finished = await Task.WhenAny(closed.Task, Task.Delay(TimeSpan.FromSeconds(5), Ct));
+            finished.Should().Be(closed.Task, "the browser's open hub connection is closed at once");
             using var after = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token);
             (await BrowserHttp.SendAsync(after, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
+        public async Task ABrowserToken_IsRefusedAsABearerToken()
+        {
+            var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Browser"));
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/catalog");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var refused = await BrowserHttp.SendAsync(request, Ct);
+            refused.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await Json(refused))["code"]!.GetValue<string>().Should().Be("notPaired");
+
+            await using var hub = new HubConnectionBuilder()
+                .WithUrl(new Uri(_server.Server.BaseAddress, "hubs/desk"), options =>
+                {
+                    options.HttpMessageHandlerFactory = _ => _server.Server.CreateHandler();
+                    options.Transports = HttpTransportType.LongPolling;
+                })
+                .Build();
+            await hub.StartAsync(Ct);
+            var hello = () => hub.InvokeAsync<JsonElement>(
+                "Hello", new { protocol = DeskProtocol.Version, device = "Browser", token }, Ct);
+            await hello.Should().ThrowAsync<HubException>().WithMessage("*not paired*");
         }
 
         [Fact]

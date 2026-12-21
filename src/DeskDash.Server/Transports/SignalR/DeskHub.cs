@@ -83,7 +83,7 @@ public sealed class DeskHub : Hub<IDeskClient>
         ClientIdentity? identity;
         if (!string.IsNullOrEmpty(hello.Token))
         {
-            identity = _access.Identify(hello.Token);
+            identity = _access.IdentifyBearer(hello.Token);
         }
         else if (http is not null && BrowserSession.TokenOf(http.Request) is { Length: > 0 })
         {
@@ -160,6 +160,7 @@ public sealed class DeskHub : Hub<IDeskClient>
     public async Task Subscribe(string[]? keys)
     {
         RequireHello();
+        RequireBrowserAllowed();
         if (keys is not { Length: > 0 })
         {
             return;
@@ -196,6 +197,7 @@ public sealed class DeskHub : Hub<IDeskClient>
     public async Task<ActionResultDto> Action(string action, JsonElement? args)
     {
         RequireHello();
+        RequireBrowserAllowed();
         if (Context.Items[IdentityItem] is ClientIdentity { CanRunActions: false })
         {
             throw new HubException("This connection can only read data, not run actions.");
@@ -227,6 +229,17 @@ public sealed class DeskHub : Hub<IDeskClient>
         if (!Context.Items.ContainsKey(DeviceItem))
         {
             throw new HubException("Call Hello first");
+        }
+    }
+
+    /// <summary>A browser session loses the hub at once when Browser access is turned off in Settings.</summary>
+    private void RequireBrowserAllowed()
+    {
+        if (Context.Items.TryGetValue(IdentityItem, out var value) &&
+            value is ClientIdentity { Device: { Kind: DeviceKind.Browser } } &&
+            !_live.Current.BrowserEnabled)
+        {
+            throw new HubException("Browser access is turned off in Settings.");
         }
     }
 }
