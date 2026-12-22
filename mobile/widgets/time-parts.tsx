@@ -1,10 +1,10 @@
-import { useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
-import { TIME_LINE } from '@/lib/timers/time-card';
+import { PICTURE_GAP, TIME_LINE } from '@/lib/timers/time-card';
 import { REPEAT_AFTER_MS, REPEAT_EVERY_MS } from '@/lib/widget-logic';
 
 /** The big digits of a stopwatch or a timer. */
@@ -20,6 +20,17 @@ export function TimeText({ text, size, color }: { text: string; size: number; co
   );
 }
 
+/** The digits with a picture before them, or over them. */
+export function PicturedTime({ picture, above, children }: { picture: ReactNode; above: boolean; children: ReactNode }) {
+  if (!picture) return children;
+  return (
+    <View style={[styles.pictured, !above && styles.beside]}>
+      {picture}
+      {children}
+    </View>
+  );
+}
+
 /**
  * A button under the time: a rounded square like − and + of the volume; the main one filled with the accent. `repeat`:
  * it acts when touched and goes on while held, else on a tap, with holding for something else (onLongPress).
@@ -28,6 +39,7 @@ export function TimeButton({
   icon,
   label,
   size,
+  width = size,
   color,
   main = false,
   repeat = false,
@@ -38,6 +50,8 @@ export function TimeButton({
   icon: ComponentProps<typeof IconSymbol>['name'];
   label: string;
   size: number;
+  /** Wider than high; a square when left out. */
+  width?: number;
   /** The widget's accent. */
   color: string;
   main?: boolean;
@@ -72,7 +86,7 @@ export function TimeButton({
       style={({ pressed }) => [
         styles.button,
         {
-          width: size,
+          width,
           height: size,
           borderRadius: size / 4,
           backgroundColor: main ? color : theme.track,
@@ -91,6 +105,8 @@ export function TimeFill({ part, color }: { part: number; color: string }) {
 
 const styles = StyleSheet.create({
   time: { fontVariant: ['tabular-nums'] },
+  pictured: { alignItems: 'center', gap: PICTURE_GAP },
+  beside: { flexDirection: 'row' },
   button: { alignItems: 'center', justifyContent: 'center' },
   fill: { height: '100%', opacity: 0.16 },
 });

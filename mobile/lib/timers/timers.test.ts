@@ -114,6 +114,14 @@ describe('the timer', () => {
     assert.deepEqual(toggleCountdown(settleCountdown(start(), T + HOUR) as Countdown, T + HOUR, alert), idle);
   });
 
+  it('keeps the choice of the picture to the end, and over a pause and another minute', () => {
+    const own = { ...alert, art: false };
+    const paused = toggleCountdown(toggleCountdown(newCountdown(MINUTE), T, own), T, alert);
+    const again = addMinute(settleCountdown(toggleCountdown(paused, T, alert), T + HOUR) as Countdown, T + HOUR);
+    const done = settleCountdown(again, T + 2 * HOUR);
+    assert.ok(done.status === 'done' && done.art === false && done.name === 'Tea');
+  });
+
   it('gets a minute more while it runs, is paused or is over', () => {
     const running = addMinute(start(), T + MINUTE);
     assert.equal(timeLeft(running, T + MINUTE), 5 * MINUTE);

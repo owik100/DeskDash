@@ -42,7 +42,7 @@ import {
   type NewWidget,
 } from '../editor/model';
 import { PhonePreview } from '../editor/PhonePreview';
-import { DEVICE_PRESETS, presetsFrom } from '../editor/presets';
+import { DEVICE_PRESETS, presetsFrom, startOf } from '../editor/presets';
 import { useSourceSettings } from '../editor/SourceTab';
 import { WidgetPanel } from '../editor/WidgetPanel';
 import { isLeaving, setLeaveGuard } from '../leave-guard';
@@ -556,7 +556,7 @@ export function EditorPage() {
                   widget={selectedWidget}
                   catalog={catalog}
                   gpuNames={gpuNames}
-                  start={presets.find(p => p.id === selectedWidget.bind.value)?.widget}
+                  start={startOf(presets, selectedWidget)}
                   style={draft.style}
                   sourceSettings={sourceSettings}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}

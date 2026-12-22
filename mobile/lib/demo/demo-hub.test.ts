@@ -14,6 +14,10 @@ import { SimulatedServer } from './simulation.ts';
 // Run with: npm test
 
 const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
+/** Waits until it is so, however busy the computer is; gives up after two seconds, and the test says what is wrong. */
+async function until(so: () => boolean) {
+  for (const end = Date.now() + 2000; !so() && Date.now() < end; ) await settle();
+}
 const T0 = 1_800_000_000_000;
 
 let client: DeskClient | undefined;
@@ -84,6 +88,7 @@ describe('DemoHub', () => {
   test('a subscribed reading comes with its last minute', async () => {
     const { client } = await demoClient(['cpu.usage', 'audio.volume']);
 
+    await until(() => client.history('cpu.usage').length >= 60);
     const history = client.history('cpu.usage');
     assert.ok(history.length >= 60, `only ${history.length} points`);
     assert.ok(DEMO_HISTORY_KEYS.includes('cpu.usage'));

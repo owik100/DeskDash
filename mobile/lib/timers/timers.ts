@@ -18,7 +18,12 @@ export interface Stopwatch {
 interface Alert {
   name: string;
   sound: boolean;
+  /** Whether the message has the hourglass, as the card (option "art"); left out: it has. */
+  art?: boolean;
 }
+
+/** To go on into the next state. */
+const alertOf = ({ name, sound, art }: Alert): Alert => ({ name, sound, ...(art === undefined ? {} : { art }) });
 
 export type Countdown = {
   kind: 'timer';
@@ -126,12 +131,11 @@ export function toggleCountdown(timer: Countdown, now: number, alert: Alert): Co
     case 'idle':
       return { kind, length, base, status: 'running', since: now, endsAt: now + length, total: length, ...alert };
     case 'running': {
-      const { name, sound, total } = timer;
-      return { kind, length, base, status: 'paused', left: timeLeft(timer, now), total, name, sound };
+      return { kind, length, base, status: 'paused', left: timeLeft(timer, now), total: timer.total, ...alertOf(timer) };
     }
     case 'paused': {
-      const { name, sound, total, left } = timer;
-      return { kind, length, base, status: 'running', since: now, endsAt: now + left, total, name, sound };
+      const { total, left } = timer;
+      return { kind, length, base, status: 'running', since: now, endsAt: now + left, total, ...alertOf(timer) };
     }
     case 'done':
       return resetCountdown(timer);
@@ -146,17 +150,17 @@ export function resetCountdown(timer: Countdown): Countdown {
 export function addMinute(timer: Countdown, now: number): Countdown {
   if (timer.status === 'idle') return timer;
   const left = Math.min(MAX_LENGTH, timeLeft(timer, now) + MINUTE);
-  const { kind, length, base, name, sound } = timer;
+  const { kind, length, base } = timer;
   if (timer.status === 'paused') return { ...timer, left, total: Math.max(timer.total, left) };
   const total = timer.status === 'running' ? Math.max(timer.total, left) : left;
-  return { kind, length, base, status: 'running', since: now, endsAt: now + left, total, name, sound };
+  return { kind, length, base, status: 'running', since: now, endsAt: now + left, total, ...alertOf(timer) };
 }
 
 /** A running timer whose end has passed, as finished; anything else as it is. */
 export function settleCountdown(entry: Countdown, now: number): Countdown {
   if (entry.status !== 'running' || entry.endsAt > now) return entry;
-  const { kind, length, base, name, sound, endsAt } = entry;
-  return { kind, length, base, status: 'done', endedAt: endsAt, name, sound };
+  const { kind, length, base, endsAt } = entry;
+  return { kind, length, base, status: 'done', endedAt: endsAt, ...alertOf(entry) };
 }
 
 /** Until when a finished timer rings; undefined: it is silent. */

@@ -7,6 +7,7 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { optionBoolean, optionNumber } from '@/lib/protocol/widget-kinds';
 import {
   PHASE_NAMES,
+  dismissPomodoro,
   pomodoroLeft,
   pomodoroMessage,
   pomodoroPlan,
@@ -52,6 +53,7 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
   const [entry, update] = useTimerEntry(widget.id);
   const saved = entry?.kind === 'pomodoro' ? entry : undefined;
   const title = widgetTitle(widget.title);
+  const art = optionBoolean(widget, 'art') ?? true;
   const options = pomodoroPlan(
     {
       focus: optionNumber(widget, 'focus') ?? 25,
@@ -59,7 +61,7 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
       long: optionNumber(widget, 'long') ?? 15,
     },
     optionNumber(widget, 'rounds') ?? 4,
-    { auto: optionBoolean(widget, 'auto') ?? false, name: title ?? 'Pomodoro', sound: optionBoolean(widget, 'ring') ?? true },
+    { auto: optionBoolean(widget, 'auto') ?? false, name: title ?? 'Pomodoro', sound: optionBoolean(widget, 'ring') ?? true, art },
   );
   const atStart = !saved || (saved.status === 'waiting' && saved.phase === 'focus' && saved.round === 1);
   // A set keeps the lengths it began with; the next one takes the options.
@@ -75,6 +77,7 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
   const toggle = () => change(current => togglePomodoro(current, Date.now(), options));
   const skip = () => change(current => current ? skipPhase(current, Date.now()) : null);
   const reset = () => update(() => null);
+  const quiet = () => change(current => current ? dismissPomodoro(current) : null);
 
   const accent = widgetAccent(widget, theme);
   const color = phase === 'focus' ? accent : breakColor(accent, theme);
@@ -87,14 +90,14 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
   const card = timeCard({ width: room.width, height: room.height - (showPhase ? PHASE_HEIGHT : 0) }, widest, 3);
   const under = card.place === 'under';
   const dotsWidth = plan.rounds * (DOT + DOT_GAP);
-  const dots = under && room.width >= NAME_WIDTH + dotsWidth + MIN_TOMATO + BUTTON_GAP;
+  const dots = under && room.width >= NAME_WIDTH + dotsWidth + (art ? MIN_TOMATO + BUTTON_GAP : 0);
   const resting = phase !== 'focus';
-  const tomato = under && showPhase ? cornerSize(room, card, widest, PHASE_HEIGHT, NAME_WIDTH + (dots ? dotsWidth : 0)) : 0;
+  const tomato = art && under && showPhase ? cornerSize(room, card, widest, PHASE_HEIGHT, NAME_WIDTH + (dots ? dotsWidth : 0)) : 0;
 
   const digits = <TimeText text={countdownText(left)} size={card.size} color={status === 'paused' ? theme.muted : color} />;
   const line = showPhase && (
-    <View style={styles.line}>
-      {!under && room.width >= INLINE_FROM && <Tomato size={INLINE_TOMATO} resting={resting} />}
+    <View style={[styles.line, !art && styles.middle]}>
+      {art && !under && room.width >= INLINE_FROM && <Tomato size={INLINE_TOMATO} resting={resting} />}
       <PhaseLine phase={phase} round={atStart ? 1 : saved.round} done={atStart ? 0 : roundsDone(saved)} rounds={plan.rounds} dots={dots} color={accent} />
     </View>
   );
@@ -124,7 +127,15 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
           {under && line}
           <View style={[styles.main, !under && styles.row]}>
             <View style={styles.time}>
-              {digits}
+              {/* On its own page no message comes over it: a tap on the time is its Later. */}
+              <Pressable
+                onPress={quiet}
+                disabled={!calling}
+                hitSlop={4}
+                accessibilityRole={calling ? 'button' : undefined}
+                accessibilityLabel={`${countdownText(left)}${calling ? ', start later' : ''}`}>
+                {digits}
+              </Pressable>
               {!under && line}
             </View>
             <View style={styles.buttons}>
@@ -214,6 +225,8 @@ const styles = StyleSheet.create({
   card: { flex: 1 },
   main: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: BUTTON_GAP },
   line: { flexDirection: 'row', alignItems: 'center', gap: DOT_GAP },
+  // Without the tomato in the other corner.
+  middle: { justifyContent: 'center' },
   corner: { position: 'absolute', top: 0, right: 0 },
   row: { flexDirection: 'row' },
   time: { alignItems: 'center' },

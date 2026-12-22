@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import type { TextStorage } from '../saved-dashboard.ts';
 import { createTimerStore } from './timer-store.ts';
+import { reminderPlan } from './reminder.ts';
 import { MINUTE, newCountdown, newStopwatch, toggleCountdown, toggleStopwatch } from './timers.ts';
 
 const T = 1_800_000_000_000;
@@ -103,5 +104,45 @@ describe('the timer store', () => {
     store.update('a/tea', () => running);
     await saved();
     assert.equal(store.entries().size, 1);
+  });
+});
+
+describe('the reminders in the store', () => {
+  const plan = (text: string) => reminderPlan({ id: 'w', kind: 'reminder', bind: {}, config: { text, from: '00:00', to: '24:00' } });
+  const of = (store: ReturnType<typeof createTimerStore>, key: string) => {
+    const entry = store.entries().get(key);
+    assert.ok(entry?.kind === 'reminder', key);
+    return entry;
+  };
+
+  test('run without their widget on screen, and only those of the dashboard shown', async () => {
+    const store = createTimerStore(memory());
+    store.update('a/tea', () => running);
+    await store.remind('a', new Map([['water', plan('Water')]]), () => T);
+    assert.deepEqual([of(store, 'a/water').active, of(store, 'a/water').status], [true, 'waiting']);
+    await store.remind('b', new Map([['eyes', plan('Eyes')]]), () => T);
+    assert.deepEqual([of(store, 'a/water').active, of(store, 'b/eyes').active], [false, true]);
+    assert.equal(store.entries().get('a/tea'), running);
+  });
+
+  test('take new options, and nothing is written when there are none', async () => {
+    const store = createTimerStore(memory());
+    await store.remind('a', new Map([['water', plan('Water')]]), () => T);
+    const before = store.entries();
+    await store.remind('a', new Map([['water', plan('Water')]]), () => T + MINUTE);
+    assert.equal(store.entries(), before);
+    await store.remind('a', new Map([['water', plan('Tea')]]), () => T + MINUTE);
+    assert.equal(of(store, 'a/water').plan.name, 'Tea');
+  });
+
+  test('go on after the app was closed, with the count', async () => {
+    const storage = memory();
+    const first = createTimerStore(storage);
+    await first.remind('a', new Map([['water', plan('Water')]]), () => T);
+    first.update('a/water', entry => (entry?.kind === 'reminder' ? { ...entry, count: 2 } : null));
+    await saved();
+    const second = createTimerStore(storage);
+    await second.remind('a', new Map([['water', plan('Water')]]), () => T + MINUTE);
+    assert.equal(of(second, 'a/water').count, 2);
   });
 });

@@ -16,7 +16,7 @@ import {
   type Pomodoro,
   type PomodoroPlan,
 } from './pomodoro.ts';
-import { HOUR, MINUTE, RING_MS, SECOND } from './timers.ts';
+import { HOUR, MINUTE, SECOND } from './timers.ts';
 
 const T = 1_800_000_000_000;
 const plan: PomodoroPlan = { focus: 25 * MINUTE, break: 5 * MINUTE, long: 15 * MINUTE, rounds: 2, auto: false, name: 'Work', sound: true };
@@ -64,7 +64,7 @@ describe('the end of a phase', () => {
     assert.deepEqual(pomodoroMessage(waiting), {
       title: 'Focus is done',
       detail: 'Next: Break, 5 min',
-      ringUntil: T + 25 * MINUTE + RING_MS,
+      ringUntil: T + 25 * MINUTE + 2200,
       start: 'Start break',
     });
     const quiet = dismissPomodoro(waiting)!;
@@ -83,13 +83,13 @@ describe('the end of a phase', () => {
     assert.ok(later.status === 'running' && later.phase === 'break' && later.endsAt === T + 30 * MINUTE);
     const message = pomodoroMessage(later);
     assert.deepEqual([message?.title, message?.detail, message?.start], ['Focus is done', 'Now: Break, 5 min', undefined]);
-    assert.ok(message!.ringUntil! < T + 25 * MINUTE + RING_MS, 'a short sound');
+    assert.equal(message?.ringUntil, T + 25 * MINUTE + 2200, 'one sound');
   });
 
   it('takes the message with auto away by itself, or with a tap', () => {
     const later = settlePomodoro(begin(autoPlan), T + 25 * MINUTE);
-    assert.equal(pomodoroNext(later), T + 25 * MINUTE + RING_MS);
-    const gone = settlePomodoro(later, T + 25 * MINUTE + RING_MS);
+    assert.equal(pomodoroNext(later), T + 25 * MINUTE + 30 * SECOND);
+    const gone = settlePomodoro(later, T + 25 * MINUTE + 30 * SECOND);
     assert.equal(pomodoroMessage(gone), undefined);
     assert.equal(pomodoroNext(gone), T + 30 * MINUTE);
     assert.equal(pomodoroMessage(dismissPomodoro(later)!), undefined);
