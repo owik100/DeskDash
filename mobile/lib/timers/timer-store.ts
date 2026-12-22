@@ -1,10 +1,11 @@
 /**
- * Every stopwatch, timer and pomodoro of this device by "dashboardId/widgetId", outside React and outside the pages, so they go
+ * Every stopwatch, timer, pomodoro and reminder of this device by "dashboardId/widgetId", outside React and outside the pages, so they go
  * on whatever is on screen. Saved at each change (a start, a pause; never while it only runs) and read back when the
  * app opens. The storage is passed in: tested under Node (timer-store.test.ts); the app's one is in use-timers.ts.
  */
 import type { TextStorage } from '../saved-dashboard.ts';
 import { isTimerEntry, settle, type TimerEntry } from './entries.ts';
+import { quietReminder, syncReminder, type ReminderPlan } from './reminder.ts';
 
 const STORAGE_KEY = 'deskdash.timers';
 
@@ -20,6 +21,8 @@ export interface TimerStore {
   settle(now: number): void;
   /** Takes out the timers of this dashboard whose widget is gone, or is of another kind now. */
   prune(dashboardId: string, widgets: readonly { id: string; kind: string }[]): Promise<void>;
+  /** Starts the reminders of the dashboard on screen (by widget id) with their options now; those of others are quiet. */
+  remind(dashboardId: string, plans: ReadonlyMap<string, ReminderPlan>, now: () => number): Promise<void>;
   clear(): void;
   /** When the saved ones have been read. */
   ready: Promise<void>;
@@ -79,6 +82,16 @@ export function createTimerStore(storage: TextStorage): TimerStore {
       const kinds = new Map(widgets.map(w => [prefix + w.id, w.kind]));
       const next = new Map([...entries].filter(([key, entry]) => !key.startsWith(prefix) || kinds.get(key) === entry.kind));
       if (next.size !== entries.size) set(next);
+    },
+    async remind(dashboardId, plans, now) {
+      await ready;
+      const prefix = `${dashboardId}/`;
+      const next = new Map([...entries].map(([key, entry]) => [key, entry.kind === 'reminder' && !key.startsWith(prefix) ? quietReminder(entry) : entry] as const));
+      for (const [id, plan] of plans) {
+        const entry = next.get(prefix + id);
+        next.set(prefix + id, syncReminder(entry?.kind === 'reminder' ? entry : undefined, plan, now()));
+      }
+      if (next.size !== entries.size || [...next].some(([key, entry]) => entry !== entries.get(key))) set(next);
     },
     clear() {
       cleared = true;

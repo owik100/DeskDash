@@ -92,6 +92,10 @@ class FakeHub implements HubLike {
 
 /** Lets promises and zero-delay timers (the batched Subscribe) run. */
 const settle = (ms = 5) => new Promise(resolve => setTimeout(resolve, ms));
+/** Waits until it is so, however busy the computer is; gives up after two seconds, and the test says what is wrong. */
+async function until(so: () => boolean) {
+  for (const end = Date.now() + 2000; !so() && Date.now() < end; ) await settle();
+}
 
 let hub: FakeHub;
 let client: DeskClient;
@@ -201,7 +205,7 @@ describe('connection', () => {
 
     hub.drop();
     assert.equal(client.getState().status, 'waiting');
-    await settle(40);
+    await until(() => client.getState().status === 'connected' && hub.count('Subscribe') === 2);
 
     assert.equal(client.getState().status, 'connected');
     assert.equal(hub.count('Hello'), 2);

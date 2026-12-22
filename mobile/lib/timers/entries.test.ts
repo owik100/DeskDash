@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import { headText, headTimer, isTimerEntry, nextEnd, settle, type TimerEntry } from './entries.ts';
 import { skipPhase, togglePomodoro, type PomodoroPlan } from './pomodoro.ts';
+import { reminderPlan, syncReminder } from './reminder.ts';
 import { HOUR, MINUTE, newCountdown, newStopwatch, toggleCountdown, toggleStopwatch, type Countdown } from './timers.ts';
 
 const T = 1_800_000_000_000;
@@ -10,6 +11,7 @@ const alert = { name: 'Tea', sound: true };
 const start = (length = 5 * MINUTE, now = T) => toggleCountdown(newCountdown(length), now, alert);
 const plan: PomodoroPlan = { focus: 25 * MINUTE, break: 5 * MINUTE, long: 15 * MINUTE, rounds: 4, auto: false, name: 'Work', sound: true };
 const pomodoro = togglePomodoro(undefined, T, plan);
+const reminder = syncReminder(undefined, reminderPlan({ id: 'w', kind: 'reminder', bind: {}, config: { from: '00:00', to: '24:00', every: 1 } }), T);
 
 describe('all timers together', () => {
   const later = start(10 * MINUTE);
@@ -20,6 +22,8 @@ describe('all timers together', () => {
     assert.equal(nextEnd([later, watch, sooner, newCountdown(1), pomodoro]), T + 2 * MINUTE);
     assert.equal(nextEnd([watch]), undefined);
     assert.equal(nextEnd([watch, pomodoro]), T + 25 * MINUTE);
+    assert.equal(nextEnd([later, reminder]), reminder.status === 'waiting' && reminder.nextAt);
+    assert.equal(headTimer(new Map([['a/water', reminder]]), 'a'), undefined, 'a reminder is not in the top bar');
   });
 
   it('the top bar shows the timer that ends first, else a running stopwatch, of this dashboard only', () => {
@@ -45,7 +49,7 @@ describe('all timers together', () => {
 describe('isTimerEntry', () => {
   it('takes every state there is, also from JSON, and nothing else', () => {
     const paused = toggleCountdown(start(), T, alert);
-    for (const e of [newStopwatch, toggleStopwatch(newStopwatch, T), newCountdown(1), start(), paused, settle(start(), T + HOUR), pomodoro, togglePomodoro(pomodoro, T, plan), settle(pomodoro, T + HOUR), skipPhase(pomodoro, T)]) {
+    for (const e of [newStopwatch, toggleStopwatch(newStopwatch, T), newCountdown(1), start(), paused, settle(start(), T + HOUR), pomodoro, togglePomodoro(pomodoro, T, plan), settle(pomodoro, T + HOUR), skipPhase(pomodoro, T), reminder]) {
       assert.ok(isTimerEntry(JSON.parse(JSON.stringify(e))), JSON.stringify(e));
     }
     const { endsAt: _endsAt, ...broken } = start() as Countdown & { status: 'running' };

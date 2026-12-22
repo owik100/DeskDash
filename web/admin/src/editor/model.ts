@@ -394,6 +394,8 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   // Hands have no 24 hours; the rings have the time in digits in the middle.
   if (option.name === 'format') return !['numbers', 'bars', 'minimal'].includes(String(c?.face));
   if (option.name === 'dateFormat') return c?.date !== false;
+  // Which picture a reminder has, only while it shows one.
+  if (option.name === 'picture') return c?.art !== false;
   if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
   return true;
 }

@@ -66,6 +66,49 @@ export function timeCardWithRow(room: { width: number; height: number }, widest:
   return smaller.place === 'under' && smaller.size >= MIN_TIME_OVER_ROW ? { ...smaller, free: smaller.free + row } : card;
 }
 
+export const READY_HEIGHT = 30;
+export const READY_GAP = 6;
+/** Between the time with its buttons and the ready times beside them. */
+export const READY_ASIDE = 12;
+/** Under the buttons they go on a card at least this high without them. */
+const READY_UNDER_FROM = 100;
+/** Beside them only from here: every 3 columns wide card has them, whatever the phone, and no 2 columns wide one. */
+const READY_BESIDE_FROM = 200;
+const READY_WIDTH = { min: 46, max: 72 };
+/** The time stays at least this big next to them: with the buttons under it, or beside it, where it is all in one line. */
+const MIN_TIME_WITH_READY = { under: 24, right: 34 };
+
+export interface ReadyTimes {
+  place: 'under' | 'beside' | 'none';
+  /** Beside: the width of one, and of all of them. */
+  button: number;
+  width: number;
+  /** What is left for the time and its buttons. */
+  room: { width: number; height: number };
+}
+
+/**
+ * Where the ready times of a timer have buttons: in a row under the rest on a tall card, else in columns beside it on a
+ * wide one. They never cost one of the `buttons` of the time; with no room for them a tap on the time takes the next.
+ */
+export function readyTimes(room: { width: number; height: number }, count: number, widest: string, buttons: number): ReadyTimes {
+  const none: ReadyTimes = { place: 'none', button: 0, width: 0, room };
+  if (count < 2) return none;
+  const under = READY_HEIGHT + BUTTON_GAP;
+  if (room.height >= READY_UNDER_FROM + under) return { ...none, place: 'under', room: { width: room.width, height: room.height - under } };
+
+  const rows = Math.min(count, Math.floor((room.height + READY_GAP) / (READY_HEIGHT + READY_GAP)));
+  if (rows < 1 || room.width < READY_BESIDE_FROM) return none;
+  const columns = Math.ceil(count / rows);
+  const gaps = (columns - 1) * READY_GAP;
+  const button = Math.max(READY_WIDTH.min, Math.min(READY_WIDTH.max, Math.floor((room.width / 3 - gaps) / columns)));
+  const width = columns * button + gaps;
+  const rest = { width: room.width - width - READY_ASIDE, height: room.height };
+  const card = timeCard(rest, widest, buttons);
+  if (card.place === 'none' || card.buttons < buttons || card.size < MIN_TIME_WITH_READY[card.place]) return none;
+  return { place: 'beside', button, width, room: rest };
+}
+
 const MAX_CORNER = 44;
 const CORNER_GAP = 6;
 
@@ -81,4 +124,55 @@ export function cornerSize(room: { width: number; height: number }, card: TimeCa
   const beside = Math.floor((room.width - card.size * timeWidth(widest)) / 2) - CORNER_GAP;
   const besideTime = Math.min(beside, over + Math.round(card.size * TIME_LINE));
   return Math.min(MAX_CORNER, room.width - textWidth - CORNER_GAP, Math.max(above, besideTime));
+}
+
+export const PICTURE_GAP = 6;
+/** Beside the time a picture is at least this big, for which the time gets smaller. */
+const MIN_BESIDE = 26;
+const MAX_PICTURE = 64;
+/** The time gives way down to these sizes: with the buttons under it, or beside them, where it is all in one line. */
+const MIN_TIME_WITH_PICTURE = { under: 22, right: 34 };
+/** On a card without buttons the picture goes over the time, when the card is this much taller than the time. */
+const MIN_ABOVE = 36;
+const MAX_ABOVE = 48;
+
+export interface PicturedCard {
+  card: TimeCard;
+  /** Size of the picture; 0: no room for it. */
+  picture: number;
+}
+
+/**
+ * The card with a picture before the time (over it on a card without buttons), as high as the digits where there is
+ * width to spare. It never costs a button or a row: only the time gets smaller, and where it would get too small there
+ * is no picture.
+ */
+export function withPicture(room: { width: number; height: number }, card: TimeCard, widest: string): PicturedCard {
+  const lineOf = (size: number) => Math.round(size * TIME_LINE);
+  if (card.place === 'none') {
+    const over = Math.floor(room.height - lineOf(card.size) - PICTURE_GAP);
+    return { card, picture: over >= MIN_ABOVE ? Math.min(over, room.width, MAX_ABOVE) : 0 };
+  }
+  // One button on a short card: the time needs all the rest.
+  if (card.place === 'right' && card.buttons === 1) return { card, picture: 0 };
+
+  const across = Math.floor(card.place === 'under' ? room.width : room.width - card.buttons * (card.button + BUTTON_GAP));
+  const em = timeWidth(widest);
+  const spare = Math.floor(across - card.size * em) - PICTURE_GAP;
+  const wanted = Math.min(MAX_PICTURE, Math.max(MIN_BESIDE, Math.min(spare, lineOf(card.size))));
+  const size = Math.min(card.size, Math.floor((across - wanted - PICTURE_GAP) / em));
+  if (size < MIN_TIME_WITH_PICTURE[card.place]) return { card, picture: 0 };
+  const picture = Math.min(wanted, lineOf(size));
+  return { card: { ...card, size, free: card.free + (card.place === 'under' ? lineOf(card.size) - lineOf(size) : 0) }, picture };
+}
+
+/** The picture of a message over the screens (components/timer-alerts.tsx), and the least its text keeps beside it. */
+export const ALERT_PICTURE = 40;
+const MIN_ALERT_TEXT = 88;
+
+/** Whether a message `width` wide inside its edges has room for a picture beside its text and buttons (their texts). */
+export function alertHasPicture(width: number, buttons: readonly string[], gap: number): boolean {
+  // About 8.5 for a letter, and the button's own edges.
+  const taken = buttons.reduce((sum, text) => sum + text.length * 8.5 + 30 + gap, 0);
+  return width - taken - ALERT_PICTURE - gap >= MIN_ALERT_TEXT;
 }

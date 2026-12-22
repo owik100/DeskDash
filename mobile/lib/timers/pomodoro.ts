@@ -3,7 +3,7 @@
  * points in time, so it goes on by itself on any page and with the app closed. No entry: not started. Tested in
  * pomodoro.test.ts.
  */
-import { MINUTE, RING_MS, SECOND, lengthText } from './timers.ts';
+import { MINUTE, SECOND, lengthText } from './timers.ts';
 
 export type Phase = 'focus' | 'break' | 'long';
 
@@ -19,6 +19,8 @@ export interface PomodoroPlan {
   auto: boolean;
   name: string;
   sound: boolean;
+  /** Whether the message has the tomato, as the card (option "art"); left out: it has. */
+  art?: boolean;
 }
 
 export type Pomodoro = {
@@ -36,8 +38,13 @@ export type Pomodoro = {
 );
 
 export const PHASE_NAMES: Record<Phase, string> = { focus: 'Focus', break: 'Break', long: 'Long break' };
-/** With auto a phase passes into the next with three sounds (widgets/ringer.ts), not a ring to be stopped each time. */
-const AUTO_RING_MS = 6.5 * SECOND;
+/**
+ * A phase ends with one sound, not a ring to be stopped each time (user's decision 2026-12-22): over before the ringer
+ * would play it again (widgets/ringer.ts: 1.4 s and a pause of 1 s).
+ */
+const SOUND_MS = 2200;
+/** With auto the message goes by itself after this long. */
+const MESSAGE_MS = 30 * SECOND;
 
 interface Step {
   phase: Phase;
@@ -121,20 +128,20 @@ export function settlePomodoro(entry: Pomodoro, now: number): Pomodoro {
         : { kind: 'pomodoro', plan: at.plan, ...step, status: 'waiting', endedAt: end, quiet: false };
   }
   // The message with auto goes by itself.
-  if (at.status === 'running' && at.ended !== undefined && at.ended + RING_MS <= now) return dismissPomodoro(at) ?? at;
+  if (at.status === 'running' && at.ended !== undefined && at.ended + MESSAGE_MS <= now) return dismissPomodoro(at) ?? at;
   return at;
 }
 
 /** When settlePomodoro has something to do next. */
 export function pomodoroNext(entry: Pomodoro): number | undefined {
   if (entry.status !== 'running') return undefined;
-  return entry.ended === undefined ? entry.endsAt : Math.min(entry.endsAt, entry.ended + RING_MS);
+  return entry.ended === undefined ? entry.endsAt : Math.min(entry.endsAt, entry.ended + MESSAGE_MS);
 }
 
 export interface PomodoroMessage {
   title: string;
   detail: string;
-  /** Ring until then; nothing: silent. */
+  /** Until when its one sound may play; nothing: silent. */
   ringUntil: number | undefined;
   /** The button that starts what comes next; none when it runs already, or the set is over. */
   start: string | undefined;
@@ -150,7 +157,7 @@ export function pomodoroMessage(entry: Pomodoro): PomodoroMessage | undefined {
   return {
     title: over ? 'All rounds done' : before === 'focus' ? 'Focus is done' : 'The break is over',
     detail: over ? entry.plan.name : entry.status === 'running' ? `Now: ${next}` : `Next: ${next}`,
-    ringUntil: entry.plan.sound ? ended + (entry.status === 'running' ? AUTO_RING_MS : RING_MS) : undefined,
+    ringUntil: entry.plan.sound ? ended + SOUND_MS : undefined,
     start: over || entry.status === 'running' ? undefined : entry.phase === 'focus' ? 'Start focus' : 'Start break',
   };
 }
@@ -159,7 +166,7 @@ export function pomodoroMessage(entry: Pomodoro): PomodoroMessage | undefined {
 export function pomodoroPlan(
   minutes: { focus: number; break: number; long: number },
   rounds: number,
-  rest: Pick<PomodoroPlan, 'auto' | 'name' | 'sound'>,
+  rest: Pick<PomodoroPlan, 'auto' | 'name' | 'sound' | 'art'>,
 ): PomodoroPlan {
   const ms = (n: number) => Math.max(SECOND, Math.round((n * MINUTE) / SECOND) * SECOND);
   return { focus: ms(minutes.focus), break: ms(minutes.break), long: ms(minutes.long), rounds: Math.max(1, Math.round(rounds)), ...rest };

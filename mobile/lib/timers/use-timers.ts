@@ -3,15 +3,23 @@ import { useCallback, useContext, useEffect, useState, useSyncExternalStore } fr
 import { AppState } from 'react-native';
 
 import { PreviewContext, useDashboardId } from '@/lib/dashboard-context';
+import { createOnScreen, type WidgetRefs } from '@/lib/timers/on-screen';
 import { createTimerStore, type TimerEntries } from '@/lib/timers/timer-store';
 import type { TimerEntry } from '@/lib/timers/entries';
 import { widgetRef } from '@/lib/widget-logic';
 
-/** The stopwatches, timers and pomodoros of this device, for the whole app. */
+/** The stopwatches, timers, pomodoros and reminders of this device, for the whole app. */
 export const timers = createTimerStore(AsyncStorage);
 
 export function useTimerEntries(): TimerEntries {
   return useSyncExternalStore(timers.subscribe, timers.entries, timers.entries);
+}
+
+/** The widgets of the open page, while the dashboard is on screen. */
+export const onScreen = createOnScreen();
+
+export function useOnScreen(): WidgetRefs {
+  return useSyncExternalStore(onScreen.subscribe, onScreen.refs, onScreen.refs);
 }
 
 /** A widget's own entry on the dashboard on screen, and how to change it. In the editor's preview: none, ever. */

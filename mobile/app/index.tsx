@@ -42,8 +42,10 @@ import { loadProblem, refusalProblem } from '@/lib/load-problem';
 import { pageBarMode, pageIndicator } from '@/lib/page-indicator';
 import { isNotPaired } from '@/lib/protocol/pair';
 import type { Dashboard, DashboardPage, HeadWidget } from '@/lib/protocol/types';
-import { timers } from '@/lib/timers/use-timers';
+import { reminderPlan } from '@/lib/timers/reminder';
+import { onScreen, timers } from '@/lib/timers/use-timers';
 import { useDashboard } from '@/lib/use-dashboard';
+import { widgetRef } from '@/lib/widget-logic';
 import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
 
@@ -279,8 +281,17 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
 
   const openWidget = useCallback((id: string) => go(pages.findIndex(p => p.widgets.some(w => w.id === id))), [go, pages]);
 
-  // The timers of widgets removed in the editor go with them.
-  useEffect(() => void timers.prune(dashboard.id, dashboard.pages.flatMap(p => p.widgets)), [dashboard]);
+  // The timers of widgets removed in the editor go with them; the reminders of every page run from here on.
+  useEffect(() => {
+    const widgets = dashboard.pages.flatMap(p => p.widgets);
+    const reminders = new Map(widgets.filter(w => w.kind === 'reminder').map(w => [w.id, reminderPlan(w)]));
+    void timers.prune(dashboard.id, widgets).then(() => timers.remind(dashboard.id, reminders, Date.now));
+  }, [dashboard]);
+
+  // A timer that is up on the open page says so itself, without a message over it.
+  useFocusEffect(
+    useCallback(() => (page ? onScreen.show(page.widgets.map(w => widgetRef(dashboard.id, w.id))) : undefined), [dashboard.id, page]),
+  );
 
   // Made again when the page changes (between gestures), so it always turns from the current page.
   const swipe = useMemo(

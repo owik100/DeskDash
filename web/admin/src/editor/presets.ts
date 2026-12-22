@@ -16,7 +16,7 @@ export interface Preset {
   /** Stable within one catalog: the data key, e.g. "cpu.usage", or the main key of a control. */
   id: string;
   source: PresetSource;
-  /** The heading it is listed under: "CPU", "GPU 0 · RTX 4060", "Memory", "Audio", "Time" or "Other". */
+  /** The heading it is listed under: "CPU", "GPU 0 · RTX 4060", "Memory", "Audio", "Time", "Reminders" or "Other". */
   group: string;
   /** Its name within the group, e.g. "Usage". */
   label: string;
@@ -67,7 +67,44 @@ export const DEVICE_PRESETS: readonly Preset[] = [
     state: 'available',
     widget: { kind: 'pomodoro', bind: {} },
   },
+  {
+    id: 'device.water',
+    source: 'Device',
+    group: 'Reminders',
+    label: 'Drink water',
+    description: 'A glass that fills up to eight a day, with a reminder every hour from 9 to 17. Works with the PC off.',
+    state: 'available',
+    widget: { kind: 'reminder', bind: {}, config: { text: 'Drink water', picture: 'glass', goal: 8 } },
+  },
+  {
+    id: 'device.stretch',
+    source: 'Device',
+    group: 'Reminders',
+    label: 'Stretch',
+    description: 'A reminder to get up and stretch every 45 minutes from 9 to 17, Monday to Friday, with 20 seconds counted down. Works with the PC off.',
+    state: 'available',
+    widget: { kind: 'reminder', bind: {}, config: { text: 'Stretch', picture: 'stretch', every: 45, takes: 20, days: 'weekdays' } },
+  },
+  {
+    id: 'device.reminder',
+    source: 'Device',
+    group: 'Reminders',
+    label: 'Custom reminder',
+    description: findWidgetKind('reminder')?.description,
+    state: 'available',
+    widget: { kind: 'reminder', bind: {} },
+  },
 ];
+
+/**
+ * The ready-made widget this one came from, for Reset: the one of its data; for a Device widget the one of its kind,
+ * and of its picture where a kind has several (the reminders).
+ */
+export function startOf(presets: readonly Preset[], widget: NewWidget): NewWidget | undefined {
+  const key = widget.bind.value;
+  if (key) return presets.find(p => p.id === key)?.widget;
+  return DEVICE_PRESETS.find(p => p.widget.kind === widget.kind && p.widget.config?.picture === widget.config?.picture)?.widget;
+}
 
 /** The heading of a widget on a page, for its icon: its data's area, or the Device heading of its kind. */
 export function widgetGroup(widget: NewWidget): string {
@@ -243,7 +280,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'time' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -257,6 +294,7 @@ export function areaOf(group: string): Area {
   if (group === 'System') return 'system';
   if (group === 'Battery') return 'battery';
   if (group === 'Time') return 'time';
+  if (group === 'Reminders') return 'reminders';
   return 'other';
 }
 

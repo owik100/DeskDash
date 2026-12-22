@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
-import { DEVICE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, widgetGroup } from './presets.ts';
+import { DEVICE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
 import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
@@ -64,6 +64,19 @@ describe('the Device widgets', () => {
   it('are found by the search next to those of the PC', () => {
     const all = [...presetsFrom(catalog), ...DEVICE_PRESETS];
     assert.deepEqual(searchPresets(all, 'clock').map(p => p.id), ['device.clock']);
+  });
+
+  it('are all added without problems, and each reminder resets to the one it was', () => {
+    for (const p of DEVICE_PRESETS) {
+      const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
+      assert.ok(added.ok, p.id);
+      const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
+      assert.deepEqual(widgetProblems(widget), [], p.id);
+      const changed = setOption(widget, 'accent', '#112233');
+      assert.deepEqual(resetWidget(changed, startOf(DEVICE_PRESETS, changed)), widget, p.id);
+    }
+    assert.equal(widgetGroup({ kind: 'reminder', bind: {} }), 'Reminders');
+    assert.equal(areaOf('Reminders'), 'reminders');
   });
 
   it('a clock is added without problems, keeps its kind, and resets to how it was added', () => {

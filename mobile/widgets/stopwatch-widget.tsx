@@ -1,9 +1,10 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { StopwatchPicture } from '@/components/picture';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { optionBoolean } from '@/lib/protocol/widget-kinds';
-import { BUTTON_GAP, timeCard, timeCardWithRow } from '@/lib/timers/time-card';
+import { BUTTON_GAP, timeCard, timeCardWithRow, withPicture, type TimeCard } from '@/lib/timers/time-card';
 import {
   HOUR,
   lapStopwatch,
@@ -16,7 +17,7 @@ import {
 } from '@/lib/timers/timers';
 import { useTicker, useTimerEntry } from '@/lib/timers/use-timers';
 import { DETAILS_FROM, DETAILS_HEIGHT, widgetDetails, widgetTitle } from '@/lib/widget-logic';
-import { TimeButton, TimeText } from '@/widgets/time-parts';
+import { PicturedTime, TimeButton, TimeText } from '@/widgets/time-parts';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
@@ -55,17 +56,25 @@ export const StopwatchWidget = memo(function StopwatchWidget({ widget, width, he
   const wantLaps = optionBoolean(widget, 'laps') ?? true;
   const beside = wantLaps && room.width >= LAPS_BESIDE_FROM && room.height >= 2 * LAP_HEIGHT;
   const main = { width: room.width - (beside ? LAPS_WIDTH + LAPS_GAP : 0), height: room.height };
-  const withLap = beside ? timeCard(main, widest, 3) : timeCardWithRow(main, widest, 3, LAP_HEIGHT);
-  const lapRows = !wantLaps ? 0 : Math.floor((beside ? room.height : withLap.free) / LAP_HEIGHT);
+  const art = optionBoolean(widget, 'art') ?? true;
+  const pictured = (plain: TimeCard) => (art ? withPicture(main, plain, widest) : { card: plain, picture: 0 });
+  const withLap = pictured(beside ? timeCard(main, widest, 3) : timeCardWithRow(main, widest, 3, LAP_HEIGHT));
+  const lapRows = !wantLaps ? 0 : Math.floor((beside ? room.height : withLap.card.free) / LAP_HEIGHT);
   // The lap button only where a lap can be seen.
-  const card = lapRows > 0 ? withLap : timeCard(main, widest, 2);
+  const { card, picture } = lapRows > 0 ? withLap : pictured(timeCard(main, widest, 2));
 
   const change = (to: (watch: Stopwatch) => Stopwatch) =>
     update(current => to(current?.kind === 'stopwatch' ? current : newStopwatch));
   const toggle = () => change(current => toggleStopwatch(current, Date.now()));
   const reset = () => update(() => null);
 
-  const digits = <TimeText text={stopwatchText(time, tenths)} size={card.size} color={running || zero ? accent : theme.muted} />;
+  const digits = (
+    <PicturedTime
+      above={card.place === 'none'}
+      picture={picture > 0 && <StopwatchPicture size={picture} ms={time} />}>
+      <TimeText text={stopwatchText(time, tenths)} size={card.size} color={running || zero ? accent : theme.muted} />
+    </PicturedTime>
+  );
   const laps = lapRows > 0 && watch.laps.length > 0 && (
     <View style={beside ? { width: LAPS_WIDTH } : styles.under}>
       {lastLaps(watch, lapRows).map(lap => (

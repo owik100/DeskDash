@@ -1,6 +1,7 @@
 import { Palette } from '../../constants/theme.ts';
 import { ClockFaces } from '../clock-dial.ts';
 import { ClockZones, DEVICE_ZONE, DateFormats } from '../clock-text.ts';
+import { Pictures } from '../timers/pictures.ts';
 import type { CatalogAction, CatalogKey, DashboardWidget, JsonValue } from './types';
 
 /**
@@ -183,6 +184,13 @@ const deviceDetails: readonly BindSlot[] = details.map(slot =>
     ? { ...slot, help: 'Data of the PC in small text at the bottom of the card, when it has room, e.g. the CPU temperature. Empty while the PC is off.' }
     : slot,
 );
+
+/** The cheerful picture of a device widget; on until turned off (user's decision 2026-12-22). */
+const art = (help: string) => ({ type: 'boolean', name: 'art', label: 'Show picture', help, default: true }) as const;
+
+/** "09:00" and so on: the full hours of a day. */
+const hours = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, i) => `${String(from + i).padStart(2, '0')}:00`).map(value => ({ value, label: value }));
 
 const accent: ColorOption = {
   type: 'color',
@@ -593,6 +601,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     defaultSize: { columns: 2, rows: 2 },
     options: [
       deviceColor,
+      art('A small stopwatch with a running hand, when the card has room for it.'),
       { type: 'boolean', name: 'tenths', label: 'Tenths of a second', help: 'Up to an hour.', default: true },
       {
         type: 'boolean',
@@ -613,12 +622,13 @@ export const WidgetKinds: readonly WidgetKind[] = [
     defaultSize: { columns: 2, rows: 2 },
     options: [
       deviceColor,
+      art('An hourglass that runs out with the time, when the card has room for it, also in the message at the end.'),
       {
         type: 'numbers',
         name: 'times',
         data: true,
         label: 'Ready times (minutes)',
-        help: 'It starts with the first; the others are buttons on a tall card, else a tap on the time takes the next. − and + on the device change it too.',
+        help: 'It starts with the first; the others are buttons on a tall or a wide card, else a tap on the time takes the next. − and + on the device change it too.',
         default: [5, 10, 15, 25],
         min: 0.25,
         max: 1440,
@@ -645,6 +655,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     defaultSize: { columns: 2, rows: 2 },
     options: [
       deviceColor,
+      art('A tomato that rests in the breaks, also in the message at the end of each part.'),
       { type: 'number', name: 'focus', data: true, label: 'Focus (minutes)', default: 25, min: 0.25, max: 180 },
       { type: 'number', name: 'break', data: true, label: 'Break (minutes)', default: 5, min: 0.25, max: 180 },
       { type: 'number', name: 'long', data: true, label: 'Long break (minutes)', default: 15, min: 0.25, max: 180 },
@@ -673,7 +684,76 @@ export const WidgetKinds: readonly WidgetKind[] = [
         name: 'ring',
         data: true,
         label: 'Sound',
-        help: 'When a focus or a break ends: for 30 seconds or until a tap, or three short sounds when it goes on by itself. The app has to be open; without the sound only a message shows.',
+        help: 'One, when a focus or a break ends. The app has to be open; without the sound only a message shows.',
+        default: true,
+      },
+    ],
+  },
+  {
+    kind: 'reminder',
+    name: 'Reminder',
+    description: 'Reminds you of something every so many minutes, on whatever page is open, and counts how often you did it today. Works with the PC off.',
+    device: true,
+    binds: deviceDetails,
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      deviceColor,
+      art('The one chosen under Data, also in the message. Off: only the text.'),
+      { type: 'text', name: 'text', data: true, label: 'Text', default: 'Reminder', maxLength: 40 },
+      { type: 'choice', name: 'picture', data: true, label: 'Picture', default: 'bell', choices: Pictures },
+      {
+        type: 'number',
+        name: 'every',
+        data: true,
+        label: 'Every (minutes)',
+        help: 'Counted from the moment you tap Done, also when that is before the reminder.',
+        default: 60,
+        min: 0.25,
+        max: 720,
+      },
+      {
+        type: 'number',
+        name: 'goal',
+        data: true,
+        label: 'Times a day',
+        help: 'After so many it is quiet until the next day. 0: no goal, it only counts.',
+        default: 0,
+        min: 0,
+        max: 99,
+        step: 1,
+      },
+      {
+        type: 'number',
+        name: 'takes',
+        data: true,
+        label: 'Countdown (seconds)',
+        help: 'For something that takes a while, e.g. 20 for stretching: the message counts down by itself when it comes, then marks it done and closes. 0: none.',
+        default: 0,
+        min: 0,
+        max: 3600,
+        step: 5,
+      },
+      { type: 'choice', name: 'from', data: true, label: 'From', default: '09:00', choices: hours(0, 23) },
+      { type: 'choice', name: 'to', data: true, label: 'To', help: 'Up to the same hour or an earlier one: past midnight.', default: '17:00', choices: hours(1, 24) },
+      {
+        type: 'choice',
+        name: 'days',
+        data: true,
+        label: 'Days',
+        default: 'all',
+        choices: [
+          { value: 'all', label: 'Every day' },
+          { value: 'weekdays', label: 'Monday to Friday' },
+          { value: 'weekend', label: 'Saturday and Sunday' },
+        ],
+      },
+      {
+        type: 'boolean',
+        name: 'ring',
+        data: true,
+        label: 'Sound',
+        help: 'A short one. The app has to be open; without the sound only a message shows.',
         default: true,
       },
     ],
