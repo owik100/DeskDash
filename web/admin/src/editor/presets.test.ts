@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
-import { areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels } from './presets.ts';
+import { DEVICE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, widgetGroup } from './presets.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption } from './model.ts';
+import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
   key: k,
@@ -47,6 +49,62 @@ const catalog = {
   ],
   actions: [action('audio.setVolume'), action('audio.setDefaultDevice')],
 };
+
+describe('the Device widgets', () => {
+  it('need nothing from the PC, and their ids are no data keys', () => {
+    for (const p of DEVICE_PRESETS) {
+      assert.equal(p.source, 'Device');
+      assert.deepEqual(p.widget.bind, {});
+      assert.equal(findWidgetKind(p.widget.kind)?.device, true, p.id);
+      assert.ok(p.id.startsWith('device.'), p.id);
+    }
+    assert.ok(presetsFrom(catalog).every(p => p.source === 'PC'));
+  });
+
+  it('are found by the search next to those of the PC', () => {
+    const all = [...presetsFrom(catalog), ...DEVICE_PRESETS];
+    assert.deepEqual(searchPresets(all, 'clock').map(p => p.id), ['device.clock']);
+  });
+
+  it('a clock is added without problems, keeps its kind, and resets to how it was added', () => {
+    const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, DEVICE_PRESETS[0].widget);
+    assert.ok(added.ok);
+    const clock = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
+    assert.deepEqual(widgetProblems(clock), []);
+    assert.deepEqual(kindChoices(clock, () => undefined).map(k => k.kind), ['clock']);
+    assert.deepEqual(resetWidget(setOption(clock, 'seconds', true)), clock);
+  });
+
+  it('a clock offers the date format only while it shows the date', () => {
+    const format = findWidgetKind('clock')!.options.find(o => o.name === 'dateFormat')!;
+    const clock = { id: 'w', kind: 'clock', bind: {} };
+    assert.ok(optionShown(format, clock, undefined));
+    assert.ok(!optionShown(format, setOption(clock, 'date', false), undefined));
+  });
+
+  it('a clock offers 24 or 12 hours only while it shows digits', () => {
+    const format = findWidgetKind('clock')!.options.find(o => o.name === 'format')!;
+    const shown = (face?: string) => optionShown(format, setOption({ id: 'w', kind: 'clock', bind: {} }, 'face', face), undefined);
+    assert.deepEqual([undefined, 'digital', 'rings', 'numbers', 'bars', 'minimal'].map(shown), [true, true, true, false, false, false]);
+  });
+
+  it('no widget of the data of the PC can turn into a clock', () => {
+    const cpu = { id: 'w', kind: 'value', bind: { value: 'cpu.usage' } };
+    const infoOf = (k: string) => catalog.keys.find(x => x.key === k);
+    assert.ok(!kindChoices(cpu, infoOf).some(k => k.kind === 'clock'));
+    // Extra data is on both: it makes neither into the other.
+    const extra = { detail1: 'cpu.temp' };
+    assert.ok(!kindChoices({ ...cpu, bind: { ...cpu.bind, ...extra } }, infoOf).some(k => k.kind === 'clock'));
+    assert.deepEqual(kindChoices({ id: 'c', kind: 'clock', bind: extra }, infoOf).map(k => k.kind), ['clock']);
+  });
+
+  it('have their own icon on the page', () => {
+    assert.equal(widgetGroup({ kind: 'clock', bind: {} }), 'Time');
+    assert.equal(areaOf('Time'), 'time');
+    assert.equal(widgetGroup({ kind: 'value', bind: { value: 'cpu.usage' } }), 'CPU');
+    assert.equal(widgetGroup({ kind: 'unknown', bind: {} }), 'Other');
+  });
+});
 
 describe('presetsFrom', () => {
   const presets = presetsFrom(catalog, { '0': 'NVIDIA GeForce RTX 4060' });

@@ -10,9 +10,10 @@ import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { SIMULATION } from '@/constants/simulation';
+import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { batteryBadge, SAMPLE_BATTERY } from '@/lib/battery-badge';
-import { clockFormatOf, clockText, msToNextMinute } from '@/lib/clock-text';
+import { clockFormatOf, clockText } from '@/lib/clock-text';
 import { findHeadKind } from '@/lib/protocol/head-kinds';
 import type { HeadWidget } from '@/lib/protocol/types';
 
@@ -30,33 +31,10 @@ export function HeadWidgets({ head }: { head?: HeadWidget[] }): ReactNode {
   return items.length === 0 ? null : <View style={styles.widgets}>{items}</View>;
 }
 
-/** The device's time, refreshed on every minute boundary and when the app comes back to the front. */
+/** The device's time. */
 function ClockHead({ config }: { config: HeadWidget['config'] }) {
   const theme = useTheme();
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const arm = () => {
-      clearTimeout(timer);
-      timer = setTimeout(tick, msToNextMinute(new Date()));
-    };
-    const tick = () => {
-      setNow(new Date());
-      arm();
-    };
-    arm();
-    const sub = AppState.addEventListener('change', state => {
-      if (state !== 'active') return;
-      setNow(new Date());
-      arm();
-    });
-    return () => {
-      clearTimeout(timer);
-      sub.remove();
-    };
-  }, []);
-
+  const now = useNow('minute');
   const { time, suffix } = clockText(now, clockFormatOf(config));
   return (
     <View style={styles.clock} accessible accessibilityLabel={`Time ${time}${suffix ? ` ${suffix}` : ''}`}>

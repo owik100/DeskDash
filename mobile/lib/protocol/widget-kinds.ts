@@ -1,4 +1,6 @@
 import { Palette } from '../../constants/theme.ts';
+import { ClockFaces } from '../clock-dial.ts';
+import { ClockZones, DEVICE_ZONE, DateFormats } from '../clock-text.ts';
 import type { CatalogAction, CatalogKey, DashboardWidget, JsonValue } from './types';
 
 /**
@@ -45,6 +47,8 @@ interface OptionBase {
   empty?: string;
   /** Shown only when the widget's main data has this unit, e.g. "bit/s" for the speed's unit. */
   forUnit?: string;
+  /** What the widget shows rather than how (a clock's city): the editor puts it under Data, not under Look. */
+  data?: boolean;
 }
 
 /** A palette name ("jade", fits both themes) or a #hex color. */
@@ -132,6 +136,11 @@ export interface WidgetKind {
   /** The size a new widget of this kind gets. */
   defaultSize: CellSize;
   options: readonly WidgetOption[];
+  /**
+   * It lives on the device and works with the PC off (a clock): no required data, only extra data of the PC if wanted.
+   * No other kind turns into it, nor it into another.
+   */
+  device?: boolean;
   /** It shows how a number changes (a ring, a chart): not offered for steady data (see isSteady). */
   showsChange?: boolean;
   /**
@@ -503,6 +512,58 @@ export const WidgetKinds: readonly WidgetKind[] = [
         min: 1,
         max: 50,
         step: 1,
+      },
+    ],
+  },
+  {
+    kind: 'clock',
+    name: 'Clock',
+    description: 'The time in big digits or on an analog dial, of the device or of another city, with the date under it. Works with the PC off.',
+    device: true,
+    binds: details.map(slot =>
+      slot.name === 'detail1'
+        ? { ...slot, help: "Data of the PC in small text at the bottom of the card, when it has room, e.g. the CPU temperature. Empty while the PC is off." }
+        : slot,
+    ),
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      { ...accent, label: 'Color', otherwise: "The dashboard style's own color" },
+      {
+        type: 'choice',
+        name: 'face',
+        label: 'Clock face',
+        default: 'digital',
+        choices: ClockFaces,
+      },
+      {
+        type: 'choice',
+        name: 'format',
+        label: 'Format',
+        default: '24h',
+        choices: [
+          { value: '24h', label: '24-hour (14:32)' },
+          { value: '12h', label: '12-hour (2:32 PM)' },
+        ],
+      },
+      { type: 'boolean', name: 'seconds', label: 'Seconds', help: 'Digits get smaller to fit them; a dial gets a second hand.', default: false },
+      { type: 'boolean', name: 'date', label: 'Date', help: 'Under the time (beside a dial on a wide card), when the card has room.', default: true },
+      {
+        type: 'choice',
+        name: 'dateFormat',
+        label: 'Date format',
+        help: 'On a narrow card it is shortened, e.g. without the year.',
+        default: 'day-month',
+        choices: DateFormats,
+      },
+      {
+        type: 'choice',
+        name: 'zone',
+        data: true,
+        label: 'Time in',
+        help: "For another city its name shows under the time. The clock follows summer time by itself.",
+        default: DEVICE_ZONE,
+        choices: [{ value: DEVICE_ZONE, label: "The device's time" }, ...ClockZones.map(z => ({ value: z.value, label: `${z.offset} · ${z.city}` }))],
       },
     ],
   },

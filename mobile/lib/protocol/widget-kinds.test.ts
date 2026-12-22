@@ -30,6 +30,12 @@ describe('the descriptions', () => {
     }
   });
 
+  test('a kind of the device needs no data, every other kind needs some', () => {
+    for (const kind of WidgetKinds) {
+      assert.equal(kind.binds.some(b => b.required), !kind.device, kind.kind);
+    }
+  });
+
   test('defaults fit their options, and every option without one says what is used instead', () => {
     for (const kind of WidgetKinds) {
       for (const option of kind.options) {
@@ -91,7 +97,7 @@ describe('reading options', () => {
 
   test('options the kind does not have, and unknown kinds, give nothing', () => {
     assert.equal(optionNumber(widget('toggle', { max: 5 }), 'max'), undefined);
-    assert.equal(optionString(widget('clock', { unit: 'h' }), 'unit'), undefined);
+    assert.equal(optionString(widget('nope', { unit: 'h' }), 'unit'), undefined);
   });
 
   test('colors are palette names or #hex', () => {
@@ -111,6 +117,25 @@ describe('the speed unit', () => {
     }
     assert.equal(optionProblem(findWidgetKind('chart')!.options.find(o => o.name === 'rate')!, 'bytes'), undefined);
     assert.ok(optionProblem(findWidgetKind('chart')!.options.find(o => o.name === 'rate')!, 'kbps'));
+  });
+});
+
+describe('the clock kind', () => {
+  test('needs no data, and shows the time of the device in 24 hours with the date unless set', () => {
+    const clock = widget('clock');
+    assert.equal(findWidgetKind('clock')?.device, true);
+    assert.deepEqual(widgetProblems(clock), []);
+    assert.equal(optionString(clock, 'face'), 'digital');
+    assert.equal(optionString(clock, 'format'), '24h');
+    assert.equal(optionBoolean(clock, 'seconds'), false);
+    assert.equal(optionBoolean(clock, 'date'), true);
+    assert.equal(optionString(clock, 'dateFormat'), 'day-month');
+    assert.equal(optionString(clock, 'zone'), 'device');
+    assert.equal(optionString(widget('clock', { zone: 'Asia/Tokyo' }), 'zone'), 'Asia/Tokyo');
+    const zone = findWidgetKind('clock')?.options.find(o => o.name === 'zone');
+    assert.ok(zone?.type === 'choice' && zone.choices.some(c => c.label === 'UTC+01:00 · Warsaw'));
+    // The city under Data in the editor, the rest under Look, as with other kinds.
+    assert.deepEqual(findWidgetKind('clock')?.options.filter(o => o.data).map(o => o.name), ['zone']);
   });
 });
 
