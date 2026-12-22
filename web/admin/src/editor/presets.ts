@@ -58,6 +58,15 @@ export const DEVICE_PRESETS: readonly Preset[] = [
     state: 'available',
     widget: { kind: 'timer', bind: {} },
   },
+  {
+    id: 'device.pomodoro',
+    source: 'Device',
+    group: 'Time',
+    label: 'Pomodoro',
+    description: findWidgetKind('pomodoro')?.description,
+    state: 'available',
+    widget: { kind: 'pomodoro', bind: {} },
+  },
 ];
 
 /** The heading of a widget on a page, for its icon: its data's area, or the Device heading of its kind. */

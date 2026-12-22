@@ -1,10 +1,10 @@
 /**
- * Every stopwatch and timer of this device by "dashboardId/widgetId", outside React and outside the pages, so they go
+ * Every stopwatch, timer and pomodoro of this device by "dashboardId/widgetId", outside React and outside the pages, so they go
  * on whatever is on screen. Saved at each change (a start, a pause; never while it only runs) and read back when the
  * app opens. The storage is passed in: tested under Node (timer-store.test.ts); the app's one is in use-timers.ts.
  */
 import type { TextStorage } from '../saved-dashboard.ts';
-import { isTimerEntry, settle, type TimerEntry } from './timers.ts';
+import { isTimerEntry, settle, type TimerEntry } from './entries.ts';
 
 const STORAGE_KEY = 'deskdash.timers';
 

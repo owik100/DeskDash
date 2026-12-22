@@ -6,7 +6,7 @@ import { createContext, useContext } from 'react';
  */
 export const DashboardIdContext = createContext<string | undefined>(undefined);
 
-/** True in the editor's preview: a stopwatch or a timer there only shows how it looks, and keeps nothing. */
+/** True in the editor's preview: a stopwatch, a timer or a pomodoro there only shows how it looks, and keeps nothing. */
 export const PreviewContext = createContext(false);
 
 export function useDashboardId(): string | undefined {

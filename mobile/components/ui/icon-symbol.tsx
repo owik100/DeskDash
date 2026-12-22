@@ -26,6 +26,7 @@ const MAPPING = {
   'play.fill': 'play-arrow',
   'pause.fill': 'pause',
   'stop.fill': 'stop',
+  'forward.end.fill': 'skip-next',
   'arrow.counterclockwise': 'replay',
   'flag.fill': 'flag',
   plus: 'add',

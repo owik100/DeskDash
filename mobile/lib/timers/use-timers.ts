@@ -4,10 +4,10 @@ import { AppState } from 'react-native';
 
 import { PreviewContext, useDashboardId } from '@/lib/dashboard-context';
 import { createTimerStore, type TimerEntries } from '@/lib/timers/timer-store';
-import type { TimerEntry } from '@/lib/timers/timers';
+import type { TimerEntry } from '@/lib/timers/entries';
 import { widgetRef } from '@/lib/widget-logic';
 
-/** The stopwatches and timers of this device, for the whole app. */
+/** The stopwatches, timers and pomodoros of this device, for the whole app. */
 export const timers = createTimerStore(AsyncStorage);
 
 export function useTimerEntries(): TimerEntries {

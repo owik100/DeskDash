@@ -6,7 +6,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
  */
 const SOUNDS = {
   critical: { source: require('@/assets/sounds/critical.wav'), ms: 920, pause: 3000 },
-  timer: { source: require('@/assets/sounds/timer.wav'), ms: 1400, pause: 900 },
+  timer: { source: require('@/assets/sounds/timer.wav'), ms: 1400, pause: 1000 },
 } as const;
 
 export type SoundName = keyof typeof SOUNDS;

@@ -17,7 +17,7 @@ import { clockFormatOf, clockText } from '@/lib/clock-text';
 import { useDashboardId } from '@/lib/dashboard-context';
 import { findHeadKind } from '@/lib/protocol/head-kinds';
 import type { HeadWidget } from '@/lib/protocol/types';
-import { countdownText, headTimer, stopwatchText, stopwatchTime, timeLeft, type TimerEntry } from '@/lib/timers/timers';
+import { headText, headTimer, runningEnd, type TimerEntry } from '@/lib/timers/entries';
 import { useTicker, useTimerEntries } from '@/lib/timers/use-timers';
 
 /**
@@ -122,7 +122,7 @@ function BatteryHead() {
   );
 }
 
-/** The timer that ends first on this dashboard, else a running stopwatch, else nothing. A tap opens its page. */
+/** The timer or pomodoro that ends first on this dashboard, else a running stopwatch, else nothing. A tap opens its page. */
 function TimerHead({ onOpen }: { onOpen?: (id: string) => void }) {
   const shown = headTimer(useTimerEntries(), useDashboardId() ?? '');
   return shown ? <RunningHead entry={shown.entry} onPress={() => onOpen?.(shown.widgetId)} /> : null;
@@ -130,15 +130,15 @@ function TimerHead({ onOpen }: { onOpen?: (id: string) => void }) {
 
 function RunningHead({ entry, onPress }: { entry: TimerEntry; onPress: () => void }) {
   const theme = useTheme();
-  const anchor = entry.kind === 'stopwatch' ? (entry.startedAt ?? 0) - entry.elapsed : entry.status === 'running' ? entry.endsAt : 0;
+  const anchor = entry.kind === 'stopwatch' ? (entry.startedAt ?? 0) - entry.elapsed : (runningEnd(entry) ?? 0);
   const now = useTicker(true, 1000, anchor);
-  const text = entry.kind === 'stopwatch' ? stopwatchText(stopwatchTime(entry, now), false) : countdownText(timeLeft(entry, now));
+  const text = headText(entry, now);
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={`${entry.kind === 'stopwatch' ? 'Stopwatch' : 'Timer'} ${text}, open its page`}
+      accessibilityLabel={`${entry.kind === 'stopwatch' ? 'Stopwatch' : entry.kind === 'pomodoro' ? 'Pomodoro' : 'Timer'} ${text}, open its page`}
       style={styles.row}>
       <IconSymbol name={entry.kind === 'stopwatch' ? 'stopwatch' : 'hourglass'} size={16} color={theme.accent} />
       <Text style={[styles.text, { color: theme.accent }]}>{text}</Text>

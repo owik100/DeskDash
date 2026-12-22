@@ -14,6 +14,8 @@ const MIN_BUTTON = 32;
 const MAX_BUTTON = 52;
 /** In a row beside its buttons the time stays at least this big, else buttons go. */
 const MIN_TIME_IN_ROW = 20;
+/** The time gives up room for a row under the buttons only down to this size. */
+const MIN_TIME_OVER_ROW = 28;
 
 /** The width of a time in parts of its font size. */
 export function timeWidth(text: string): number {
@@ -51,4 +53,15 @@ export function timeCard(room: { width: number; height: number }, widest: string
     }
   }
   return { place: 'none', buttons: 0, button: 0, size: Math.max(10, sizeIn(room.width, room.height)), free: 0 };
+}
+
+/**
+ * timeCard with a row (a lap) kept free under the buttons where that leaves the time big enough. Without it a wider card
+ * has bigger digits, no room for the row, and so fewer controls than a narrow one.
+ */
+export function timeCardWithRow(room: { width: number; height: number }, widest: string, buttons: number, row: number): TimeCard {
+  const card = timeCard(room, widest, buttons);
+  if (card.place !== 'under' || card.free >= row) return card;
+  const smaller = timeCard({ width: room.width, height: room.height - row }, widest, buttons);
+  return smaller.place === 'under' && smaller.size >= MIN_TIME_OVER_ROW ? { ...smaller, free: smaller.free + row } : card;
 }

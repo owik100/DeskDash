@@ -34,8 +34,6 @@ export type Countdown = {
   | ({ status: 'done'; endedAt: number } & Alert)
 );
 
-export type TimerEntry = Stopwatch | Countdown;
-
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;
 export const HOUR = 60 * MINUTE;
@@ -155,40 +153,15 @@ export function addMinute(timer: Countdown, now: number): Countdown {
 }
 
 /** A running timer whose end has passed, as finished; anything else as it is. */
-export function settle(entry: TimerEntry, now: number): TimerEntry {
-  if (entry.kind !== 'timer' || entry.status !== 'running' || entry.endsAt > now) return entry;
+export function settleCountdown(entry: Countdown, now: number): Countdown {
+  if (entry.status !== 'running' || entry.endsAt > now) return entry;
   const { kind, length, base, name, sound, endsAt } = entry;
   return { kind, length, base, status: 'done', endedAt: endsAt, name, sound };
 }
 
-/** When the next running timer ends; undefined when none runs. */
-export function nextEnd(entries: Iterable<TimerEntry>): number | undefined {
-  let next: number | undefined;
-  for (const e of entries) {
-    if (e.kind === 'timer' && e.status === 'running' && (next === undefined || e.endsAt < next)) next = e.endsAt;
-  }
-  return next;
-}
-
-/** How long a finished timer still rings; 0 or less: it is silent. */
-export function ringLeft(timer: Countdown, now: number): number {
-  return timer.status === 'done' && timer.sound ? timer.endedAt + RING_MS - now : 0;
-}
-
-/**
- * What the top bar shows of one dashboard's timers: the running one that ends first, else a running stopwatch, else
- * nothing. Keys are "dashboardId/widgetId".
- */
-export function headTimer(entries: ReadonlyMap<string, TimerEntry>, dashboardId: string): { widgetId: string; entry: TimerEntry } | undefined {
-  const prefix = `${dashboardId}/`;
-  const running = [...entries]
-    .filter(([key]) => key.startsWith(prefix))
-    .map(([key, entry]) => ({ widgetId: key.slice(prefix.length), entry }));
-  let first: { widgetId: string; entry: Countdown & { status: 'running' } } | undefined;
-  for (const { widgetId, entry } of running) {
-    if (entry.kind === 'timer' && entry.status === 'running' && (!first || entry.endsAt < first.entry.endsAt)) first = { widgetId, entry };
-  }
-  return first ?? running.find(({ entry }) => entry.kind === 'stopwatch' && entry.startedAt !== null);
+/** Until when a finished timer rings; undefined: it is silent. */
+export function ringUntil(timer: Countdown): number | undefined {
+  return timer.status === 'done' && timer.sound ? timer.endedAt + RING_MS : undefined;
 }
 
 // Texts
@@ -237,18 +210,18 @@ export function endedText(endedAt: number, now: number): string {
   return `Ended ${lengthText(minutes * MINUTE)} ago`;
 }
 
-/** Whether something read from the device's storage is an entry this version can use. */
-export function isTimerEntry(value: unknown): value is TimerEntry {
-  if (typeof value !== 'object' || value === null) return false;
-  const e = value as Record<string, unknown>;
-  const number = (...names: string[]) => names.every(name => Number.isFinite(e[name]));
-  if (e.kind === 'stopwatch') {
-    return (e.startedAt === null || number('startedAt')) && number('elapsed') && Array.isArray(e.laps) && e.laps.every(Number.isFinite);
-  }
-  if (e.kind !== 'timer' || !number('length', 'base')) return false;
+const numbers = (from: Record<string, unknown>, ...names: string[]) => names.every(name => Number.isFinite(from[name]));
+
+/** Whether what was read from the device's storage is a stopwatch, or a timer, this version can use. */
+export function isStopwatch(e: Record<string, unknown>): boolean {
+  return (e.startedAt === null || numbers(e, 'startedAt')) && numbers(e, 'elapsed') && Array.isArray(e.laps) && e.laps.every(Number.isFinite);
+}
+
+export function isCountdown(e: Record<string, unknown>): boolean {
+  if (!numbers(e, 'length', 'base')) return false;
   if (e.status === 'idle') return true;
   if (typeof e.name !== 'string' || typeof e.sound !== 'boolean') return false;
-  if (e.status === 'running') return number('since', 'endsAt', 'total');
-  if (e.status === 'paused') return number('left', 'total');
-  return e.status === 'done' && number('endedAt');
+  if (e.status === 'running') return numbers(e, 'since', 'endsAt', 'total');
+  if (e.status === 'paused') return numbers(e, 'left', 'total');
+  return e.status === 'done' && numbers(e, 'endedAt');
 }

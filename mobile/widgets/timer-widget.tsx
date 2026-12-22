@@ -20,8 +20,8 @@ import {
   timeLeft,
   toggleCountdown,
   type Countdown,
-  type TimerEntry,
 } from '@/lib/timers/timers';
+import type { TimerEntry } from '@/lib/timers/entries';
 import { useTicker, useTimerEntry } from '@/lib/timers/use-timers';
 import { DETAILS_FROM, DETAILS_HEIGHT, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { TimeButton, TimeFill, TimeText } from '@/widgets/time-parts';
@@ -52,7 +52,7 @@ export const TimerWidget = memo(function TimerWidget({ widget, width, height }: 
 
   const title = widgetTitle(widget.title);
   const accent = widgetAccent(widget, theme);
-  const alert = { name: title ?? 'Timer', sound: optionBoolean(widget, 'sound') ?? true };
+  const alert = { name: title ?? 'Timer', sound: optionBoolean(widget, 'ring') ?? true };
   const change = (to: (timer: Countdown) => Countdown) =>
     update(saved => {
       const next = to(current(saved, base));

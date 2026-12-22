@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it, test } from 'node:test';
 
 import type { CatalogKey, Dashboard, DashboardWidget } from '@protocol/types';
-import { findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
+import { WidgetKinds, findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 import {
   addHeadWidget,
@@ -21,6 +21,7 @@ import {
   moveWidgets,
   newDashboard,
   nextHeadKind,
+  LEVEL_OPTIONS,
   optionShown,
   placeAll,
   previewMode,
@@ -117,6 +118,18 @@ describe('which options the panel shows', () => {
       }
     }
   });
+});
+
+test('the Data tab of a device widget shows every option it has there, none taken for a warning level', () => {
+  const kinds = WidgetKinds.filter(k => k.device);
+  assert.ok(kinds.some(k => k.kind === 'pomodoro') && kinds.some(k => k.kind === 'timer'));
+  for (const { kind, options } of kinds) {
+    const fresh: DashboardWidget = { id: 'w1', kind, bind: {} };
+    for (const o of options.filter(o => o.data)) {
+      assert.equal(optionShown(o, fresh, undefined), true, `${kind} ${o.name}`);
+      assert.equal(LEVEL_OPTIONS.includes(o.name), false, `${kind} ${o.name}`);
+    }
+  }
 });
 
 describe('ids', () => {
