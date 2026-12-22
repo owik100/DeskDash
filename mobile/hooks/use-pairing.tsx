@@ -1,9 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
 import { BROWSER_CLIENT } from '@/constants/browser-client';
 import { browserOrigin, readBrowserSession } from '@/lib/browser';
+import { clearSavedDashboard } from '@/lib/saved-dashboard';
 import { tls } from '@/modules/deskdash-tls';
 
 const STORAGE_KEY = 'deskdash.pairing';
@@ -31,7 +33,7 @@ interface PairingContextValue {
   /** False until the saved pairing has been read. */
   loaded: boolean;
   savePairing: (pairing: Pairing) => Promise<void>;
-  /** Forgets the token on this phone only; see unpair in app/settings.tsx for asking the server first. */
+  /** Forgets the token and the saved dashboard on this phone only; see unpair in app/settings.tsx for asking the server first. */
   forgetPairing: () => Promise<void>;
 }
 
@@ -89,6 +91,7 @@ export function PairingProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const forgetPairing = useCallback(async () => {
+    void clearSavedDashboard(AsyncStorage);
     if (BROWSER_CLIENT) {
       setPairing(null);
       return;

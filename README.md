@@ -138,6 +138,8 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 **The device can't connect over Wi-Fi.** Make sure both are on the same network, and that your home network is set to **Private** in Windows (Settings → Network & internet → your network → Network profile type). If it still doesn't work, Windows Firewall is likely blocking DeskDash: the **Pair a device** window in the panel has "The phone can't connect?" with a one-line fix.
 
+**The dashboard is there, but its readings are empty and the dot at the top is red.** The device can't reach your PC and shows the last dashboard it had. Turn on the PC or start DeskDash, and the readings come back by themselves. If the PC has a new address, change it in the app under **Settings → Change**.
+
 **The browser says "Browser access is off".** Turn on **Settings → Browser access** in the admin panel, then reload the page.
 
 **The tray dot is red.** Right-click the icon: the menu says why DeskDash stopped, and **Open logs folder** has the details.

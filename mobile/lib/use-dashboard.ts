@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 
 import { SIMULATION } from '@/constants/simulation';
@@ -9,6 +10,7 @@ import { browserServer } from '@/lib/demo/browser-server';
 import { DEMO_DASHBOARD, DEMO_SUMMARY } from '@/lib/demo/demo-data';
 import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
 import type { Dashboard, DashboardSummary, DeviceInfo, ErrorBody } from '@/lib/protocol/types';
+import { clearSavedDashboard, readSavedDashboard, saveDashboard } from '@/lib/saved-dashboard';
 
 const TIMEOUT_MS = 8000;
 
@@ -25,6 +27,9 @@ export type DashboardState =
  * chosen in Settings, else the server's first one (also when the chosen one is gone). Fetched again when the server
  * says DashboardsChanged (saved in the admin panel, edited by hand, or another one set for this phone) and after a
  * reconnect; reload() fetches it on demand (pull to refresh). In the demo: the demo dashboard.
+ *
+ * A paired device keeps the last one (lib/saved-dashboard.ts): it shows at once when the app opens, until the server
+ * answers, and stays while the PC is off or out of reach. The connection dot says so; the PC's data has no values then.
  */
 export function useDashboard(): { state: DashboardState; reload: () => Promise<void> } {
   const { serverUrl, loaded } = useServerUrl();
@@ -35,6 +40,7 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
   const [serverName, setServerName] = useState<string>();
   const client = useDeskClient();
   const authHeaders = useAuthHeaders();
+  const deviceId = pairing?.deviceId;
   const paired = pairing !== null;
   const demo = useDemo();
 
@@ -64,21 +70,38 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
         const chosen = list.find(d => d.id === me?.dashboardId) ?? list.find(d => d.id === dashboardId) ?? list[0];
         if (!chosen) {
           setState({ status: 'none' });
+          if (deviceId) void clearSavedDashboard(AsyncStorage);
           return;
         }
         const dashboard = await getJson<Dashboard>(`${serverUrl}/api/dashboards/${encodeURIComponent(chosen.id)}`, headers, signal);
         setState({ status: 'ready', dashboard });
+        if (deviceId) void saveDashboard(AsyncStorage, deviceId, dashboard);
       } catch (error) {
         if (signal?.aborted) return;
-        setState({
-          status: 'error',
-          error: error instanceof Error ? error.message : String(error),
-          unreachable: !(error instanceof ServerError),
-        });
+        const unreachable = !(error instanceof ServerError);
+        const saved = unreachable && deviceId ? await readSavedDashboard(AsyncStorage, deviceId) : null;
+        if (signal?.aborted) return;
+        if (saved) {
+          setState({ status: 'ready', dashboard: saved });
+          return;
+        }
+        setState({ status: 'error', error: error instanceof Error ? error.message : String(error), unreachable });
       }
     },
-    [demo, serverUrl, loaded, dashboardId, authHeaders, paired],
+    [demo, serverUrl, loaded, dashboardId, authHeaders, paired, deviceId],
   );
+
+  // The saved one first: a PC that is off is only known after TIMEOUT_MS. Whatever the server said meanwhile stays.
+  useEffect(() => {
+    if (demo || !deviceId) return;
+    let live = true;
+    void readSavedDashboard(AsyncStorage, deviceId).then(saved => {
+      if (live && saved) setState(current => (current.status === 'loading' ? { status: 'ready', dashboard: saved } : current));
+    });
+    return () => {
+      live = false;
+    };
+  }, [demo, deviceId]);
 
   useEffect(() => {
     const controller = new AbortController();
