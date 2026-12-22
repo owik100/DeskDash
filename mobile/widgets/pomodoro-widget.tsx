@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Tomato } from '@/components/tomato';
 import type { ThemeTokens } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { optionBoolean, optionNumber } from '@/lib/protocol/widget-kinds';
@@ -15,7 +16,7 @@ import {
   type Phase,
   type Pomodoro,
 } from '@/lib/timers/pomodoro';
-import { BUTTON_GAP, timeCard } from '@/lib/timers/time-card';
+import { BUTTON_GAP, cornerSize, timeCard } from '@/lib/timers/time-card';
 import { HOUR, countdownText } from '@/lib/timers/timers';
 import { useTicker, useTimerEntry } from '@/lib/timers/use-timers';
 import { DETAILS_FROM, DETAILS_HEIGHT, widgetDetails, widgetTitle } from '@/lib/widget-logic';
@@ -31,13 +32,18 @@ const PHASE_FROM = 44;
 const DOT = 8;
 const DOT_GAP = 4;
 /** The width of the longest phase name, kept beside the dots. */
-const NAME_WIDTH = 70;
+const NAME_WIDTH = 66;
+/** The tomato before the phase on a card one row high, where the corner has no room; not on the narrowest. */
+const INLINE_TOMATO = 14;
+const INLINE_FROM = 90;
+/** Where the corner tomato would get smaller than this, the dots turn into "2/4". */
+const MIN_TOMATO = 18;
 /** The extra data shows only when the time keeps at least this much height above it. */
 const TIME_WITH_DETAILS = 28;
 
 /**
  * kind "pomodoro": rounds of focus and breaks, in the widget's color and in a second one for the breaks, so the phase
- * is seen from across the room. The end of a phase is said over every screen by components/timer-alerts.tsx. On the
+ * is seen from across the room, and a tomato that rests in the breaks. The end of a phase is said over every screen by components/timer-alerts.tsx. On the
  * smallest card a tap starts and pauses; holding (there, or the main button) ends the set. Options:
  * lib/protocol/widget-kinds.ts; logic: lib/timers/pomodoro.ts.
  */
@@ -79,11 +85,18 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
   const showPhase = room.height >= PHASE_FROM;
   const widest = Math.max(plan.focus, plan.break, plan.long) >= HOUR ? '0:00:00' : '00:00';
   const card = timeCard({ width: room.width, height: room.height - (showPhase ? PHASE_HEIGHT : 0) }, widest, 3);
-  const dots = card.place === 'under' && room.width >= NAME_WIDTH + plan.rounds * (DOT + DOT_GAP);
+  const under = card.place === 'under';
+  const dotsWidth = plan.rounds * (DOT + DOT_GAP);
+  const dots = under && room.width >= NAME_WIDTH + dotsWidth + MIN_TOMATO + BUTTON_GAP;
+  const resting = phase !== 'focus';
+  const tomato = under && showPhase ? cornerSize(room, card, widest, PHASE_HEIGHT, NAME_WIDTH + (dots ? dotsWidth : 0)) : 0;
 
   const digits = <TimeText text={countdownText(left)} size={card.size} color={status === 'paused' ? theme.muted : color} />;
   const line = showPhase && (
-    <PhaseLine phase={phase} round={atStart ? 1 : saved.round} done={atStart ? 0 : roundsDone(saved)} rounds={plan.rounds} dots={dots} color={accent} />
+    <View style={styles.line}>
+      {!under && room.width >= INLINE_FROM && <Tomato size={INLINE_TOMATO} resting={resting} />}
+      <PhaseLine phase={phase} round={atStart ? 1 : saved.round} done={atStart ? 0 : roundsDone(saved)} rounds={plan.rounds} dots={dots} color={accent} />
+    </View>
   );
   const mainLabel = running ? 'Pause' : 'Start';
   const calling = saved?.status === 'waiting' && pomodoroMessage(saved) !== undefined;
@@ -107,12 +120,12 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
           {line}
         </Pressable>
       ) : (
-        <View style={styles.body}>
-          {card.place === 'under' && line}
-          <View style={[styles.main, card.place === 'right' && styles.row]}>
+        <View style={styles.card}>
+          {under && line}
+          <View style={[styles.main, !under && styles.row]}>
             <View style={styles.time}>
               {digits}
-              {card.place === 'right' && line}
+              {!under && line}
             </View>
             <View style={styles.buttons}>
               {card.buttons > 1 && (
@@ -139,6 +152,11 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
               )}
             </View>
           </View>
+          {tomato > 0 && (
+            <View pointerEvents="none" style={styles.corner}>
+              <Tomato size={tomato} resting={resting} />
+            </View>
+          )}
         </View>
       )}
       {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
@@ -193,7 +211,10 @@ function PhaseLine({
 
 const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  main: { alignItems: 'center', justifyContent: 'center', gap: BUTTON_GAP },
+  card: { flex: 1 },
+  main: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: BUTTON_GAP },
+  line: { flexDirection: 'row', alignItems: 'center', gap: DOT_GAP },
+  corner: { position: 'absolute', top: 0, right: 0 },
   row: { flexDirection: 'row' },
   time: { alignItems: 'center' },
   buttons: { flexDirection: 'row', gap: BUTTON_GAP },
