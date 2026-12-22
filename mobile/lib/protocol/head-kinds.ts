@@ -30,7 +30,7 @@ export const HeadKinds: readonly HeadKind[] = [
   {
     kind: 'timer',
     name: 'Running timer',
-    description: 'The timer that ends first, on whatever page it is, or a running stopwatch; a tap opens its page. Hidden while none runs.',
+    description: 'The timer or pomodoro that ends first, on whatever page it is, or a running stopwatch; a tap opens its page. Hidden while none runs.',
   },
 ];
 

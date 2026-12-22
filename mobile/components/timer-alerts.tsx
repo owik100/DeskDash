@@ -4,20 +4,34 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
-import { addMinute, endedText, lengthText, nextEnd, resetCountdown, ringLeft, type Countdown } from '@/lib/timers/timers';
+import { nextEnd, type TimerEntry } from '@/lib/timers/entries';
+import { dismissPomodoro, pomodoroMessage, togglePomodoro, type Pomodoro } from '@/lib/timers/pomodoro';
+import { addMinute, endedText, lengthText, resetCountdown, ringUntil, type Countdown } from '@/lib/timers/timers';
 import { timers, useTimerEntries } from '@/lib/timers/use-timers';
 import { startRinging, stopRinging } from '@/widgets/ringer';
 
-/** More finished timers than this wait under the ones shown. */
+/** What is said about one timer or pomodoro. */
+interface Alert {
+  key: string;
+  title: string;
+  detail: string;
+  /** Rings until then; undefined: silent. */
+  ringUntil: number | undefined;
+  /** The last one is the main one, filled. */
+  buttons: { text: string; label: string; onPress: () => void }[];
+}
+
+/** More alerts than this wait under the ones shown. */
 const MAX_SHOWN = 3;
 
 /**
- * Finishes the timers and says so over every screen (mounted once in app/_layout.tsx): a sound and a card with Stop
- * and +1 min, whatever page or screen is open. One wait to the next end, not a tick; when the app was closed or asleep
- * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringLeft).
+ * Finishes the timers and the phases of a pomodoro and says so over every screen (mounted once in app/_layout.tsx): a
+ * sound and a card with buttons, whatever page or screen is open. One wait to the next end, not a tick; when the app was closed or asleep
+ * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringUntil).
  */
 export function TimerAlerts() {
   const entries = useTimerEntries();
+  const now = useNow('minute').getTime();
   const next = nextEnd(entries.values());
 
   useEffect(() => {
@@ -34,62 +48,97 @@ export function TimerAlerts() {
     return () => sub.remove();
   }, []);
 
-  const done = [...entries].flatMap(([key, entry]) => (entry.kind === 'timer' && entry.status === 'done' ? [{ key, timer: entry }] : []));
-  if (done.length === 0) return null;
+  const alerts = [...entries].flatMap(([key, entry]) => alertOf(key, entry, now) ?? []);
+  if (alerts.length === 0) return null;
 
   return (
     <SafeAreaView pointerEvents="box-none" style={styles.layer} edges={['top', 'left', 'right']}>
-      {done.map(({ key, timer }, i) => (
-        <Finished key={key} entryKey={key} timer={timer} shown={i < MAX_SHOWN} />
+      {alerts.map((alert, i) => (
+        <AlertCard key={alert.key} alert={alert} shown={i < MAX_SHOWN} />
       ))}
     </SafeAreaView>
   );
 }
 
-function Finished({ entryKey, timer, shown }: { entryKey: string; timer: Countdown & { status: 'done' }; shown: boolean }) {
+function alertOf(key: string, entry: TimerEntry, now: number): Alert | undefined {
+  if (entry.kind === 'timer' && entry.status === 'done') {
+    const change = (to: (timer: Countdown) => Countdown) =>
+      timers.update(key, current => (current?.kind === 'timer' ? to(current) : (current ?? null)));
+    return {
+      key,
+      title: entry.name,
+      detail: `${endedText(entry.endedAt, now)} · ${lengthText(entry.length)}`,
+      ringUntil: ringUntil(entry),
+      buttons: [
+        { text: '+1 min', label: `${entry.name}: one more minute`, onPress: () => change(timer => addMinute(timer, Date.now())) },
+        { text: 'Stop', label: `${entry.name}: stop`, onPress: () => change(resetCountdown) },
+      ],
+    };
+  }
+
+  const message = entry.kind === 'pomodoro' ? pomodoroMessage(entry) : undefined;
+  if (!message) return undefined;
+  const change = (to: (pomodoro: Pomodoro) => Pomodoro | null) =>
+    timers.update(key, current => (current?.kind === 'pomodoro' ? to(current) : (current ?? null)));
+  const dismiss = () => change(dismissPomodoro);
+  const { title, detail, start } = message;
+  return {
+    key,
+    title,
+    detail,
+    ringUntil: message.ringUntil,
+    buttons: start
+      ? [
+          { text: 'Later', label: `${title}: later`, onPress: dismiss },
+          { text: 'Start', label: start, onPress: () => change(pomodoro => togglePomodoro(pomodoro, Date.now(), pomodoro.plan)) },
+        ]
+      : [{ text: 'OK', label: `${title}: OK`, onPress: dismiss }],
+  };
+}
+
+function AlertCard({ alert, shown }: { alert: Alert; shown: boolean }) {
   const theme = useTheme();
-  const now = useNow('minute').getTime();
+  const { key, ringUntil: until } = alert;
 
   useEffect(() => {
-    const left = ringLeft(timer, Date.now());
+    const left = until === undefined ? 0 : until - Date.now();
     if (left <= 0) return;
-    startRinging(entryKey, 'timer');
-    const silence = setTimeout(() => stopRinging(entryKey), left);
+    startRinging(key, 'timer');
+    const silence = setTimeout(() => stopRinging(key), left);
     return () => {
       clearTimeout(silence);
-      stopRinging(entryKey);
+      stopRinging(key);
     };
-  }, [entryKey, timer]);
+  }, [key, until]);
 
   if (!shown) return null;
-  const change = (to: (timer: Countdown) => Countdown) =>
-    timers.update(entryKey, entry => (entry?.kind === 'timer' ? to(entry) : (entry ?? null)));
-  const ended = endedText(timer.endedAt, now);
-
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.accent }]} accessibilityRole="alert">
       <View style={styles.texts}>
         <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
-          {timer.name}
+          {alert.title}
         </Text>
-        <Text style={[styles.detail, { color: theme.muted }]} numberOfLines={1}>
-          {`${ended} · ${lengthText(timer.length)}`}
+        <Text style={[styles.detail, { color: theme.muted }]} numberOfLines={2}>
+          {alert.detail}
         </Text>
       </View>
-      <Pressable
-        onPress={() => change(entry => addMinute(entry, Date.now()))}
-        accessibilityRole="button"
-        accessibilityLabel={`${timer.name}: one more minute`}
-        style={({ pressed }) => [styles.button, { borderColor: theme.line }, pressed && styles.pressed]}>
-        <Text style={[styles.buttonText, { color: theme.text }]}>+1 min</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => change(resetCountdown)}
-        accessibilityRole="button"
-        accessibilityLabel={`${timer.name}: stop`}
-        style={({ pressed }) => [styles.button, { backgroundColor: theme.accent, borderColor: theme.accent }, pressed && styles.pressed]}>
-        <Text style={[styles.buttonText, { color: theme.card }]}>Stop</Text>
-      </Pressable>
+      {alert.buttons.map(({ text, label, onPress }, i) => {
+        const main = i === alert.buttons.length - 1;
+        return (
+          <Pressable
+            key={text}
+            onPress={onPress}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            style={({ pressed }) => [
+              styles.button,
+              main ? { backgroundColor: theme.accent, borderColor: theme.accent } : { borderColor: theme.line },
+              pressed && styles.pressed,
+            ]}>
+            <Text style={[styles.buttonText, { color: main ? theme.card : theme.text }]}>{text}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

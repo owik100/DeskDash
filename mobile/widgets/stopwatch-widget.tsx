@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme-preference';
 import { optionBoolean } from '@/lib/protocol/widget-kinds';
-import { BUTTON_GAP, timeCard } from '@/lib/timers/time-card';
+import { BUTTON_GAP, timeCard, timeCardWithRow } from '@/lib/timers/time-card';
 import {
   HOUR,
   lapStopwatch,
@@ -55,7 +55,7 @@ export const StopwatchWidget = memo(function StopwatchWidget({ widget, width, he
   const wantLaps = optionBoolean(widget, 'laps') ?? true;
   const beside = wantLaps && room.width >= LAPS_BESIDE_FROM && room.height >= 2 * LAP_HEIGHT;
   const main = { width: room.width - (beside ? LAPS_WIDTH + LAPS_GAP : 0), height: room.height };
-  const withLap = timeCard(main, widest, 3);
+  const withLap = beside ? timeCard(main, widest, 3) : timeCardWithRow(main, widest, 3, LAP_HEIGHT);
   const lapRows = !wantLaps ? 0 : Math.floor((beside ? room.height : withLap.free) / LAP_HEIGHT);
   // The lap button only where a lap can be seen.
   const card = lapRows > 0 ? withLap : timeCard(main, widest, 2);

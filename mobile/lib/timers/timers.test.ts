@@ -12,20 +12,17 @@ import {
   addMinute,
   countdownText,
   endedText,
-  headTimer,
-  isTimerEntry,
   lapStopwatch,
   lastLaps,
   lengthText,
   newCountdown,
   newStopwatch,
-  nextEnd,
   nextReady,
   partLeft,
   resetCountdown,
-  ringLeft,
+  ringUntil,
   setLength,
-  settle,
+  settleCountdown,
   shortLength,
   stepLength,
   stopwatchText,
@@ -34,7 +31,6 @@ import {
   toggleCountdown,
   toggleStopwatch,
   type Countdown,
-  type TimerEntry,
 } from './timers.ts';
 
 const T = 1_800_000_000_000;
@@ -98,27 +94,24 @@ describe('the timer', () => {
 
   it('is finished once its end has passed, however late that is noticed', () => {
     const timer = start();
-    assert.equal(settle(timer, T + 5 * MINUTE - 1), timer);
-    const done = settle(timer, T + 3 * HOUR) as Countdown;
+    assert.equal(settleCountdown(timer, T + 5 * MINUTE - 1), timer);
+    const done = settleCountdown(timer, T + 3 * HOUR) as Countdown;
     assert.equal(done.status === 'done' && done.endedAt, T + 5 * MINUTE);
     assert.equal(timeLeft(done, T + 3 * HOUR), 0);
     assert.equal(partLeft(done, T), 0);
   });
 
-  it('rings for 30 seconds from its end, and not when it ended long ago or without sound', () => {
-    const done = settle(start(), T + 5 * MINUTE) as Countdown;
-    assert.equal(ringLeft(done, T + 5 * MINUTE), RING_MS);
-    assert.equal(ringLeft(done, T + 5 * MINUTE + 29 * SECOND), SECOND);
-    assert.ok(ringLeft(done, T + 5 * MINUTE + 30 * SECOND) <= 0);
-    assert.ok(ringLeft(done, T + 7 * MINUTE) <= 0);
-    assert.equal(ringLeft({ ...done, sound: false } as Countdown, T + 5 * MINUTE), 0);
-    assert.equal(ringLeft(start(), T), 0);
+  it('rings for 30 seconds from its end, not from when that was seen, and not without sound', () => {
+    const done = settleCountdown(start(), T + 3 * HOUR) as Countdown;
+    assert.equal(ringUntil(done), T + 5 * MINUTE + 30 * SECOND);
+    assert.equal(ringUntil({ ...done, sound: false } as Countdown), undefined);
+    assert.equal(ringUntil(start()), undefined);
   });
 
   it('goes back to its length after a reset and after the end', () => {
     const idle = { kind: 'timer', status: 'idle', length: 5 * MINUTE, base: 5 * MINUTE };
     assert.deepEqual(resetCountdown(start()), idle);
-    assert.deepEqual(toggleCountdown(settle(start(), T + HOUR) as Countdown, T + HOUR, alert), idle);
+    assert.deepEqual(toggleCountdown(settleCountdown(start(), T + HOUR) as Countdown, T + HOUR, alert), idle);
   });
 
   it('gets a minute more while it runs, is paused or is over', () => {
@@ -129,7 +122,7 @@ describe('the timer', () => {
     assert.equal(resetCountdown(longer).length, 5 * MINUTE, 'not into the length it goes back to');
     const paused = addMinute(toggleCountdown(start(), T, alert), T + HOUR);
     assert.deepEqual([paused.status, timeLeft(paused, 0)], ['paused', 6 * MINUTE]);
-    const again = addMinute(settle(start(), T + HOUR) as Countdown, T + HOUR);
+    const again = addMinute(settleCountdown(start(), T + HOUR) as Countdown, T + HOUR);
     assert.deepEqual([again.status, timeLeft(again, T + HOUR)], ['running', MINUTE]);
     const idle = newCountdown(MINUTE);
     assert.equal(addMinute(idle, T), idle);
@@ -183,37 +176,5 @@ describe('texts', () => {
     assert.equal(endedText(T, T + 59 * SECOND), "Time's up");
     assert.equal(endedText(T, T - SECOND), "Time's up");
     assert.equal(endedText(T, T + 12.5 * MINUTE), 'Ended 12 min ago');
-  });
-});
-
-describe('all timers together', () => {
-  const later = start(10 * MINUTE);
-  const sooner = start(2 * MINUTE);
-  const watch = toggleStopwatch(newStopwatch, T);
-
-  it('the next end is the soonest running one', () => {
-    assert.equal(nextEnd([later, watch, sooner, newCountdown(1)]), T + 2 * MINUTE);
-    assert.equal(nextEnd([watch]), undefined);
-  });
-
-  it('the top bar shows the timer that ends first, else a running stopwatch, of this dashboard only', () => {
-    const all = new Map<string, TimerEntry>([['a/watch', watch], ['a/late', later], ['a/soon', sooner], ['ab/other', start(1)]]);
-    assert.equal(headTimer(all, 'a')?.widgetId, 'soon');
-    assert.equal(headTimer(new Map([['a/watch', watch]]), 'a')?.widgetId, 'watch');
-    assert.equal(headTimer(new Map([['a/watch', newStopwatch]]), 'a'), undefined);
-    assert.equal(headTimer(all, 'b'), undefined);
-  });
-});
-
-describe('isTimerEntry', () => {
-  it('takes every state there is, also from JSON, and nothing else', () => {
-    const paused = toggleCountdown(start(), T, alert);
-    for (const e of [newStopwatch, toggleStopwatch(newStopwatch, T), newCountdown(1), start(), paused, settle(start(), T + HOUR)]) {
-      assert.ok(isTimerEntry(JSON.parse(JSON.stringify(e))), JSON.stringify(e));
-    }
-    const { endsAt: _endsAt, ...broken } = start() as Countdown & { status: 'running' };
-    for (const e of [null, 1, {}, { kind: 'alarm' }, { kind: 'stopwatch' }, broken, { ...newStopwatch, laps: ['x'] }]) {
-      assert.ok(!isTimerEntry(e), JSON.stringify(e));
-    }
   });
 });

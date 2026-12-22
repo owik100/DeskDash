@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { BUTTON_GAP, TIME_LINE, timeCard, timeWidth } from './time-card.ts';
+import { BUTTON_GAP, TIME_LINE, timeCard, timeCardWithRow, timeWidth } from './time-card.ts';
 
 describe('timeCard', () => {
   it('keeps the time and the buttons inside the card, whatever its size', () => {
@@ -39,5 +39,35 @@ describe('timeCard', () => {
 
   it('leaves room under a tall card', () => {
     assert.ok(timeCard({ width: 142, height: 240 }, '00:00.0', 3).free > 60);
+  });
+});
+
+describe('timeCardWithRow', () => {
+  const ROW = 18;
+  const rows = (width: number, height: number) => {
+    const card = timeCardWithRow({ width, height }, '00:00.0', 3, ROW);
+    return card.place === 'under' ? Math.floor(card.free / ROW) : 0;
+  };
+
+  it('keeps a lap on a 3 x 2 card as on a 2 x 2 one', () => {
+    assert.equal(rows(150, 110), 1);
+    assert.equal(rows(243, 110), 1);
+  });
+
+  it('a wider or a taller card never loses the row a smaller one has', () => {
+    for (let height = 60; height <= 320; height += 2) {
+      for (let width = 120; width <= 360; width += 3) {
+        if (rows(width, height) === 0) continue;
+        assert.ok(rows(width + 3, height) > 0, `wider than ${width} x ${height}`);
+        assert.ok(rows(width, height + 2) > 0, `taller than ${width} x ${height}`);
+      }
+    }
+  });
+
+  it('never needs more height than there is', () => {
+    for (const [width, height] of [[150, 110], [243, 110], [243, 183], [150, 86]]) {
+      const card = timeCardWithRow({ width, height }, '00:00.0', 3, ROW);
+      assert.ok(Math.round(card.size * TIME_LINE) + BUTTON_GAP + card.button + card.free <= height, `${width} x ${height}`);
+    }
   });
 });
