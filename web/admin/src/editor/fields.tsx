@@ -36,11 +36,14 @@ export function NumberField({
   onChange,
   placeholder,
   invalid,
+  label,
 }: {
   value: number | undefined;
   onChange: (value: number | undefined) => void;
   placeholder?: string;
   invalid?: boolean;
+  /** Read out for a field without a visible label of its own. */
+  label?: string;
 }) {
   const [text, setText] = useState(value === undefined ? '' : String(value));
 
@@ -57,6 +60,7 @@ export function NumberField({
       inputMode="decimal"
       value={text}
       placeholder={placeholder}
+      aria-label={label}
       aria-invalid={bad || invalid}
       onChange={event => {
         setText(event.target.value);
@@ -65,6 +69,47 @@ export function NumberField({
         else if (next !== undefined) onChange(next);
       }}
     />
+  );
+}
+
+/**
+ * Up to `count` numbers, each in a field of its own; empty fields are left out. The fields stay where they were typed
+ * and follow the value when it changes from outside (reset, another widget). None filled: the default comes back.
+ */
+export function NumbersField({
+  value,
+  count,
+  label,
+  onChange,
+}: {
+  value: readonly number[];
+  count: number;
+  label: string;
+  onChange: (value: number[] | undefined) => void;
+}) {
+  const fieldsOf = (numbers: readonly number[]) => Array.from({ length: count }, (_, i): number | undefined => numbers[i]);
+  const filled = (fields: readonly (number | undefined)[]) => fields.filter((n): n is number => n !== undefined);
+  const [fields, setFields] = useState(() => fieldsOf(value));
+  // Another value than these fields give: from outside.
+  if (filled(fields).join() !== value.slice(0, count).join()) setFields(fieldsOf(value));
+
+  return (
+    <div className="numbers">
+      {fields.map((n, i) => (
+        <NumberField
+          key={i}
+          value={n}
+          placeholder="–"
+          label={`${label}, ${i + 1}`}
+          onChange={next => {
+            const changed = fields.map((old, at) => (at === i ? next : old));
+            setFields(changed);
+            const numbers = filled(changed);
+            onChange(numbers.length > 0 ? numbers : undefined);
+          }}
+        />
+      ))}
+    </div>
   );
 }
 

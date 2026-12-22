@@ -8,7 +8,9 @@ import { MediaWidget } from '@/widgets/media-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { SelectWidget } from '@/widgets/select-widget';
 import { SliderWidget } from '@/widgets/slider-widget';
+import { StopwatchWidget } from '@/widgets/stopwatch-widget';
 import { SwapWidget } from '@/widgets/swap-widget';
+import { TimerWidget } from '@/widgets/timer-widget';
 import { ToggleWidget } from '@/widgets/toggle-widget';
 import { ValueWidget } from '@/widgets/value-widget';
 import type { WidgetProps } from '@/widgets/widget-props';
@@ -25,6 +27,8 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   swap: SwapWidget,
   media: MediaWidget,
   clock: ClockWidget,
+  stopwatch: StopwatchWidget,
+  timer: TimerWidget,
 };
 
 export function widgetComponent(kind: string): ComponentType<WidgetProps> {

@@ -537,6 +537,12 @@
   margin-bottom: 4px;
 }
 
+/* A few numbers in one line (a timer's ready times). */
+.numbers {
+  display: flex;
+  gap: 4px;
+}
+
 /* The two parts of the list: what the PC measures, and what lives on the device. */
 .preset-source {
   margin-top: 10px;
@@ -952,6 +958,20 @@
 .widget-body .field[role='group'] {
   flex-direction: column;
   align-items: stretch;
+}
+
+/* Several numbers: in one line at the right of the name, or under it when the panel is too narrow for both. */
+.widget-body .field[role='group']:has(> .numbers) {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Narrow, but wide enough for "1440" and "0.25". */
+.widget-body .numbers .input.narrow {
+  width: 48px;
+  padding-left: 4px;
+  padding-right: 4px;
+  text-align: center;
 }
 
 .widget-body .items-field {

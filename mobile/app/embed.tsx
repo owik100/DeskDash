@@ -5,7 +5,7 @@ import { GAP, PageGrid } from '@/components/page-grid';
 import { ThemePreferenceContext } from '@/hooks/theme-preference-context';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardLook } from '@/hooks/use-widget-style';
-import { DashboardIdContext } from '@/lib/dashboard-context';
+import { DashboardIdContext, PreviewContext } from '@/lib/dashboard-context';
 import { dashboardGrid } from '@/lib/grid-layout';
 import type { Dashboard } from '@/lib/protocol/types';
 
@@ -59,7 +59,9 @@ export default function EmbedScreen() {
     <ThemePreferenceContext.Provider value={preference}>
       {/* In the style of the dashboard as it is being edited. */}
       <DashboardLook styleId={shown?.dashboard.style}>
-        <Page shown={shown} area={area} onLayout={measure} />
+        <PreviewContext.Provider value>
+          <Page shown={shown} area={area} onLayout={measure} />
+        </PreviewContext.Provider>
       </DashboardLook>
     </ThemePreferenceContext.Provider>
   );

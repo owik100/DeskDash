@@ -1,0 +1,89 @@
+/**
+ * Every stopwatch and timer of this device by "dashboardId/widgetId", outside React and outside the pages, so they go
+ * on whatever is on screen. Saved at each change (a start, a pause; never while it only runs) and read back when the
+ * app opens. The storage is passed in: tested under Node (timer-store.test.ts); the app's one is in use-timers.ts.
+ */
+import type { TextStorage } from '../saved-dashboard.ts';
+import { isTimerEntry, settle, type TimerEntry } from './timers.ts';
+
+const STORAGE_KEY = 'deskdash.timers';
+
+export type TimerEntries = ReadonlyMap<string, TimerEntry>;
+
+export interface TimerStore {
+  /** The same object until something changes. */
+  entries(): TimerEntries;
+  subscribe(listener: () => void): () => void;
+  /** Puts in what `change` makes of the entry; null takes it out (it is as new). */
+  update(key: string, change: (entry: TimerEntry | undefined) => TimerEntry | null): void;
+  /** Turns running timers whose end has passed into finished ones. */
+  settle(now: number): void;
+  /** Takes out the timers of this dashboard whose widget is gone, or is of another kind now. */
+  prune(dashboardId: string, widgets: readonly { id: string; kind: string }[]): Promise<void>;
+  clear(): void;
+  /** When the saved ones have been read. */
+  ready: Promise<void>;
+}
+
+export function createTimerStore(storage: TextStorage): TimerStore {
+  let entries: TimerEntries = new Map();
+  const listeners = new Set<() => void>();
+  // One write after another, so an older state never lands over a newer one.
+  let writing = Promise.resolve();
+  let cleared = false;
+
+  const set = (next: TimerEntries, save = true) => {
+    entries = next;
+    listeners.forEach(listener => listener());
+    if (!save) return;
+    const text = JSON.stringify(Object.fromEntries(next));
+    writing = writing
+      .then(() => ready)
+      .then(() => (next.size > 0 ? storage.setItem(STORAGE_KEY, text) : storage.removeItem(STORAGE_KEY)))
+      .catch(error => console.warn('Could not save the timers:', error));
+  };
+
+  const ready = storage
+    .getItem(STORAGE_KEY)
+    .then(text => {
+      const saved = JSON.parse(text ?? '{}') as unknown;
+      if (cleared || typeof saved !== 'object' || saved === null) return;
+      const usable = Object.entries(saved).filter((item): item is [string, TimerEntry] => isTimerEntry(item[1]));
+      // One started before the saved ones came stays as it is.
+      if (usable.length > 0) set(new Map([...usable, ...entries]), entries.size > 0);
+    })
+    .catch(error => console.warn('Could not read the timers:', error));
+
+  return {
+    entries: () => entries,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    update(key, change) {
+      const before = entries.get(key);
+      const after = change(before);
+      if (after === (before ?? null)) return;
+      const next = new Map(entries);
+      if (after) next.set(key, after);
+      else next.delete(key);
+      set(next);
+    },
+    settle(now) {
+      const next = new Map([...entries].map(([key, entry]) => [key, settle(entry, now)] as const));
+      if ([...next].some(([key, entry]) => entry !== entries.get(key))) set(next);
+    },
+    async prune(dashboardId, widgets) {
+      await ready;
+      const prefix = `${dashboardId}/`;
+      const kinds = new Map(widgets.map(w => [prefix + w.id, w.kind]));
+      const next = new Map([...entries].filter(([key, entry]) => !key.startsWith(prefix) || kinds.get(key) === entry.kind));
+      if (next.size !== entries.size) set(next);
+    },
+    clear() {
+      cleared = true;
+      set(new Map());
+    },
+    ready,
+  };
+}

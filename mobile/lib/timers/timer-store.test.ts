@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import type { TextStorage } from '../saved-dashboard.ts';
+import { createTimerStore } from './timer-store.ts';
+import { MINUTE, newCountdown, newStopwatch, toggleCountdown, toggleStopwatch } from './timers.ts';
+
+const T = 1_800_000_000_000;
+const running = toggleCountdown(newCountdown(MINUTE), T, { name: 'Tea', sound: true });
+const watch = toggleStopwatch(newStopwatch, T);
+
+function memory(text?: string): TextStorage & { items: Map<string, string> } {
+  const items = new Map<string, string>(text === undefined ? [] : [['deskdash.timers', text]]);
+  return {
+    items,
+    getItem: async key => items.get(key) ?? null,
+    setItem: async (key, value) => void items.set(key, value),
+    removeItem: async key => void items.delete(key),
+  };
+}
+
+const saved = () => new Promise(resolve => setTimeout(resolve, 5));
+
+describe('the timer store', () => {
+  test('a running timer is there again after the app was closed', async () => {
+    const storage = memory();
+    const first = createTimerStore(storage);
+    first.update('a/tea', () => running);
+    first.update('a/watch', () => watch);
+    await saved();
+
+    const second = createTimerStore(storage);
+    await second.ready;
+
+    assert.deepEqual(second.entries().get('a/tea'), running);
+    assert.deepEqual(second.entries().get('a/watch'), watch);
+  });
+
+  test('tells its listeners, keeps the same object while nothing changes, and forgets what is as new', async () => {
+    const storage = memory();
+    const store = createTimerStore(storage);
+    let calls = 0;
+    const stop = store.subscribe(() => calls++);
+    store.update('a/tea', () => running);
+    const before = store.entries();
+    store.update('a/tea', entry => entry ?? null);
+    store.update('a/none', () => null);
+    store.settle(T);
+    assert.equal(store.entries(), before);
+    assert.equal(calls, 1);
+
+    store.update('a/tea', () => null);
+    stop();
+    store.update('a/tea', () => running);
+    store.update('a/tea', () => null);
+    await saved();
+    assert.equal(calls, 2);
+    assert.equal(storage.items.size, 0);
+  });
+
+  test('one started before the saved ones were read stays', async () => {
+    const store = createTimerStore(memory(JSON.stringify({ 'a/tea': newCountdown(1), 'a/watch': watch })));
+    store.update('a/tea', () => running);
+    await store.ready;
+    assert.equal(store.entries().get('a/tea'), running);
+    assert.deepEqual(store.entries().get('a/watch'), watch);
+  });
+
+  test('turns timers past their end into finished ones', () => {
+    const store = createTimerStore(memory());
+    store.update('a/tea', () => running);
+    store.settle(T + 2 * MINUTE);
+    const entry = store.entries().get('a/tea');
+    assert.ok(entry?.kind === 'timer' && entry.status === 'done' && entry.endedAt === T + MINUTE);
+  });
+
+  test('drops the timers of removed widgets, only on that dashboard, also ones not read yet', async () => {
+    const store = createTimerStore(memory(JSON.stringify({ 'a/tea': running, 'a/gone': running, 'a/now-a-watch': running, 'ab/tea': running })));
+    await store.prune('a', [{ id: 'tea', kind: 'timer' }, { id: 'now-a-watch', kind: 'stopwatch' }]);
+    assert.deepEqual([...store.entries().keys()], ['a/tea', 'ab/tea']);
+  });
+
+  test('unpairing clears them, also ones not read yet', async () => {
+    const storage = memory(JSON.stringify({ 'a/tea': running }));
+    const store = createTimerStore(storage);
+    store.clear();
+    await saved();
+    assert.equal(store.entries().size, 0);
+    assert.equal(storage.items.size, 0);
+  });
+
+  test('damaged entries and a failing storage are no error for the app', async t => {
+    t.mock.method(console, 'warn', () => {});
+    const some = createTimerStore(memory(JSON.stringify({ 'a/tea': running, 'a/bad': { kind: 'timer' } })));
+    await some.ready;
+    assert.deepEqual([...some.entries().keys()], ['a/tea']);
+    await createTimerStore(memory('{"a')).ready;
+
+    const fail = async () => {
+      throw new Error('disk full');
+    };
+    const store = createTimerStore({ getItem: fail, setItem: fail, removeItem: fail });
+    store.update('a/tea', () => running);
+    await saved();
+    assert.equal(store.entries().size, 1);
+  });
+});

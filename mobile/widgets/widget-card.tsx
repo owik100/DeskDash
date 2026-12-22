@@ -82,8 +82,8 @@ export function WidgetCard({
   badge?: string;
   /** Color of the badge (e.g. the status color); muted when left out. */
   badgeColor?: string;
-  /** Warning or critical: a frame in the status color, blinking (critical only) when the widget says so. */
-  alert?: StatusLook['alert'];
+  /** Warning or critical: a frame in the status color, blinking (critical only) when the widget says so; also a timer that is up, in its own color. */
+  alert?: Pick<NonNullable<StatusLook['alert']>, 'color' | 'blink'>;
   /**
    * Drawn over the whole card under everything else, e.g. a cover; a dark one, so the title and the badge turn light.
    */

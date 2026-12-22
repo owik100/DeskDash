@@ -1,0 +1,61 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+
+import { PreviewContext, useDashboardId } from '@/lib/dashboard-context';
+import { createTimerStore, type TimerEntries } from '@/lib/timers/timer-store';
+import type { TimerEntry } from '@/lib/timers/timers';
+import { widgetRef } from '@/lib/widget-logic';
+
+/** The stopwatches and timers of this device, for the whole app. */
+export const timers = createTimerStore(AsyncStorage);
+
+export function useTimerEntries(): TimerEntries {
+  return useSyncExternalStore(timers.subscribe, timers.entries, timers.entries);
+}
+
+/** A widget's own entry on the dashboard on screen, and how to change it. In the editor's preview: none, ever. */
+export function useTimerEntry(
+  widgetId: string,
+): [TimerEntry | undefined, (change: (entry: TimerEntry | undefined) => TimerEntry | null) => void] {
+  const preview = useContext(PreviewContext);
+  const key = widgetRef(useDashboardId() ?? '', widgetId);
+  const entry = useTimerEntries().get(key);
+  const update = useCallback(
+    (change: (entry: TimerEntry | undefined) => TimerEntry | null) => {
+      if (!preview) timers.update(key, change);
+    },
+    [key, preview],
+  );
+  return [preview ? undefined : entry, update];
+}
+
+/**
+ * The time for what is on screen, new every `every` ms while running, in step with `anchor` (a timer's end, a
+ * stopwatch's start), so the digits change when they should. Only for drawing: nothing is counted with it.
+ */
+export function useTicker(running: boolean, every: number, anchor: number): number {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!running) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      clearTimeout(timer);
+      const at = Date.now();
+      setNow(at);
+      const since = (((at - anchor) % every) + every) % every;
+      timer = setTimeout(tick, every - since + 1);
+    };
+    tick();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [running, every, anchor]);
+
+  return now;
+}
