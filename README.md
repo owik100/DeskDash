@@ -49,6 +49,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **Control the sound** | Change the volume, mute, and switch the output device (speakers, headphones, monitor) from the device; mute the microphone during a call, change its volume or switch to another one. |
 | **Control what plays** | Play or pause, skip and go back in Spotify, a browser or any app in Windows' media controls, over the cover of the track and in its color, with its title, how far it is and the app's own volume as the widget grows; choose the app when several play. |
 | **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape, and put a clock or the device's battery in the top bar. |
+| **A clock, with the PC on or off** | Digital or analog, the time of the device or of another city, with the date. The device keeps your last dashboard, so the clock is there even when the PC is off. |
 | **Get warned** | Set a warning and a critical level, for example 80 °C and 95 °C: the widget changes colour, can blink, and can play a sound. |
 | **Connect your way** | Pair once by scanning a QR code, over an encrypted connection. Use Wi-Fi, or a USB cable with Wi-Fi off. |
 | **No app? Use the browser** | Show the same dashboards in a web browser, for example Safari on an iPhone or iPad, or on another computer. Off until you turn it on. |
@@ -162,7 +163,7 @@ Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, p
 DeskDash gets new widgets and features with every release. Planned, roughly in this order:
 
 - **Online data:** weather, crypto prices, your calendar and YouTube channel stats, next to your PC's readings.
-- **Buttons and actions:** launching apps and links, keyboard shortcuts, cut, copy and paste, a clock, and OBS (scenes, recording, streaming).
+- **Buttons and actions:** launching apps and links, keyboard shortcuts, cut, copy and paste, and OBS (scenes, recording, streaming).
 - **Your own widgets** in HTML.
 - **DeskDash on Google Play**, and a code-signed Windows program.
 - **More screens:** Linux, small ESP32 displays and e-ink.

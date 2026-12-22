@@ -19,7 +19,7 @@ import {
 } from '../../../../mobile/lib/preview-geometry.ts';
 import { AreaIcon } from './icons';
 import { gridOf, headSelection, nextHeadKind, previewMode } from './model';
-import { keyGroup } from './presets';
+import { widgetGroup } from './presets';
 /** Above the grid: the bar with the pages and the mini widgets (its min-height and its margin in the CSS). */
 const HEAD_HEIGHT = 30 + 10;
 
@@ -354,7 +354,7 @@ function SimpleTile({ widget }: { widget: DashboardWidget }) {
   const problems = widgetProblems(widget);
   return (
     <div className="tile-simple">
-      <AreaIcon group={keyGroup(widget.bind.value ?? '')} />
+      <AreaIcon group={widgetGroup(widget)} />
       <span className="tile-simple-name">{widget.title?.trim() || kind?.name || widget.kind}</span>
       {problems.length > 0 && <ProblemMark problems={problems} />}
     </div>

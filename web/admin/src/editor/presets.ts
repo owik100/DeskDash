@@ -6,12 +6,17 @@
  */
 import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
+import { findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 import type { NewWidget } from './model.ts';
+
+/** Where a widget's data comes from: the two parts of the list. A Device widget needs nothing from the PC. */
+export type PresetSource = 'PC' | 'Device';
 
 export interface Preset {
   /** Stable within one catalog: the data key, e.g. "cpu.usage", or the main key of a control. */
   id: string;
-  /** The heading it is listed under: "CPU", "GPU 0 · RTX 4060", "Memory", "Audio" or "Other". */
+  source: PresetSource;
+  /** The heading it is listed under: "CPU", "GPU 0 · RTX 4060", "Memory", "Audio", "Time" or "Other". */
   group: string;
   /** Its name within the group, e.g. "Usage". */
   label: string;
@@ -22,6 +27,25 @@ export interface Preset {
   /** With needsSetup: what the user does to make it work (from the catalog). */
   steps?: string[];
   widget: NewWidget;
+}
+
+/** The ready-made widgets that live on the device: there whatever the PC has, also when its catalog did not load. */
+export const DEVICE_PRESETS: readonly Preset[] = [
+  {
+    id: 'device.clock',
+    source: 'Device',
+    group: 'Time',
+    label: 'Clock',
+    description: findWidgetKind('clock')?.description,
+    state: 'available',
+    widget: { kind: 'clock', bind: {} },
+  },
+];
+
+/** The heading of a widget on a page, for its icon: its data's area, or the Device heading of its kind. */
+export function widgetGroup(widget: NewWidget): string {
+  const key = widget.bind.value;
+  return (key ? undefined : DEVICE_PRESETS.find(p => p.widget.kind === widget.kind)?.group) ?? keyGroup(key ?? '');
 }
 
 const ORDER: CapabilityState[] = ['available', 'needsSetup', 'unsupported'];
@@ -50,6 +74,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     const main = keys.get(widget.bind.value ?? '') ?? items[0]!;
     presets.push({
       id,
+      source: 'PC',
       group: groupOf(id),
       label,
       description: main.description,
@@ -191,7 +216,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'time' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -204,6 +229,7 @@ export function areaOf(group: string): Area {
   if (group.startsWith('Disk ')) return 'disk';
   if (group === 'System') return 'system';
   if (group === 'Battery') return 'battery';
+  if (group === 'Time') return 'time';
   return 'other';
 }
 

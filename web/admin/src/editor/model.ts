@@ -391,6 +391,9 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   const c = widget.config;
   if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
   if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
+  // Hands have no 24 hours; the rings have the time in digits in the middle.
+  if (option.name === 'format') return !['numbers', 'bars', 'minimal'].includes(String(c?.face));
+  if (option.name === 'dateFormat') return c?.date !== false;
   if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
   return true;
 }
@@ -445,7 +448,7 @@ export function kindChoices(widget: DashboardWidget, infoOf: (key: string) => Ke
 
 /** Whether the kind can show the widget's data (see kindChoices). */
 function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: string) => KeyInfo | undefined): boolean {
-  if (!kind.binds.some(slot => widget.bind[slot.name])) return false;
+  if (kind.device || !kind.binds.some(slot => widget.bind[slot.name])) return false;
   // A kind made for certain data (Now playing for media.now) takes only it, and that data only such a kind.
   const value = widget.bind.value;
   const claimed = value !== undefined && WidgetKinds.some(k => k.forKeys?.includes(value));

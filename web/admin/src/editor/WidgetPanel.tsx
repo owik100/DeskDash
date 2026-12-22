@@ -70,7 +70,8 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, sourceSet
   // Which items of a list show (a choice's devices) right under the data, before the extra data; the rest after it.
   const isList = (o: WidgetOption) => o.type === 'hiddenItems' || o.type === 'pickedItems';
   const listOptions = visible.filter(isList);
-  const general = visible.filter(o => !LEVEL_OPTIONS.includes(o.name) && !isList(o));
+  const dataOptions = visible.filter(o => o.data);
+  const general = visible.filter(o => !LEVEL_OPTIONS.includes(o.name) && !isList(o) && !o.data);
   const levelOptions = visible.filter(o => LEVEL_OPTIONS.includes(o.name));
   const hasLevels = widget.config?.warning !== undefined || widget.config?.critical !== undefined;
   // Ticked with no level yet (fields still empty): open until the user leaves this widget.
@@ -199,6 +200,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, sourceSet
               />
             </Field>
 
+            {rows(dataOptions)}
             {kind?.binds.filter(slot => !setByCatalog(slot, widget, info)).map(slot => (
               <Fragment key={slot.name}>
                 <BindField
