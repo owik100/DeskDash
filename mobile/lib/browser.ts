@@ -18,6 +18,14 @@ export function browserOrigin(): string {
   return typeof window === 'undefined' ? '' : window.location.origin;
 }
 
+/**
+ * True for the server's answer while Browser access is off in Settings (DeskHub): the browser stays paired and works
+ * again once it is back on, so the client keeps trying.
+ */
+export function isBrowserAccessOff(error: string): boolean {
+  return /browser access is turned off/i.test(error);
+}
+
 /** GET /api/devices/me with the session cookie; null when this browser is not paired (401) or browser access is off (404). */
 export async function readBrowserSession(base: string = browserOrigin(), fetchImpl: typeof fetch = fetch): Promise<BrowserSessionInfo | null> {
   const response = await fetchImpl(`${base}/api/devices/me`, {

@@ -62,6 +62,13 @@ public sealed class DeviceAccessFilter : IEndpointFilter
             };
         }
 
+        // The admin panel before the cookie: cookies don't tell ports apart, so a browser paired at https://localhost
+        // sends its session to the panel at http://localhost too, and an ended session must not close the panel's requests.
+        if (AdminGuard.Refusal(http) is null)
+        {
+            return next(context);
+        }
+
         if (BrowserSession.TokenOf(http.Request) is { Length: > 0 })
         {
             if (!_live.Current.BrowserEnabled)
@@ -87,11 +94,6 @@ public sealed class DeviceAccessFilter : IEndpointFilter
                 _ when !_runsActions => next(context),
                 _ => Refused(http, notPaired: false),
             };
-        }
-
-        if (AdminGuard.Refusal(http) is null)
-        {
-            return next(context);
         }
 
         return Refused(http, notPaired: true);

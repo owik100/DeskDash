@@ -10,6 +10,7 @@ import { browserServer } from '@/lib/demo/browser-server';
 import { DEMO_URL } from '@/lib/demo/demo-data';
 import { DemoHub } from '@/lib/demo/demo-hub';
 import { useServerUrl } from '@/hooks/use-server-url';
+import { isBrowserAccessOff } from '@/lib/browser';
 import { DeskClient, type ConnectionState } from '@/lib/protocol/client';
 import { changedCertificate, isNotPaired, needsNewPairing } from '@/lib/protocol/pair';
 import { tls } from '@/modules/deskdash-tls';
@@ -30,18 +31,22 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   const { serverUrl } = useServerUrl();
   const { pairing, loaded } = usePairing();
   const token = pairing && (BROWSER_CLIENT || !needsNewPairing(pairing, __DEV__)) ? pairing.token : null;
-  const browserPaired = BROWSER_CLIENT && pairing !== null;
+  // The browser's token is in its cookie, so the device id is what tells a new pairing from the old one: pairing again
+  // after being removed needs a new client, since the old one stopped at the server's refusal.
+  const browserDevice = BROWSER_CLIENT ? (pairing?.deviceId ?? null) : null;
   const demo = useDemo();
   const client = useMemo(() => {
     if (demo) return new DeskClient({ url: DEMO_URL, device: deviceName(), app: APP_VERSION, token: () => 'demo', createHub: () => new DemoHub(SIMULATION ? { server: browserServer() } : {}) });
     if (!serverUrl || !loaded) return null;
     if (BROWSER_CLIENT) {
-      return browserPaired ? new DeskClient({ url: serverUrl, device: deviceName(), app: APP_VERSION }) : null;
+      return browserDevice !== null
+        ? new DeskClient({ url: serverUrl, device: deviceName(), app: APP_VERSION, retryRefusal: isBrowserAccessOff })
+        : null;
     }
 
     const source = tokenSource(serverUrl, token);
     return source ? new DeskClient({ url: serverUrl, device: deviceName(), app: APP_VERSION, token: source }) : null;
-  }, [demo, serverUrl, loaded, token, browserPaired]);
+  }, [demo, serverUrl, loaded, token, browserDevice]);
 
   useEffect(() => {
     if (!client) return;

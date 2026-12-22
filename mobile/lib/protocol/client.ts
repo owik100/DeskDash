@@ -87,6 +87,11 @@ export interface DeskClientOptions {
    * Without it (or when it gives null) the server refuses the connection. A throw counts as a failed attempt.
    */
   token?: () => Promise<string | null> | string | null;
+  /**
+   * True for a refusal that can pass by itself (e.g. Browser access turned off in Settings): the client keeps trying,
+   * as after a lost connection. By default every refusal is final until {@link DeskClient.start}.
+   */
+  retryRefusal?: (error: string) => boolean;
   /** Builds the connection to {url}/hubs/desk; a SignalR HubConnection by default. */
   createHub?: (hubUrl: string) => HubLike;
   retryDelays?: readonly number[];
@@ -118,6 +123,7 @@ export class DeskClient {
   private readonly tokenSource: (() => Promise<string | null> | string | null) | undefined;
   /** The token of the current connection, for HTTP requests to the same server ({@link authHeaders}). */
   private token: string | null = null;
+  private readonly retryRefusal: (error: string) => boolean;
   private readonly retryDelays: readonly number[];
   private readonly historySize: number;
   private readonly historySeconds: number;
@@ -152,6 +158,7 @@ export class DeskClient {
     this.kind = options.kind;
     this.app = options.app;
     this.tokenSource = options.token;
+    this.retryRefusal = options.retryRefusal ?? (() => false);
     this.retryDelays = options.retryDelays ?? RETRY_DELAYS;
     this.historySize = options.historySize ?? HISTORY_SIZE;
     this.historySeconds = options.historySeconds ?? HISTORY_SECONDS;
@@ -252,12 +259,12 @@ export class DeskClient {
       if (attempt !== this.attempt) return;
       this.stopHub();
       const refusal = serverError(error);
-      if (refusal) {
+      if (refusal && !this.retryRefusal(refusal)) {
         // The server answered and said no (another protocol version, not paired): trying again would get the same answer.
         this.running = false;
         this.setState({ status: 'refused', error: refusal });
       } else {
-        this.retryLater(errorText(error));
+        this.retryLater(refusal ?? errorText(error));
       }
       return;
     }
