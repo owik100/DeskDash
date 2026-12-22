@@ -266,6 +266,11 @@ function HeadWidgetButton({ widget, selected, onSelect }: { widget: HeadWidget; 
           <BatteryGlyph level={SAMPLE_BATTERY.level} />
           {badge.text}
         </>
+      ) : kind?.kind === 'timer' ? (
+        <>
+          <HourglassGlyph />
+          4:32
+        </>
       ) : (
         widget.kind
       )}
@@ -286,6 +291,15 @@ function ClockText({ config }: { config: HeadWidget['config'] }) {
       {time}
       {suffix && <span className="phone-clock-suffix">{suffix}</span>}
     </>
+  );
+}
+
+/** A flat hourglass, for the running timer (a sample time; hidden on the device while none runs). */
+function HourglassGlyph() {
+  return (
+    <svg viewBox="0 0 12 14" width={12} height={14} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M1.5 1h9 M1.5 13h9 M2.5 1v2.5L6 7l3.5-3.5V1 M2.5 13v-2.5L6 7l3.5 3.5V13" />
+    </svg>
   );
 }
 

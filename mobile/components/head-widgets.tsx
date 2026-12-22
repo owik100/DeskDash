@@ -6,7 +6,7 @@ import {
   getBatteryStateAsync,
 } from 'expo-battery';
 import { useEffect, useState, type ReactNode } from 'react';
-import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { SIMULATION } from '@/constants/simulation';
@@ -14,18 +14,22 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { batteryBadge, SAMPLE_BATTERY } from '@/lib/battery-badge';
 import { clockFormatOf, clockText } from '@/lib/clock-text';
+import { useDashboardId } from '@/lib/dashboard-context';
 import { findHeadKind } from '@/lib/protocol/head-kinds';
 import type { HeadWidget } from '@/lib/protocol/types';
+import { countdownText, headTimer, stopwatchText, stopwatchTime, timeLeft, type TimerEntry } from '@/lib/timers/timers';
+import { useTicker, useTimerEntries } from '@/lib/timers/use-timers';
 
 /**
  * The mini widgets at the right edge of the top bar, in the dashboard's order. A kind this app doesn't know (a newer
  * panel, an older app) is skipped; with nothing to draw there is nothing at all.
  */
-export function HeadWidgets({ head }: { head?: HeadWidget[] }): ReactNode {
+export function HeadWidgets({ head, onOpenWidget }: { head?: HeadWidget[]; onOpenWidget?: (id: string) => void }): ReactNode {
   const items = (head ?? []).flatMap((widget, i) => {
     const kind = findHeadKind(widget?.kind)?.kind;
     if (kind === 'clock') return [<ClockHead key={i} config={widget.config} />];
     if (kind === 'battery') return [<BatteryHead key={i} />];
+    if (kind === 'timer') return [<TimerHead key={i} onOpen={onOpenWidget} />];
     return [];
   });
   return items.length === 0 ? null : <View style={styles.widgets}>{items}</View>;
@@ -115,6 +119,30 @@ function BatteryHead() {
       <IconSymbol name={badge.icon} size={22} color={iconColor} />
       <Text style={[styles.text, { color: textColor }]}>{badge.text}</Text>
     </View>
+  );
+}
+
+/** The timer that ends first on this dashboard, else a running stopwatch, else nothing. A tap opens its page. */
+function TimerHead({ onOpen }: { onOpen?: (id: string) => void }) {
+  const shown = headTimer(useTimerEntries(), useDashboardId() ?? '');
+  return shown ? <RunningHead entry={shown.entry} onPress={() => onOpen?.(shown.widgetId)} /> : null;
+}
+
+function RunningHead({ entry, onPress }: { entry: TimerEntry; onPress: () => void }) {
+  const theme = useTheme();
+  const anchor = entry.kind === 'stopwatch' ? (entry.startedAt ?? 0) - entry.elapsed : entry.status === 'running' ? entry.endsAt : 0;
+  const now = useTicker(true, 1000, anchor);
+  const text = entry.kind === 'stopwatch' ? stopwatchText(stopwatchTime(entry, now), false) : countdownText(timeLeft(entry, now));
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.kind === 'stopwatch' ? 'Stopwatch' : 'Timer'} ${text}, open its page`}
+      style={styles.row}>
+      <IconSymbol name={entry.kind === 'stopwatch' ? 'stopwatch' : 'hourglass'} size={16} color={theme.accent} />
+      <Text style={[styles.text, { color: theme.accent }]}>{text}</Text>
+    </Pressable>
   );
 }
 

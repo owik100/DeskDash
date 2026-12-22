@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import 'react-native-reanimated';
 
 import { Intro } from '@/components/intro';
+import { TimerAlerts } from '@/components/timer-alerts';
 import { Themes } from '@/constants/theme';
 import { AppStartProvider, useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -89,6 +90,8 @@ function Shell() {
         {/* The editor's full preview in the browser (app/embed.tsx). */}
         <Stack.Screen name="embed" options={{ headerShown: false }} />
       </Stack>
+      {/* Over every screen, so a timer is heard and stopped anywhere; not in the editor's preview. */}
+      {pathname !== '/embed' && <TimerAlerts />}
       <StatusBar style={intro || colorScheme === 'dark' ? 'light' : 'dark'} />
       {intro && <Intro ready={loaded} onDone={introDone} />}
     </ThemeProvider>

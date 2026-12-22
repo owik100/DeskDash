@@ -10,6 +10,7 @@ import {
   isWidgetColor,
   optionBoolean,
   optionNumber,
+  optionNumbers,
   optionIds,
   optionProblem,
   optionString,
@@ -42,7 +43,7 @@ describe('the descriptions', () => {
         if (option.default === undefined) {
           assert.ok(option.otherwise, `${kind.kind}.${option.name} needs "otherwise"`);
         } else {
-          assert.equal(optionProblem(option, option.default), undefined, `${kind.kind}.${option.name}`);
+          assert.equal(optionProblem(option, option.type === 'numbers' ? [...option.default] : option.default), undefined, `${kind.kind}.${option.name}`);
         }
       }
     }
@@ -136,6 +137,17 @@ describe('the clock kind', () => {
     assert.ok(zone?.type === 'choice' && zone.choices.some(c => c.label === 'UTC+01:00 · Warsaw'));
     // The city under Data in the editor, the rest under Look, as with other kinds.
     assert.deepEqual(findWidgetKind('clock')?.options.filter(o => o.data).map(o => o.name), ['zone']);
+  });
+});
+
+describe('the timer kind', () => {
+  test('has one to four ready times in minutes', () => {
+    assert.deepEqual(optionNumbers(widget('timer'), 'times'), [5, 10, 15, 25]);
+    assert.deepEqual(optionNumbers(widget('timer', { times: [3, 0.5] }), 'times'), [3, 0.5]);
+    for (const bad of [[], [1, 2, 3, 4, 5], [0], [5000], ['5'], 5]) {
+      assert.deepEqual(optionNumbers(widget('timer', { times: bad }), 'times'), [5, 10, 15, 25], JSON.stringify(bad));
+      assert.equal(widgetProblems(widget('timer', { times: bad })).length, 1, JSON.stringify(bad));
+    }
   });
 });
 

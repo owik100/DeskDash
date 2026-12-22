@@ -40,6 +40,24 @@ export const DEVICE_PRESETS: readonly Preset[] = [
     state: 'available',
     widget: { kind: 'clock', bind: {} },
   },
+  {
+    id: 'device.stopwatch',
+    source: 'Device',
+    group: 'Time',
+    label: 'Stopwatch',
+    description: findWidgetKind('stopwatch')?.description,
+    state: 'available',
+    widget: { kind: 'stopwatch', bind: {} },
+  },
+  {
+    id: 'device.timer',
+    source: 'Device',
+    group: 'Time',
+    label: 'Timer',
+    description: findWidgetKind('timer')?.description,
+    state: 'available',
+    widget: { kind: 'timer', bind: {} },
+  },
 ];
 
 /** The heading of a widget on a page, for its icon: its data's area, or the Device heading of its kind. */

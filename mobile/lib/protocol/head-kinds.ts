@@ -27,6 +27,11 @@ export const HeadKinds: readonly HeadKind[] = [
     name: 'Device battery',
     description: 'Charge of the device showing the dashboard, and whether it is charging.',
   },
+  {
+    kind: 'timer',
+    name: 'Running timer',
+    description: 'The timer that ends first, on whatever page it is, or a running stopwatch; a tap opens its page. Hidden while none runs.',
+  },
 ];
 
 /** The kind with this name, or undefined for none, or one this version does not know. */

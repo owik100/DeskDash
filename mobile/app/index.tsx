@@ -3,7 +3,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { setStatusBarHidden } from 'expo-status-bar';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -42,6 +42,7 @@ import { loadProblem, refusalProblem } from '@/lib/load-problem';
 import { pageBarMode, pageIndicator } from '@/lib/page-indicator';
 import { isNotPaired } from '@/lib/protocol/pair';
 import type { Dashboard, DashboardPage, HeadWidget } from '@/lib/protocol/types';
+import { timers } from '@/lib/timers/use-timers';
 import { useDashboard } from '@/lib/use-dashboard';
 import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
@@ -276,6 +277,11 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
     [index, pages],
   );
 
+  const openWidget = useCallback((id: string) => go(pages.findIndex(p => p.widgets.some(w => w.id === id))), [go, pages]);
+
+  // The timers of widgets removed in the editor go with them.
+  useEffect(() => void timers.prune(dashboard.id, dashboard.pages.flatMap(p => p.widgets)), [dashboard]);
+
   // Made again when the page changes (between gestures), so it always turns from the current page.
   const swipe = useMemo(
     () =>
@@ -311,7 +317,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
     <DashboardIdContext.Provider value={dashboard.id}>
       <CriticalSounds dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
-        <TopBar head={dashboard.head}>
+        <TopBar head={dashboard.head} onOpenWidget={openWidget}>
           <PageTitle pages={pages} index={index} onSelect={go} />
         </TopBar>
         <View style={styles.fill} onLayout={measure}>
@@ -336,7 +342,16 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
  * demo the DEMO badge stands in for the gear: the settings are about a real PC, and the badge (or Back) is the way
  * out.
  */
-function TopBar({ children, head }: { children?: ReactNode; head?: HeadWidget[] }) {
+function TopBar({
+  children,
+  head,
+  onOpenWidget,
+}: {
+  children?: ReactNode;
+  head?: HeadWidget[];
+  /** Opens the page with this widget (the running timer in the bar). */
+  onOpenWidget?: (id: string) => void;
+}) {
   const theme = useTheme();
   const connection = useConnection();
   const { demo } = useAppStart();
@@ -363,7 +378,7 @@ function TopBar({ children, head }: { children?: ReactNode; head?: HeadWidget[] 
       <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connectionLightText(light)}`} />
       {demo && <DemoBadge />}
       <View style={styles.titleSlot}>{children}</View>
-      <HeadWidgets head={head} />
+      <HeadWidgets head={head} onOpenWidget={onOpenWidget} />
     </View>
   );
 }

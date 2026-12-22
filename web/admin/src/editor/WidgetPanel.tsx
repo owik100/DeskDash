@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react';
 import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
 import { WidgetKinds, findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
-import { ColorPicker, Field, NumberField } from './fields';
+import { ColorPicker, Field, NumberField, NumbersField } from './fields';
 import { KindPicture, TabIcon } from './icons';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
@@ -499,6 +499,17 @@ function OptionField({
               </option>
             ))}
           </select>
+        </Field>
+      );
+    case 'numbers':
+      return (
+        <Field label={option.label} hint={option.help} group>
+          <NumbersField
+            value={Array.isArray(raw) ? raw.filter((n): n is number => typeof n === 'number') : option.default}
+            count={option.count}
+            label={option.label}
+            onChange={onChange}
+          />
         </Field>
       );
     case 'hiddenItems':

@@ -110,6 +110,16 @@ export interface PickedItemsOption extends OptionBase {
   count: number;
 }
 
+/** A short list of numbers, at least one, each in its own field in the editor: e.g. a timer's ready times. */
+export interface NumbersOption extends OptionBase {
+  type: 'numbers';
+  default: readonly number[];
+  min: number;
+  max: number;
+  /** At most this many. */
+  count: number;
+}
+
 export type WidgetOption =
   | ColorOption
   | NumberOption
@@ -117,7 +127,8 @@ export type WidgetOption =
   | BooleanOption
   | ChoiceOption
   | HiddenItemsOption
-  | PickedItemsOption;
+  | PickedItemsOption
+  | NumbersOption;
 
 /** Size in grid cells. */
 export interface CellSize {
@@ -166,6 +177,13 @@ const details: readonly BindSlot[] = [
   { name: 'detail2', label: 'Extra 2', target: 'key', types: ['number', 'string', 'bool', 'object'], required: false },
 ];
 
+/** For a kind of the device: what the PC adds is only extra. */
+const deviceDetails: readonly BindSlot[] = details.map(slot =>
+  slot.name === 'detail1'
+    ? { ...slot, help: 'Data of the PC in small text at the bottom of the card, when it has room, e.g. the CPU temperature. Empty while the PC is off.' }
+    : slot,
+);
+
 const accent: ColorOption = {
   type: 'color',
   name: 'accent',
@@ -173,6 +191,8 @@ const accent: ColorOption = {
   help: 'A palette color (fits the light and dark theme) or a #hex color.',
   otherwise: "The color of the data's area: CPU, GPU, RAM, audio, network, disks",
 };
+
+const deviceColor: ColorOption = { ...accent, label: 'Color', otherwise: "The dashboard style's own color" };
 
 /**
  * The widget's own warning and critical levels. The server computes the status from them (higher is worse) and
@@ -520,15 +540,11 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Clock',
     description: 'The time in big digits or on an analog dial, of the device or of another city, with the date under it. Works with the PC off.',
     device: true,
-    binds: details.map(slot =>
-      slot.name === 'detail1'
-        ? { ...slot, help: "Data of the PC in small text at the bottom of the card, when it has room, e.g. the CPU temperature. Empty while the PC is off." }
-        : slot,
-    ),
+    binds: deviceDetails,
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 2, rows: 2 },
     options: [
-      { ...accent, label: 'Color', otherwise: "The dashboard style's own color" },
+      deviceColor,
       {
         type: 'choice',
         name: 'face',
@@ -564,6 +580,57 @@ export const WidgetKinds: readonly WidgetKind[] = [
         help: "For another city its name shows under the time. The clock follows summer time by itself.",
         default: DEVICE_ZONE,
         choices: [{ value: DEVICE_ZONE, label: "The device's time" }, ...ClockZones.map(z => ({ value: z.value, label: `${z.offset} · ${z.city}` }))],
+      },
+    ],
+  },
+  {
+    kind: 'stopwatch',
+    name: 'Stopwatch',
+    description: 'Counts up, with pause and laps. It goes on when another page is open or the app is closed, and works with the PC off.',
+    device: true,
+    binds: deviceDetails,
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      deviceColor,
+      { type: 'boolean', name: 'tenths', label: 'Tenths of a second', help: 'Up to an hour.', default: true },
+      {
+        type: 'boolean',
+        name: 'laps',
+        label: 'Laps',
+        help: 'The flag button marks a lap; the last ones show under the time on a tall card, beside it on a wide one.',
+        default: true,
+      },
+    ],
+  },
+  {
+    kind: 'timer',
+    name: 'Timer',
+    description: 'Counts down and rings on whatever page is open. It goes on when the app is closed, and works with the PC off.',
+    device: true,
+    binds: deviceDetails,
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      deviceColor,
+      {
+        type: 'numbers',
+        name: 'times',
+        data: true,
+        label: 'Ready times (minutes)',
+        help: 'It starts with the first; the others are buttons on a tall card, else a tap on the time takes the next. − and + on the device change it too.',
+        default: [5, 10, 15, 25],
+        min: 0.25,
+        max: 1440,
+        count: 4,
+      },
+      {
+        type: 'boolean',
+        name: 'sound',
+        data: true,
+        label: 'Sound',
+        help: 'When the time is up, for 30 seconds or until stopped. The app has to be open; without the sound only a message shows.',
+        default: true,
       },
     ],
   },
@@ -623,6 +690,9 @@ export function optionProblem(option: WidgetOption, value: JsonValue): string | 
       return value.length === option.count && new Set(value).size === option.count
         ? undefined
         : `exactly ${option.count} different items`;
+    case 'numbers':
+      if (!Array.isArray(value) || value.length === 0 || value.length > option.count) return `1 to ${option.count} numbers`;
+      return value.every(n => typeof n === 'number' && n >= option.min && n <= option.max) ? undefined : `numbers from ${option.min} to ${option.max}`;
   }
 }
 
@@ -635,7 +705,7 @@ export function readOption(widget: DashboardWidget, name: string): JsonValue | u
   const value = widget.config?.[name];
   if (!option) return undefined;
   if (value !== undefined && optionProblem(option, value) === undefined) return value;
-  return option.default;
+  return option.type === 'numbers' ? [...option.default] : option.default;
 }
 
 export function optionNumber(widget: DashboardWidget, name: string): number | undefined {
@@ -647,6 +717,12 @@ export function optionNumber(widget: DashboardWidget, name: string): number | un
 export function optionIds(widget: DashboardWidget, name: string): string[] {
   const value = readOption(widget, name);
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/** The numbers of an option of type numbers. */
+export function optionNumbers(widget: DashboardWidget, name: string): number[] {
+  const value = readOption(widget, name);
+  return Array.isArray(value) ? value.filter((n): n is number => typeof n === 'number') : [];
 }
 
 export function optionString(widget: DashboardWidget, name: string): string | undefined {

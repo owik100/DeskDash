@@ -11,10 +11,10 @@ describe('findHeadKind', () => {
     assert.equal(findHeadKind(undefined), undefined);
   });
 
-  it('lists clock first, then battery, and allows 4 mini widgets', () => {
+  it('lists clock first, then battery and the running timer, and allows 4 mini widgets', () => {
     assert.deepEqual(
       HeadKinds.map(k => k.kind),
-      ['clock', 'battery'],
+      ['clock', 'battery', 'timer'],
     );
     assert.equal(MAX_HEAD_WIDGETS, 4);
   });
