@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { BUTTON_GAP, TIME_LINE, timeCard, timeCardWithRow, timeWidth } from './time-card.ts';
+import { BUTTON_GAP, TIME_LINE, cornerSize, timeCard, timeCardWithRow, timeWidth } from './time-card.ts';
 
 describe('timeCard', () => {
   it('keeps the time and the buttons inside the card, whatever its size', () => {
@@ -68,6 +68,37 @@ describe('timeCardWithRow', () => {
     for (const [width, height] of [[150, 110], [243, 110], [243, 183], [150, 86]]) {
       const card = timeCardWithRow({ width, height }, '00:00.0', 3, ROW);
       assert.ok(Math.round(card.size * TIME_LINE) + BUTTON_GAP + card.button + card.free <= height, `${width} x ${height}`);
+    }
+  });
+});
+
+describe('cornerSize', () => {
+  const LINE = 16;
+  const TEXT = 118;
+  const at = (width: number, height: number) => {
+    const card = timeCard({ width, height: height - LINE }, '00:00', 3);
+    return { card, size: cornerSize({ width, height }, card, '00:00', LINE, TEXT) };
+  };
+
+  it('is big enough for a face on the usual cards, and bigger where there is room', () => {
+    for (const [width, height] of [[150, 110], [150, 86], [243, 110], [336, 110], [150, 183]]) {
+      assert.ok(at(width, height).size >= 18, `${width} x ${height}: ${at(width, height).size}`);
+    }
+    assert.equal(at(336, 110).size, 44);
+  });
+
+  it('stays off the text, the digits and the buttons', () => {
+    for (let width = 145; width <= 700; width += 5) {
+      for (let height = 86; height <= 400; height += 7) {
+        const { card, size } = at(width, height);
+        if (card.place !== 'under') continue;
+        const name = `${width} x ${height}: ${size}`;
+        assert.ok(size > 0 && size + TEXT < width, name);
+        const digitsTop = LINE + card.free / 2 + card.size * 0.15;
+        const digitsRight = (width + card.size * timeWidth('00:00')) / 2;
+        assert.ok(size <= digitsTop + 1 || width - size >= digitsRight, name);
+        assert.ok(size <= LINE + card.free / 2 + card.size * TIME_LINE + BUTTON_GAP, name);
+      }
     }
   });
 });

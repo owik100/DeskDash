@@ -65,3 +65,20 @@ export function timeCardWithRow(room: { width: number; height: number }, widest:
   const smaller = timeCard({ width: room.width, height: room.height - row }, widest, buttons);
   return smaller.place === 'under' && smaller.size >= MIN_TIME_OVER_ROW ? { ...smaller, free: smaller.free + row } : card;
 }
+
+const MAX_CORNER = 44;
+const CORNER_GAP = 6;
+
+/**
+ * The size of a picture in the top right corner of a card with a line of text (`line` high, `textWidth` wide) at the top
+ * left and the time and its buttons centered under it: beside the time when it is narrow, else above it, never on the
+ * digits, the buttons or the text.
+ */
+export function cornerSize(room: { width: number; height: number }, card: TimeCard, widest: string, line: number, textWidth: number): number {
+  const over = line + Math.floor(card.free / 2);
+  // The digits do not fill their line: a little of it over them is empty.
+  const above = over + Math.floor(card.size * 0.15);
+  const beside = Math.floor((room.width - card.size * timeWidth(widest)) / 2) - CORNER_GAP;
+  const besideTime = Math.min(beside, over + Math.round(card.size * TIME_LINE));
+  return Math.min(MAX_CORNER, room.width - textWidth - CORNER_GAP, Math.max(above, besideTime));
+}
