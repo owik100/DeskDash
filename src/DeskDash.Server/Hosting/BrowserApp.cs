@@ -5,7 +5,8 @@ namespace DeskDash.Server.Hosting;
 
 /// <summary>
 /// The browser client: the app built for the web (mobile, npm run build:app) served at /app, from "Admin:AppPath"
-/// (default wwwroot/app). Open to the network (over HTTPS); every browser request is 404 while Browser.Enabled is off.
+/// (default wwwroot/app). Open to the network (over HTTPS). While Browser.Enabled is off every request is 404, with a
+/// short page that says where to turn it on (it also shows that the network lets the browser through).
 /// Paths of the app (e.g. /app/settings) get index.html, as a single-page app needs.
 /// </summary>
 public static class BrowserApp
@@ -29,6 +30,9 @@ public static class BrowserApp
                 if (!context.RequestServices.GetRequiredService<LiveSettings>().Current.BrowserEnabled)
                 {
                     context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    context.Response.ContentType = "text/html; charset=utf-8";
+                    context.Response.Headers.CacheControl = "no-store";
+                    await context.Response.WriteAsync(TurnedOffPage);
                     return;
                 }
 
@@ -57,9 +61,12 @@ public static class BrowserApp
                 RequestPath = Route,
                 OnPrepareResponse = file =>
                 {
-                    // index.html names the current build's files, so it is always fetched again; those files have
-                    // a hash in their names and may be cached.
-                    file.Context.Response.Headers.CacheControl = file.File.Name == "index.html" ? "no-cache" : "public, max-age=31536000, immutable";
+                    // The build's files in _expo and assets have a hash in their names and may be cached for good.
+                    // The others (index.html, manifest.json, the icons) keep their names when they change, so the
+                    // browser asks each time whether they did.
+                    file.Context.Response.Headers.CacheControl = HasHashedName(file.Context.Request.Path)
+                        ? "public, max-age=31536000, immutable"
+                        : "no-cache";
                 },
             });
 
@@ -73,6 +80,22 @@ public static class BrowserApp
 
         return app;
     }
+
+    private static bool HasHashedName(PathString path) =>
+        path.StartsWithSegments(Route + "/_expo") || path.StartsWithSegments(Route + "/assets");
+
+    private const string TurnedOffPage = """
+        <!DOCTYPE html>
+        <html lang="en"><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>DeskDash</title></head>
+        <body style="font-family: system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.5">
+        <h1 style="font-size: 1.5rem">Browser access is off</h1>
+        <p>This is DeskDash on your computer. To show dashboards in this browser, open the admin panel on the computer,
+        turn on <strong>Settings &rarr; Browser access</strong>, then reload this page.</p>
+        <p>Using the DeskDash app? Nothing to do here: pair in the app.</p>
+        </body></html>
+        """;
 
     private static string NotBuiltPage(string folder) => $"""
         <!DOCTYPE html>

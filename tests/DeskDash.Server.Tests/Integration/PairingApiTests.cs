@@ -356,7 +356,11 @@ namespace DeskDash.Server.Tests.Integration
         [InlineData("/app/")]
         public async Task TheBrowserApp_Is404WhileBrowserAccessIsOff(string path)
         {
-            (await PhoneHttp.GetAsync(path, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            var response = await PhoneHttp.GetAsync(path, Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("Browser access", "the page says where to turn it on")
+                .And.NotContain("ABCDEFGHJKLMNPQRSTUVWXYZ", "the page never repeats the code");
         }
 
         private async Task<JsonObject> NewCodeAsync()

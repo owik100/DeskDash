@@ -209,12 +209,14 @@ namespace DeskDash.Server.Tests.Integration
             Directory.CreateDirectory(Path.Combine(folder, "_expo"));
             File.WriteAllText(Path.Combine(folder, "index.html"), "<!DOCTYPE html><title>browser</title>");
             File.WriteAllText(Path.Combine(folder, "_expo", "entry-abc.js"), "console.log('app')");
+            File.WriteAllText(Path.Combine(folder, "manifest.json"), "{}");
             using var browser = server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
             browser.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, "192.168.0.50");
 
             var root = await browser.GetAsync("/app", Ct);
             var index = await browser.GetAsync("/app/", Ct);
             var script = await browser.GetAsync("/app/_expo/entry-abc.js", Ct);
+            var manifest = await browser.GetAsync("/app/manifest.json", Ct);
             var settings = await browser.GetAsync("/app/settings", Ct);
 
             root.StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -223,6 +225,9 @@ namespace DeskDash.Server.Tests.Integration
             (await index.Content.ReadAsStringAsync(Ct)).Should().Contain("<title>browser</title>");
             script.StatusCode.Should().Be(HttpStatusCode.OK);
             script.Headers.CacheControl!.ToString().Should().Contain("immutable");
+            index.Headers.CacheControl!.ToString().Should().Be("no-cache");
+            manifest.StatusCode.Should().Be(HttpStatusCode.OK);
+            manifest.Headers.CacheControl!.ToString().Should().Be("no-cache", "its name stays the same when it changes");
             settings.StatusCode.Should().Be(HttpStatusCode.OK);
             (await settings.Content.ReadAsStringAsync(Ct)).Should().Contain("<title>browser</title>", "the app shows its own path");
         }

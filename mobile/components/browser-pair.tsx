@@ -8,7 +8,7 @@ import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { browserOrigin, pairBrowser } from '@/lib/browser';
-import { checkCodeOf, isManualCode, normalizeManualCode } from '@/lib/protocol/pair';
+import { isManualCode, normalizeManualCode } from '@/lib/protocol/pair';
 import { formatManualCode, parsePairingLink, type PairingLink } from '@/lib/protocol/pairing-link';
 
 /** The pairing link after "#" or "?" in this page's address, when the page was opened from the QR code's "Open in this browser". */
@@ -25,9 +25,11 @@ function clearAddressPairing() {
 
 /**
  * What an unpaired browser shows instead of a dashboard: opened from the pairing page's "Open in this browser"
- * (confirm the check code and pair with one tap), or the 12-character code from Devices → Pair a device typed by
+ * (pair with one tap), or the 12-character code from Devices → Pair a device typed by
  * hand. The same one-time code as the phone app's; pairing sets the HttpOnly session cookie and the dashboard loads
- * by itself.
+ * by itself. A page can't read the certificate it came over, so the check is the user's: the certificate's details in
+ * the browser against the check code in the admin panel. The code from the link is not shown here, since a page of
+ * another server could show the same one.
  */
 export function BrowserPair() {
   const theme = useTheme();
@@ -90,9 +92,15 @@ export function BrowserPair() {
   );
 
   const note = (
-    <Text style={[styles.note, { color: theme.muted }]}>
-      It can be removed at any time under Devices on the computer.
-    </Text>
+    <>
+      <Text style={[styles.note, { color: theme.muted }]}>
+        To be sure this is your computer, open the certificate&apos;s details in the browser: its SHA-256 fingerprint
+        starts with the check code shown in Devices → Pair a device.
+      </Text>
+      <Text style={[styles.note, { color: theme.muted }]}>
+        The browser can be removed at any time under Devices on the computer.
+      </Text>
+    </>
   );
 
   return (
@@ -110,15 +118,6 @@ export function BrowserPair() {
               <Text style={[styles.host, { color: theme.muted }]}>
                 {link.servers.map(s => s.replace(/^https?:\/\//, '')).join(', ')}
               </Text>
-              {link.fingerprint && (
-                <>
-                  <Text style={[styles.label, { color: theme.muted }]}>Check code</Text>
-                  <Text style={[styles.checkCode, { color: theme.text }]}>{checkCodeOf(link.fingerprint)}</Text>
-                  <Text style={[styles.hint, { color: theme.muted }]}>
-                    The same as on the pairing page under the QR code on your computer? Then pair.
-                  </Text>
-                </>
-              )}
               {nameField}
               {error && (
                 <Text style={[styles.error, { color: theme.critical }]} accessibilityRole="alert">
@@ -199,6 +198,4 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 14, padding: 16, gap: 8 },
   cardTitle: { fontSize: 19, fontWeight: '700' },
   host: { fontSize: 14, lineHeight: 20 },
-  checkCode: { fontSize: 22, fontWeight: '600', letterSpacing: 1, fontVariant: ['tabular-nums'] },
-  hint: { fontSize: 13, lineHeight: 18 },
 });

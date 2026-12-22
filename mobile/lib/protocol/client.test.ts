@@ -224,6 +224,27 @@ describe('connection', () => {
     assert.equal(hub.connected, false);
   });
 
+  test('a refusal that can pass by itself is tried again', async () => {
+    client = new DeskClient({
+      url: 'http://pc',
+      device: 'd',
+      createHub: () => hub,
+      retryDelays: [20, 40],
+      retryRefusal: error => error.startsWith('Browser access'),
+    });
+    hub.hello = new Error("An unexpected error occurred invoking 'Hello' on the server. HubException: Browser access is turned off in Settings.");
+
+    client.start();
+    await settle();
+    const state = client.getState();
+    assert.equal(state.status, 'waiting');
+    assert.equal(state.status === 'waiting' && state.error, 'Browser access is turned off in Settings.');
+
+    hub.hello = { protocol: PROTOCOL_VERSION, server: '1.2.3' };
+    await settle(40);
+    assert.equal(client.getState().status, 'connected');
+  });
+
   test('Hello cut off on the way is tried again', async () => {
     hub.hello = new Error('Invocation canceled due to the underlying connection being closed.');
 

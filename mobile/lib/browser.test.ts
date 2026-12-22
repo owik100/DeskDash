@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { pairBrowser, readBrowserSession, unpairBrowser } from './browser.ts';
+import { isBrowserAccessOff, pairBrowser, readBrowserSession, unpairBrowser } from './browser.ts';
 
 type Reply = { status: number; body?: unknown };
 
@@ -41,6 +41,11 @@ describe('browser client calls', () => {
 
     const refused = await pairBrowser('https://pc:5268', 'NOPE', 'Safari', fakeFetch({ status: 403, body: { error: 'The code is wrong.', code: 'wrongCode' } }));
     assert.deepEqual(refused, { ok: false, error: 'The code is wrong.', code: 'wrongCode' });
+  });
+
+  test('isBrowserAccessOff knows the answer while Browser access is off, not the other refusals', () => {
+    assert.equal(isBrowserAccessOff('Browser access is turned off in Settings.'), true);
+    assert.equal(isBrowserAccessOff('This device is not paired with the server, or was removed.'), false);
   });
 
   test('unpairBrowser deletes its own device with the cookie', async () => {

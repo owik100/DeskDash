@@ -205,6 +205,23 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task TheAdminPanel_WorksInABrowserWhoseSessionEnded()
+        {
+            // Paired at https://localhost, then removed: the browser still sends the cookie to the panel at http://localhost.
+            var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Browser"));
+            var id = _server.Services.GetRequiredService<DeviceRegistry>().FindByToken(token)!.Id;
+            (await AdminHttp.DeleteAsync($"/api/admin/devices/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+            using var removed = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token);
+            (await AdminHttp.SendAsync(removed, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var change = await AdminHttp.PutAsJsonAsync("/api/admin/settings", new { browser = new { enabled = false } }, Ct);
+            change.StatusCode.Should().Be(HttpStatusCode.OK);
+            using var off = await CookieRequestAsync(HttpMethod.Get, "/api/catalog", token);
+            (await AdminHttp.SendAsync(off, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        [Fact]
         public async Task ABrowser_UnpairsItself_AndTheCookieIsCleared()
         {
             var token = CookieToken(await PairBrowserAsync(await NewCodeValueAsync(), "Browser"));

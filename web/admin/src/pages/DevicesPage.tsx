@@ -395,7 +395,9 @@ function PairingDialog({ onClose }: { onClose: () => void }) {
                   </>
                 ) : (
                   'scan the code with the camera.'
-                )}
+                )}{' '}
+                The browser warns about the certificate, because this computer made its own: its SHA-256 fingerprint
+                starts with the check code above.
               </p>
             )}
           </div>

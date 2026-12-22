@@ -51,12 +51,13 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape, and put a clock or the device's battery in the top bar. |
 | **Get warned** | Set a warning and a critical level, for example 80 °C and 95 °C: the widget changes colour, can blink, and can play a sound. |
 | **Connect your way** | Pair once by scanning a QR code, over an encrypted connection. Use Wi-Fi, or a USB cable with Wi-Fi off. |
+| **No app? Use the browser** | Show the same dashboards in a web browser, for example Safari on an iPhone or iPad, or on another computer. Off until you turn it on. |
 | **Forget about it** | DeskDash starts with Windows and sits in the tray. The screen of the device stays on while it shows a dashboard. |
 
 ## What you need
 
 - **A PC with Windows 10 or 11** (64-bit). No .NET and no admin rights needed.
-- **An Android phone or tablet** on the same network as the PC, or on a USB cable.
+- **An Android phone or tablet** on the same network as the PC, or on a USB cable. An iPhone, an iPad or another computer can [show dashboards in its browser](#in-a-web-browser-iphone-ipad-another-computer).
 
 ## Install
 
@@ -96,6 +97,21 @@ A device pairs once and stays paired through restarts and updates.
 |---|---|
 | The device and the PC are on the same network (not a guest network). Pair as above. | Turn on **USB debugging** on the device and plug it in. In **Pair a device**, tick **I'm connecting with a USB cable**: DeskDash sets up the cable and shows what's missing, if anything. Needs Android's `adb` on the PC. |
 
+### In a web browser (iPhone, iPad, another computer)
+
+DeskDash has no iPhone app, but any device on your network with a modern browser can show your dashboards and control the sound and what plays.
+
+1. In the admin panel, turn on **Settings → Browser access** and save. It is off by default.
+2. Go to **Devices → Pair a device**. Scan the QR code with the device's camera and tap **Open in this browser**, or open the address shown there (`https://<PC's address>:5268/app`) and type the 12-character code.
+3. The browser warns that the connection isn't private. That is expected: your PC made its own certificate, which browsers don't know. To go on:
+   - **Safari:** **Show Details → visit this website**.
+   - **Chrome, Edge:** **Advanced → Proceed** (or **Continue**).
+4. Name the browser and tap **Pair this browser**.
+
+**Is it really your PC?** The app checks the certificate by itself, but a browser leaves that to you. Before you pair, open the certificate's details in the browser: its SHA-256 fingerprint must start with the check code shown in **Pair a device**. If it doesn't, don't pair.
+
+The browser stays paired until you remove it in **Devices**, choose **Unpair** in its settings, or clear its cookies. If your PC's address changes, open the new address and pair again.
+
 ### Customization
 
 In the admin panel, open **Editor**. Pick a widget from the list, drag it onto the grid, pull its corner to resize it, and set its title, colour and warning levels on the right. Click **Save**, and the device updates by itself. Choose which dashboard a device shows in **Devices**, or on the device in Settings.
@@ -122,6 +138,8 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 **The device can't connect over Wi-Fi.** Make sure both are on the same network, and that your home network is set to **Private** in Windows (Settings → Network & internet → your network → Network profile type). If it still doesn't work, Windows Firewall is likely blocking DeskDash: the **Pair a device** window in the panel has "The phone can't connect?" with a one-line fix.
 
+**The browser says "Browser access is off".** Turn on **Settings → Browser access** in the admin panel, then reload the page.
+
 **The tray dot is red.** Right-click the icon: the menu says why DeskDash stopped, and **Open logs folder** has the details.
 
 **The app says it doesn't fit your PC.** The app and DeskDash on the PC are too far apart in version: the message says which one to update.
@@ -130,9 +148,10 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the connection's certificate and logs (kept for 7 days). Nothing is sent to the internet.
 
-- **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. A device trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. Scanned with the phone's camera, the QR code opens a page on GitHub (owik100.github.io/DeskDash/pair): the pairing data is after the `#` in its address, which the browser sends to no server, and the page hands it to the app. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
+- **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. The app trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. Scanned with the phone's camera, the QR code opens a page on GitHub (owik100.github.io/DeskDash/pair): the pairing data is after the `#` in its address, which the browser sends to no server, and the page hands it to the app, or to the DeskDash page on your PC when you choose **Open in this browser**. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
 - **Pairing** codes come only from the admin panel on your PC: one at a time, valid for 5 minutes, used once.
 - **Each device** has its own random token. The PC keeps only a hash of it, the device keeps it in encrypted storage, and removing a device in the panel cuts it off at once.
+- **A web browser** can connect only while **Browser access** is on. Its key is in a cookie that scripts can't read and that only DeskDash's own page on your PC can use. Browsers don't check your PC's certificate against the code, so [compare the check code yourself](#in-a-web-browser-iphone-ipad-another-computer). Turning Browser access off disconnects every browser at once.
 - **The admin panel** opens only on your PC (port 5267, closed to the network).
 - **What you listen to** is read only while a device shows the Now playing widget. Covers are kept in memory, never on disk.
 
