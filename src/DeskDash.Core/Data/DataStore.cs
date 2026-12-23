@@ -89,6 +89,21 @@ public sealed class DataStore : IDataStore
         }
     }
 
+    public void Unregister(IEnumerable<string> keys)
+    {
+        lock (_gate)
+        {
+            foreach (var key in keys)
+            {
+                if (_infos.Remove(key, out var info))
+                {
+                    _keys.Remove(info);
+                    _values.Remove(key);
+                }
+            }
+        }
+    }
+
     public DataKeyInfo? GetInfo(string key)
     {
         lock (_gate)

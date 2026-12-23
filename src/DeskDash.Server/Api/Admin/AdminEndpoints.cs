@@ -100,6 +100,7 @@ public static class AdminEndpoints
 
         group.MapDevices();
         group.MapLogs();
+        group.MapWeather();
         return app;
     }
 

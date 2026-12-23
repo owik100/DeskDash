@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/DeskDash.Core/DeskDash.Core.csproj" />
+    <Project Path="src/DeskDash.Modules.Online/DeskDash.Modules.Online.csproj" />
     <Project Path="src/DeskDash.Platform.Fake/DeskDash.Platform.Fake.csproj" />
     <Project Path="src/DeskDash.Platform.Windows/DeskDash.Platform.Windows.csproj" />
     <Project Path="src/DeskDash.Server/DeskDash.Server.csproj" />

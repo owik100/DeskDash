@@ -37,6 +37,10 @@ public enum DataCost
 /// Why this key never has a value on this machine although its feature works (a graphics card without a temperature
 /// sensor): the catalog marks it unsupported with this reason.
 /// </param>
+/// <param name="Listed">
+/// False for a key made for what one widget asks for (the weather of its city): it has values like any other, but the
+/// catalog leaves it out, since it is nothing this machine offers to choose from.
+/// </param>
 public sealed record DataKeyInfo(
     string Key,
     DataValueType Type,
@@ -49,4 +53,5 @@ public sealed record DataKeyInfo(
     bool Constant = false,
     string? SetBy = null,
     string? ChoicesKey = null,
-    string? Unsupported = null);
+    string? Unsupported = null,
+    bool Listed = true);

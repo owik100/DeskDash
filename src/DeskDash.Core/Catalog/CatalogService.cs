@@ -27,7 +27,7 @@ public sealed class CatalogService
     }
 
     public IReadOnlyList<CatalogKey> GetKeys() =>
-        _store.Keys.Select(info => new CatalogKey(info, StatusOf(info))).ToList();
+        _store.Keys.Where(info => info.Listed).Select(info => new CatalogKey(info, StatusOf(info))).ToList();
 
     private CapabilityStatus StatusOf(DataKeyInfo info) =>
         info.Unsupported is { } reason ? CapabilityStatus.Unsupported(reason)

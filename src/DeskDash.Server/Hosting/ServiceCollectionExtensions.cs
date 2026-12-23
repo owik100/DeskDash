@@ -6,6 +6,7 @@ using DeskDash.Core.Devices;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
+using DeskDash.Modules.Online;
 using DeskDash.Platform.Fake;
 using DeskDash.Platform.Windows;
 using DeskDash.Platform.Windows.Hardware;
@@ -20,14 +21,15 @@ namespace DeskDash.Server.Hosting;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers the platform chosen by the "Platform" setting (--platform windows|fake). Default: windows.
+    /// Registers the platform chosen by the "Platform" setting (--platform windows|fake). Default: windows. The fake one
+    /// makes up the data from the internet too.
     /// </summary>
     public static IServiceCollection AddPlatform(this IServiceCollection services, IConfiguration configuration)
     {
         var platform = configuration["Platform"] ?? "windows";
         return platform.ToLowerInvariant() switch
         {
-            "windows" => services.AddWindowsPlatform(DeskSettings.Read(configuration, DeskSettings.Defaults, out _).LibreHardwareMonitorDataUrl),
+            "windows" => services.AddWindowsPlatform(DeskSettings.Read(configuration, DeskSettings.Defaults, out _).LibreHardwareMonitorDataUrl).AddOnlineSources(),
             "fake" => services.AddFakePlatform(),
             _ => throw new InvalidOperationException($"Unknown platform '{platform}'. Use 'windows' or 'fake'."),
         };
@@ -98,6 +100,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<DataCollectionWorker>();
         services.AddSingleton<DataHistory>();
         services.AddHostedService<HistoryWorker>();
+        services.AddSingleton<WeatherProvider>();
+        services.AddHostedService<WeatherWorker>();
         return services;
     }
 
