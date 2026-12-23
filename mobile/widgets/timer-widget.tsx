@@ -166,7 +166,7 @@ export const TimerWidget = memo(function TimerWidget({ widget, width, height }: 
           )}
         </View>
       )}
-      {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
+      {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
 });

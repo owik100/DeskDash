@@ -180,6 +180,13 @@ const details: readonly BindSlot[] = [
   { name: 'detail2', label: 'Extra 2', target: 'key', types: ['number', 'string', 'bool', 'object'], required: false },
 ];
 
+/**
+ * Extra data that is the weather of a city needs two things the data does not say, kept in the widget's config next to
+ * its options: the city's name, one for each slot ("detail1Place"), and °F instead of °C ("degrees": "f", the name of
+ * the weather widget's own option). They are no options of the kind: the editor asks for them under the extra data.
+ */
+export const detailPlaceOption = (slot: string) => `${slot}Place`;
+
 /** For a kind of the device: what the PC adds is only extra. */
 const deviceDetails: readonly BindSlot[] = details.map(slot =>
   slot.name === 'detail1'
@@ -819,6 +826,11 @@ export function isMadeFor(kind: WidgetKind, key: string): boolean {
     const [start, end] = pattern.split('*');
     return end === undefined ? key === pattern : key.startsWith(start) && key.endsWith(end) && key.length > start.length + end.length;
   });
+}
+
+/** Whether the data is the weather of a place, which the catalog does not list. */
+export function isWeatherKey(key: string | undefined): boolean {
+  return key !== undefined && isMadeFor(byKind.get('weather')!, key);
 }
 
 export function findWidgetKind(kind: string): WidgetKind | undefined {

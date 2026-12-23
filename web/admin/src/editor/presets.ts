@@ -371,13 +371,13 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
  * The groups with only the keys that match what was typed: every word somewhere in the key, its description or its
  * heading, case aside ("temp", "gpu 0", "rtx", "memory in use"); headings left empty go. Nothing typed: all.
  */
-export function searchGroups<K extends { key: string; description?: string }>(
+export function searchGroups<K extends { key: string; label?: string; description?: string }>(
   groups: readonly KeyGroup<K>[],
   query: string,
 ): KeyGroup<K>[] {
   if (query.trim() === '') return [...groups];
   return groups
-    .map(g => ({ group: g.group, keys: g.keys.filter(k => matches(`${k.key} ${k.description ?? ''} ${g.group}`, query)) }))
+    .map(g => ({ group: g.group, keys: g.keys.filter(k => matches(`${k.key} ${k.label ?? ''} ${k.description ?? ''} ${g.group}`, query)) }))
     .filter(g => g.keys.length > 0);
 }
 

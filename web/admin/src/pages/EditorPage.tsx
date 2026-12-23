@@ -24,6 +24,7 @@ import {
   changeKind,
   changeProfile,
   editorProblems,
+  firstCity,
   addHeadWidget,
   headIndexOf,
   headSelection,
@@ -557,6 +558,7 @@ export function EditorPage() {
                   catalog={catalog}
                   gpuNames={gpuNames}
                   start={startOf(presets, selectedWidget)}
+                  city={firstCity(draft)}
                   style={draft.style}
                   sourceSettings={sourceSettings}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}

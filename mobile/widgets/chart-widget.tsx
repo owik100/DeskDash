@@ -140,7 +140,7 @@ function Chart({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             guides={guides}
           />
         )}
-        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} rate={rate} />}
+        {showDetails && <DetailsLine widget={widget} keys={details} mainKey={dataKey} width={inner.width} rate={rate} />}
       </View>
     </WidgetCard>
   );

@@ -93,7 +93,7 @@ function Swap({
                   ⇄ <Text style={{ color: accent }}>{labelOf(next)}</Text>
                 </Text>
               ))}
-            {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width} />}
+            {showDetails && <DetailsLine widget={widget} keys={details} mainKey={valueKey} width={inner.width} />}
           </View>
         </View>
       </WidgetCard>

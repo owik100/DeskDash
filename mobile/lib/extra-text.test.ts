@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { demoValues, initialAudio } from './demo/demo-data.ts';
+import { demoWeather } from './demo/demo-weather.ts';
+import { extraText } from './extra-text.ts';
+import type { DashboardWidget, JsonValue } from './protocol/types';
+
+const KRAKOW = 'weather.n50-06_e19-94.report';
+const LONDON = 'weather.n51-51_w0-13.report';
+
+const widget = (bind: Record<string, string>, config?: Record<string, JsonValue>): DashboardWidget => ({ id: 'w', kind: 'gauge', bind, config });
+
+describe('extra data', () => {
+  it('any reading is its label and value, as before', () => {
+    const w = widget({ value: 'cpu.usage', detail1: 'cpu.temp' });
+    assert.deepEqual(extraText(w, 'cpu.temp', 'cpu.usage', { v: 54.2 }, { unit: '°C', precision: 0 }), { label: 'TEMP', short: 'TEMP', value: '54°C' });
+  });
+
+  it('what plays: the title and the artist, whether it is paused, or that nothing plays', () => {
+    const w = widget({ detail1: 'media.now' });
+    const text = (v: JsonValue) => extraText(w, 'media.now', undefined, { v }, undefined);
+    assert.deepEqual(text({ title: 'Song', artist: 'Band', playing: true }), { label: 'NOW PLAYING', short: '♪', value: 'Song · Band' });
+    assert.deepEqual(text({ title: 'Song', artist: null, playing: false }), { label: 'PAUSED', short: 'PAUSED', value: 'Song' });
+    assert.equal(text({ title: '', source: { id: 'x', name: 'Browser' }, playing: true }).value, 'Browser');
+    assert.equal(text(null).value, 'Nothing playing');
+    assert.equal(extraText(w, 'media.now', undefined, undefined, undefined).value, '—', 'not known yet');
+    assert.match(text(demoValues(1_800_000_000, initialAudio())['media.now']).value, / · /);
+  });
+
+  it('the weather: the temperature and the sky under the name of its city, in the units chosen', () => {
+    const report = { ...(demoWeather(KRAKOW, 1_800_000_000) as Record<string, JsonValue>), temp: 5.4, code: 2, day: false };
+    const bind = { value: 'cpu.usage', detail1: KRAKOW, detail2: LONDON };
+    const w = widget(bind, { detail1Place: 'Kraków', detail2Place: 'London' });
+    assert.deepEqual(extraText(w, KRAKOW, 'cpu.usage', { v: report }, undefined), {
+      label: 'KRAKÓW',
+      short: 'KRAKÓW',
+      value: '5°',
+      picture: { sky: 'partly', day: false, words: 'Partly cloudy' },
+    });
+    assert.equal(extraText(w, LONDON, 'cpu.usage', { v: report }, undefined).label, 'LONDON');
+    assert.equal(extraText(widget(bind, { degrees: 'f' }), KRAKOW, 'cpu.usage', { v: report }, undefined).value, '42°');
+    assert.deepEqual(extraText(widget(bind), KRAKOW, 'cpu.usage', { v: null }, undefined), { label: 'WEATHER', short: 'WEATHER', value: '—' });
+  });
+});

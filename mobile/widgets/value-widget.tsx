@@ -97,7 +97,7 @@ function Value({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
         ) : (
           showChart && <Sparkline points={history} width={inner.width} height={SPARK_HEIGHT} color={color} {...range} />
         )}
-        {showDetails && <DetailsLine keys={details} mainKey={dataKey} width={inner.width} rate={rate} />}
+        {showDetails && <DetailsLine widget={widget} keys={details} mainKey={dataKey} width={inner.width} rate={rate} />}
       </View>
     </WidgetCard>
   );

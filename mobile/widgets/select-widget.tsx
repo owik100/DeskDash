@@ -91,7 +91,7 @@ function Select({
                     {canOpen ? `${options.length} to choose from  ›` : 'Nothing to choose'}
                   </Text>
                 ))}
-              {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width} />}
+              {showDetails && <DetailsLine widget={widget} keys={details} mainKey={valueKey} width={inner.width} />}
             </View>
           </View>
         </WidgetCard>

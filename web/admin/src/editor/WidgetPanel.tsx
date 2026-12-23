@@ -1,17 +1,34 @@
 import { Fragment, useState } from 'react';
 
 import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
-import { WidgetKinds, findWidgetKind, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
+import { WidgetKinds, detailPlaceOption, findWidgetKind, isWeatherKey, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField, NumbersField } from './fields';
 import { KindPicture, TabIcon } from './icons';
+import { MEDIA_KEY } from '../../../../mobile/lib/extra-text.ts';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
-import { LEVEL_OPTIONS, catalogBind, kindChoices, optionShown, resetWidget, sameJson, setBind, setOption, setPlace, setTitle, withoutLevels, type NewWidget } from './model';
+import {
+  LEVEL_OPTIONS,
+  catalogBind,
+  firstWeatherDetail,
+  kindChoices,
+  optionShown,
+  resetWidget,
+  sameJson,
+  setBind,
+  setDetail,
+  setOption,
+  setPlace,
+  setTitle,
+  withoutLevels,
+  type City,
+  type NewWidget,
+} from './model';
 import { SetupNote } from '../components';
 import { CityPicker } from './CityPicker';
-import { DataPicker } from './DataPicker';
-import { groupedKeys, startLevels } from './presets';
+import { DataPicker, type DataChoice } from './DataPicker';
+import { groupedKeys, startLevels, type KeyGroup } from './presets';
 import { SourceTab, type SourceSettings } from './SourceTab';
 import { sourcesOf } from '../data-sources';
 
@@ -33,6 +50,8 @@ interface Props {
   gpuNames: Readonly<Record<string, string>>;
   /** The ready-made widget for its data, which "Reset widget" brings back. */
   start: NewWidget | undefined;
+  /** The city new extra weather starts with: the first one the dashboard shows. */
+  city: City | undefined;
   /** The dashboard's widget style (basic, neon): the Auto color depends on it for data without an area. */
   style: string | undefined;
   /** The data source settings the Source tab edits: one form for the editor (EditorPage), see SourceTab. */
@@ -55,7 +74,7 @@ interface Props {
  */
 type Tab = 'data' | 'look' | 'warnings' | 'source';
 
-export function WidgetPanel({ widget, catalog, gpuNames, start, style, sourceSettings, onChange, onKind, onData, onRemove }: Props) {
+export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sourceSettings, onChange, onKind, onData, onRemove }: Props) {
   // Kept while another widget is selected, so the same group of several widgets can be gone through.
   const [tab, setTab] = useState<Tab>('data');
   const kind = findWidgetKind(widget.kind);
@@ -208,29 +227,27 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, sourceSet
                   chosen={widget.bind.value !== undefined}
                   onPick={place => onChange(setPlace(widget, place))}
                 />
-                <span className="muted small">
-                  Weather data by{' '}
-                  <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
-                    Open-Meteo.com
-                  </a>{' '}
-                  (CC BY 4.0), cities by GeoNames. Your PC sends it the name you type and the city's coordinates.
-                </span>
+                <WeatherSource />
               </Field>
             )}
             {rows(dataOptions)}
             {kind?.binds.filter(slot => !setByCatalog(slot, widget, info) && !(slot.target === 'key' && slot.unlisted)).map(slot => (
               <Fragment key={slot.name}>
-                <BindField
-                  slot={slot}
-                  widget={widget}
-                  catalog={catalog}
-                  gpuNames={gpuNames}
-                  onChange={onChange}
-                  onData={key => {
-                    const error = onData(key);
-                    setKindError(error ? { id: widget.id, text: error } : undefined);
-                  }}
-                />
+                {slot.name.startsWith('detail') && slot.target === 'key' ? (
+                  <DetailField key={widget.id} slot={slot} widget={widget} catalog={catalog} gpuNames={gpuNames} city={city} onChange={onChange} />
+                ) : (
+                  <BindField
+                    slot={slot}
+                    widget={widget}
+                    catalog={catalog}
+                    gpuNames={gpuNames}
+                    onChange={onChange}
+                    onData={key => {
+                      const error = onData(key);
+                      setKindError(error ? { id: widget.id, text: error } : undefined);
+                    }}
+                  />
+                )}
                 {slot.name === 'value' && rows(listOptions)}
               </Fragment>
             ))}
@@ -300,6 +317,121 @@ function KindTiles({ kinds, current, onPick }: { kinds: WidgetKind[]; current: s
 function setByCatalog(slot: BindSlot, widget: DashboardWidget, info: CatalogKey | undefined): boolean {
   const given = catalogBind(slot, info);
   return given !== undefined && widget.bind[slot.name] === given;
+}
+
+/** Where the weather comes from, and what is sent for it. */
+function WeatherSource() {
+  return (
+    <span className="muted small">
+      Weather data by{' '}
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
+        Open-Meteo.com
+      </a>{' '}
+      (CC BY 4.0), cities by GeoNames. Your PC sends it the name you type and the city's coordinates.
+    </span>
+  );
+}
+
+/** The choice of the extra data list that stands for the weather, whatever the city: no data key looks like it. */
+const WEATHER = '(weather)';
+
+/**
+ * Extra data: what the PC's catalog has, and the weather, which it does not list: its city is chosen under it, the one
+ * the dashboard already shows to start with.
+ */
+function DetailField({
+  slot,
+  widget,
+  catalog,
+  gpuNames,
+  city,
+  onChange,
+}: {
+  slot: Extract<BindSlot, { target: 'key' }>;
+  widget: DashboardWidget;
+  catalog: Catalog | undefined;
+  gpuNames: Readonly<Record<string, string>>;
+  city: City | undefined;
+  onChange: (widget: DashboardWidget) => void;
+}) {
+  // The weather is chosen but its city not yet: the widget has no such data until then.
+  const [asking, setAsking] = useState(false);
+  const current = widget.bind[slot.name];
+  const main = widget.bind.value;
+  const weather = isWeatherKey(current) || (asking && !current);
+  const name = widget.config?.[detailPlaceOption(slot.name)];
+  const bothWeather = isWeatherKey(widget.bind.detail1) && isWeatherKey(widget.bind.detail2);
+
+  const groups: KeyGroup<DataChoice>[] = groupedKeys(
+    (catalog?.keys ?? [])
+      .filter(k => slot.types.includes(k.type) && k.key !== main)
+      .map(k => ({
+        key: k.key,
+        note: STATE_NOTE[k.state] || undefined,
+        ...(k.key === MEDIA_KEY
+          ? { label: 'Now playing', description: 'The title and the artist of what plays on the PC (media player).' }
+          : { description: k.description }),
+      })),
+    gpuNames,
+    main,
+  );
+  const other = groups.findIndex(g => g.group === 'Other');
+  groups.splice(other < 0 ? groups.length : other, 0, {
+    group: 'Weather',
+    keys: [{ key: WEATHER, label: 'Weather in a city', description: 'The temperature and the sky now in a city, from the internet.' }],
+  });
+
+  const value = weather ? WEATHER : (current ?? '');
+  const chosen = groups.flatMap(g => g.keys).find(k => k.key === value);
+  const setup = catalog?.keys.find(k => k.key === current && k.state === 'needsSetup');
+
+  function pick(key: string) {
+    // Not the city this weather widget shows itself.
+    const start = key === WEATHER && city && city.key !== main ? city : undefined;
+    setAsking(key === WEATHER && !start);
+    if (start) onChange(setDetail(widget, slot.name, start.key, start.name));
+    else onChange(setDetail(widget, slot.name, key === WEATHER || !key ? undefined : key));
+  }
+
+  return (
+    <>
+      <Field label={slot.label} hint={chosen?.description ?? slot.help}>
+        <DataPicker
+          value={value}
+          groups={groups}
+          empty="None"
+          unknown={value && !chosen ? `${value} (not in the catalog)` : undefined}
+          onPick={pick}
+        />
+      </Field>
+      {weather && (
+        <Field label={`${slot.label}: city`} group>
+          <CityPicker
+            name={typeof name === 'string' ? name : undefined}
+            chosen={current !== undefined}
+            onPick={place => {
+              setAsking(false);
+              onChange(setDetail(widget, slot.name, place.key, place.name));
+            }}
+          />
+          <WeatherSource />
+        </Field>
+      )}
+      {/* One for both extra data, under the first that is the weather; a weather widget has it as its own option. */}
+      {widget.kind !== 'weather' && firstWeatherDetail(widget) === slot.name && (
+        <Field label={`${slot.label}: units`} hint={bothWeather ? 'For the weather in both extras.' : undefined}>
+          <select
+            className="input"
+            value={widget.config?.degrees === 'f' ? 'f' : 'c'}
+            onChange={event => onChange(setOption(widget, 'degrees', event.target.value === 'f' ? 'f' : undefined))}>
+            <option value="c">°C</option>
+            <option value="f">°F</option>
+          </select>
+        </Field>
+      )}
+      {setup && <SetupNote reason={setup.reason} steps={setup.steps} />}
+    </>
+  );
 }
 
 function BindField({
