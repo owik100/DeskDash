@@ -126,6 +126,7 @@ test('a kind made for certain data takes only it, a * standing for any part of t
   const made = (kind: string, key: string) => isMadeFor(findWidgetKind(kind)!, key);
   assert.ok(made('media', 'media.now') && !made('media', 'media.now.x'));
   assert.ok(made('weather', 'weather.n50-06_e19-94.report') && made('weather', 'weather.s33-87_e151-21.report'));
+  assert.ok(made('claude', 'claude.limits') && !made('claude', 'claude.5h.used') && !made('gauge', 'claude.limits'));
   assert.ok(!made('weather', 'weather.report') && !made('weather', 'weather..report') && !made('weather', 'media.now'));
   assert.ok(!made('value', 'media.now'));
 });

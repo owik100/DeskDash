@@ -451,6 +451,34 @@ describe('shortCardName', () => {
   });
 });
 
+describe('the Claude limits', () => {
+  const claude = {
+    keys: [key('claude.limits', 'object'), key('claude.5h.used', 'number', { unit: '%' }), key('claude.7d.used', 'number', { unit: '%' }), key('cpu.usage', 'number', { unit: '%' })],
+    actions: [],
+  };
+  const presets = presetsFrom(claude);
+
+  it('are under Online: both on a widget of their own, and each as a reading', () => {
+    const own = presets.filter(p => p.group === 'Claude');
+    assert.deepEqual(own.map(p => [p.source, p.label, p.widget.kind]), [
+      ['Online', 'Limits', 'claude'],
+      ['Online', '5-hour limit used', 'gauge'],
+      ['Online', '7-day limit used', 'gauge'],
+    ]);
+    assert.equal(presets.find(p => p.id === 'cpu.usage')?.source, 'PC');
+    assert.equal(areaOf('Claude'), 'claude');
+    assert.deepEqual(widgetProblems({ id: 'w', ...own[0].widget }), []);
+    assert.deepEqual(startOf(presets, own[0].widget), own[0].widget);
+  });
+
+  it('together are only this kind, and other data never is', () => {
+    const infoOf = (k: string) => claude.keys.find(x => x.key === k);
+    const kinds = (value: string) => kindChoices({ id: 'w', kind: 'x', bind: { value } }, infoOf).map(k => k.kind);
+    assert.deepEqual(kinds('claude.limits'), ['claude']);
+    assert.ok(kinds('claude.5h.used').includes('gauge') && !kinds('claude.5h.used').includes('claude'));
+  });
+});
+
 describe('the headings of the widget list', () => {
   it('have the icon of their area', () => {
     const areas = ['CPU', 'GPU 0 · RTX 4060', 'GPU 1', 'Memory', 'Audio', 'Microphone', 'Media', 'Network', 'Disk C:', 'Disk D:', 'System', 'Battery', 'Other'].map(areaOf);

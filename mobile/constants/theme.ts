@@ -3,11 +3,12 @@
  *
  * - Neutrals (backgrounds, text, lines) are the warm graphite and bone of the DeskDash mark (constants/brand-mark.ts).
  *   The app's own accent (buttons, the active tab) is the bone ink itself, not a color.
- * - Data colors are eight named colors of one quiet chroma (OKLCH C 0.115). Their order (PaletteOrder) is the order
- *   for several series in one chart; neighbours stay apart for color-blind readers too (protanopia/deuteranopia
+ * - Data colors are named colors of one quiet chroma (OKLCH C 0.115). Eight of them have an order (PaletteOrder) for
+ *   several series in one chart; neighbours stay apart for color-blind readers too (protanopia/deuteranopia
  *   ΔE ≥ 8.6, normal vision ≥ 17.7, both schemes; checked with the dataviz palette validator).
  * - Warning and critical are kept for status only: no accent is close to them (temperature is orchid, not rose,
- *   for that reason).
+ *   for that reason). Clay, an orange (hue 50, a little stronger in the light theme, where it would be brown), stands between
+ *   the two, ΔE ≥ 10 from each. It is for the Claude limits, whose percentages say the level too, and is in no series order.
  *
  * Users may pick their own colors later (config.accent takes a palette name or a #hex); the defaults are the
  * starting point that always fits together.
@@ -25,6 +26,7 @@ export const Palette = {
   lime: { dark: '#95a54d', light: '#6f7d21' },
   orchid: { dark: '#9d598f', light: '#7b396e' },
   jade: { dark: '#48a474', light: '#1f8254' },
+  clay: { dark: '#cd7f51', light: '#b66028' },
 } as const satisfies Record<string, Record<Scheme, string>>;
 
 export type PaletteName = keyof typeof Palette;
@@ -49,6 +51,7 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('audio.') || key.startsWith('mic.') || key.startsWith('media.'), color: 'sky' },
   { match: key => key.startsWith('net.'), color: 'lime' },
   { match: key => key.startsWith('disk.'), color: 'teal' },
+  { match: key => key.startsWith('claude.'), color: 'clay' },
   // Green as a charged battery; the system (uptime) in the blue of the audio, as only rose is left, kept off data.
   { match: key => key.startsWith('battery.'), color: 'jade' },
   { match: key => key.startsWith('system.'), color: 'sky' },
@@ -68,6 +71,7 @@ export const NeonPalette: Record<PaletteName, Record<Scheme, string>> = {
   lime: { dark: '#7fb125', light: '#659003' },
   orchid: { dark: '#a14bae', light: '#812b8f' },
   jade: { dark: '#07a366', light: '#00814f' },
+  clay: { dark: '#e07937', light: '#c85d00' },
 };
 
 export type NeonColors = Pick<ThemeTokens, 'bg' | 'card' | 'line' | 'text' | 'muted' | 'track' | 'accent' | 'ok' | 'glow'>;

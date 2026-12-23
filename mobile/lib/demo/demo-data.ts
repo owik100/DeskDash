@@ -131,7 +131,7 @@ export const DEMO_DASHBOARD: Dashboard = {
     },
     {
       id: 'weather',
-      name: 'Weather',
+      name: 'Online',
       widgets: [
         {
           id: 'weather-london',
@@ -153,6 +153,13 @@ export const DEMO_DASHBOARD: Dashboard = {
           bind: { value: 'weather.n35-69_e139-69.report' },
           position: { row: 4, column: 2, rowSpan: 2, columnSpan: 2 },
           config: { place: 'Tokyo' },
+        },
+        {
+          id: 'claude',
+          kind: 'claude',
+          title: 'Claude used',
+          bind: { value: 'claude.limits' },
+          position: { row: 6, column: 0, rowSpan: 2, columnSpan: 4 },
         },
       ],
     },
@@ -209,6 +216,16 @@ export const DEMO_CATALOG: Catalog = {
     reading('disk.c.read', 'Read speed of C: (Windows)', 'B/s'),
     reading('disk.c.write', 'Write speed of C: (Windows)', 'B/s'),
     reading('disk.c.active', 'Active time of C: (Windows): how much of the time it is busy, as in Task Manager', '%'),
+    {
+      key: 'claude.limits',
+      type: 'object',
+      description:
+        'The limits of your Claude plan, 5 hours and 7 days: how much is used and when each starts again. Needs Claude Code on the PC, signed in',
+      cost: 'onDemand',
+      state: 'available',
+    },
+    { ...reading('claude.5h.used', 'How much of the 5-hour limit of your Claude plan is used. Needs Claude Code on the PC, signed in', '%'), cost: 'onDemand' },
+    { ...reading('claude.7d.used', 'How much of the 7-day limit of your Claude plan is used. Needs Claude Code on the PC, signed in', '%'), cost: 'onDemand' },
     { ...reading('system.uptime', "Time since the computer started, as Task Manager's Up time", 's'), cost: 'cheap' },
     reading('battery.level', "Charge of the computer's battery", '%'),
     { key: 'battery.plugged', type: 'bool', description: 'Whether the computer is plugged in (on mains power)', cost: 'cheap', state: 'available' },
@@ -418,6 +435,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     ...demoPing(t),
     ...demoDisk(t),
     ...demoSystem(t),
+    ...demoClaude(t),
     'audio.volume': audio.volume,
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },
@@ -441,6 +459,21 @@ function demoPing(t: number): Record<string, JsonValue> {
     'net.ping.time': Math.round(slow ? 118 + 4 * Math.sin(t) : 20 + 3 * Math.sin(t / 7) + 1.5 * Math.sin(t * 1.3)),
     'net.ping.loss': second >= 33 && second < 50 ? 2 : 0,
     'net.ping.host': '1.1.1.1',
+  };
+}
+
+/** The Claude limits: both grow until they start again (like the fake platform), read every five minutes. */
+function demoClaude(t: number): Record<string, JsonValue> {
+  const at = Math.floor(t / 300) * 300;
+  const limit = (length: number, from: number, to: number) => {
+    const passed = at % length;
+    return { used: Math.round(from + ((to - from) * passed) / length), resetsAt: at - passed + length };
+  };
+  const [fiveHour, sevenDay] = [limit(5 * 3600, 5, 90), limit(7 * 86_400, 10, 70)];
+  return {
+    'claude.limits': { fiveHour, sevenDay, problem: null },
+    'claude.5h.used': fiveHour.used,
+    'claude.7d.used': sevenDay.used,
   };
 }
 
