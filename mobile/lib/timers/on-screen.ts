@@ -1,7 +1,7 @@
 /**
- * The widgets of the page on screen now, by "dashboardId/widgetId"; none while another screen (settings, pairing) is open.
- * The dashboard says so (app/index.tsx), the messages over the screens ask (components/timer-alerts.tsx). Tested in
- * on-screen.test.ts.
+ * The widgets of the page on screen now, by "dashboardId/widgetId" (none while another screen, settings or pairing, is
+ * open), and in the same way those of the whole dashboard, whose pages can be opened. The dashboard says so
+ * (app/index.tsx), the messages over the screens ask (components/timer-alerts.tsx). Tested in on-screen.test.ts.
  */
 import type { TimerEntry } from './entries.ts';
 
@@ -11,6 +11,7 @@ const NOTHING: WidgetRefs = new Set();
 
 export function createOnScreen() {
   let refs = NOTHING;
+  let opener: ((key: string) => void) | undefined;
   const listeners = new Set<() => void>();
   const set = (next: WidgetRefs) => {
     refs = next;
@@ -26,13 +27,20 @@ export function createOnScreen() {
         listeners.delete(listener);
       };
     },
-    /** These are on screen until the returned function is called, or others are. */
-    show(next: Iterable<string>): () => void {
+    /** These are there until the returned function is called, or others are; `open` opens the page of one of them. */
+    show(next: Iterable<string>, open?: (key: string) => void): () => void {
       const mine: WidgetRefs = new Set(next);
+      opener = open;
       set(mine);
       return () => {
-        if (refs === mine) set(NOTHING);
+        if (refs !== mine) return;
+        opener = undefined;
+        set(NOTHING);
       };
+    },
+    /** Opens the page with this widget; nothing when it is not among them. */
+    open(key: string) {
+      if (refs.has(key)) opener?.(key);
     },
   };
 }

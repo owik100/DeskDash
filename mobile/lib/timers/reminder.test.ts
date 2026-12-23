@@ -13,6 +13,7 @@ import {
   reminderLook,
   reminderMessage,
   reminderNext,
+  reminderNotices,
   reminderPlan,
   resetReminder,
   settleReminder,
@@ -76,7 +77,10 @@ describe('a reminder', () => {
   it('that came while the app was closed shows once within its hours, never at night', () => {
     assert.equal(settleReminder(fresh(), at(21, 14)).status, 'due');
     assert.equal(nextAt(settleReminder(fresh(), at(21, 22))), at(22, 10));
-    assert.equal(nextAt(settleReminder(fresh(), at(23, 11))), at(23, 12));
+    // Closed over a whole day: the first one of today is there, as its notification said.
+    const today = settleReminder(fresh(), at(23, 11));
+    assert.deepEqual([today.status, reminderNext(today)], ['due', at(23, 17)]);
+    assert.equal(nextAt(settleReminder(fresh(), at(23, 9, 30))), at(23, 10));
   });
 
   it('comes again ten minutes after Later', () => {
@@ -175,6 +179,45 @@ describe('one that takes a while', () => {
 
   it('is read back from the storage in every step', () => {
     for (const r of [running, settleReminder(running, start + 20_000)]) assert.ok(isReminder(JSON.parse(JSON.stringify(r))));
+  });
+});
+
+describe('reminderNotices', () => {
+  const texts = (r: Reminder) => reminderNotices(r).map(n => [n.at, n.title, n.body]);
+
+  it('are the next one, and the first of the days after it while nobody answers', () => {
+    assert.deepEqual(texts(doneReminder(fresh(), at(21, 9, 30))), [
+      [at(21, 10, 30), 'Drink water', '1 of 3 today'],
+      [at(22, 10), 'Drink water', '0 of 3 today'],
+      [at(23, 10), 'Drink water', '0 of 3 today'],
+    ]);
+  });
+
+  it('are what the app says when it is opened at that time', () => {
+    for (const r of [fresh(), settleReminder(fresh(), at(21, 10)), fresh(at(21, 9), { ...plan, from: 0, to: 24 })]) {
+      for (const notice of reminderNotices(r)) {
+        const opened = settleReminder(r, notice.at + MINUTE);
+        assert.deepEqual([opened.status, opened.status === 'due' && opened.dueAt], ['due', notice.at]);
+      }
+    }
+  });
+
+  it('leave out the one shown already, and are none while paused or on another dashboard', () => {
+    const due = settleReminder(fresh(), at(21, 10));
+    assert.equal(reminderNotices(due)[0].at, at(22, 10));
+    assert.deepEqual(reminderNotices(toggleReminder(due, at(21, 10))), []);
+    assert.deepEqual(reminderNotices(quietReminder(due)), []);
+  });
+
+  it('say the end of a countdown that runs, and never start one', () => {
+    const stretch = { ...plan, name: 'Stretch', goal: 0, takes: 20_000 };
+    const waiting = fresh(at(21, 9), stretch);
+    assert.deepEqual(texts(waiting)[0], [at(21, 10), 'Stretch', 'Open to count down 20 s · Time for it']);
+    const running = settleReminder(waiting, at(21, 10));
+    assert.deepEqual(texts(running).slice(0, 2), [
+      [at(21, 10) + 20_000, 'Stretch', 'Done · 1 today'],
+      [at(21, 11) + 20_000, 'Stretch', 'Open to count down 20 s · 1 today'],
+    ]);
   });
 });
 

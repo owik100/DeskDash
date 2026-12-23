@@ -211,7 +211,9 @@ export function settleReminder(entry: Reminder, now: number): Reminder {
   if (entry.status === 'waiting' && entry.finished !== undefined && now >= entry.finished + FINISHED_SHOWS) return dismissReminder(entry);
   const dueAt = entry.status === 'due' ? entry.dueAt : entry.nextAt;
   if (dueAt > now) return entry;
-  if (now >= showsUntil(entry.plan, dueAt)) return waitFrom(entry, now);
+  const over = showsUntil(entry.plan, dueAt);
+  // Hours that passed with the app closed go one by one, so it says what the notification of the last ones said.
+  if (now >= over) return settleReminder(waitFrom(entry, over), now);
   const { takes } = entry.plan;
   if (takes > 0) return { ...common(entry), status: 'running', endsAt: now + takes, total: takes };
   return entry.status === 'due' ? entry : { ...common(entry), status: 'due', dueAt };
@@ -287,6 +289,38 @@ export function reminderMessage(entry: Reminder, now: number): ReminderMessage |
   if (entry.status === 'due') return { title: name, detail: today || 'Time for it', ringUntil: rings(entry.dueAt), step: 'due' };
   if (entry.finished === undefined) return undefined;
   return { title: name, detail: `Done · ${today}`, ringUntil: rings(entry.finished), step: 'finished' };
+}
+
+/** So many of them come unanswered with the app closed, one in the hours of each day; then it is quiet until it opens. */
+const UNANSWERED = 3;
+
+/**
+ * What the system says while the app is closed: the end of a countdown that runs, then the next ones to come if nobody
+ * answers. One with a countdown starts it only in the app, so it is not done with nobody there.
+ */
+export function reminderNotices(entry: Reminder): { at: number; title: string; body: string }[] {
+  if (!entry.active || entry.status === 'paused') return [];
+  const notices: { at: number; title: string; body: string }[] = [];
+  const add = (at: number, state: Reminder, first = '') => {
+    const message = reminderMessage(state, at);
+    if (message) notices.push({ at, title: message.title, body: [first, message.detail].filter(Boolean).join(' · ') });
+  };
+
+  let at: Reminder = entry;
+  if (at.status === 'running') {
+    const { endsAt } = at;
+    at = settleReminder(at, endsAt);
+    add(endsAt, at);
+  }
+  const { plan } = entry;
+  for (let i = 0; i < UNANSWERED; i++) {
+    if (at.status === 'due') at = waitFrom(at, showsUntil(plan, at.dueAt));
+    if (at.status !== 'waiting') break;
+    const dueAt = at.nextAt;
+    at = { ...common(at), status: 'due', dueAt };
+    add(dueAt, at, plan.takes > 0 ? `Open to count down ${lengthText(plan.takes)}` : '');
+  }
+  return notices;
 }
 
 /** Whether something read from the device's storage is a reminder this version can use. */

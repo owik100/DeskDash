@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,12 +8,13 @@ import { Tomato } from '@/components/tomato';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { nextEnd, type TimerEntry } from '@/lib/timers/entries';
+import { notices } from '@/lib/timers/notices-device';
 import { saidByWidget } from '@/lib/timers/on-screen';
 import { dismissPomodoro, pomodoroMessage, togglePomodoro, type Pomodoro } from '@/lib/timers/pomodoro';
 import { dismissReminder, doneReminder, laterReminder, reminderLook, reminderMessage, type Reminder } from '@/lib/timers/reminder';
 import { ALERT_PICTURE, alertHasPicture } from '@/lib/timers/time-card';
 import { addMinute, countdownText, endedText, lengthText, resetCountdown, ringUntil, type Countdown } from '@/lib/timers/timers';
-import { timers, useOnScreen, useTicker, useTimerEntries } from '@/lib/timers/use-timers';
+import { onDashboard, timers, useOnDashboard, useOnScreen, useTicker, useTimerEntries } from '@/lib/timers/use-timers';
 import { startRinging, stopRinging } from '@/widgets/ringer';
 import { TimeFill } from '@/widgets/time-parts';
 
@@ -42,19 +44,23 @@ const EDGES = { left: 14, right: 10 };
 /**
  * Finishes the timers and the phases of a pomodoro, brings the reminders, and says so over every screen (mounted once in app/_layout.tsx): a
  * sound and a card with buttons, whatever page or screen is open; only the sound for a timer or a pomodoro whose widget is
- * on the open page and says it itself (saidByWidget). One wait to the next end, not a tick; when the app was closed or asleep
+ * on the open page and says it itself (saidByWidget). A tap on the card opens the page of its widget. One wait to the next end, not a tick; when the app was closed or asleep
  * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringUntil).
  */
 export function TimerAlerts() {
   const entries = useTimerEntries();
   const here = useOnScreen();
+  const reachable = useOnDashboard();
   const now = useNow('minute').getTime();
   const next = nextEnd(entries.values());
 
   useEffect(() => {
     if (next === undefined) return;
     // A little after the end: a wait may be a moment short, and an early look would find nothing.
-    const timer = setTimeout(() => timers.settle(Date.now()), Math.max(0, next - Date.now()) + 20);
+    const timer = setTimeout(() => {
+      // In the background the system says it (components/timer-notices.tsx): the app would only ring over it.
+      if (AppState.currentState === 'active' || !notices?.access()?.shown) timers.settle(Date.now());
+    }, Math.max(0, next - Date.now()) + 20);
     return () => clearTimeout(timer);
   }, [next]);
 
@@ -73,10 +79,21 @@ export function TimerAlerts() {
     <SafeAreaView pointerEvents="box-none" style={styles.layer} edges={['top', 'left', 'right']}>
       {alerts.map(alert => (
         // One not shown still rings.
-        <AlertCard key={alert.key} alert={alert} shown={shown.includes(alert)} />
+        <AlertCard
+          key={alert.key}
+          alert={alert}
+          shown={shown.includes(alert)}
+          onOpen={reachable.has(alert.key) && !here.has(alert.key) ? () => openPage(alert.key) : undefined}
+        />
       ))}
     </SafeAreaView>
   );
+}
+
+/** The page with this widget, from any screen: those over the dashboard close. */
+function openPage(key: string) {
+  onDashboard.open(key);
+  if (router.canGoBack()) router.dismissTo('/');
 }
 
 function alertOf(key: string, entry: TimerEntry, now: number): Alert | undefined {
@@ -139,7 +156,8 @@ function alertOf(key: string, entry: TimerEntry, now: number): Alert | undefined
   };
 }
 
-function AlertCard({ alert, shown }: { alert: Alert; shown: boolean }) {
+/** `onOpen`: undefined when the page is open already, or belongs to a dashboard that is not loaded. */
+function AlertCard({ alert, shown, onOpen }: { alert: Alert; shown: boolean; onOpen?: () => void }) {
   const theme = useTheme();
   const { key, ringUntil: until, countdown } = alert;
   const width = Math.min(MAX_WIDTH, useWindowDimensions().width - 2 * OUTER) - 2 * BORDER - EDGES.left - EDGES.right;
@@ -165,21 +183,29 @@ function AlertCard({ alert, shown }: { alert: Alert; shown: boolean }) {
           <TimeFill part={left / countdown.total} color={theme.accent} />
         </View>
       )}
-      {alertHasPicture(width, alert.buttons.map(b => b.text), GAP) && alert.picture}
-      <View style={styles.texts}>
-        <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
-          {alert.title}
-        </Text>
-        {countdown ? (
-          <Text style={[styles.countdown, { color: theme.accent }]} numberOfLines={1}>
-            {countdownText(left)}
+      <Pressable
+        onPress={onOpen}
+        disabled={!onOpen}
+        hitSlop={10}
+        accessibilityRole={onOpen && 'button'}
+        accessibilityHint={onOpen && 'Opens its page'}
+        style={({ pressed }) => [styles.said, pressed && styles.pressed]}>
+        {alertHasPicture(width, alert.buttons.map(b => b.text), GAP) && alert.picture}
+        <View style={styles.texts}>
+          <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
+            {alert.title}
           </Text>
-        ) : (
-          <Text style={[styles.detail, { color: theme.muted }]} numberOfLines={2}>
-            {alert.detail}
-          </Text>
-        )}
-      </View>
+          {countdown ? (
+            <Text style={[styles.countdown, { color: theme.accent }]} numberOfLines={1}>
+              {countdownText(left)}
+            </Text>
+          ) : (
+            <Text style={[styles.detail, { color: theme.muted }]} numberOfLines={2}>
+              {alert.detail}
+            </Text>
+          )}
+        </View>
+      </Pressable>
       {alert.buttons.map(({ text, label, onPress }, i) => {
         const main = i === alert.buttons.length - 1;
         return (
@@ -216,6 +242,8 @@ const styles = StyleSheet.create({
     paddingLeft: EDGES.left,
     paddingRight: EDGES.right,
   },
+  /** Everything but the buttons: as high as the card, so it is easy to tap. */
+  said: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: GAP },
   texts: { flex: 1, minWidth: 0 },
   name: { fontSize: 16, fontWeight: '700' },
   detail: { fontSize: 13 },

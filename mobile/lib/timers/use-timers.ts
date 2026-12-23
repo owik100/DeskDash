@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useState, useSyncExternalStore } fr
 import { AppState } from 'react-native';
 
 import { PreviewContext, useDashboardId } from '@/lib/dashboard-context';
+import { notices, type NoticeAccess } from '@/lib/timers/notices-device';
 import { createOnScreen, type WidgetRefs } from '@/lib/timers/on-screen';
 import { createTimerStore, type TimerEntries } from '@/lib/timers/timer-store';
 import type { TimerEntry } from '@/lib/timers/entries';
@@ -20,6 +21,21 @@ export const onScreen = createOnScreen();
 
 export function useOnScreen(): WidgetRefs {
   return useSyncExternalStore(onScreen.subscribe, onScreen.refs, onScreen.refs);
+}
+
+/** The widgets of every page of the loaded dashboard, also while another screen is over it: their pages can be opened. */
+export const onDashboard = createOnScreen();
+
+export function useOnDashboard(): WidgetRefs {
+  return useSyncExternalStore(onDashboard.subscribe, onDashboard.refs, onDashboard.refs);
+}
+
+const never = () => () => {};
+const noAccess = () => undefined;
+
+/** What Android lets the app say in the background; undefined where it can't (a browser), or until it is read. */
+export function useNoticeAccess(): NoticeAccess | undefined {
+  return useSyncExternalStore(notices?.subscribe ?? never, notices?.access ?? noAccess, noAccess);
 }
 
 /** A widget's own entry on the dashboard on screen, and how to change it. In the editor's preview: none, ever. */

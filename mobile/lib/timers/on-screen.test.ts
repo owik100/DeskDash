@@ -28,6 +28,19 @@ describe('createOnScreen', () => {
     close();
     assert.deepEqual([...onScreen.refs()], ['a/water']);
   });
+
+  it('opens the page of a widget that is there, with the newest way to do it', () => {
+    const dashboard = createOnScreen();
+    const opened: string[] = [];
+    const close = dashboard.show(['a/tea'], key => opened.push(`old ${key}`));
+    const closeNew = dashboard.show(['a/tea'], key => opened.push(key));
+    close();
+    dashboard.open('a/tea');
+    dashboard.open('b/tea');
+    closeNew();
+    dashboard.open('a/tea');
+    assert.deepEqual(opened, ['a/tea']);
+  });
 });
 
 describe('saidByWidget', () => {

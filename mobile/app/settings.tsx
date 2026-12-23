@@ -19,6 +19,8 @@ import { useTheme, useThemePreference, type ThemePreference } from '@/hooks/use-
 import { unpairBrowser } from '@/lib/browser';
 import { useAuthHeaders, useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { checkCodeOf, unpairSelf } from '@/lib/protocol/pair';
+import { notices } from '@/lib/timers/notices-device';
+import { useNoticeAccess } from '@/lib/timers/use-timers';
 import { useDashboardList } from '@/lib/use-dashboard';
 
 const TEST_TIMEOUT_MS = 5000;
@@ -56,6 +58,8 @@ function SettingsForm() {
 
           <ThemedText type="defaultSemiBold" style={styles.label}>Screen</ThemedText>
           <ScreenSetting />
+
+          <NoticesSetting />
 
           <ThemedText type="defaultSemiBold" style={styles.label}>Theme</ThemedText>
           <ThemeChooser />
@@ -116,6 +120,49 @@ function ScreenSetting() {
         />
       </View>
     )}
+    </>
+  );
+}
+
+/** The two permissions with which timers and reminders come with the app closed (components/timer-notices.tsx); Android only. */
+function NoticesSetting() {
+  const colors = Colors[useColorScheme()];
+  const theme = useTheme();
+  const access = useNoticeAccess();
+  if (!notices || !access) return null;
+  const { askShown, askExact } = notices;
+  const open = (ask: () => Promise<void>) => () => void ask().catch(error => console.warn('Could not ask for the permission:', error));
+  return (
+    <>
+      <ThemedText type="defaultSemiBold" style={styles.label}>Notifications</ThemedText>
+      <View style={styles.switchRow}>
+        <View style={styles.connectionText}>
+          <ThemedText>Timers and reminders in the background</ThemedText>
+          <ThemedText style={[styles.hint, { color: theme.muted }]}>
+            They come with the app closed and the screen off too; a timer then rings at the phone&apos;s alarm volume. Off: only while the app is open.
+          </ThemedText>
+        </View>
+        {access.shown ? (
+          <ThemedText style={{ color: theme.ok }}>On</ThemedText>
+        ) : (
+          <Button title="Turn on" onPress={open(askShown)} colors={colors} outline />
+        )}
+      </View>
+      {access.shown && (
+        <View style={styles.switchRow}>
+          <View style={styles.connectionText}>
+            <ThemedText>On time</ThemedText>
+            <ThemedText style={[styles.hint, { color: theme.muted }]}>
+              Android&apos;s &quot;Alarms &amp; reminders&quot;. Off: in the background a timer may ring up to an hour late, or later to save the battery.
+            </ThemedText>
+          </View>
+          {access.exact ? (
+            <ThemedText style={{ color: theme.ok }}>On</ThemedText>
+          ) : (
+            <Button title="Turn on" onPress={open(askExact)} colors={colors} outline />
+          )}
+        </View>
+      )}
     </>
   );
 }
