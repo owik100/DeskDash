@@ -285,6 +285,41 @@ const chart: BooleanOption = {
   default: true,
 };
 
+/** What the widgets of the limits of an AI plan share: one kind for each service. */
+const planLimits: Pick<WidgetKind, 'binds' | 'minSize' | 'defaultSize' | 'options'> = {
+  binds: [{ name: 'value', label: 'Value', target: 'key', types: ['object'], required: true }, ...details],
+  minSize: { columns: 1, rows: 1 },
+  defaultSize: { columns: 2, rows: 2 },
+  options: [
+    deviceColor,
+    {
+      type: 'choice',
+      name: 'look',
+      label: 'Shown as',
+      help: 'One ring in another: the shorter limit outside, the longer one inside. A plan with one limit has one ring. Rings need some room: a small card shows bars instead.',
+      default: 'bars',
+      choices: [
+        { value: 'bars', label: 'Bars' },
+        { value: 'rings', label: 'Two rings' },
+        { value: 'nested', label: 'One ring in another' },
+      ],
+    },
+    { type: 'boolean', name: 'resets', label: 'Time until reset', help: 'When each limit starts again from 0, where the card has room.', default: true },
+    // Not the levels of a number (warning, critical): the server gives those to a widget's one value, here there are two.
+    {
+      type: 'number',
+      name: 'warningAt',
+      label: 'Warning color from (%)',
+      help: 'Each limit on its own turns to the warning color from the first and to the critical color from the second; 100: only once it is used up.',
+      default: 50,
+      min: 1,
+      max: 100,
+      step: 1,
+    },
+    { type: 'number', name: 'criticalAt', label: 'Critical color from (%)', default: 80, min: 1, max: 100, step: 1 },
+  ],
+};
+
 export const WidgetKinds: readonly WidgetKind[] = [
   {
     kind: 'gauge',
@@ -598,37 +633,15 @@ export const WidgetKinds: readonly WidgetKind[] = [
     forKeys: ['claude.limits'],
     description:
       'How much of the 5-hour and the 7-day limit of your Claude plan is used, and when each starts again. Needs Claude Code on the PC, signed in to a plan.',
-    binds: [{ name: 'value', label: 'Value', target: 'key', types: ['object'], required: true }, ...details],
-    minSize: { columns: 1, rows: 1 },
-    defaultSize: { columns: 2, rows: 2 },
-    options: [
-      deviceColor,
-      {
-        type: 'choice',
-        name: 'look',
-        label: 'Shown as',
-        help: 'One ring in another: 5 hours outside, 7 days inside. Rings need some room: a small card shows bars instead.',
-        default: 'bars',
-        choices: [
-          { value: 'bars', label: 'Bars' },
-          { value: 'rings', label: 'Two rings' },
-          { value: 'nested', label: 'One ring in another' },
-        ],
-      },
-      { type: 'boolean', name: 'resets', label: 'Time until reset', help: 'When each limit starts again from 0, where the card has room.', default: true },
-      // Not the levels of a number (warning, critical): the server gives those to a widget's one value, here there are two.
-      {
-        type: 'number',
-        name: 'warningAt',
-        label: 'Warning color from (%)',
-        help: 'Each limit on its own turns to the warning color from the first and to the critical color from the second; 100: only once it is used up.',
-        default: 50,
-        min: 1,
-        max: 100,
-        step: 1,
-      },
-      { type: 'number', name: 'criticalAt', label: 'Critical color from (%)', default: 80, min: 1, max: 100, step: 1 },
-    ],
+    ...planLimits,
+  },
+  {
+    kind: 'codex',
+    name: 'Codex limits',
+    forKeys: ['codex.limits'],
+    description:
+      'How much of the limits of your Codex plan is used (5 hours and 7 days, or 30 days on the free one), and when each starts again. Needs the Codex CLI on the PC, signed in with ChatGPT.',
+    ...planLimits,
   },
   {
     kind: 'clock',

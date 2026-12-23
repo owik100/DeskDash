@@ -1,5 +1,6 @@
-import { CLAUDE_KEY, limitTexts, readClaudeLimits } from './claude/limits.ts';
 import { readMediaNow } from './media.ts';
+import { limitTexts, readPlanLimits } from './plan-limits/limits.ts';
+import { PlanServices, isPlanLimitsKey, planServiceOf } from './plan-limits/services.ts';
 import type { CatalogKey, DashboardWidget, DataValue } from './protocol/types';
 import { detailPlaceOption, isWeatherKey } from './protocol/widget-kinds.ts';
 import type { Sky } from './weather/pictures.ts';
@@ -22,7 +23,8 @@ export interface ExtraText {
 
 /**
  * The extra data as text: of what plays its title and artist, of the weather the temperature with the picture of the
- * sky, under the city's name; of the Claude limits both percentages; anything else as a label and its value (lib/widget-logic.ts detailText).
+ * sky, under the city's name; of the limits of an AI plan the percentage of each; anything else as a label and its value
+ * (lib/widget-logic.ts detailText).
  */
 export function extraText(
   widget: DashboardWidget,
@@ -31,7 +33,7 @@ export function extraText(
   value: DataValue | undefined,
   info: Pick<CatalogKey, 'unit' | 'precision'> | undefined,
   rate?: Rate,
-  /** The time in ms: a Claude limit that has started again since the last reading is not known. */
+  /** The time in ms: a plan's limit that has started again since the last reading is not known. */
   now: number = Date.now(),
 ): ExtraText {
   if (key === MEDIA_KEY) {
@@ -57,10 +59,12 @@ export function extraText(
     };
   }
 
-  if (key === CLAUDE_KEY) {
-    const limits = readClaudeLimits(value?.v);
+  const service = planServiceOf(key);
+  if (service && isPlanLimitsKey(key)) {
+    const limits = readPlanLimits(value?.v);
     const used = limits && !limits.problem ? limitTexts(limits, now).map(limit => `${limit.name} ${limit.percent}`).join(' · ') || '—' : '—';
-    return { label: 'CLAUDE USED', short: 'CLAUDE', value: used };
+    const name = PlanServices[service].name.toUpperCase();
+    return { label: `${name} USED`, short: name, value: used };
   }
 
   const label = detailLabel(mainKey, key);

@@ -48,6 +48,7 @@ import { useDashboard } from '@/lib/use-dashboard';
 import { widgetRef } from '@/lib/widget-logic';
 import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
+import { OnlineWatch } from '@/widgets/online-watch';
 
 const PADDING = 12;
 /** A horizontal drag this long (px) turns the page. */
@@ -255,7 +256,7 @@ function lock(orientation: ScreenOrientation.OrientationLock) {
 
 /**
  * One dashboard: its pages switched with the bar or by swiping. Only the open page is mounted, so the server
- * sends only the data on screen.
+ * sends only the data on screen, and what OnlineWatch and CriticalSounds watch on the others.
  */
 function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   const [pageId, setPageId] = useState(dashboard.pages[0]?.id);
@@ -333,6 +334,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
     // Widgets find their status from the server under this dashboard's id.
     <DashboardIdContext.Provider value={dashboard.id}>
       <CriticalSounds dashboard={dashboard} />
+      <OnlineWatch dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
         <TopBar head={dashboard.head} onOpenWidget={openWidget}>
           <PageTitle pages={pages} index={index} onSelect={go} />

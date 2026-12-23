@@ -7,6 +7,7 @@
 import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
 import { findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
+import { PlanServices, planServiceOf } from '../../../../mobile/lib/plan-limits/services.ts';
 import type { NewWidget } from './model.ts';
 
 /** Where a widget's data comes from: the parts of the list. The PC fetches the Online data; a Device widget needs nothing from it. */
@@ -31,7 +32,7 @@ export interface Preset {
 
 /**
  * The ready-made widgets of data from the internet whose keys are not in the catalog: the city is chosen in the widget.
- * The Claude limits are in the catalog, so they come from presetsFrom.
+ * The limits of the AI plans are in the catalog, so they come from presetsFrom.
  */
 export const ONLINE_PRESETS: readonly Preset[] = [
   {
@@ -157,7 +158,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     const main = keys.get(widget.bind.value ?? '') ?? items[0]!;
     presets.push({
       id,
-      source: id.startsWith('claude.') ? 'Online' : 'PC',
+      source: planServiceOf(id) ? 'Online' : 'PC',
       group: groupOf(id),
       label,
       description: main.description,
@@ -250,6 +251,11 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   reading('claude.5h.used', '5-hour limit used', 'Claude 5h');
   reading('claude.7d.used', '7-day limit used', 'Claude 7d');
 
+  add('codex.limits', 'Limits', { kind: 'codex', title: 'Codex used', bind: { value: 'codex.limits' } });
+  reading('codex.5h.used', '5-hour limit used', 'Codex 5h');
+  reading('codex.7d.used', '7-day limit used', 'Codex 7d');
+  reading('codex.30d.used', '30-day limit used (free plan)', 'Codex 30d');
+
   reading('system.uptime', 'Uptime', 'Uptime', 'value');
   reading('battery.level', 'Level', 'Battery');
   reading('battery.remaining', 'Time left', 'Battery time', 'value');
@@ -300,12 +306,12 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('system.')) return 'System';
   if (key.startsWith('battery.')) return 'Battery';
   if (key.startsWith('weather.')) return 'Weather';
-  if (key.startsWith('claude.')) return 'Claude';
-  return 'Other';
+  const service = planServiceOf(key);
+  return service ? PlanServices[service].name : 'Other';
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'claude' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'claude' | 'codex' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -320,6 +326,7 @@ export function areaOf(group: string): Area {
   if (group === 'Battery') return 'battery';
   if (group === 'Weather') return 'weather';
   if (group === 'Claude') return 'claude';
+  if (group === 'Codex') return 'codex';
   if (group === 'Time') return 'time';
   if (group === 'Reminders') return 'reminders';
   return 'other';
@@ -341,7 +348,7 @@ export interface KeyGroup<K> {
 
 /**
  * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Microphone, Media, Network, the
- * drives by letter, System, Battery, Claude, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
+ * drives by letter, System, Battery, Claude, Codex, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
 export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
@@ -364,7 +371,8 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
     if (disk) return 5 + disk[1].charCodeAt(0) / 1000;
     if (key.startsWith('system.')) return 6;
     if (key.startsWith('battery.')) return 7;
-    if (key.startsWith('claude.')) return 7.5;
+    const service = planServiceOf(key);
+    if (service) return 7.5 + Object.keys(PlanServices).indexOf(service) / 100;
     return 8;
   };
   const groups = new Map<string, { group: string; rank: number; keys: K[] }>();

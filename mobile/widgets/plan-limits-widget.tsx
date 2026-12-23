@@ -6,8 +6,9 @@ import type { ThemeTokens } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
-import { NO_LIMITS, limitLevel, limitTexts, problemText, readClaudeLimits, type LimitText } from '@/lib/claude/limits';
-import { BAR_GAP, LIMIT_GAP, MARK, MARK_GAP, TEXT_GAP, limitsCard, lineOf, type BarsCard, type LimitsLook, type NestedCard, type RingsCard } from '@/lib/claude/limits-card';
+import { NO_LIMITS, limitLevel, limitTexts, problemText, readPlanLimits, type LimitText } from '@/lib/plan-limits/limits';
+import { BAR_GAP, LIMIT_GAP, MARK, MARK_GAP, TEXT_GAP, limitsCard, lineOf, type BarsCard, type LimitsLook, type NestedCard, type RingsCard } from '@/lib/plan-limits/limits-card';
+import { planServiceOf } from '@/lib/plan-limits/services';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { useData } from '@/lib/use-data';
 import { DETAILS_FROM, DETAILS_HEIGHT, widgetDetails, widgetTitle } from '@/lib/widget-logic';
@@ -21,17 +22,17 @@ const INNER_OPACITY = 0.6;
 const REST_WITH_DETAILS = 60;
 
 /**
- * kind "claude": how much of the 5-hour and the 7-day limit of the user's Claude plan is used and when each starts
- * again, as bars, rings, or one ring in another. A plan without one of them (Ultra has no 5-hour limit) shows the other
- * alone. The PC asks Claude Code every five minutes; the time left counts down here. Options:
- * lib/protocol/widget-kinds.ts; texts: lib/claude/limits.ts; sizes: lib/claude/limits-card.ts.
+ * kinds "claude" and "codex": how much of each limit of the user's plan is used and when it starts again, as bars, rings,
+ * or one ring in another. A plan with one limit (a free Codex, Claude Ultra) shows it alone. The PC asks the service's
+ * own program every five minutes; the time left counts down here. Options: lib/protocol/widget-kinds.ts; texts:
+ * lib/plan-limits/limits.ts; sizes: lib/plan-limits/limits-card.ts.
  */
-export const ClaudeWidget = memo(function ClaudeWidget({ widget, width, height }: WidgetProps) {
+export const PlanLimitsWidget = memo(function PlanLimitsWidget({ widget, width, height }: WidgetProps) {
   const theme = useTheme();
   const key = widget.bind.value;
   const value = useData(key);
   const now = useNow('minute').getTime();
-  const limits = readClaudeLimits(value?.v);
+  const limits = readPlanLimits(value?.v);
   const accent = widgetAccent(widget, theme);
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);
@@ -41,8 +42,8 @@ export const ClaudeWidget = memo(function ClaudeWidget({ widget, width, height }
 
   const shown = limits ? limitTexts(limits, now).map(limit => ({ ...limit, color: levelColor(limitLevel(widget, limit.used), theme) ?? accent })) : [];
   const look = optionString(widget, 'look') as LimitsLook;
-  const card = limitsCard(room, look, optionBoolean(widget, 'resets') !== false, shown.length);
-  const note = !limits ? 'Loading…' : limits.problem ? problemText(limits.problem) : shown.length === 0 ? NO_LIMITS : undefined;
+  const card = limitsCard(room, look, optionBoolean(widget, 'resets') !== false, shown.map(limit => limit.name));
+  const note = !limits ? 'Loading…' : limits.problem ? problemText(limits.problem, planServiceOf(key) ?? 'claude') : shown.length === 0 ? NO_LIMITS : undefined;
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
@@ -57,8 +58,8 @@ export const ClaudeWidget = memo(function ClaudeWidget({ widget, width, height }
           {card.as === 'nested' ? (
             <NestedRings card={card} limits={shown} />
           ) : (
-            shown.map(limit =>
-              card.as === 'rings' ? <LimitRing key={limit.name} card={card} limit={limit} /> : <LimitBar key={limit.name} card={card} limit={limit} />,
+            shown.map((limit, i) =>
+              card.as === 'rings' ? <LimitRing key={i} card={card} limit={limit} /> : <LimitBar key={i} card={card} limit={limit} />,
             )
           )}
         </View>
@@ -150,7 +151,7 @@ function LimitRing({ card, limit }: { card: RingsCard; limit: ShownLimit }) {
   );
 }
 
-/** The 5-hour limit around the 7-day one; each text has a mark in the shade of its ring. */
+/** The shorter limit around the longer one; each text has a mark in the shade of its ring. */
 function NestedRings({ card, limits }: { card: NestedCard; limits: ShownLimit[] }) {
   const theme = useTheme();
   const shape = useWidgetShape();
@@ -159,7 +160,7 @@ function NestedRings({ card, limits }: { card: NestedCard; limits: ShownLimit[] 
   const texts = (
     <View style={inside ? styles.centered : { width: card.width, gap: card.legend === 'beside' ? LIMIT_GAP : 0 }}>
       {limits.map((limit, i) => (
-        <View key={limit.name} accessible accessibilityLabel={limit.spoken}>
+        <View key={i} accessible accessibilityLabel={limit.spoken}>
           <View style={[styles.line, { gap: MARK_GAP }]}>
             {!inside && <View style={[styles.mark, { backgroundColor: limit.color, opacity: i === 0 ? 1 : INNER_OPACITY }]} />}
             <Text style={[small, styles.strong]} allowFontScaling={false}>

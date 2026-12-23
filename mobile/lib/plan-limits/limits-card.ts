@@ -1,6 +1,6 @@
 /**
- * Where the Claude limits widget puts its limits (two, or one on a plan without the other) on a card of any size. No React here: tested under Node
- * (limits-card.test.ts) on the sizes of real cards.
+ * Where the widget of a plan's limits puts them (two, or one on a plan without the other) on a card of any size. No
+ * React here: tested under Node (limits-card.test.ts) on the sizes of real cards.
  */
 
 export interface Room {
@@ -40,7 +40,7 @@ export interface RingsCard extends Room {
   left: 'after' | 'under' | 'none';
 }
 
-/** Two rings, the 5-hour limit around the 7-day one, with their texts beside them, under them or inside. */
+/** Two rings, the shorter limit around the longer one, with their texts beside them, under them or inside. */
 export interface NestedCard {
   as: 'nested';
   legend: 'beside' | 'under' | 'inside';
@@ -90,16 +90,18 @@ const WIDEST = { percent: '100%', left: '23h 59m' };
 
 export type LimitsLook = 'bars' | 'rings' | 'nested';
 
-/** `count`: how many limits the plan has, 1 or 2. A look the room is too small for gives way to a simpler one. */
-export function limitsCard(room: Room, look: LimitsLook, showLeft: boolean, count = 2): BarsCard | RingsCard | NestedCard {
+/** `names`: of the limits the plan has, one or two ("5h", "30d"). A look the room is too small for gives way to a simpler one. */
+export function limitsCard(room: Room, look: LimitsLook, showLeft: boolean, names: readonly string[] = ['5h', '7d']): BarsCard | RingsCard | NestedCard {
+  const count = names.length;
+  const longest = names.reduce((a, b) => (b.length > a.length ? b : a), '');
   return (
-    (look === 'nested' && count > 1 ? nestedCard(room, showLeft) : undefined) ??
-    (look === 'bars' ? undefined : ringsCard(room, showLeft, count)) ??
-    barsCard(room, showLeft, count)
+    (look === 'nested' && count > 1 ? nestedCard(room, showLeft, longest) : undefined) ??
+    (look === 'bars' ? undefined : ringsCard(room, showLeft, count, longest)) ??
+    barsCard(room, showLeft, count, longest)
   );
 }
 
-function nestedCard(room: Room, showLeft: boolean): NestedCard | undefined {
+function nestedCard(room: Room, showLeft: boolean, name: string): NestedCard | undefined {
   const strokeOf = (ring: number) => clamp(Math.round(ring * 0.08), 4, 9);
   const card = (legend: NestedCard['legend'], ring: number, rest: Pick<NestedCard, 'width' | 'percent' | 'text' | 'left'>): NestedCard => {
     const stroke = strokeOf(ring);
@@ -110,17 +112,17 @@ function nestedCard(room: Room, showLeft: boolean): NestedCard | undefined {
   // Beside: a line with the name and the percentage for each, the time left under it.
   const leftHeight = showLeft ? lineOf(text) : 0;
   const percent = clamp(Math.floor((Math.floor((room.height - LIMIT_GAP) / 2) - leftHeight) / 1.25), 11, 22);
-  const besideWidth = Math.max(MARK + MARK_GAP + widthOf('5h', 13) + MARK_GAP + widthOf(WIDEST.percent, percent), showLeft ? widthOf(WIDEST.left, text) + MARK + MARK_GAP : 0);
+  const besideWidth = Math.max(MARK + MARK_GAP + widthOf(name, 13) + MARK_GAP + widthOf(WIDEST.percent, percent), showLeft ? widthOf(WIDEST.left, text) + MARK + MARK_GAP : 0);
   const beside = Math.floor(Math.min(room.height, room.width - besideWidth - 2 * LIMIT_GAP, RING_MAX));
 
   // Under: one line for each, with the time left after the percentage where it fits.
-  const lineWidth = (left: boolean) => MARK + MARK_GAP + widthOf(`5h ${WIDEST.percent}${left ? ` · ${WIDEST.left}` : ''}`, text);
+  const lineWidth = (left: boolean) => MARK + MARK_GAP + widthOf(`${name} ${WIDEST.percent}${left ? ` · ${WIDEST.left}` : ''}`, text);
   const under = Math.floor(Math.min(room.width, room.height - LIMIT_GAP - 2 * lineOf(text), RING_MAX));
 
   // Inside: only the names and percentages, two lines in the circle the inner ring leaves.
   const inside = Math.floor(Math.min(room.width, room.height, RING_MAX));
   const hole = inside - 4 * strokeOf(inside) - 2 * NESTED_GAP - 2;
-  const insideText = [16, 15, 14, 13, 12, 11, 10, 9].find(size => Math.hypot(widthOf(`5h ${WIDEST.percent}`, size), 2 * lineOf(size)) <= hole);
+  const insideText = [16, 15, 14, 13, 12, 11, 10, 9].find(size => Math.hypot(widthOf(`${name} ${WIDEST.percent}`, size), 2 * lineOf(size)) <= hole);
 
   // Outside unless that costs the rings much of their size.
   const outside = Math.max(beside, under);
@@ -135,7 +137,7 @@ function nestedCard(room: Room, showLeft: boolean): NestedCard | undefined {
   return card('inside', inside, { width: hole, percent: insideText, text: insideText, left: 'none' });
 }
 
-function barsCard(room: Room, showLeft: boolean, count: number): BarsCard {
+function barsCard(room: Room, showLeft: boolean, count: number, longest: string): BarsCard {
   const beside = count > 1 && room.height < 60 && room.width >= 240;
   const width = beside ? Math.floor((room.width - 2 * LIMIT_GAP) / 2) : room.width;
   // On a low card the percentages, in the colors of their levels, say more than bars under tiny ones.
@@ -152,7 +154,7 @@ function barsCard(room: Room, showLeft: boolean, count: number): BarsCard {
     ? [['used', 'reset'], ['used', 'short'], ['short', 'short'], ['used', 'none'], ['short', 'none']]
     : [['used', 'none'], ['short', 'none']];
   const needed = ([name, left]: (typeof forms)[number]) =>
-    widthOf(name === 'used' ? '5h used' : '5h', sizes()) +
+    widthOf(name === 'used' ? `${longest} used` : longest, sizes()) +
     TEXT_GAP +
     widthOf(WIDEST.percent, percent) +
     (left === 'none' ? 0 : TEXT_GAP + widthOf(left === 'reset' ? `reset ${WIDEST.left}` : WIDEST.left, sizes()));
@@ -167,7 +169,7 @@ function barsCard(room: Room, showLeft: boolean, count: number): BarsCard {
   return { as: 'bars', place: beside ? 'beside' : 'stacked', width, height, name, left, percent, text: sizes(), bar, gap };
 }
 
-function ringsCard(room: Room, showLeft: boolean, count: number): RingsCard | undefined {
+function ringsCard(room: Room, showLeft: boolean, count: number, name: string): RingsCard | undefined {
   const text = 11;
   const under = lineOf(text) + 2;
   const beside = count > 1 ? { width: Math.floor((room.width - 2 * LIMIT_GAP) / 2), height: room.height } : room;
@@ -189,7 +191,7 @@ function ringsCard(room: Room, showLeft: boolean, count: number): RingsCard | un
     text,
     left: !showLeft
       ? 'none'
-      : widthOf(`5h · ${WIDEST.left}`, text) <= cell.width
+      : widthOf(`${name} · ${WIDEST.left}`, text) <= cell.width
         ? 'after'
         : cell.height - ring - under >= lineOf(text) && widthOf(WIDEST.left, text) <= cell.width
           ? 'under'

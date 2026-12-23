@@ -60,6 +60,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MediaSelection>();
         services.AddSingleton<IDataProvider, MediaProvider>();
         services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
+        services.AddSingleton<IDataProvider, CodexLimitsProvider>();
 
         services.AddSingleton<IDataStore>(sp =>
         {
