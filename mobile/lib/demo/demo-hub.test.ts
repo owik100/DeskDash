@@ -5,7 +5,7 @@ import { afterEach, describe, test } from 'node:test';
 import { DeskClient } from '../protocol/client.ts';
 import type { DataMessage, DataValue, JsonValue } from '../protocol/types';
 import { layoutGrid } from '../grid-layout.ts';
-import { findWidgetKind, widgetProblems } from '../protocol/widget-kinds.ts';
+import { WidgetKinds, findWidgetKind, widgetProblems } from '../protocol/widget-kinds.ts';
 import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValue, demoValues, initialAudio } from './demo-data.ts';
 import { DemoHub } from './demo-hub.ts';
 import { demoWeather } from './demo-weather.ts';
@@ -234,6 +234,11 @@ describe('demo dashboard', () => {
       }
       assert.deepEqual(layoutGrid(page.widgets, DEMO_DASHBOARD.columns, DEMO_DASHBOARD.rows).hidden, [], page.id);
     }
+  });
+
+  test('shows every kind of widget but the plain buttons', () => {
+    const shown = new Set(DEMO_DASHBOARD.pages.flatMap(page => page.widgets.map(widget => widget.kind)));
+    assert.deepEqual(WidgetKinds.map(k => k.kind).filter(kind => !shown.has(kind)), ['buttons', 'swap']);
   });
 });
 
