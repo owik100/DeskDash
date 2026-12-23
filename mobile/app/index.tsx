@@ -43,7 +43,7 @@ import { pageBarMode, pageIndicator } from '@/lib/page-indicator';
 import { isNotPaired } from '@/lib/protocol/pair';
 import type { Dashboard, DashboardPage, HeadWidget } from '@/lib/protocol/types';
 import { reminderPlan } from '@/lib/timers/reminder';
-import { onScreen, timers } from '@/lib/timers/use-timers';
+import { onDashboard, onScreen, timers } from '@/lib/timers/use-timers';
 import { useDashboard } from '@/lib/use-dashboard';
 import { widgetRef } from '@/lib/widget-logic';
 import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/connection-light';
@@ -292,6 +292,12 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   useFocusEffect(
     useCallback(() => (page ? onScreen.show(page.widgets.map(w => widgetRef(dashboard.id, w.id))) : undefined), [dashboard.id, page]),
   );
+
+  // A tap on a message over the screens opens the page of its widget (components/timer-alerts.tsx).
+  useEffect(() => {
+    const refs = (p: DashboardPage) => p.widgets.map(w => widgetRef(dashboard.id, w.id));
+    return onDashboard.show(pages.flatMap(refs), key => go(pages.findIndex(p => refs(p).includes(key))));
+  }, [dashboard.id, pages, go]);
 
   // Made again when the page changes (between gestures), so it always turns from the current page.
   const swipe = useMemo(
