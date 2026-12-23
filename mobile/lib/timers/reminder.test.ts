@@ -8,14 +8,16 @@ import {
   doneToday,
   isReminder,
   laterReminder,
+  leaveReminder,
   nextReminder,
   quietReminder,
   reminderLook,
   reminderMessage,
   reminderNext,
-  reminderNotices,
   reminderPlan,
   resetReminder,
+  returnReminder,
+  savedReminder,
   settleReminder,
   syncReminder,
   toggleReminder,
@@ -74,13 +76,10 @@ describe('a reminder', () => {
     assert.equal(reminderNext(last), at(21, 17, 30));
   });
 
-  it('that came while the app was closed shows once within its hours, never at night', () => {
+  it('looked at late shows within its hours, never at night or on another day', () => {
     assert.equal(settleReminder(fresh(), at(21, 14)).status, 'due');
     assert.equal(nextAt(settleReminder(fresh(), at(21, 22))), at(22, 10));
-    // Closed over a whole day: the first one of today is there, as its notification said.
-    const today = settleReminder(fresh(), at(23, 11));
-    assert.deepEqual([today.status, reminderNext(today)], ['due', at(23, 17)]);
-    assert.equal(nextAt(settleReminder(fresh(), at(23, 9, 30))), at(23, 10));
+    assert.equal(nextAt(settleReminder(fresh(), at(23, 11))), at(23, 12));
   });
 
   it('comes again ten minutes after Later', () => {
@@ -157,14 +156,14 @@ describe('one that takes a while', () => {
     assert.equal(toggleReminder(running, start).status, 'paused');
   });
 
-  it('that came while the app was closed counts from when it shows, and not at all after its hours', () => {
+  it('counts from when it shows, and not at all after its hours', () => {
     const waiting = fresh(at(21, 9), stretch);
     assert.equal(reminderNext(settleReminder(waiting, at(21, 14))), at(21, 14) + 20_000);
     const night = settleReminder(waiting, at(21, 22));
     assert.deepEqual([nextAt(night), doneToday(night, at(21, 22))], [at(22, 10), 0]);
   });
 
-  it('that ended while the app was closed counts, without a late message', () => {
+  it('that ended a while ago counts, without a late message', () => {
     const later = settleReminder(running, at(21, 10, 30));
     assert.equal(doneToday(later, at(21, 10, 30)), 1);
     assert.equal(reminderMessage(later, at(21, 10, 30)), undefined);
@@ -182,42 +181,86 @@ describe('one that takes a while', () => {
   });
 });
 
-describe('reminderNotices', () => {
-  const texts = (r: Reminder) => reminderNotices(r).map(n => [n.at, n.title, n.body]);
+describe('with the app off the screen', () => {
+  const away = (r: Reminder, from: number, to: number) => returnReminder(leaveReminder(r, from), to);
 
-  it('are the next one, and the first of the days after it while nobody answers', () => {
-    assert.deepEqual(texts(doneReminder(fresh(), at(21, 9, 30))), [
-      [at(21, 10, 30), 'Drink water', '1 of 3 today'],
-      [at(22, 10), 'Drink water', '0 of 3 today'],
-      [at(23, 10), 'Drink water', '0 of 3 today'],
-    ]);
+  it('its time stands, and goes on where it was', () => {
+    const left = leaveReminder(fresh(), at(21, 9, 40));
+    assert.equal(reminderNext(left), undefined);
+    assert.equal(settleReminder(left, at(21, 12)), left);
+    assert.equal(leaveReminder(left, at(21, 11)), left, 'only the first moment counts');
+    const back = returnReminder(left, at(21, 12));
+    assert.deepEqual([nextAt(back), back.awayAt], [at(21, 12, 20), undefined]);
+    assert.equal(returnReminder(back, at(21, 13)), back);
+    // Often away for a moment: it comes all the same.
+    let r = fresh();
+    for (let m = 5; m < 60; m += 5) r = away(r, at(21, 9, m), at(21, 9, m) + 1000);
+    assert.equal(nextAt(r), at(21, 10) + 11_000);
+    assert.equal(nextAt(away(laterReminder(settleReminder(fresh(), at(21, 10)), at(21, 10)), at(21, 10, 4), at(21, 11))), at(21, 11, 6));
   });
 
-  it('are what the app says when it is opened at that time', () => {
-    for (const r of [fresh(), settleReminder(fresh(), at(21, 10)), fresh(at(21, 9), { ...plan, from: 0, to: 24 })]) {
-      for (const notice of reminderNotices(r)) {
-        const opened = settleReminder(r, notice.at + MINUTE);
-        assert.deepEqual([opened.status, opened.status === 'due' && opened.dueAt], ['due', notice.at]);
-      }
-    }
+  it('it starts the next day anew, and an evening over the hours is not made up for', () => {
+    assert.equal(nextAt(away(fresh(), at(21, 9, 40), at(22, 11))), at(22, 12));
+    assert.equal(nextAt(away(fresh(), at(21, 9, 40), at(22, 8))), at(22, 10));
+    assert.equal(nextAt(away(fresh(), at(21, 9, 40), at(21, 16, 50))), at(22, 10));
+    const night = fresh(at(21, 23, 30), { ...plan, from: 22, to: 6 });
+    assert.equal(nextAt(away(night, at(21, 23, 50), at(22, 0, 50))), at(22, 1, 30), 'the same hours past midnight');
   });
 
-  it('leave out the one shown already, and are none while paused or on another dashboard', () => {
+  it('it counts nothing before it was seen in the hours of the day', () => {
+    assert.equal(nextAt(away(fresh(at(21, 7)), at(21, 7, 5), at(21, 9, 45))), at(21, 10, 45));
+    assert.equal(nextAt(away(fresh(at(21, 7)), at(21, 7, 5), at(21, 8))), at(21, 10));
+  });
+
+  it('one a day, at the end of short hours, keeps its time', () => {
+    const daily = fresh(at(21, 9), { ...plan, from: 12, to: 13, every: 2 * HOUR });
+    assert.equal(nextAt(away(daily, at(21, 12, 10), at(21, 12, 20))), at(21, 13));
+    assert.equal(nextAt(away(daily, at(21, 10), at(21, 12, 20))), at(21, 13));
+    assert.equal(nextAt(away(daily, at(21, 12, 10), at(21, 15))), at(22, 13));
+  });
+
+  it('it stays quiet for the day once the goal is reached', () => {
+    const done = [1, 2, 3].reduce(r => doneReminder(r, at(21, 11)), fresh());
+    assert.equal(nextAt(away(done, at(21, 11, 30), at(21, 13))), at(22, 10));
+    assert.equal(nextAt(away(done, at(21, 11, 30), at(22, 12))), at(22, 13));
+  });
+
+  it('one not answered waits, until its hours are over', () => {
     const due = settleReminder(fresh(), at(21, 10));
-    assert.equal(reminderNotices(due)[0].at, at(22, 10));
-    assert.deepEqual(reminderNotices(toggleReminder(due, at(21, 10))), []);
-    assert.deepEqual(reminderNotices(quietReminder(due)), []);
+    const back = away(due, at(21, 10, 1), at(21, 15));
+    assert.deepEqual(back, due);
+    assert.equal(nextAt(away(due, at(21, 10, 1), at(22, 9, 30))), at(22, 10, 30));
   });
 
-  it('say the end of a countdown that runs, and never start one', () => {
-    const stretch = { ...plan, name: 'Stretch', goal: 0, takes: 20_000 };
-    const waiting = fresh(at(21, 9), stretch);
-    assert.deepEqual(texts(waiting)[0], [at(21, 10), 'Stretch', 'Open to count down 20 s · Time for it']);
-    const running = settleReminder(waiting, at(21, 10));
-    assert.deepEqual(texts(running).slice(0, 2), [
-      [at(21, 10) + 20_000, 'Stretch', 'Done · 1 today'],
-      [at(21, 11) + 20_000, 'Stretch', 'Open to count down 20 s · 1 today'],
-    ]);
+  it('a countdown stands too, and is not done with nobody there', () => {
+    const running = settleReminder(fresh(at(21, 9), { ...plan, takes: 20_000 }), at(21, 10));
+    const back = away(running, at(21, 10) + 5000, at(21, 11));
+    assert.deepEqual([back.status, reminderNext(back), back.count], ['running', at(21, 11) + 15_000, 0]);
+    assert.deepEqual([nextAt(away(running, at(21, 10) + 5000, at(22, 9))), running.count], [at(22, 10), 0]);
+  });
+
+  it('a paused one, and one of another dashboard, are left as they are', () => {
+    const paused = toggleReminder(fresh(), at(21, 9, 5));
+    assert.equal(leaveReminder(paused, at(21, 9, 10)), paused);
+    assert.equal(leaveReminder(quietReminder(fresh()), at(21, 9, 10)).awayAt, undefined);
+    assert.deepEqual(returnReminder(quietReminder(leaveReminder(fresh(), at(21, 9, 10))), at(21, 11)), quietReminder(fresh()));
+  });
+
+  it('a change in the editor is taken in, and it goes on standing', () => {
+    const left = leaveReminder(fresh(), at(21, 9, 30));
+    assert.equal(syncReminder(left, { ...plan }, at(21, 11)), left);
+    const changed = syncReminder(left, { ...plan, every: 2 * HOUR }, at(21, 11));
+    assert.equal(reminderNext(changed), undefined);
+    assert.equal(nextAt(returnReminder(changed, at(21, 12))), at(21, 13, 30));
+  });
+
+  it('is read back standing, from the last moment known when the app was stopped at once', () => {
+    const left = JSON.parse(JSON.stringify(leaveReminder(fresh(), at(21, 9, 40))));
+    assert.ok(isReminder(left) && !isReminder({ ...left, awayAt: 'x' }));
+    assert.deepEqual(savedReminder(left), left);
+    assert.equal(nextAt(returnReminder(savedReminder(fresh()), at(21, 13))), at(21, 14));
+    const due = settleReminder(fresh(), at(21, 10));
+    assert.deepEqual(returnReminder(savedReminder(due), at(21, 13)), due);
   });
 });
 

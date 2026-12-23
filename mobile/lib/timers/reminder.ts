@@ -1,7 +1,8 @@
 /**
  * The reminders without React: water, stretching or anything else, every so many minutes within the hours of a day. One
  * waits at a time: the next counts from the answer (Done or Later), so nobody comes back to a pile of them. Kept in the
- * timer store with their settings, so they come whatever page is open. Tested in reminder.test.ts.
+ * timer store with their settings, so they come whatever page is open. Their time runs only while the app is on screen
+ * (user's decision 2026-12-23): in the background and closed it stands, and nothing is said. Tested in reminder.test.ts.
  */
 import { optionBoolean, optionNumber, optionString } from '../protocol/widget-kinds.ts';
 import type { DashboardWidget } from '../protocol/types.ts';
@@ -35,6 +36,8 @@ export type Reminder = {
   /** How many were done on `day` ("2026-12-22"); on another day none yet. */
   day: string;
   count: number;
+  /** Since when the app is not on screen: from then on its time stands. */
+  awayAt?: number;
 } & (
   /** `since`: what the next one counts from; `finished`: when the countdown of the last one ended, while that is said. */
   | { status: 'waiting'; since: number; nextAt: number; finished?: number }
@@ -157,6 +160,8 @@ export function syncReminder(entry: Reminder | undefined, plan: ReminderPlan, no
   const before = entry.plan;
   const same = (Object.keys(plan) as (keyof ReminderPlan)[]).every(name => plan[name] === before[name]);
   if (same && entry.active) return entry;
+  // Changed in the editor while its time stands: it goes on standing.
+  if (entry.awayAt !== undefined) return leaveReminder(syncReminder(returnReminder(entry, now), plan, now), now);
 
   const next: Reminder = { ...entry, plan, active: true };
   if (next.status === 'paused') return next;
@@ -170,6 +175,41 @@ export function syncReminder(entry: Reminder | undefined, plan: ReminderPlan, no
 /** One of another dashboard, or of none: quiet. */
 export function quietReminder(entry: Reminder): Reminder {
   return entry.active ? { ...entry, active: false } : entry;
+}
+
+/** The app goes off the screen: its time stands from now on. */
+export function leaveReminder(entry: Reminder, now: number): Reminder {
+  return entry.active && entry.status !== 'paused' && entry.awayAt === undefined ? { ...entry, awayAt: now } : entry;
+}
+
+/**
+ * One read back from the storage. Without the moment the app went off the screen (it was stopped at once) its time stands
+ * from the last one known: better a little later than overdue.
+ */
+export function savedReminder(entry: Reminder): Reminder {
+  if (entry.status === 'paused') return entry;
+  return leaveReminder(entry, entry.status === 'waiting' ? entry.since : entry.status === 'due' ? entry.dueAt : entry.endsAt - entry.total);
+}
+
+/** The app is on screen again: it goes on where it stood, or from the start when those hours are over. */
+export function returnReminder(entry: Reminder, now: number): Reminder {
+  const { awayAt, ...rest } = entry;
+  if (awayAt === undefined) return entry;
+  const back: Reminder = rest;
+  if (!back.active || back.status === 'paused') return back;
+  const { plan } = back;
+  const away = Math.max(0, now - awayAt);
+  if (back.status === 'waiting') {
+    const next = hoursAt(plan, back.nextAt);
+    // In hours shorter than the wait it comes once, at their end, however long the app was on screen.
+    if (next && next.end - next.start < plan.every && back.nextAt > now) return wait(back, back.since, back.nextAt);
+    const hours = hoursAt(plan, awayAt);
+    const counted = hours !== undefined && back.nextAt <= hours.end && now <= hours.end;
+    return counted ? wait(back, back.since + away, nextReminder(plan, now, Math.max(0, back.nextAt - awayAt))) : waitFrom(back, now);
+  }
+  const cameAt = back.status === 'due' ? back.dueAt : back.endsAt - back.total;
+  if (now >= showsUntil(plan, cameAt)) return waitFrom(back, now);
+  return back.status === 'due' ? back : { ...back, endsAt: back.endsAt + away };
 }
 
 /** It is done, also before it came: one more today, and the next counts from now. */
@@ -199,10 +239,10 @@ export function toggleReminder(entry: Reminder, now: number): Reminder {
 
 /**
  * Brings the one whose time has come, and drops one nobody answered when its hours are over. One with a countdown needs
- * no tap (user's decision 2026-12-22): it counts from the moment it shows, also when the app was closed at its time.
+ * no tap (user's decision 2026-12-22): it counts from the moment it shows.
  */
 export function settleReminder(entry: Reminder, now: number): Reminder {
-  if (!entry.active || entry.status === 'paused') return entry;
+  if (!entry.active || entry.status === 'paused' || entry.awayAt !== undefined) return entry;
   if (entry.status === 'running') {
     if (entry.endsAt > now) return entry;
     const done = doneReminder(entry, entry.endsAt);
@@ -211,9 +251,7 @@ export function settleReminder(entry: Reminder, now: number): Reminder {
   if (entry.status === 'waiting' && entry.finished !== undefined && now >= entry.finished + FINISHED_SHOWS) return dismissReminder(entry);
   const dueAt = entry.status === 'due' ? entry.dueAt : entry.nextAt;
   if (dueAt > now) return entry;
-  const over = showsUntil(entry.plan, dueAt);
-  // Hours that passed with the app closed go one by one, so it says what the notification of the last ones said.
-  if (now >= over) return settleReminder(waitFrom(entry, over), now);
+  if (now >= showsUntil(entry.plan, dueAt)) return waitFrom(entry, now);
   const { takes } = entry.plan;
   if (takes > 0) return { ...common(entry), status: 'running', endsAt: now + takes, total: takes };
   return entry.status === 'due' ? entry : { ...common(entry), status: 'due', dueAt };
@@ -221,7 +259,7 @@ export function settleReminder(entry: Reminder, now: number): Reminder {
 
 /** When settleReminder has something to do next. */
 export function reminderNext(entry: Reminder): number | undefined {
-  if (!entry.active || entry.status === 'paused') return undefined;
+  if (!entry.active || entry.status === 'paused' || entry.awayAt !== undefined) return undefined;
   if (entry.status === 'running') return entry.endsAt;
   // Already here when the editor gave it a countdown: that starts at once.
   if (entry.status === 'due') return entry.plan.takes > 0 ? entry.dueAt : showsUntil(entry.plan, entry.dueAt);
@@ -291,38 +329,6 @@ export function reminderMessage(entry: Reminder, now: number): ReminderMessage |
   return { title: name, detail: `Done · ${today}`, ringUntil: rings(entry.finished), step: 'finished' };
 }
 
-/** So many of them come unanswered with the app closed, one in the hours of each day; then it is quiet until it opens. */
-const UNANSWERED = 3;
-
-/**
- * What the system says while the app is closed: the end of a countdown that runs, then the next ones to come if nobody
- * answers. One with a countdown starts it only in the app, so it is not done with nobody there.
- */
-export function reminderNotices(entry: Reminder): { at: number; title: string; body: string }[] {
-  if (!entry.active || entry.status === 'paused') return [];
-  const notices: { at: number; title: string; body: string }[] = [];
-  const add = (at: number, state: Reminder, first = '') => {
-    const message = reminderMessage(state, at);
-    if (message) notices.push({ at, title: message.title, body: [first, message.detail].filter(Boolean).join(' · ') });
-  };
-
-  let at: Reminder = entry;
-  if (at.status === 'running') {
-    const { endsAt } = at;
-    at = settleReminder(at, endsAt);
-    add(endsAt, at);
-  }
-  const { plan } = entry;
-  for (let i = 0; i < UNANSWERED; i++) {
-    if (at.status === 'due') at = waitFrom(at, showsUntil(plan, at.dueAt));
-    if (at.status !== 'waiting') break;
-    const dueAt = at.nextAt;
-    at = { ...common(at), status: 'due', dueAt };
-    add(dueAt, at, plan.takes > 0 ? `Open to count down ${lengthText(plan.takes)}` : '');
-  }
-  return notices;
-}
-
 /** Whether something read from the device's storage is a reminder this version can use. */
 export function isReminder(e: Record<string, unknown>): boolean {
   const numbers = (from: Record<string, unknown>, ...names: string[]) => names.every(name => Number.isFinite(from[name]));
@@ -332,6 +338,7 @@ export function isReminder(e: Record<string, unknown>): boolean {
   if (!numbers(plan, 'every', 'from', 'to', 'goal', 'takes') || (plan.every as number) < SECOND) return false;
   if (!['all', 'weekdays', 'weekend'].includes(plan.days as string)) return false;
   if (typeof e.active !== 'boolean' || typeof e.day !== 'string' || !numbers(e, 'count')) return false;
+  if (e.awayAt !== undefined && !numbers(e, 'awayAt')) return false;
   if (e.status === 'waiting') return numbers(e, 'since', 'nextAt') && (e.finished === undefined || numbers(e, 'finished'));
   if (e.status === 'running') return numbers(e, 'endsAt', 'total');
   return e.status === 'paused' || (e.status === 'due' && numbers(e, 'dueAt'));

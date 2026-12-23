@@ -145,4 +145,31 @@ describe('the reminders in the store', () => {
     await second.remind('a', new Map([['water', plan('Water')]]), () => T + MINUTE);
     assert.equal(of(second, 'a/water').count, 2);
   });
+
+  test('stand while the app is off the screen, also closed meanwhile; a timer goes on', async () => {
+    const all = (every: number) => reminderPlan({ id: 'w', kind: 'reminder', bind: {}, config: { text: 'Water', from: '00:00', to: '24:00', every } });
+    const next = (store: ReturnType<typeof createTimerStore>, key: string) => {
+      const entry = of(store, key);
+      return entry.status === 'waiting' ? entry.nextAt : undefined;
+    };
+    const storage = memory();
+    const first = createTimerStore(storage);
+    first.update('a/tea', () => running);
+    await first.remind('a', new Map([['water', all(10)]]), () => T);
+    first.leave(T + 4 * MINUTE);
+    // Added in the editor meanwhile.
+    await first.remind('a', new Map([['water', all(10)], ['eyes', all(5)]]), () => T + 5 * MINUTE);
+    first.settle(T + 30 * MINUTE);
+    assert.deepEqual([of(first, 'a/water').status, of(first, 'a/eyes').status], ['waiting', 'waiting']);
+    const tea = first.entries().get('a/tea');
+    assert.ok(tea?.kind === 'timer' && tea.status === 'done');
+    await saved();
+
+    const second = createTimerStore(storage);
+    await second.ready;
+    for (const store of [first, second]) {
+      store.back(T + 40 * MINUTE);
+      assert.deepEqual([next(store, 'a/water'), next(store, 'a/eyes')], [T + 46 * MINUTE, T + 45 * MINUTE]);
+    }
+  });
 });

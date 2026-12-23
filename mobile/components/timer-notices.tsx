@@ -9,7 +9,7 @@ import { timers, useNoticeAccess, useTimerEntries } from '@/lib/timers/use-timer
 const ASKED_KEY = 'deskdash.noticesAsked';
 
 /**
- * Hands what is still to come to the system at every change, so it rings and reminds with the app in the background or
+ * Hands what is still to come to the system at every change, so it rings with the app in the background or
  * closed (mounted once in app/_layout.tsx, nothing on screen). It asks for the two permissions once, when the first timer
  * or pomodoro starts: then it is clear what they are for. Later: Settings → Notifications.
  */

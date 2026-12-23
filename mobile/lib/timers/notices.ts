@@ -1,15 +1,14 @@
 /**
- * What the system says for the app while it is in the background or closed: every end of a timer, phase of a pomodoro
- * and reminder that is still to come, worked out ahead from the saved entries. No React and no device here: tested in
- * notices.test.ts; the Android side is in notices-device.android.ts.
+ * What the system says for the app while it is in the background or closed: every end of a timer and of a phase of a
+ * pomodoro that is still to come, worked out ahead from the saved entries. Never a reminder: those come only with the app
+ * on screen (user's decision 2026-12-23). No React and no device here: tested in notices.test.ts; the Android side is in notices-device.android.ts.
  */
 import type { TimerEntry } from './entries.ts';
 import { pomodoroMessage, settlePomodoro, type Pomodoro } from './pomodoro.ts';
-import { reminderNotices } from './reminder.ts';
 import { lengthText } from './timers.ts';
 
-/** Its sound, and its line in Android's settings of the app: a timer rings, the others make one sound, or none does. */
-export type NoticeChannel = 'timer' | 'pomodoro' | 'reminders' | 'silent';
+/** Its sound, and its line in Android's settings of the app: a timer rings, a pomodoro makes one sound, or none does. */
+export type NoticeChannel = 'timer' | 'pomodoro' | 'silent';
 
 export interface Notice {
   /** The entry's key and its place among the notices of that entry. */
@@ -18,8 +17,6 @@ export interface Notice {
   title: string;
   body: string;
   channel: NoticeChannel;
-  /** Waited for to the second: goes before the saving of the battery, like an alarm clock. A reminder may be a little late. */
-  punctual: boolean;
 }
 
 export function noticesOf(entries: ReadonlyMap<string, TimerEntry>, now: number): Notice[] {
@@ -34,11 +31,10 @@ function ofEntry(entry: TimerEntry): Omit<Notice, 'id'>[] {
   switch (entry.kind) {
     case 'timer':
       if (entry.status !== 'running') return [];
-      return [{ at: entry.endsAt, title: entry.name, body: `Time's up · ${lengthText(entry.total)}`, channel: entry.sound ? 'timer' : 'silent', punctual: true }];
+      return [{ at: entry.endsAt, title: entry.name, body: `Time's up · ${lengthText(entry.total)}`, channel: entry.sound ? 'timer' : 'silent' }];
     case 'pomodoro':
       return ofPomodoro(entry);
     case 'reminder':
-      return reminderNotices(entry).map(notice => ({ ...notice, channel: entry.plan.sound ? 'reminders' : 'silent', punctual: false }));
     case 'stopwatch':
       return [];
   }
@@ -52,7 +48,7 @@ function ofPomodoro(entry: Pomodoro): Omit<Notice, 'id'>[] {
     const end = at.endsAt;
     at = settlePomodoro(at, end);
     const message = pomodoroMessage(at);
-    if (message) notices.push({ at: end, title: message.title, body: message.detail, channel: entry.plan.sound ? 'pomodoro' : 'silent', punctual: true });
+    if (message) notices.push({ at: end, title: message.title, body: message.detail, channel: entry.plan.sound ? 'pomodoro' : 'silent' });
   }
   return notices;
 }

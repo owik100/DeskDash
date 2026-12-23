@@ -124,7 +124,7 @@ function ScreenSetting() {
   );
 }
 
-/** The two permissions with which timers and reminders come with the app closed (components/timer-notices.tsx); Android only. */
+/** The two permissions with which timers and pomodoros come with the app closed (components/timer-notices.tsx); Android only. */
 function NoticesSetting() {
   const colors = Colors[useColorScheme()];
   const theme = useTheme();
@@ -137,9 +137,9 @@ function NoticesSetting() {
       <ThemedText type="defaultSemiBold" style={styles.label}>Notifications</ThemedText>
       <View style={styles.switchRow}>
         <View style={styles.connectionText}>
-          <ThemedText>Timers and reminders in the background</ThemedText>
+          <ThemedText>Timers and pomodoros in the background</ThemedText>
           <ThemedText style={[styles.hint, { color: theme.muted }]}>
-            They come with the app closed and the screen off too; a timer then rings at the phone&apos;s alarm volume. Off: only while the app is open.
+            They come with the app closed and the screen off too; a timer then rings at the phone&apos;s alarm volume. Off: only while the app is open. Reminders come only while DeskDash is on screen.
           </ThemedText>
         </View>
         {access.shown ? (

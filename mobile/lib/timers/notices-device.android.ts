@@ -7,8 +7,8 @@ import type { NoticeAccess, Notices } from '@/lib/timers/notices-device';
 /** The files of app.json's expo-notifications plugin: the timer's ring for 30 s, and one sound. */
 const RING = 'timer_ring.mp3';
 const ONCE = 'timer.wav';
-const SOUNDS: Record<NoticeChannel, string | null> = { timer: RING, pomodoro: ONCE, reminders: ONCE, silent: null };
-const NAMES: Record<NoticeChannel, string> = { timer: 'Timer', pomodoro: 'Pomodoro', reminders: 'Reminders', silent: 'Without sound' };
+const SOUNDS: Record<NoticeChannel, string | null> = { timer: RING, pomodoro: ONCE, silent: null };
+const NAMES: Record<NoticeChannel, string> = { timer: 'Timer', pomodoro: 'Pomodoro', silent: 'Without sound' };
 
 /** In Expo Go there are none: there expo-notifications throws as soon as it is imported. */
 export const notices: Notices | undefined = isRunningInExpoGo() ? undefined : createNotices();
@@ -58,7 +58,8 @@ function createNotices(): Notices {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: notice.at,
           channelId: notice.channel,
-          delivery: notice.punctual ? 'alarmClock' : 'bestEffort',
+          // Waited for to the second: goes before the saving of the battery, like an alarm clock.
+          delivery: 'alarmClock',
         },
       });
     },

@@ -15,7 +15,7 @@ const of = (entry: TimerEntry, now = T) => noticesOf(new Map([['a/w', entry]]), 
 describe('noticesOf', () => {
   it('has the end of a running timer, with the minutes added on the way', () => {
     const running = toggleCountdown(newCountdown(5 * MINUTE), T, alert);
-    assert.deepEqual(of(running), [{ id: 'a/w#0', at: T + 5 * MINUTE, title: 'Tea', body: "Time's up · 5 min", channel: 'timer', punctual: true }]);
+    assert.deepEqual(of(running), [{ id: 'a/w#0', at: T + 5 * MINUTE, title: 'Tea', body: "Time's up · 5 min", channel: 'timer' }]);
     assert.equal(of(addMinute(running, T))[0].at, T + 6 * MINUTE);
     assert.equal(of(toggleCountdown(newCountdown(MINUTE), T, { ...alert, sound: false }))[0].channel, 'silent');
   });
@@ -39,16 +39,14 @@ describe('noticesOf', () => {
     assert.equal(of(skipPhase(togglePomodoro(undefined, T, plan), T)!)[0].title, 'The break is over');
   });
 
-  it('has the reminders, not to the second', () => {
+  it('has no reminders: they come only with the app on screen', () => {
     const reminder = syncReminder(undefined, reminderPlan({ id: 'w', kind: 'reminder', bind: {}, config: { from: '00:00', to: '24:00', every: 1, ring: false } }), T);
-    const notices = of(reminder);
-    assert.equal(notices.length, 3);
-    assert.deepEqual([notices[0].channel, notices[0].punctual], ['silent', false]);
+    assert.deepEqual(of(reminder), []);
   });
 });
 
 describe('createNoticeSync', () => {
-  const notice = (id: string, at = T): Notice => ({ id, at, title: id, body: '', channel: 'timer', punctual: true });
+  const notice = (id: string, at = T): Notice => ({ id, at, title: id, body: '', channel: 'timer' });
 
   function device(before: [string, string][] = []) {
     const waiting = new Map(before);

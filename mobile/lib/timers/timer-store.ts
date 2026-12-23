@@ -5,7 +5,7 @@
  */
 import type { TextStorage } from '../saved-dashboard.ts';
 import { isTimerEntry, settle, type TimerEntry } from './entries.ts';
-import { quietReminder, syncReminder, type ReminderPlan } from './reminder.ts';
+import { leaveReminder, quietReminder, returnReminder, savedReminder, syncReminder, type Reminder, type ReminderPlan } from './reminder.ts';
 
 const STORAGE_KEY = 'deskdash.timers';
 
@@ -19,6 +19,10 @@ export interface TimerStore {
   update(key: string, change: (entry: TimerEntry | undefined) => TimerEntry | null): void;
   /** Turns running timers whose end has passed into finished ones. */
   settle(now: number): void;
+  /** The app goes off the screen: the time of the reminders stands; everything else goes on. */
+  leave(now: number): void;
+  /** It is on screen again, also just opened: they go on. */
+  back(now: number): void;
   /** Takes out the timers of this dashboard whose widget is gone, or is of another kind now. */
   prune(dashboardId: string, widgets: readonly { id: string; kind: string }[]): Promise<void>;
   /** Starts the reminders of the dashboard on screen (by widget id) with their options now; those of others are quiet. */
@@ -34,6 +38,7 @@ export function createTimerStore(storage: TextStorage): TimerStore {
   // One write after another, so an older state never lands over a newer one.
   let writing = Promise.resolve();
   let cleared = false;
+  let away = false;
 
   const set = (next: TimerEntries, save = true) => {
     entries = next;
@@ -46,12 +51,19 @@ export function createTimerStore(storage: TextStorage): TimerStore {
       .catch(error => console.warn('Could not save the timers:', error));
   };
 
+  const reminders = (change: (entry: Reminder) => Reminder) => {
+    const next = new Map([...entries].map(([key, entry]) => [key, entry.kind === 'reminder' ? change(entry) : entry] as const));
+    if ([...next].some(([key, entry]) => entry !== entries.get(key))) set(next);
+  };
+
   const ready = storage
     .getItem(STORAGE_KEY)
     .then(text => {
       const saved = JSON.parse(text ?? '{}') as unknown;
       if (cleared || typeof saved !== 'object' || saved === null) return;
-      const usable = Object.entries(saved).filter((item): item is [string, TimerEntry] => isTimerEntry(item[1]));
+      const usable = Object.entries(saved)
+        .filter((item): item is [string, TimerEntry] => isTimerEntry(item[1]))
+        .map(([key, entry]) => [key, entry.kind === 'reminder' ? savedReminder(entry) : entry] as const);
       // One started before the saved ones came stays as it is.
       if (usable.length > 0) set(new Map([...usable, ...entries]), entries.size > 0);
     })
@@ -76,6 +88,14 @@ export function createTimerStore(storage: TextStorage): TimerStore {
       const next = new Map([...entries].map(([key, entry]) => [key, settle(entry, now)] as const));
       if ([...next].some(([key, entry]) => entry !== entries.get(key))) set(next);
     },
+    leave(now) {
+      away = true;
+      reminders(entry => leaveReminder(entry, now));
+    },
+    back(now) {
+      away = false;
+      reminders(entry => returnReminder(entry, now));
+    },
     async prune(dashboardId, widgets) {
       await ready;
       const prefix = `${dashboardId}/`;
@@ -89,7 +109,8 @@ export function createTimerStore(storage: TextStorage): TimerStore {
       const next = new Map([...entries].map(([key, entry]) => [key, entry.kind === 'reminder' && !key.startsWith(prefix) ? quietReminder(entry) : entry] as const));
       for (const [id, plan] of plans) {
         const entry = next.get(prefix + id);
-        next.set(prefix + id, syncReminder(entry?.kind === 'reminder' ? entry : undefined, plan, now()));
+        const synced = syncReminder(entry?.kind === 'reminder' ? entry : undefined, plan, now());
+        next.set(prefix + id, away ? leaveReminder(synced, now()) : synced);
       }
       if (next.size !== entries.size || [...next].some(([key, entry]) => entry !== entries.get(key))) set(next);
     },

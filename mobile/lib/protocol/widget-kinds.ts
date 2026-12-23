@@ -803,7 +803,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
   {
     kind: 'reminder',
     name: 'Reminder',
-    description: 'Reminds you of something every so many minutes, on whatever page is open, and counts how often you did it today. Works with the PC off.',
+    description: 'Reminds you of something every so many minutes, on whatever page is open, and counts how often you did it today. Only while DeskDash is on screen: in the background its time stands. Works with the PC off.',
     device: true,
     binds: deviceDetails,
     minSize: { columns: 1, rows: 1 },
@@ -864,7 +864,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         name: 'ring',
         data: true,
         label: 'Sound',
-        help: "A short one; without it only a message shows. In the background it needs the app's Settings → Notifications (Android); in a browser the page has to be open.",
+        help: 'A short one; without it only a message shows.',
         default: true,
       },
     ],

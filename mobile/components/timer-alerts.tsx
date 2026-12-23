@@ -45,7 +45,8 @@ const EDGES = { left: 14, right: 10 };
  * Finishes the timers and the phases of a pomodoro, brings the reminders, and says so over every screen (mounted once in app/_layout.tsx): a
  * sound and a card with buttons, whatever page or screen is open; only the sound for a timer or a pomodoro whose widget is
  * on the open page and says it itself (saidByWidget). A tap on the card opens the page of its widget. One wait to the next end, not a tick; when the app was closed or asleep
- * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringUntil).
+ * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringUntil), and the
+ * reminders go on where they stood: their time runs only with the app on screen.
  */
 export function TimerAlerts() {
   const entries = useTimerEntries();
@@ -65,8 +66,17 @@ export function TimerAlerts() {
   }, [next]);
 
   useEffect(() => {
+    const back = () => {
+      timers.back(Date.now());
+      timers.settle(Date.now());
+    };
     const sub = AppState.addEventListener('change', state => {
-      if (state === 'active') timers.settle(Date.now());
+      if (state === 'active') back();
+      else timers.leave(Date.now());
+    });
+    // Just opened: the saved ones stand since it was last on screen.
+    void timers.ready.then(() => {
+      if (AppState.currentState === 'active') back();
     });
     return () => sub.remove();
   }, []);
