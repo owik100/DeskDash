@@ -39,7 +39,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
   <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the preview of the admin panel's editor">
 </p>
 
-> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, clocks, timers and reminders, the weather, and the limits of your Claude and Codex plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
+> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, clocks, timers and reminders, the weather, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
 
 ## Features
 
@@ -52,7 +52,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **Reminders** | To drink water, to stretch or of anything you type, every so many minutes in the hours you choose, with a cheerful picture and a count for the day. They come up on any page, with the PC on or off; on Android as notifications too, with the app closed. |
 | **Clock, stopwatch, timer and pomodoro** | A digital or analog clock, also for another city, a stopwatch with laps, a timer and a pomodoro that ring on any page. They work with the PC off too: the device keeps your last dashboard. On Android they ring with the app closed too, once you allow notifications. |
 | **Weather** | The weather now, the next hours and up to seven days, for any city you choose, with pictures that change with the sky, day and night. It needs an internet connection on the PC. |
-| **Claude and Codex limits** | How much of the limits of your plan is used (5 hours and 7 days; 30 days on the free Codex plan) and when each starts again, as bars or rings. Claude needs [Claude Code](https://code.claude.com/docs/en/overview) on the PC, signed in to a plan; Codex needs the [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT. |
+| **Claude, Codex and OpenCode limits** | How much of the limits of your plan is used (5 hours and 7 days; 30 days on the free Codex plan; 5 hours, 7 days and a month on OpenCode Go) and when each starts again, as bars or rings. Claude needs [Claude Code](https://code.claude.com/docs/en/overview) on the PC, signed in to a plan; Codex needs the [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT; OpenCode needs [OpenCode](https://opencode.ai/) 2.2 or newer, signed in to OpenCode Go. |
 | **Get warned** | Set a warning and a critical level, for example 80 °C and 95 °C: the widget changes colour, can blink, and can play a sound. |
 | **Connect your way** | Pair once by scanning a QR code, over an encrypted connection. Use Wi-Fi, or a USB cable with Wi-Fi off. |
 | **No app? Use the browser** | Show the same dashboards in a web browser, for example Safari on an iPhone or iPad, or on another computer. Off until you turn it on. |
@@ -152,11 +152,12 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 ## Your data and security
 
-Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the connection's certificate and logs (kept for 7 days). DeskDash has no account and no tracking, and it contacts the internet only for four widgets, only while a device or the editor shows them (the weather and the limits also while another page of their dashboard is open, so they are there at once):
+Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the connection's certificate and logs (kept for 7 days). DeskDash has no account and no tracking, and it contacts the internet only for five widgets, only while a device or the editor shows them (the weather and the limits also while another page of their dashboard is open, so they are there at once):
 
 - **Weather** comes from [Open-Meteo](https://open-meteo.com/). Your PC sends it the coordinates of the city, rounded to about a kilometre, every 15 minutes, and the name you type when you look for a city in the editor.
 - **Claude limits** come from Claude Code on your PC: DeskDash starts it in the background every 5 minutes and asks it for the plan's usage, and Claude Code asks Anthropic with its own sign-in. DeskDash never reads that sign-in, and no message is sent to Claude, so it uses up nothing of the limits.
 - **Codex limits** come from the Codex CLI on your PC in the same way: every 5 minutes, and Codex asks OpenAI with its own sign-in, which DeskDash never reads.
+- **OpenCode limits** come from OpenCode on your PC, also every 5 minutes: OpenCode asks its own service with its own sign-in, which DeskDash never reads, and no model is called.
 - **Ping** goes to the address in **Settings → Data sources** (1.1.1.1 until you change it).
 
 They see your internet address, as any website does. And on your own network:
@@ -194,4 +195,4 @@ Your data in `%APPDATA%\DeskDash` stays; add `-RemoveData` after `-Uninstall` to
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rounded for display. Its city search uses [GeoNames](https://www.geonames.org/).
 
-Claude and Claude Code are trademarks of Anthropic, PBC. Codex and ChatGPT are trademarks of OpenAI. DeskDash is an independent project, not affiliated with or endorsed by Anthropic or OpenAI.
+Claude and Claude Code are trademarks of Anthropic, PBC. Codex and ChatGPT are trademarks of OpenAI. OpenCode is a trademark of Anomaly. DeskDash is an independent project, not affiliated with or endorsed by Anthropic, OpenAI or Anomaly.

@@ -5,6 +5,7 @@
 export const PlanServices = {
   claude: { name: 'Claude', program: 'Claude Code' },
   codex: { name: 'Codex', program: 'the Codex CLI' },
+  opencode: { name: 'OpenCode', program: 'OpenCode' },
 } as const;
 
 export type PlanService = keyof typeof PlanServices;

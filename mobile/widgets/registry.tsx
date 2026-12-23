@@ -33,6 +33,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   weather: WeatherWidget,
   claude: PlanLimitsWidget,
   codex: PlanLimitsWidget,
+  opencode: PlanLimitsWidget,
   clock: ClockWidget,
   stopwatch: StopwatchWidget,
   timer: TimerWidget,

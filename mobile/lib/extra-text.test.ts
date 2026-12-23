@@ -43,6 +43,8 @@ describe('extra data', () => {
     assert.equal(extraText(w, 'claude.5h.used', 'cpu.usage', { v: 8 }, { unit: '%', precision: 0 }).label, 'CLAUDE 5H USED');
     const codex = extraText(widget({ value: 'cpu.usage', detail1: 'codex.limits' }), 'codex.limits', 'cpu.usage', { v: { windows: [{ minutes: 43200, used: 3, resetsAt: null }], problem: null } }, undefined);
     assert.deepEqual(codex, { label: 'CODEX USED', short: 'CODEX', value: '30d 3%' });
+    const three = { windows: [300, 10080, 43200].map((minutes, i) => ({ minutes, used: 10 * i, resetsAt: null })), problem: null };
+    assert.equal(extraText(widget({ value: 'cpu.usage', detail1: 'opencode.limits' }), 'opencode.limits', 'cpu.usage', { v: three }, undefined).value, '5h 0% · 7d 10% · 30d 20%');
   });
 
   it('the weather: the temperature and the sky under the name of its city, in the units chosen', () => {

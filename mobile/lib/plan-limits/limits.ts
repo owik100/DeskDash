@@ -3,9 +3,9 @@ import { optionNumber } from '../protocol/widget-kinds.ts';
 import { durationText } from '../widget-logic.ts';
 import { PlanServices, type PlanService } from './services.ts';
 
-/** How much of the limits of the user's plan is used (DeskDash.Core PlanLimits), the value of claude.limits and codex.limits. */
+/** How much of the limits of the user's plan is used (DeskDash.Core PlanLimits), the value of claude.limits, codex.limits and opencode.limits. */
 export interface PlanLimits {
-  /** The limits the plan has, the shorter first: two, one (a verified Ultra account, a free Codex) or none. */
+  /** The limits the plan has, the shortest first: up to three (OpenCode Go), one (a verified Ultra account, a free Codex) or none. */
   windows: LimitWindow[];
   /** Why there are none: what the user has to set up on the PC, or no answer yet. */
   problem: Problem | null;
@@ -23,9 +23,13 @@ export interface LimitWindow {
 const PROBLEMS = {
   notInstalled: (program: string) => `Needs ${program} on the PC`,
   noPlan: (program: string) => `Sign in to ${program} on the PC`,
+  outdated: (program: string) => `Update ${program} on the PC`,
   noAnswer: (program: string) => `No answer from ${program}`,
 } as const;
 type Problem = keyof typeof PROBLEMS;
+
+/** The most limits a plan has. */
+const MOST_LIMITS = 3;
 
 const isObject = (value: JsonValue | undefined): value is Record<string, JsonValue> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -35,7 +39,7 @@ const number = (value: JsonValue | undefined): number | null => (typeof value ==
 export function readPlanLimits(value: JsonValue | undefined): PlanLimits | null {
   if (!isObject(value)) return null;
   const problem = (Object.keys(PROBLEMS) as Problem[]).find(name => name === value.problem) ?? null;
-  const windows = Array.isArray(value.windows) ? value.windows.filter(isObject).slice(0, 2) : [];
+  const windows = Array.isArray(value.windows) ? value.windows.filter(isObject).slice(0, MOST_LIMITS) : [];
   return {
     windows: windows.map(window => {
       const [minutes, used] = [number(window.minutes), number(window.used)];
@@ -73,7 +77,7 @@ function nameOf(minutes: number | null): [string, string] {
   return [`${days}d`, `${days}-day`];
 }
 
-/** The limits the plan has, at `now` (ms): two, one or none. */
+/** The limits the plan has, at `now` (ms). */
 export function limitTexts(limits: PlanLimits, now: number): LimitText[] {
   return limits.windows.map(window => {
     const [name, long] = nameOf(window.minutes);
@@ -86,6 +90,12 @@ export function limitTexts(limits: PlanLimits, now: number): LimitText[] {
     const percent = `${window.used}%`;
     return { name, used: window.used, percent, left, spoken: `${long} limit: ${percent} used${left ? `, starts again in ${left}` : ''}` };
   });
+}
+
+/** The limits for a card with room for `count`: the most used ones, in their own order. */
+export function fullest<T extends Pick<LimitText, 'used'>>(limits: readonly T[], count: number): T[] {
+  const byUse = [...limits].sort((a, b) => (b.used ?? -1) - (a.used ?? -1)).slice(0, count);
+  return limits.filter(limit => byUse.includes(limit));
 }
 
 /** Shown when the plan has no limit (paid by usage). */

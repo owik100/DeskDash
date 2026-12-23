@@ -31,6 +31,8 @@ const PATHS: Record<Area, string> = {
   claude: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M12.3 9.6A3.4 4 0 1 0 12.3 14.4 M16.6 7.5v9',
   // "Cx", drawn the same way.
   codex: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M11 9.6A3.2 4 0 1 0 11 14.4 M14.2 11.3l4 4.7 M18.2 11.3l-4 4.7',
+  // "Oc", drawn the same way.
+  opencode: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M8.7 8a3.2 4 0 1 0 0 8a3.2 4 0 1 0 0-8 M18 12A2.3 2.35 0 1 0 18 15.3',
   // An hourglass: clocks (System has the clock face).
   time: 'M6 3h12 M6 21h12 M7.5 3v3.5L12 12l4.5-5.5V3 M7.5 21v-3.5L12 12l4.5 5.5V21',
   // A bell.
@@ -190,6 +192,13 @@ function picture(kind: string) {
         <>
           <path className="kind-track" d="M7 11H41M7 21H41" strokeWidth={5} strokeLinecap="round" />
           <path className="kind-accent" d="M7 11H30M7 21H17" strokeWidth={5} strokeLinecap="round" />
+        </>
+      );
+    case 'opencode':
+      return (
+        <>
+          <path className="kind-track" d="M7 7H41M7 16H41M7 25H41" strokeWidth={4.5} strokeLinecap="round" />
+          <path className="kind-accent" d="M7 7H30M7 16H17M7 25H22" strokeWidth={4.5} strokeLinecap="round" />
         </>
       );
     default:

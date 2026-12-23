@@ -458,6 +458,21 @@ describe('the limits of AI plans', () => {
   };
   const presets = presetsFrom(claude);
 
+  it('of OpenCode Go are three, under a heading of their own after Codex', () => {
+    const keys = ['opencode.30d.used', 'opencode.limits', 'opencode.5h.used', 'opencode.7d.used', 'codex.limits'].map(k => (k.endsWith('.limits') ? key(k, 'object') : key(k, 'number', { unit: '%' })));
+    const all = presetsFrom({ keys, actions: [] });
+    assert.deepEqual(all.map(p => [p.group, p.label, p.widget.kind]), [
+      ['Codex', 'Limits', 'codex'],
+      ['OpenCode', 'Limits', 'opencode'],
+      ['OpenCode', '5-hour limit used', 'gauge'],
+      ['OpenCode', '7-day limit used', 'gauge'],
+      ['OpenCode', 'Monthly limit used', 'gauge'],
+    ]);
+    assert.deepEqual(widgetProblems({ id: 'w', ...all[1].widget }), []);
+    assert.equal(areaOf('OpenCode'), 'opencode');
+    assert.deepEqual(groupedKeys(keys).map(g => g.group), ['Codex', 'OpenCode']);
+  });
+
   it('are under Online: both on a widget of their own, and each as a reading', () => {
     const own = presets.filter(p => p.group === 'Claude');
     assert.deepEqual(own.map(p => [p.source, p.label, p.widget.kind]), [

@@ -53,6 +53,7 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('disk.'), color: 'teal' },
   { match: key => key.startsWith('claude.'), color: 'clay' },
   { match: key => key.startsWith('codex.'), color: 'teal' },
+  { match: key => key.startsWith('opencode.'), color: 'violet' },
   // Green as a charged battery; the system (uptime) in the blue of the audio, as only rose is left, kept off data.
   { match: key => key.startsWith('battery.'), color: 'jade' },
   { match: key => key.startsWith('system.'), color: 'sky' },

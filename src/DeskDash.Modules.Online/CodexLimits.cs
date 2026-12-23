@@ -36,7 +36,8 @@ public sealed class CodexLimits : ICodexLimitsSource
         {"id":{{{LimitsId}}},"method":"account/rateLimits/read"}
         """.ReplaceLineEndings("\n");
 
-    public PlanLimits Read() => Question.Ask(InstalledProgram.Find("codex", Path.Combine("Programs", "OpenAI", "Codex", "bin")));
+    public PlanLimits Read() => Question.Ask(InstalledProgram.Find(
+        "codex", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "OpenAI", "Codex", "bin")));
 
     /// <summary>One line of the app-server: what to send next, the limits, or null when it is something else.</summary>
     public static ProgramReply? ReadLine(string line)

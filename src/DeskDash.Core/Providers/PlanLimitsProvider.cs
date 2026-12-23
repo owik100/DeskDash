@@ -154,3 +154,12 @@ public sealed class CodexLimitsProvider(ICodexLimitsSource source, TimeProvider 
         "Needs the Codex CLI on the PC, signed in with ChatGPT",
         [("5h", "5-hour", LimitWindow.FiveHours), ("7d", "7-day", LimitWindow.SevenDays), ("30d", "30-day", LimitWindow.ThirtyDays)],
         source, time, logger);
+
+/// <summary>opencode.limits, opencode.5h.used, opencode.7d.used and opencode.30d.used.</summary>
+public sealed class OpenCodeLimitsProvider(IOpenCodeLimitsSource source, TimeProvider time, ILogger<OpenCodeLimitsProvider> logger)
+    : PlanLimitsProvider(
+        "OpenCode",
+        "The limits of your OpenCode Go plan, 5 hours, 7 days and a month",
+        "Needs OpenCode 2.2 or newer on the PC, signed in to OpenCode Go",
+        [("5h", "5-hour", LimitWindow.FiveHours), ("7d", "7-day", LimitWindow.SevenDays), ("30d", "monthly", LimitWindow.ThirtyDays)],
+        source, time, logger);

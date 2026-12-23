@@ -6,7 +6,7 @@ import type { ThemeTokens } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
-import { NO_LIMITS, limitLevel, limitTexts, problemText, readPlanLimits, type LimitText } from '@/lib/plan-limits/limits';
+import { NO_LIMITS, fullest, limitLevel, limitTexts, problemText, readPlanLimits, type LimitText } from '@/lib/plan-limits/limits';
 import { BAR_GAP, LIMIT_GAP, MARK, MARK_GAP, TEXT_GAP, limitsCard, lineOf, type BarsCard, type LimitsLook, type NestedCard, type RingsCard } from '@/lib/plan-limits/limits-card';
 import { planServiceOf } from '@/lib/plan-limits/services';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
@@ -16,14 +16,14 @@ import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
-/** The inner of two rings, a little fainter, so it is told from the outer one in the same color. */
-const INNER_OPACITY = 0.6;
+/** Rings in one another: each fainter than the one around it, so they are told apart in the same color. */
+const SHADES: Readonly<Record<number, readonly number[]>> = { 2: [1, 0.6], 3: [1, 0.7, 0.45] };
 /** The extra data shows only when the limits keep at least this much height above it. */
 const REST_WITH_DETAILS = 60;
 
 /**
- * kinds "claude" and "codex": how much of each limit of the user's plan is used and when it starts again, as bars, rings,
- * or one ring in another. A plan with one limit (a free Codex, Claude Ultra) shows it alone. The PC asks the service's
+ * kinds "claude", "codex" and "opencode": how much of each limit of the user's plan is used and when it starts again, as
+ * bars, rings, or rings in one another. A plan has one to three (a free Codex, Claude, OpenCode Go). The PC asks the service's
  * own program every five minutes; the time left counts down here. Options: lib/protocol/widget-kinds.ts; texts:
  * lib/plan-limits/limits.ts; sizes: lib/plan-limits/limits-card.ts.
  */
@@ -58,7 +58,7 @@ export const PlanLimitsWidget = memo(function PlanLimitsWidget({ widget, width, 
           {card.as === 'nested' ? (
             <NestedRings card={card} limits={shown} />
           ) : (
-            shown.map((limit, i) =>
+            (card.as === 'bars' ? fullest(shown, card.count) : shown).map((limit, i) =>
               card.as === 'rings' ? <LimitRing key={i} card={card} limit={limit} /> : <LimitBar key={i} card={card} limit={limit} />,
             )
           )}
@@ -151,18 +151,19 @@ function LimitRing({ card, limit }: { card: RingsCard; limit: ShownLimit }) {
   );
 }
 
-/** The shorter limit around the longer one; each text has a mark in the shade of its ring. */
+/** The shortest limit outside, the longest inside; each text has a mark in the shade of its ring. */
 function NestedRings({ card, limits }: { card: NestedCard; limits: ShownLimit[] }) {
   const theme = useTheme();
   const shape = useWidgetShape();
   const inside = card.legend === 'inside';
+  const shades = SHADES[limits.length];
   const small = { color: theme.muted, fontSize: card.text, lineHeight: lineOf(card.percent) };
   const texts = (
     <View style={inside ? styles.centered : { width: card.width, gap: card.legend === 'beside' ? LIMIT_GAP : 0 }}>
       {limits.map((limit, i) => (
         <View key={i} accessible accessibilityLabel={limit.spoken}>
           <View style={[styles.line, { gap: MARK_GAP }]}>
-            {!inside && <View style={[styles.mark, { backgroundColor: limit.color, opacity: i === 0 ? 1 : INNER_OPACITY }]} />}
+            {!inside && <View style={[styles.mark, { backgroundColor: limit.color, opacity: shades[i] }]} />}
             <Text style={[small, styles.strong]} allowFontScaling={false}>
               {limit.name}
             </Text>
@@ -186,18 +187,17 @@ function NestedRings({ card, limits }: { card: NestedCard; limits: ShownLimit[] 
       ))}
     </View>
   );
-  const [outer, inner] = limits.map(limit => (limit.used === null ? null : limit.used / 100));
   const common = { track: theme.track, glow: 0, stroke: card.stroke, segments: shape.ring.segments };
   return (
     <>
-      <Ring {...common} size={card.ring} fraction={outer} color={limits[0].color}>
-        <View style={styles.centered}>
-          <View style={{ opacity: INNER_OPACITY }}>
-            <Ring {...common} size={card.inner} fraction={inner} color={limits[1].color} />
+      <View style={[styles.centered, { width: card.sizes[0], height: card.sizes[0] }]}>
+        {limits.map((limit, i) => (
+          <View key={i} style={[StyleSheet.absoluteFill, styles.centered, { opacity: shades[i] }]}>
+            <Ring {...common} size={card.sizes[i]} fraction={limit.used === null ? null : limit.used / 100} color={limit.color} />
           </View>
-          {inside && <View style={[StyleSheet.absoluteFill, styles.centered]}>{texts}</View>}
-        </View>
-      </Ring>
+        ))}
+        {inside && texts}
+      </View>
       {!inside && texts}
     </>
   );

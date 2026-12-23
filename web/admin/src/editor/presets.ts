@@ -256,6 +256,11 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   reading('codex.7d.used', '7-day limit used', 'Codex 7d');
   reading('codex.30d.used', '30-day limit used (free plan)', 'Codex 30d');
 
+  add('opencode.limits', 'Limits', { kind: 'opencode', title: 'OpenCode used', bind: { value: 'opencode.limits' } });
+  reading('opencode.5h.used', '5-hour limit used', 'OpenCode 5h');
+  reading('opencode.7d.used', '7-day limit used', 'OpenCode 7d');
+  reading('opencode.30d.used', 'Monthly limit used', 'OpenCode 30d');
+
   reading('system.uptime', 'Uptime', 'Uptime', 'value');
   reading('battery.level', 'Level', 'Battery');
   reading('battery.remaining', 'Time left', 'Battery time', 'value');
@@ -311,7 +316,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'claude' | 'codex' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -327,6 +332,7 @@ export function areaOf(group: string): Area {
   if (group === 'Weather') return 'weather';
   if (group === 'Claude') return 'claude';
   if (group === 'Codex') return 'codex';
+  if (group === 'OpenCode') return 'opencode';
   if (group === 'Time') return 'time';
   if (group === 'Reminders') return 'reminders';
   return 'other';
@@ -348,7 +354,7 @@ export interface KeyGroup<K> {
 
 /**
  * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Microphone, Media, Network, the
- * drives by letter, System, Battery, Claude, Codex, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
+ * drives by letter, System, Battery, Claude, Codex, OpenCode, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
 export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(

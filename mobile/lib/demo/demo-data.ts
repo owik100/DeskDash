@@ -245,6 +245,17 @@ export const DEMO_CATALOG: Catalog = {
     },
     { ...reading('codex.5h.used', 'How much of the 5-hour limit of your Codex plan is used. Needs the Codex CLI on the PC, signed in with ChatGPT', '%'), cost: 'onDemand' },
     { ...reading('codex.7d.used', 'How much of the 7-day limit of your Codex plan is used. Needs the Codex CLI on the PC, signed in with ChatGPT', '%'), cost: 'onDemand' },
+    {
+      key: 'opencode.limits',
+      type: 'object',
+      description:
+        'The limits of your OpenCode Go plan, 5 hours, 7 days and a month: how much is used and when each starts again. Needs OpenCode 2.2 or newer on the PC, signed in to OpenCode Go',
+      cost: 'onDemand',
+      state: 'available',
+    },
+    { ...reading('opencode.5h.used', 'How much of the 5-hour limit of your OpenCode Go plan is used. Needs OpenCode 2.2 or newer on the PC, signed in to OpenCode Go', '%'), cost: 'onDemand' },
+    { ...reading('opencode.7d.used', 'How much of the 7-day limit of your OpenCode Go plan is used. Needs OpenCode 2.2 or newer on the PC, signed in to OpenCode Go', '%'), cost: 'onDemand' },
+    { ...reading('opencode.30d.used', 'How much of the monthly limit of your OpenCode Go plan is used. Needs OpenCode 2.2 or newer on the PC, signed in to OpenCode Go', '%'), cost: 'onDemand' },
     { ...reading('system.uptime', "Time since the computer started, as Task Manager's Up time", 's'), cost: 'cheap' },
     reading('battery.level', "Charge of the computer's battery", '%'),
     { key: 'battery.plugged', type: 'bool', description: 'Whether the computer is plugged in (on mains power)', cost: 'cheap', state: 'available' },
@@ -456,6 +467,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     ...demoSystem(t),
     ...demoLimits('claude', t),
     ...demoLimits('codex', t, 50 * 3600),
+    ...demoLimits('opencode', t, 101 * 3600, true),
     'audio.volume': audio.volume,
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },
@@ -486,17 +498,18 @@ function demoPing(t: number): Record<string, JsonValue> {
  * The limits of an AI plan: both grow until they start again (like the fake platform), read every five minutes. `ahead`:
  * how many seconds this service's time is ahead, so that two do not show the same.
  */
-function demoLimits(service: PlanService, t: number, ahead = 0): Record<string, JsonValue> {
+function demoLimits(service: PlanService, t: number, ahead = 0, monthly = false): Record<string, JsonValue> {
   const at = Math.floor(t / 300) * 300;
   const limit = (length: number, from: number, to: number) => {
     const passed = (at + ahead) % length;
     return { minutes: length / 60, used: Math.round(from + ((to - from) * passed) / length), resetsAt: at - passed + length };
   };
-  const [fiveHour, sevenDay] = [limit(5 * 3600, 5, 90), limit(7 * 86_400, 10, 70)];
+  const [fiveHour, sevenDay, month] = [limit(5 * 3600, 5, 90), limit(7 * 86_400, 10, 70), limit(30 * 86_400, 5, 60)];
   return {
-    [`${service}.limits`]: { windows: [fiveHour, sevenDay], problem: null },
+    [`${service}.limits`]: { windows: [fiveHour, sevenDay, ...(monthly ? [month] : [])], problem: null },
     [`${service}.5h.used`]: fiveHour.used,
     [`${service}.7d.used`]: sevenDay.used,
+    ...(monthly && { [`${service}.30d.used`]: month.used }),
   };
 }
 
