@@ -48,6 +48,7 @@ import { useDashboard } from '@/lib/use-dashboard';
 import { widgetRef } from '@/lib/widget-logic';
 import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
+import { LimitWatch } from '@/widgets/limit-watch';
 import { OnlineWatch } from '@/widgets/online-watch';
 
 const PADDING = 12;
@@ -335,6 +336,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
     <DashboardIdContext.Provider value={dashboard.id}>
       <CriticalSounds dashboard={dashboard} />
       <OnlineWatch dashboard={dashboard} />
+      <LimitWatch dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
         <TopBar head={dashboard.head} onOpenWidget={openWidget}>
           <PageTitle pages={pages} index={index} onSelect={go} />

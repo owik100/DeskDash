@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Ring } from '@/components/charts/ring';
 import { Hourglass, Picture } from '@/components/picture';
 import { Tomato } from '@/components/tomato';
+import type { ThemeTokens } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
+import { limitAlertText, type LimitAlert } from '@/lib/plan-limits/limit-alerts';
 import { nextEnd, type TimerEntry } from '@/lib/timers/entries';
 import { notices } from '@/lib/timers/notices-device';
 import { saidByWidget } from '@/lib/timers/on-screen';
@@ -15,12 +18,17 @@ import { dismissReminder, doneReminder, laterReminder, reminderLook, reminderMes
 import { ALERT_PICTURE, alertHasPicture } from '@/lib/timers/time-card';
 import { addMinute, countdownText, endedText, lengthText, resetCountdown, ringUntil, type Countdown } from '@/lib/timers/timers';
 import { onDashboard, timers, useOnDashboard, useOnScreen, useTicker, useTimerEntries } from '@/lib/timers/use-timers';
+import { limitAlerts } from '@/widgets/limit-watch';
 import { startRinging, stopRinging } from '@/widgets/ringer';
 import { TimeFill } from '@/widgets/time-parts';
 
-/** What is said about one timer, pomodoro or reminder. */
+/** What is said about one timer, pomodoro, reminder or limit of an AI plan. */
 interface Alert {
   key: string;
+  /** The widget it is about, when that is not the key. */
+  widget?: string;
+  /** The frame, when it is not the accent. */
+  color?: string;
   title: string;
   detail: string;
   /** Shown where the text keeps enough room. */
@@ -46,12 +54,15 @@ const EDGES = { left: 14, right: 10 };
  * sound and a card with buttons, whatever page or screen is open; only the sound for a timer or a pomodoro whose widget is
  * on the open page and says it itself (saidByWidget). A tap on the card opens the page of its widget. One wait to the next end, not a tick; when the app was closed or asleep
  * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringUntil), and the
- * reminders go on where they stood: their time runs only with the app on screen.
+ * reminders go on where they stood: their time runs only with the app on screen. In the same place it says when a limit
+ * of an AI plan has reached a level (lib/plan-limits/limit-alerts.ts).
  */
 export function TimerAlerts() {
   const entries = useTimerEntries();
   const here = useOnScreen();
   const reachable = useOnDashboard();
+  const theme = useTheme();
+  const limits = useSyncExternalStore(limitAlerts.subscribe, limitAlerts.alerts, limitAlerts.alerts);
   const now = useNow('minute').getTime();
   const next = nextEnd(entries.values());
 
@@ -81,9 +92,17 @@ export function TimerAlerts() {
     return () => sub.remove();
   }, []);
 
-  const alerts = [...entries].flatMap(([key, entry]) => alertOf(key, entry, now) ?? []);
+  const alerts = [
+    ...[...entries].flatMap(([key, entry]) => alertOf(key, entry, now) ?? []),
+    ...[...limits].map(([key, alert]) => limitAlertOf(key, alert, now, theme)),
+  ];
   if (alerts.length === 0) return null;
-  const shown = alerts.filter(({ key }) => !saidByWidget(key, entries.get(key)!, here)).slice(0, MAX_SHOWN);
+  const said = (key: string) => {
+    const entry = entries.get(key);
+    return entry !== undefined && saidByWidget(key, entry, here);
+  };
+  const shown = alerts.filter(({ key }) => !said(key)).slice(0, MAX_SHOWN);
+  const canOpen = (ref: string) => reachable.has(ref) && !here.has(ref);
 
   return (
     <SafeAreaView pointerEvents="box-none" style={styles.layer} edges={['top', 'left', 'right']}>
@@ -93,7 +112,7 @@ export function TimerAlerts() {
           key={alert.key}
           alert={alert}
           shown={shown.includes(alert)}
-          onOpen={reachable.has(alert.key) && !here.has(alert.key) ? () => openPage(alert.key) : undefined}
+          onOpen={canOpen(alert.widget ?? alert.key) ? () => openPage(alert.widget ?? alert.key) : undefined}
         />
       ))}
     </SafeAreaView>
@@ -104,6 +123,21 @@ export function TimerAlerts() {
 function openPage(key: string) {
   onDashboard.open(key);
   if (router.canGoBack()) router.dismissTo('/');
+}
+
+function limitAlertOf(key: string, alert: LimitAlert, now: number, theme: ThemeTokens): Alert {
+  const { title, detail } = limitAlertText(alert, now);
+  const color = alert.level === 'critical' ? theme.critical : theme.warning;
+  return {
+    key,
+    widget: alert.ref,
+    color,
+    title,
+    detail,
+    ringUntil: alert.ringUntil,
+    picture: <Ring size={ALERT_PICTURE} fraction={alert.used / 100} color={color} track={theme.track} glow={0} stroke={5} />,
+    buttons: [{ text: 'OK', label: `${title}: OK`, onPress: () => limitAlerts.dismiss(key) }],
+  };
 }
 
 function alertOf(key: string, entry: TimerEntry, now: number): Alert | undefined {
@@ -187,7 +221,7 @@ function AlertCard({ alert, shown, onOpen }: { alert: Alert; shown: boolean; onO
 
   if (!shown) return null;
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.accent }]} accessibilityRole="alert">
+    <View style={[styles.card, { backgroundColor: theme.card, borderColor: alert.color ?? theme.accent }]} accessibilityRole="alert">
       {countdown && (
         <View pointerEvents="none" style={styles.fill}>
           <TimeFill part={left / countdown.total} color={theme.accent} />

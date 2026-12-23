@@ -375,7 +375,7 @@ const HIDDEN_OPTIONS = new Set(['unit', 'place']);
 
 /**
  * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
- * sound's time only when the sound is on, a chart's warning lines only with a level; options for numbers only
+ * sound's time only when the sound is on, the sound of a limit's message only with the message, a chart's warning lines only with a level; options for numbers only
  * when the data is a number; an option for one unit (the speed's bits or bytes) only for data in it; no levels for a
  * network speed, where a fast download is no problem (user's decision 2026-12-15), nor for the battery (levels warn
  * from a value up, and a low battery is the trouble) or a time in seconds (levels in seconds make no sense to type).
@@ -400,6 +400,7 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   if (option.name === 'dateFormat') return c?.date !== false;
   // Which picture a reminder has, and whether the weather's moves, only while it shows one.
   if (option.name === 'picture' || option.name === 'motion') return c?.art !== false;
+  if (option.name === 'alertSound') return c?.alert !== undefined && c.alert !== 'none';
   if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
   return true;
 }

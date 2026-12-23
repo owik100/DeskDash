@@ -491,6 +491,12 @@ describe('the limits of AI plans', () => {
     assert.deepEqual(startOf(presets, own[0].widget), own[0].widget);
   });
 
+  it('ask for the sound of the message only when there is one', () => {
+    const sound = findWidgetKind('claude')!.options.find(o => o.name === 'alertSound')!;
+    const shown = (alert?: string) => optionShown(sound, { id: 'w', kind: 'claude', bind: { value: 'claude.limits' }, config: alert ? { alert } : {} }, undefined);
+    assert.deepEqual([shown(), shown('none'), shown('critical'), shown('warning')], [false, false, true, true]);
+  });
+
   it('together are only this kind, and other data never is', () => {
     const infoOf = (k: string) => claude.keys.find(x => x.key === k);
     const kinds = (value: string) => kindChoices({ id: 'w', kind: 'x', bind: { value } }, infoOf).map(k => k.kind);

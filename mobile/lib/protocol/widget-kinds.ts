@@ -320,6 +320,20 @@ const planLimits = (most: 2 | 3): Pick<WidgetKind, 'binds' | 'minSize' | 'defaul
       step: 1,
     },
     { type: 'number', name: 'criticalAt', label: 'Critical color from (%)', default: 80, min: 1, max: 100, step: 1 },
+    {
+      type: 'choice',
+      name: 'alert',
+      label: 'Message when reached',
+      help: 'Comes up on whatever screen is open, once for each level until the limit starts again. Only while DeskDash is on screen, for every page of the open dashboard.',
+      default: 'none',
+      choices: [
+        { value: 'none', label: 'Off' },
+        { value: 'critical', label: 'At critical' },
+        { value: 'warning', label: 'At warning and critical' },
+      ],
+    },
+    // Not "sound": that is the one of the critical level of a number.
+    { type: 'boolean', name: 'alertSound', label: 'Sound with the message', help: 'A short one, as for a reminder.', default: true },
   ],
 });
 
