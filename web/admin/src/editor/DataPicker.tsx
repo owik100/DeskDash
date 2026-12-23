@@ -7,6 +7,8 @@ import { searchGroups, type KeyGroup } from './presets';
 /** One piece of data in the picker: its key, a note after it ("(needs setup)") and what it is. */
 export interface DataChoice {
   key: string;
+  /** Shown instead of the key. */
+  label?: string;
   note?: string;
   description?: string;
 }
@@ -51,7 +53,7 @@ export function DataPicker({
   }, [shown, empty, query]);
 
   const chosen = groups.flatMap(g => g.keys).find(k => k.key === value);
-  const label = value === '' ? (empty ?? '') : chosen ? `${chosen.key}${chosen.note ?? ''}` : (unknown ?? value);
+  const label = value === '' ? (empty ?? '') : chosen ? `${chosen.label ?? chosen.key}${chosen.note ?? ''}` : (unknown ?? value);
 
   // The active choice stays in view: only the list scrolls, never the panel or the page under it.
   useEffect(() => {
@@ -150,7 +152,7 @@ export function DataPicker({
                 <li key={g.group} role="presentation">
                   <div className="picker-group">{g.group}</div>
                   <ul role="group" aria-label={g.group}>
-                    {g.keys.map(k => option(k.key, k.key, k.note))}
+                    {g.keys.map(k => option(k.key, k.label ?? k.key, k.note))}
                   </ul>
                 </li>
               ))}

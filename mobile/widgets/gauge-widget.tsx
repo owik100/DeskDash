@@ -104,7 +104,7 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
           // The extra data in the room beside the ring (a wide but low card, 2 × 2), the two together in the middle.
           <View style={styles.side}>
             {ring}
-            <DetailsColumn keys={details} mainKey={dataKey} width={layout.sideWidth} stacked={layout.sideStacked} rate={rate} />
+            <DetailsColumn widget={widget} keys={details} mainKey={dataKey} width={layout.sideWidth} stacked={layout.sideStacked} rate={rate} />
           </View>
         ) : (
           ring
@@ -121,11 +121,11 @@ function Gauge({ widget, width, height, dataKey }: WidgetProps & { dataKey: stri
             unit={unit}
             precision={info?.precision}
             rate={rate}>
-            {layout.details === 'column' && <DetailsLine keys={details} mainKey={dataKey} width={layout.chartWidth} rate={rate} />}
+            {layout.details === 'column' && <DetailsLine widget={widget} keys={details} mainKey={dataKey} width={layout.chartWidth} rate={rate} />}
           </ChartBlock>
         )}
       </View>
-      {layout.details === 'bottom' && <DetailsLine keys={details} mainKey={dataKey} width={innerWidth} rate={rate} />}
+      {layout.details === 'bottom' && <DetailsLine widget={widget} keys={details} mainKey={dataKey} width={innerWidth} rate={rate} />}
     </WidgetCard>
   );
 }

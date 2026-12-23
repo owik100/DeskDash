@@ -13,9 +13,11 @@ import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobil
 import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/head-kinds.ts';
 import {
   WidgetKinds,
+  detailPlaceOption,
   findWidgetKind,
   isMadeFor,
   isSteady,
+  isWeatherKey,
   optionProblem,
   widgetProblems,
   type BindSlot,
@@ -407,6 +409,37 @@ export function setPlace(widget: DashboardWidget, place: { name: string; key: st
   return setOption(setBind(widget, 'value', place.key), 'place', place.name.slice(0, 60));
 }
 
+/** A city and the data key of its weather. */
+export interface City {
+  name: string;
+  key: string;
+}
+
+/**
+ * Other extra data in one of its slots; undefined: none. The weather comes with the name of its city, which goes with
+ * it, as do the units once no extra data is the weather (a weather widget keeps its own).
+ */
+export function setDetail(widget: DashboardWidget, slot: string, key: string | undefined, cityName?: string): DashboardWidget {
+  const bound = setOption(setBind(widget, slot, key), detailPlaceOption(slot), isWeatherKey(key) ? cityName?.slice(0, 60) : undefined);
+  return bound.kind === 'weather' || firstWeatherDetail(bound) ? bound : setOption(bound, 'degrees', undefined);
+}
+
+/** The first slot of extra data that is the weather; undefined: none is. */
+export function firstWeatherDetail(widget: DashboardWidget): string | undefined {
+  return DETAIL_SLOTS.find(slot => isWeatherKey(widget.bind[slot]));
+}
+
+/** The first city whose weather the dashboard shows, in a widget or as extra data: what new extra weather starts with. */
+export function firstCity(dashboard: Dashboard): City | undefined {
+  for (const widget of dashboard.pages.flatMap(p => p.widgets)) {
+    for (const [slot, key] of Object.entries(widget.bind)) {
+      const name = widget.config?.[slot === 'value' ? 'place' : detailPlaceOption(slot)];
+      if (isWeatherKey(key) && typeof name === 'string') return { name, key };
+    }
+  }
+  return undefined;
+}
+
 /** The widget without warning levels: the levels and their blinking and sound leave its config. */
 export function withoutLevels(widget: DashboardWidget): DashboardWidget {
   const config = Object.fromEntries(Object.entries(widget.config ?? {}).filter(([name]) => !LEVEL_OPTIONS.includes(name)));
@@ -585,6 +618,12 @@ export function changeKind(
     if (!old) continue;
     const value = widget.config?.[option.name];
     if (value !== undefined && optionProblem(option, value) === undefined) changed = setOption(changed, option.name, value);
+  }
+  // The city's name and the units of extra weather, which are no options of the kinds.
+  if (firstWeatherDetail(changed)) {
+    for (const name of [...DETAIL_SLOTS.filter(slot => isWeatherKey(changed.bind[slot])).map(detailPlaceOption), 'degrees']) {
+      changed = setOption(changed, name, widget.config?.[name]);
+    }
   }
 
   const grid = gridOf(dashboard);

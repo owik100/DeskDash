@@ -170,7 +170,7 @@ export const PomodoroWidget = memo(function PomodoroWidget({ widget, width, heig
           )}
         </View>
       )}
-      {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
+      {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
 });

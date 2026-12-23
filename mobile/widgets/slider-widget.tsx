@@ -119,7 +119,7 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
               setDrag(null);
             }}
           />
-          {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width} />}
+          {showDetails && <DetailsLine widget={widget} keys={details} mainKey={valueKey} width={inner.width} />}
         </View>
       </View>
     </WidgetCard>

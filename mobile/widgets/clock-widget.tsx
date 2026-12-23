@@ -50,7 +50,7 @@ export const ClockWidget = memo(function ClockWidget({ widget, width, height }: 
           <ClockDial face={face} size={dial.size} time={time} seconds={seconds} format={format} color={accent} theme={theme} />
           {dial.line !== undefined && <DateLine text={dial.line} size={dial.lineSize} color={theme.muted} />}
         </View>
-        {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
+        {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
       </WidgetCard>
     );
   }
@@ -75,7 +75,7 @@ export const ClockWidget = memo(function ClockWidget({ widget, width, height }: 
         </View>
         {look.line !== undefined && <DateLine text={look.line} size={look.lineSize} color={theme.muted} />}
       </View>
-      {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
+      {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
 });

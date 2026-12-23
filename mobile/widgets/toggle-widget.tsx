@@ -88,7 +88,7 @@ function Toggle({ widget, width, height, valueKey, setId }: WidgetProps & { valu
             </View>
           )}
           <View style={[styles.footer, showDetails && styles.footerWithDetails, oneLine && !showLabel && styles.centered]}>
-            {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width - SWITCH_WIDTH - 8} />}
+            {showDetails && <DetailsLine widget={widget} keys={details} mainKey={valueKey} width={inner.width - SWITCH_WIDTH - 8} />}
             <View style={pending && styles.pending}>
               <Switch on={shown === true} color={accent} track={theme.track} />
             </View>

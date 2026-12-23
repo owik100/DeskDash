@@ -151,7 +151,7 @@ export const ReminderWidget = memo(function ReminderWidget({ widget, width, heig
         {card.place === 'side' && buttons}
         {card.place === 'stack' && !picture && <View style={styles.below}>{buttons}</View>}
       </Pressable>
-      {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
+      {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
 });

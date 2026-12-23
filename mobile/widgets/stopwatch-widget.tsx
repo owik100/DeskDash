@@ -133,7 +133,7 @@ export const StopwatchWidget = memo(function StopwatchWidget({ widget, width, he
           {laps}
         </View>
       )}
-      {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
+      {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
 });

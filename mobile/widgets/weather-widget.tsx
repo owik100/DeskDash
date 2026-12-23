@@ -125,7 +125,7 @@ export const WeatherWidget = memo(function WeatherWidget(props: WidgetProps) {
       ) : (
         <Nothing room={room} text={!key ? (room.width < 120 ? 'Choose a city' : 'Choose a city in the editor') : value?.stale ? 'No weather now' : 'Loading…'} />
       )}
-      {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
+      {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
 });

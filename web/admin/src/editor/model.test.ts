@@ -13,6 +13,8 @@ import {
   changeKind,
   changeProfile,
   editorProblems,
+  firstCity,
+  firstWeatherDetail,
   headIndexOf,
   headSelection,
   kindChoices,
@@ -30,6 +32,7 @@ import {
   resetWidget,
   sameJson,
   selectionAfter,
+  setDetail,
   setOption,
   setTitle,
   slug,
@@ -529,6 +532,43 @@ test('selectionAfter keeps a widget that is still on some page', () => {
   assert.equal(selectionAfter(withWidget, 'cpu'), 'cpu');
   assert.equal(selectionAfter(withWidget, 'gone'), undefined);
   assert.equal(selectionAfter(withWidget, undefined), undefined);
+});
+
+describe('the weather as extra data', () => {
+  const KRAKOW = 'weather.n50-06_e19-94.report';
+  const LONDON = 'weather.n51-51_w0-13.report';
+  const gauge: DashboardWidget = { id: 'a', kind: 'gauge', bind: { value: 'cpu.usage' } };
+
+  it('comes with the name of its city, and both go with it, the units with the last one', () => {
+    const one = setDetail(gauge, 'detail1', KRAKOW, 'Kraków');
+    assert.deepEqual(one, { ...gauge, bind: { value: 'cpu.usage', detail1: KRAKOW }, config: { detail1Place: 'Kraków' } });
+    const two = setOption(setDetail(one, 'detail2', LONDON, 'London'), 'degrees', 'f');
+    assert.deepEqual(setDetail(two, 'detail1', 'media.now').config, { detail2Place: 'London', degrees: 'f' });
+    const none = setDetail(setDetail(two, 'detail1', 'media.now'), 'detail2', undefined);
+    assert.deepEqual(none, { ...gauge, bind: { value: 'cpu.usage', detail1: 'media.now' } });
+    const second = setDetail(two, 'detail1', 'media.now');
+    assert.deepEqual([two, second, none].map(firstWeatherDetail), ['detail1', 'detail2', undefined]);
+    assert.deepEqual(resetWidget(two), gauge);
+  });
+
+  it('a weather widget keeps its own units', () => {
+    const weather: DashboardWidget = { id: 'w', kind: 'weather', bind: { value: KRAKOW }, config: { place: 'Kraków', degrees: 'f' } };
+    assert.deepEqual(setDetail(setDetail(weather, 'detail1', LONDON, 'London'), 'detail1', undefined), weather);
+  });
+
+  it('stays when the widget turns into another kind, and goes with other main data', () => {
+    const config = { detail1Place: 'Kraków', degrees: 'f' };
+    const w: DashboardWidget = { ...gauge, bind: { value: 'cpu.usage', detail1: KRAKOW }, config, position: { row: 0, column: 0, rowSpan: 2, columnSpan: 2 } };
+    const d = { ...newDashboard('D', 'phone-portrait', new Set()), pages: [{ id: 'p', name: 'P', widgets: [w] }] };
+    const turned = changeKind(d, 0, 'a', 'value');
+    assert.ok(turned.ok);
+    assert.deepEqual([turned.dashboard.pages[0].widgets[0].kind, turned.dashboard.pages[0].widgets[0].config], ['value', config]);
+    const other = changeData(d, 0, 'a', 'ram.usage', () => undefined, () => undefined);
+    assert.ok(other.ok);
+    assert.deepEqual(other.dashboard.pages[0].widgets[0].config, undefined);
+    assert.deepEqual(firstCity(d), { name: 'Kraków', key: KRAKOW });
+    assert.equal(firstCity(other.dashboard), undefined);
+  });
 });
 
 describe('previewMode', () => {

@@ -185,7 +185,7 @@ function Buttons({ widget, width, height, valueKey, setId }: WidgetProps & { val
             onPressOut={release}
           />
         </View>
-        {showDetails && <DetailsLine keys={details} mainKey={valueKey} width={inner.width} />}
+        {showDetails && <DetailsLine widget={widget} keys={details} mainKey={valueKey} width={inner.width} />}
       </View>
     </WidgetCard>
   );
