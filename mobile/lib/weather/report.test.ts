@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { JsonValue } from '../protocol/types';
-import { Skies, skyShapes } from './pictures.ts';
-import { asOf, comingDays, comingHours, dayRange, dayText, degrees, hourText, readWeather, weatherOf, type WeatherDay } from './report.ts';
+import { Skies, skyLayers, skyShapes } from './pictures.ts';
+import { Readings, asOf, comingDays, comingHours, dayRange, dayText, degrees, hourText, readWeather, readingText, weatherOf, type WeatherDay } from './report.ts';
 
 const at = (iso: string) => Date.parse(iso) / 1000;
 /** 23 December 2026, 14:15 in Warsaw. */
@@ -61,8 +61,42 @@ describe('the texts', () => {
   });
 
   it('temperatures are whole, with no minus before zero', () => {
-    assert.deepEqual([5.4, 5.5, 0.2, -0.4, -3.6, -12, null].map(degrees), ['5°', '6°', '0°', '0°', '−4°', '−12°', '—']);
+    assert.deepEqual([5.4, 5.5, 0.2, -0.4, -3.6, -12, null].map(t => degrees(t)), ['5°', '6°', '0°', '0°', '−4°', '−12°', '—']);
   });
+});
+
+describe('the small readings', () => {
+  const read = (report: Partial<typeof value>, units: 'c' | 'f' = 'c', now = NOW) =>
+    Readings.map(name => Object.values(readingText(readWeather({ ...value, ...report } as JsonValue)!, name, now, units)).join(' '));
+
+  it('in °C with km/h, or in °F with mph', () => {
+    assert.deepEqual(read({}), ['Feels like 2°', 'Rain 35%', 'Wind 12 km/h', 'Humidity 94%']);
+    assert.deepEqual(read({}, 'f'), ['Feels like 36°', 'Rain 35%', 'Wind 7 mph', 'Humidity 94%']);
+    assert.deepEqual([0, -40, -18].map(t => degrees(t, 'f')), ['32°', '−40°', '0°']);
+  });
+
+  it('the chance is of the hour going on, and of snow when it is snow or frost', () => {
+    const hours = [{ code: 3, chance: 10 }, { code: 73, chance: 60 }, { code: 63, chance: 70, temp: -1 }, { code: 3, chance: 20, temp: -5 }].map((h, i) => ({
+      temp: 2,
+      day: true,
+      ...h,
+      at: value.hours[i].at,
+    }));
+    const at = (i: number) => read({ hours }, 'c', hours[i].at * 1000 + 60_000)[1];
+    assert.deepEqual([0, 1, 2, 3].map(at), ['Rain 10%', 'Snow 60%', 'Rain 70%', 'Snow 20%']);
+  });
+
+  it('a dash for what the service did not give', () => {
+    assert.deepEqual(read({ feels: undefined, humidity: undefined, wind: undefined, hours: [] }), ['Feels like —', 'Rain —', 'Wind —', 'Humidity —']);
+  });
+});
+
+it('the layers of a moving picture are its shapes in their order', () => {
+  for (const sky of Skies) {
+    for (const day of [true, false]) assert.deepEqual(skyLayers(sky, day).flatMap(l => l.shapes), skyShapes(sky, day), sky);
+  }
+  assert.deepEqual(skyLayers('clear', true).map(l => l.motion), [undefined, 'turn']);
+  assert.deepEqual(skyLayers('storm', true).map(l => l.motion), ['fall', 'drift', 'flash']);
 });
 
 describe('hours and days', () => {

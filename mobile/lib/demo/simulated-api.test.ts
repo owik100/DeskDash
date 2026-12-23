@@ -102,6 +102,17 @@ describe('simulatedAnswer', () => {
     assert.equal(body.values['gpu.0.name'].v, 'Demo GPU');
   });
 
+  test('cities by name, each with weather, and a word on which there are when none is found', () => {
+    const found = ask(fresh(), 'GET', `/api/admin/weather/places?name=${encodeURIComponent('krakó')}&lang=pl`);
+    assert.deepEqual(found, { status: 200, body: [{ name: 'Kraków', region: 'Lesser Poland', country: 'Poland', key: 'weather.n50-06_e19-94.report' }] });
+    const body = ask(fresh(), 'GET', '/api/data?keys=weather.n50-06_e19-94.report').body as { values: Record<string, { v: { zone: string } }> };
+    assert.equal(body.values['weather.n50-06_e19-94.report'].v.zone, 'Europe/Warsaw');
+
+    const none = ask(fresh(), 'GET', '/api/admin/weather/places?name=par&lang=en');
+    assert.deepEqual([none.status, none.body], [200, []]);
+    assert.match(none.notice ?? '', /London, New York, Tokyo/);
+  });
+
   test('opening a folder: nothing to open, and a word on why', () => {
     const answer = ask(fresh(), 'POST', '/api/admin/dashboards/folder/open');
 

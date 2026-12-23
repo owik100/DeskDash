@@ -3,7 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 import { hourglassShapes, pictureShapes, stopwatchShapes, type Shape } from '@/lib/timers/pictures';
 import { skyShapes, type Sky } from '@/lib/weather/pictures';
 
-function Shapes({ shapes, size }: { shapes: readonly Shape[]; size: number }) {
+export function Shapes({ shapes, size }: { shapes: readonly Shape[]; size: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
       {shapes.map((shape, i) => (

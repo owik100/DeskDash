@@ -235,6 +235,14 @@ export interface LogEntry {
   exception: string | null;
 }
 
+/** One of GET /api/admin/weather/places?name=&lang=: a place with the data key of its weather. */
+export interface WeatherPlace {
+  name: string;
+  region?: string | null;
+  country?: string | null;
+  key: string;
+}
+
 /** GET /api/admin/logs?after=<id>. */
 export interface AdminLogs {
   /** Oldest first. */

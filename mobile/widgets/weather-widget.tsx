@@ -1,13 +1,15 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { MovingSky } from '@/components/moving-sky';
 import { SkyPicture } from '@/components/picture';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
-import { optionString } from '@/lib/protocol/widget-kinds';
+import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { useData } from '@/lib/use-data';
 import {
+  Readings,
   asOf,
   comingDays,
   comingHours,
@@ -16,13 +18,26 @@ import {
   degrees,
   hourText,
   readWeather,
+  readingText,
   weatherOf,
+  type Units,
   type WeatherDay,
   type WeatherReport,
 } from '@/lib/weather/report';
-import { PART_GAP, RANGE_GAP, SIDE_GAP, fitting, lineOf, tempLineOf, weatherCard, type ForecastPart, type NowPart } from '@/lib/weather/weather-card';
+import {
+  PART_GAP,
+  RANGE_GAP,
+  READING,
+  SIDE_GAP,
+  fitting,
+  lineOf,
+  tempLineOf,
+  weatherCard,
+  type ForecastPart,
+  type NowPart,
+  type ReadingsPart,
+} from '@/lib/weather/weather-card';
 import { DETAILS_FROM, DETAILS_HEIGHT, widgetDetails, widgetTitle } from '@/lib/widget-logic';
-import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
@@ -41,14 +56,10 @@ const OLD_OPACITY = 0.45;
  * texts: lib/weather/report.ts; sizes: lib/weather/weather-card.ts.
  */
 export const WeatherWidget = memo(function WeatherWidget(props: WidgetProps) {
-  const key = props.widget.bind.value;
-  if (!key) return <PlaceholderWidget {...props} note="Choose a city for it in the editor." />;
-  return <Weather {...props} valueKey={key} />;
-});
-
-function Weather({ widget, width, height, valueKey }: WidgetProps & { valueKey: string }) {
+  const { widget, width, height } = props;
   const theme = useTheme();
-  const value = useData(valueKey);
+  const key = widget.bind.value;
+  const value = useData(key);
   // By the minute: hours that have passed go.
   const now = useNow('minute').getTime();
   const report = readWeather(value?.v);
@@ -59,37 +70,68 @@ function Weather({ widget, width, height, valueKey }: WidgetProps & { valueKey: 
   const showDetails = details.length > 0 && inner.width >= DETAILS_FROM && inner.height - DETAILS_HEIGHT >= REST_WITH_DETAILS;
   const room = { width: inner.width, height: inner.height - (showDetails ? DETAILS_HEIGHT : 0) };
 
-  const hours = report ? comingHours(report, now) : [];
+  const units: Units = optionString(widget, 'degrees') === 'f' ? 'f' : 'c';
+  const hours = report && optionBoolean(widget, 'hours') !== false ? comingHours(report, now) : [];
   const days = report ? comingDays(report, now) : [];
-  const card = weatherCard(room, { hours: hours.length, days: days.length });
+  const readings = Readings.filter(name => optionBoolean(widget, name) !== false);
+  const card = weatherCard(
+    room,
+    { hours: hours.length, days: optionBoolean(widget, 'days') === false ? 0 : days.length },
+    { picture: optionBoolean(widget, 'art') !== false, readings: readings.length },
+  );
 
   const hoursPart = report && card.hours && (
-    <Hours part={card.hours} items={hours.slice(0, card.hours.count).map(h => ({ ...h, label: hourText(h, report.zone) }))} />
+    <Hours part={card.hours} units={units} items={hours.slice(0, card.hours.count).map(h => ({ ...h, label: hourText(h, report.zone) }))} />
   );
   const shownDays = report && card.days ? days.slice(0, card.days.count).map(d => ({ ...d, label: dayText(d, report.zone, now) })) : [];
-  const daysPart = card.days && <Days part={card.days} items={shownDays} color={accent} />;
+  const daysPart = card.days && <Days part={card.days} units={units} items={shownDays} color={accent} />;
+  const nowPart = report && (
+    <Now
+      part={card.now}
+      report={report}
+      today={days[0]}
+      place={optionString(widget, 'place')}
+      old={value?.stale === true}
+      moving={optionBoolean(widget, 'motion') !== false}
+      units={units}
+      color={accent}
+    />
+  );
+  const readingsPart = report && card.readings && (
+    <ReadingsGrid part={card.readings} items={readings.slice(0, card.readings.count).map(name => readingText(report, name, now, units))} />
+  );
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
       {report ? (
         <View style={[styles.body, styles.beside]}>
           <View style={[styles.left, card.hours?.at === 'beside' && styles.beside]}>
-            <Now part={card.now} report={report} today={days[0]} place={optionString(widget, 'place')} old={value?.stale === true} color={accent} />
+            {card.readings?.at === 'beside' ? (
+              <View style={styles.beside}>
+                {nowPart}
+                {readingsPart}
+              </View>
+            ) : (
+              <>
+                {nowPart}
+                {readingsPart}
+              </>
+            )}
             {hoursPart}
             {card.days?.at === 'under' && daysPart}
           </View>
           {card.days?.at === 'beside' && daysPart}
         </View>
       ) : (
-        <Nothing room={room} failed={value?.stale === true} />
+        <Nothing room={room} text={!key ? (room.width < 120 ? 'Choose a city' : 'Choose a city in the editor') : value?.stale ? 'No weather now' : 'Loading…'} />
       )}
       {showDetails && <DetailsLine keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
-}
+});
 
-/** Before the first report, and when there is none to show any more. */
-function Nothing({ room, failed }: { room: { width: number; height: number }; failed: boolean }) {
+/** Before a city is chosen, before the first report, and when there is none to show any more. */
+function Nothing({ room, text }: { room: { width: number; height: number }; text: string }) {
   const theme = useTheme();
   const picture = Math.floor(Math.min(room.width, room.height - 2 * lineOf(11), 72));
   return (
@@ -100,7 +142,7 @@ function Nothing({ room, failed }: { room: { width: number; height: number }; fa
         </View>
       )}
       <Text style={[styles.centerText, { color: theme.muted, fontSize: 11, lineHeight: lineOf(11) }]} numberOfLines={2} allowFontScaling={false}>
-        {failed ? 'No weather now' : 'Loading…'}
+        {text}
       </Text>
     </View>
   );
@@ -112,6 +154,8 @@ function Now({
   today,
   place,
   old,
+  moving,
+  units,
   color,
 }: {
   part: NowPart;
@@ -119,13 +163,16 @@ function Now({
   today: WeatherDay | undefined;
   place: string | undefined;
   old: boolean;
+  moving: boolean;
+  units: Units;
   color: string;
 }) {
   const theme = useTheme();
   const { numberWeight } = useWidgetShape();
   const weather = weatherOf(report.code);
-  const temp = degrees(report.temp);
-  const [high, low] = [degrees(today?.max ?? null), degrees(today?.min ?? null)];
+  const temp = degrees(report.temp, units);
+  const [high, low] = [degrees(today?.max ?? null, units), degrees(today?.min ?? null, units)];
+  const Sky = moving && !old ? MovingSky : SkyPicture;
   const hasRange = today !== undefined && today.max !== null && today.min !== null;
   const line = { fontSize: part.text, lineHeight: lineOf(part.text) };
   // An old report says when it is from, in place of what the weather was.
@@ -138,9 +185,11 @@ function Now({
       style={[inColumn ? styles.nowColumn : styles.nowRow, { width: part.width, height: part.height }]}
       accessible
       accessibilityLabel={spoken}>
-      <View style={[{ width: part.picture, height: part.picture }, old && styles.old]}>
-        {weather && <SkyPicture sky={weather.sky} day={report.day} size={part.picture} />}
-      </View>
+      {part.picture > 0 && (
+        <View style={[{ width: part.picture, height: part.picture }, old && styles.old]}>
+          {weather && <Sky sky={weather.sky} day={report.day} size={part.picture} />}
+        </View>
+      )}
       <View style={inColumn ? styles.centered : styles.texts}>
         <View style={styles.temp}>
           <Text
@@ -174,6 +223,27 @@ function Now({
   );
 }
 
+function ReadingsGrid({ part, items }: { part: ReadingsPart; items: { label: string; value: string }[] }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.grid, { width: part.columns * part.width }]}>
+      {items.map(({ label, value }) => (
+        <View key={label} style={{ width: part.width, height: part.height }} accessible accessibilityLabel={`${label} ${value}`}>
+          <Text style={{ color: theme.muted, fontSize: READING.label, lineHeight: lineOf(READING.label) }} numberOfLines={1} allowFontScaling={false}>
+            {label}
+          </Text>
+          <Text
+            style={[styles.number, styles.strong, { color: theme.text, fontSize: READING.value, lineHeight: lineOf(READING.value) }]}
+            numberOfLines={1}
+            allowFontScaling={false}>
+            {value}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 interface Item {
   label: string;
   code: number | null;
@@ -184,7 +254,7 @@ function ItemPicture({ code, day, size }: { code: number | null; day: boolean; s
   return <View style={{ width: size, height: size }}>{weather && <SkyPicture sky={weather.sky} day={day} size={size} />}</View>;
 }
 
-function Hours({ part, items }: { part: ForecastPart; items: (Item & { at: number; day: boolean; temp: number | null })[] }) {
+function Hours({ part, units, items }: { part: ForecastPart; units: Units; items: (Item & { at: number; day: boolean; temp: number | null })[] }) {
   const theme = useTheme();
   const label = [styles.number, { color: theme.muted, fontSize: part.label, lineHeight: lineOf(part.label) }];
   const temp = [styles.number, styles.strong, { color: theme.text, fontSize: part.value, lineHeight: lineOf(part.value) }];
@@ -198,7 +268,7 @@ function Hours({ part, items }: { part: ForecastPart; items: (Item & { at: numbe
           </Text>
           <ItemPicture code={hour.code} day={hour.day} size={part.picture} />
           <Text style={temp} allowFontScaling={false}>
-            {degrees(hour.temp)}
+            {degrees(hour.temp, units)}
           </Text>
         </View>
       ))}
@@ -206,7 +276,7 @@ function Hours({ part, items }: { part: ForecastPart; items: (Item & { at: numbe
   );
 }
 
-function Days({ part, items, color }: { part: ForecastPart; items: (Item & WeatherDay)[]; color: string }) {
+function Days({ part, units, items, color }: { part: ForecastPart; units: Units; items: (Item & WeatherDay)[]; color: string }) {
   const theme = useTheme();
   const label = [{ color: theme.muted, fontSize: part.label, lineHeight: lineOf(part.label) }];
   const high = [styles.number, styles.strong, { color: theme.text, fontSize: part.value, lineHeight: lineOf(part.value) }];
@@ -221,10 +291,10 @@ function Days({ part, items, color }: { part: ForecastPart; items: (Item & Weath
             </Text>
             <ItemPicture code={day.code} day size={part.picture} />
             <Text style={high} allowFontScaling={false}>
-              {degrees(day.max)}
+              {degrees(day.max, units)}
             </Text>
             <Text style={[styles.number, label]} allowFontScaling={false}>
-              {degrees(day.min)}
+              {degrees(day.min, units)}
             </Text>
           </View>
         ))}
@@ -244,7 +314,7 @@ function Days({ part, items, color }: { part: ForecastPart; items: (Item & Weath
             </Text>
             <ItemPicture code={day.code} day size={part.picture} />
             <Text style={[high, styles.right, temp, styles.low, { color: theme.muted }]} allowFontScaling={false}>
-              {degrees(day.min)}
+              {degrees(day.min, units)}
             </Text>
             {part.width >= BAR_FROM && (
               <View style={[styles.bar, { backgroundColor: theme.track }]}>
@@ -254,7 +324,7 @@ function Days({ part, items, color }: { part: ForecastPart; items: (Item & Weath
               </View>
             )}
             <Text style={[high, styles.right, temp]} allowFontScaling={false}>
-              {degrees(day.max)}
+              {degrees(day.max, units)}
             </Text>
           </View>
         );
@@ -280,6 +350,7 @@ const styles = StyleSheet.create({
   strong: { fontWeight: '600' },
   low: { fontWeight: '400' },
   right: { textAlign: 'right' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: READING.gap },
   columns: { flexDirection: 'row' },
   column: { alignItems: 'center', justifyContent: 'space-between' },
   hourRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

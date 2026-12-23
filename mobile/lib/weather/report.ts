@@ -13,6 +13,12 @@ export interface WeatherReport {
   /** The place's own time zone, for its hours and days. */
   zone: string;
   temp: number | null;
+  /** What it feels like with the wind and the humidity. */
+  feels: number | null;
+  /** 0 to 100. */
+  humidity: number | null;
+  /** km/h. */
+  wind: number | null;
   code: number | null;
   day: boolean;
   hours: WeatherHour[];
@@ -54,6 +60,9 @@ export function readWeather(value: JsonValue | undefined): WeatherReport | null 
     at: at * 1000,
     zone: typeof report.zone === 'string' ? report.zone : 'UTC',
     temp: number(report.temp),
+    feels: number(report.feels),
+    humidity: number(report.humidity),
+    wind: number(report.wind),
     code: number(report.code),
     day: report.day !== false,
     hours: objects(report.hours).flatMap(h => {
@@ -107,11 +116,39 @@ export function weatherOf(code: number | null): { sky: Sky; text: string } | und
   return code === null ? undefined : CODES[code];
 }
 
+/** The units of the weather: °C with km/h, or °F with mph. */
+export type Units = 'c' | 'f';
+
 /** "5°", "−3°"; never "−0°". */
-export function degrees(celsius: number | null): string {
+export function degrees(celsius: number | null, units: Units = 'c'): string {
   if (celsius === null) return '—';
-  const rounded = Math.round(celsius);
+  const rounded = Math.round(units === 'f' ? celsius * 1.8 + 32 : celsius);
   return `${rounded < 0 ? '−' : ''}${Math.abs(rounded)}°`;
+}
+
+export type Reading = 'feels' | 'chance' | 'wind' | 'humidity';
+
+/** The small readings a widget can show, the most useful first: a card with little room has only those. */
+export const Readings: readonly Reading[] = ['feels', 'chance', 'wind', 'humidity'];
+
+/** A small reading as a label and a value. */
+export function readingText(report: WeatherReport, reading: Reading, now: number, units: Units): { label: string; value: string } {
+  const percent = (value: number | null) => (value === null ? '—' : `${Math.round(value)}%`);
+  switch (reading) {
+    case 'feels':
+      return { label: 'Feels like', value: degrees(report.feels, units) };
+    case 'chance': {
+      // Of the hour going on; what would fall is said as what the hour is like, or the temperature, makes it.
+      const hour = report.hours.filter(h => h.at <= now).at(-1) ?? report.hours.at(0);
+      const sky = weatherOf(hour?.code ?? null)?.sky;
+      const snow = sky === 'snow' || (sky !== 'rain' && sky !== 'drizzle' && sky !== 'showers' && (hour?.temp ?? 1) < 0);
+      return { label: snow ? 'Snow' : 'Rain', value: percent(hour?.chance ?? null) };
+    }
+    case 'wind':
+      return { label: 'Wind', value: report.wind === null ? '—' : units === 'f' ? `${Math.round(report.wind / 1.609344)} mph` : `${Math.round(report.wind)} km/h` };
+    case 'humidity':
+      return { label: 'Humidity', value: percent(report.humidity) };
+  }
 }
 
 const two = (n: number) => String(n).padStart(2, '0');

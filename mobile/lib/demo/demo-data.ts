@@ -129,6 +129,33 @@ export const DEMO_DASHBOARD: Dashboard = {
         },
       ],
     },
+    {
+      id: 'weather',
+      name: 'Weather',
+      widgets: [
+        {
+          id: 'weather-london',
+          kind: 'weather',
+          bind: { value: 'weather.n51-51_w0-13.report' },
+          position: { row: 0, column: 0, rowSpan: 4, columnSpan: 4 },
+          config: { place: 'London' },
+        },
+        {
+          id: 'weather-new-york',
+          kind: 'weather',
+          bind: { value: 'weather.n40-71_w74-01.report' },
+          position: { row: 4, column: 0, rowSpan: 2, columnSpan: 2 },
+          config: { place: 'New York' },
+        },
+        {
+          id: 'weather-tokyo',
+          kind: 'weather',
+          bind: { value: 'weather.n35-69_e139-69.report' },
+          position: { row: 4, column: 2, rowSpan: 2, columnSpan: 2 },
+          config: { place: 'Tokyo' },
+        },
+      ],
+    },
   ],
 };
 

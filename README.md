@@ -39,7 +39,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
   <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the preview of the admin panel's editor">
 </p>
 
-> **DeskDash is under active development.** Version 0.2 covers PC monitoring and sound. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
+> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, clocks, timers and reminders, and the weather. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
 
 ## Features
 
@@ -51,6 +51,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape, and put a clock or the device's battery in the top bar. |
 | **Reminders** | To drink water, to stretch or of anything you type, every so many minutes in the hours you choose, with a cheerful picture and a count for the day. They come up on any page, with the PC on or off; on Android as notifications too, with the app closed. |
 | **Clock, stopwatch, timer and pomodoro** | A digital or analog clock, also for another city, a stopwatch with laps, a timer and a pomodoro that ring on any page. They work with the PC off too: the device keeps your last dashboard. On Android they ring with the app closed too, once you allow notifications. |
+| **Weather** | The weather now, the next hours and up to seven days, for any city you choose, with pictures that change with the sky, day and night. It needs an internet connection on the PC. |
 | **Get warned** | Set a warning and a critical level, for example 80 °C and 95 °C: the widget changes colour, can blink, and can play a sound. |
 | **Connect your way** | Pair once by scanning a QR code, over an encrypted connection. Use Wi-Fi, or a USB cable with Wi-Fi off. |
 | **No app? Use the browser** | Show the same dashboards in a web browser, for example Safari on an iPhone or iPad, or on another computer. Off until you turn it on. |
@@ -150,7 +151,12 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 ## Your data and security
 
-Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the connection's certificate and logs (kept for 7 days). Nothing is sent to the internet.
+Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the connection's certificate and logs (kept for 7 days). DeskDash has no account and no tracking, and it contacts the internet only for two widgets, only while a device or the editor shows them:
+
+- **Weather** comes from [Open-Meteo](https://open-meteo.com/). Your PC sends it the coordinates of the city, rounded to about a kilometre, every 15 minutes, and the name you type when you look for a city in the editor.
+- **Ping** goes to the address in **Settings → Data sources** (1.1.1.1 until you change it).
+
+They see your internet address, as any website does. And on your own network:
 
 - **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. The app trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. Scanned with the phone's camera, the QR code opens a page on GitHub (owik100.github.io/DeskDash/pair): the pairing data is after the `#` in its address, which the browser sends to no server, and the page hands it to the app, or to the DeskDash page on your PC when you choose **Open in this browser**. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
 - **Pairing** codes come only from the admin panel on your PC: one at a time, valid for 5 minutes, used once.
@@ -163,7 +169,7 @@ Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, p
 
 DeskDash gets new widgets and features with every release. Planned, roughly in this order:
 
-- **Online data:** weather, crypto prices, your calendar and YouTube channel stats, next to your PC's readings.
+- **More online data:** crypto prices, your calendar and YouTube channel stats, next to your PC's readings.
 - **Buttons and actions:** launching apps and links, keyboard shortcuts, cut, copy and paste, and OBS (scenes, recording, streaming).
 - **Your own widgets** in HTML.
 - **DeskDash on Google Play**, and a code-signed Windows program.
@@ -182,3 +188,5 @@ Your data in `%APPDATA%\DeskDash` stays; add `-RemoveData` after `-Uninstall` to
 ## License
 
 [MIT](LICENSE). The Windows package also includes other people's libraries under their own licenses: LibreHardwareMonitorLib (MPL-2.0, [source](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)), and Avalonia, SkiaSharp, HarfBuzzSharp, NAudio and .NET (MIT).
+
+Weather data by [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rounded for display. Its city search uses [GeoNames](https://www.geonames.org/).

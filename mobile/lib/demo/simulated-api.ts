@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION } from '../protocol/client.ts';
 import type { Dashboard, DashboardSummary, DataValue } from '../protocol/types';
 import { DEMO_CATALOG, demoValues } from './demo-data.ts';
+import { DEMO_CITIES, demoWeather, findDemoCities } from './demo-weather.ts';
 import type { SimulatedServer } from './simulation.ts';
 
 /**
@@ -31,6 +32,7 @@ const PHONE_NAME = 'Demo phone';
 const NETWORK = 'https://192.168.1.20:5268';
 const PHONE_ADDRESS = '192.168.1.31';
 const OPEN_NOTICE = 'Opening folders works in DeskDash on your PC. Here, the dashboards are kept in your browser.';
+const CITIES_NOTICE = `DeskDash on your PC finds any city. The simulation knows only ${[...new Set(DEMO_CITIES.map(city => city.name))].join(', ')}, with made-up weather.`;
 const NOT_FOUND: SimulatedAnswer = { status: 404, body: { error: 'Not part of the simulation.' } };
 const FEATURES = ['cpuUsage', 'cpuTemperature', 'ramUsage', 'gpuUsage', 'gpuTemperature', 'audioVolume', 'audioOutputSwitch', 'network', 'disks', 'gpuMemory', 'gpuPower', 'gpuFan', 'cpuPower', 'cpuFan', 'battery', 'microphone', 'media'];
 let firstCall: number | undefined;
@@ -74,6 +76,10 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
     };
     return ok({ devices: [device], file: 'devices.json' });
   }
+  if (route === 'GET /api/admin/weather/places') {
+    const found = findDemoCities(url.searchParams.get('name') ?? '').map(({ name, region, country, key }) => ({ name, region, country, key }));
+    return found.length > 0 ? ok(found) : { ...ok(found), notice: CITIES_NOTICE };
+  }
   if (route === 'POST /api/admin/viewer-token') return ok({ token: 'demo' });
   // "Open the folder" buttons: nothing to open in a browser.
   if (method === 'POST' && parts[parts.length - 1] === 'open') return { status: 204, notice: OPEN_NOTICE };
@@ -108,6 +114,10 @@ function data(keys: string, now: number, server: SimulatedServer): Record<string
   const values: Record<string, DataValue> = {};
   for (const [key, value] of Object.entries(all)) {
     if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
+  }
+  for (const key of wanted) {
+    const weather = demoWeather(key, Math.floor(now / 1000));
+    if (weather !== undefined) values[key] = { v: weather };
   }
   return values;
 }
