@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
-import { DEVICE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
+import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
 import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
@@ -116,6 +116,30 @@ describe('the Device widgets', () => {
     assert.equal(areaOf('Time'), 'time');
     assert.equal(widgetGroup({ kind: 'value', bind: { value: 'cpu.usage' } }), 'CPU');
     assert.equal(widgetGroup({ kind: 'unknown', bind: {} }), 'Other');
+  });
+});
+
+describe('the Online widgets', () => {
+  it('are added without problems, reset to how they were added, and are found by the search', () => {
+    const all = [...presetsFrom(catalog), ...ONLINE_PRESETS, ...DEVICE_PRESETS];
+    for (const p of ONLINE_PRESETS) {
+      assert.equal(p.source, 'Online');
+      const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
+      assert.ok(added.ok, p.id);
+      const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
+      assert.deepEqual(widgetProblems(widget), [], p.id);
+      assert.deepEqual(resetWidget(setOption(widget, 'accent', '#112233'), startOf(all, widget)), widget, p.id);
+    }
+    assert.deepEqual(searchPresets(all, 'weather').map(p => p.source), ['Online']);
+  });
+
+  it('the weather is its own kind only, under its own icon, whatever the city', () => {
+    const weather = { id: 'w', kind: 'weather', bind: { value: 'weather.s33-87_e151-21.report' } };
+    assert.deepEqual(kindChoices(weather, () => undefined).map(k => k.kind), ['weather']);
+    assert.equal(widgetGroup(weather), 'Weather');
+    assert.equal(areaOf('Weather'), 'weather');
+    const cpu = { id: 'c', kind: 'value', bind: { value: 'cpu.usage' } };
+    assert.ok(!kindChoices(cpu, k => catalog.keys.find(x => x.key === k)).some(k => k.kind === 'weather'));
   });
 });
 

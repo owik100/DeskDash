@@ -7,6 +7,7 @@ import { groupExpanded, searchPresets, type Preset, type PresetSource } from './
 
 const SOURCES: readonly { source: PresetSource; note?: string }[] = [
   { source: 'PC' },
+  { source: 'Online', note: 'From the internet' },
   { source: 'Device', note: 'Works without the PC' },
 ];
 
@@ -14,7 +15,7 @@ const SOURCES: readonly { source: PresetSource; note?: string }[] = [
 let opened = new Set<string>();
 
 /**
- * The ready-made widgets by where their data comes from (the PC, or the device itself) and by area, one line per piece
+ * The ready-made widgets by where their data comes from (the PC, the internet, or the device itself) and by area, one line per piece
  * of data, with a search on top ("gpu temp", "volume"). A click adds it to the open page at the first free place, in the form that usually suits it; the Kind field of the widget changes
  * the form. Enter in the search adds the only one found; Escape clears it. The headings start closed (a click opens one);
  * a search opens all it finds something under.
@@ -26,7 +27,7 @@ export function AddWidgetPanel({
   onAdd,
 }: {
   presets: Preset[];
-  /** Whether the catalog came: until then "Loading"; without it (it failed, the editor says why) only the Device widgets. */
+  /** Whether the catalog came: until then "Loading"; without it (it failed, the editor says why) only the Online and Device widgets. */
   catalogLoaded: 'loading' | 'loaded' | 'failed';
   error: string | undefined;
   onAdd: (widget: NewWidget) => void;

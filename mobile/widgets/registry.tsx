@@ -15,6 +15,7 @@ import { SwapWidget } from '@/widgets/swap-widget';
 import { TimerWidget } from '@/widgets/timer-widget';
 import { ToggleWidget } from '@/widgets/toggle-widget';
 import { ValueWidget } from '@/widgets/value-widget';
+import { WeatherWidget } from '@/widgets/weather-widget';
 import type { WidgetProps } from '@/widgets/widget-props';
 
 /** Widget kind → component. A kind missing here (newer server, typo) shows as a placeholder, never a crash. */
@@ -28,6 +29,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   select: SelectWidget,
   swap: SwapWidget,
   media: MediaWidget,
+  weather: WeatherWidget,
   clock: ClockWidget,
   stopwatch: StopwatchWidget,
   timer: TimerWidget,

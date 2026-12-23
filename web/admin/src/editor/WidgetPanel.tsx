@@ -201,7 +201,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, sourceSet
             </Field>
 
             {rows(dataOptions)}
-            {kind?.binds.filter(slot => !setByCatalog(slot, widget, info)).map(slot => (
+            {kind?.binds.filter(slot => !setByCatalog(slot, widget, info) && !(slot.target === 'key' && slot.unlisted)).map(slot => (
               <Fragment key={slot.name}>
                 <BindField
                   slot={slot}

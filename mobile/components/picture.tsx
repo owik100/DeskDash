@@ -1,6 +1,7 @@
 import Svg, { Path } from 'react-native-svg';
 
 import { hourglassShapes, pictureShapes, stopwatchShapes, type Shape } from '@/lib/timers/pictures';
+import { skyShapes, type Sky } from '@/lib/weather/pictures';
 
 function Shapes({ shapes, size }: { shapes: readonly Shape[]; size: number }) {
   return (
@@ -28,6 +29,11 @@ export function Picture({ name, size, resting, part }: { name: string; size: num
 /** The hourglass of a timer: `part` of the sand is still on top. */
 export function Hourglass({ size, part, running }: { size: number; part: number; running: boolean }) {
   return <Shapes shapes={hourglassShapes(part, running)} size={size} />;
+}
+
+/** What the sky looks like (lib/weather/pictures.ts); `day`: with the sun, else the moon. */
+export function SkyPicture({ sky, day, size }: { sky: Sky; day: boolean; size: number }) {
+  return <Shapes shapes={skyShapes(sky, day)} size={size} />;
 }
 
 /** The stopwatch, its hand at the seconds of `ms`. */

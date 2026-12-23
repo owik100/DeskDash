@@ -14,6 +14,7 @@ import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/hea
 import {
   WidgetKinds,
   findWidgetKind,
+  isMadeFor,
   isSteady,
   optionProblem,
   widgetProblems,
@@ -365,9 +366,10 @@ export const LEVEL_OPTIONS: readonly string[] = ['warning', 'critical', 'blink',
 
 /**
  * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
- * is not needed yet. The phone still reads them from a file, so a hand-set unit keeps working.
+ * is not needed yet. The phone still reads them from a file, so a hand-set unit keeps working. The name of a weather
+ * widget's city goes with the city, so it is not typed.
  */
-const HIDDEN_OPTIONS = new Set(['unit']);
+const HIDDEN_OPTIONS = new Set(['unit', 'place']);
 
 /**
  * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
@@ -453,8 +455,8 @@ function kindFits(kind: WidgetKind, widget: DashboardWidget, infoOf: (key: strin
   if (kind.device || !kind.binds.some(slot => widget.bind[slot.name])) return false;
   // A kind made for certain data (Now playing for media.now) takes only it, and that data only such a kind.
   const value = widget.bind.value;
-  const claimed = value !== undefined && WidgetKinds.some(k => k.forKeys?.includes(value));
-  if (kind.forKeys ? !(value !== undefined && kind.forKeys.includes(value)) : claimed) return false;
+  const claimed = value !== undefined && WidgetKinds.some(k => isMadeFor(k, value));
+  if (kind.forKeys ? !(value !== undefined && isMadeFor(kind, value)) : claimed) return false;
   const info = value ? infoOf(value) : undefined;
   if (kind.showsChange && (isSteady(info) || info?.unit === 's')) return false;
   // A switch (or another kind that sets) only for data that can be set: on/off that is only shown (plugged in) stays a value.
