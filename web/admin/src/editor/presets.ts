@@ -9,8 +9,8 @@ import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 import { findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 import type { NewWidget } from './model.ts';
 
-/** Where a widget's data comes from: the two parts of the list. A Device widget needs nothing from the PC. */
-export type PresetSource = 'PC' | 'Device';
+/** Where a widget's data comes from: the parts of the list. The PC fetches the Online data; a Device widget needs nothing from it. */
+export type PresetSource = 'PC' | 'Online' | 'Device';
 
 export interface Preset {
   /** Stable within one catalog: the data key, e.g. "cpu.usage", or the main key of a control. */
@@ -28,6 +28,19 @@ export interface Preset {
   steps?: string[];
   widget: NewWidget;
 }
+
+/** The ready-made widgets of data from the internet. Its keys are not in the catalog: they are made for the place asked for. */
+export const ONLINE_PRESETS: readonly Preset[] = [
+  {
+    id: 'weather.n52-23_e21-01.report',
+    source: 'Online',
+    group: 'Weather',
+    label: 'Weather',
+    description: findWidgetKind('weather')?.description,
+    state: 'available',
+    widget: { kind: 'weather', bind: { value: 'weather.n52-23_e21-01.report' }, config: { place: 'Warsaw' } },
+  },
+];
 
 /** The ready-made widgets that live on the device: there whatever the PC has, also when its catalog did not load. */
 export const DEVICE_PRESETS: readonly Preset[] = [
@@ -276,11 +289,12 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (disk) return `Disk ${disk[1].toUpperCase()}:`;
   if (key.startsWith('system.')) return 'System';
   if (key.startsWith('battery.')) return 'Battery';
+  if (key.startsWith('weather.')) return 'Weather';
   return 'Other';
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -293,6 +307,7 @@ export function areaOf(group: string): Area {
   if (group.startsWith('Disk ')) return 'disk';
   if (group === 'System') return 'system';
   if (group === 'Battery') return 'battery';
+  if (group === 'Weather') return 'weather';
   if (group === 'Time') return 'time';
   if (group === 'Reminders') return 'reminders';
   return 'other';

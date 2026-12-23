@@ -42,7 +42,7 @@ import {
   type NewWidget,
 } from '../editor/model';
 import { PhonePreview } from '../editor/PhonePreview';
-import { DEVICE_PRESETS, presetsFrom, startOf } from '../editor/presets';
+import { DEVICE_PRESETS, ONLINE_PRESETS, presetsFrom, startOf } from '../editor/presets';
 import { useSourceSettings } from '../editor/SourceTab';
 import { WidgetPanel } from '../editor/WidgetPanel';
 import { isLeaving, setLeaveGuard } from '../leave-guard';
@@ -73,7 +73,7 @@ export function EditorPage() {
   const list = useAdmin<AdminDashboards>('/api/admin/dashboards');
   const { catalog, error: catalogError } = useCatalog();
   const gpuNames = useGpuNames();
-  const presets = useMemo(() => [...(catalog ? presetsFrom(catalog, gpuNames) : []), ...DEVICE_PRESETS], [catalog, gpuNames]);
+  const presets = useMemo(() => [...(catalog ? presetsFrom(catalog, gpuNames) : []), ...ONLINE_PRESETS, ...DEVICE_PRESETS], [catalog, gpuNames]);
 
   // The dashboard as the server has it (undefined while a new one is not saved yet) and the one being edited.
   const [openId, setOpenId] = useState<string | undefined>(() => sessionStorage.getItem(OPEN_IN_EDITOR) ?? undefined);

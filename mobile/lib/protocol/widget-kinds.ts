@@ -24,6 +24,8 @@ export type BindSlot =
       required: boolean;
       /** For the editor, under the field while nothing is chosen. */
       help?: string;
+      /** Its keys are not in the catalog (the weather of a place), so the editor has no list to choose it from. */
+      unlisted?: boolean;
     }
   | {
       name: string;
@@ -157,7 +159,7 @@ export interface WidgetKind {
   showsChange?: boolean;
   /**
    * Only for these data keys (its main slot, bind.value), e.g. media.now for "Now playing": a kind made for one value
-   * of its own shape, not offered for other data of the same type.
+   * of its own shape, not offered for other data of the same type. A * stands for any part: weather.*.report.
    */
   forKeys?: readonly string[];
 }
@@ -544,6 +546,20 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'weather',
+    name: 'Weather',
+    forKeys: ['weather.*.report'],
+    description: 'The weather in a city. The bigger the card, the more it shows: the temperature, what the weather is, the next hours, the next days.',
+    binds: [{ name: 'value', label: 'City', target: 'key', types: ['object'], required: true, unlisted: true }, ...details],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      deviceColor,
+      // The city's name for the card: the report has none. The editor sets it with the city.
+      { type: 'text', name: 'place', data: true, label: 'City name', otherwise: 'No name on the card', maxLength: 60 },
+    ],
+  },
+  {
     kind: 'clock',
     name: 'Clock',
     description: 'The time in big digits or on an analog dial, of the device or of another city, with the date under it. Works with the PC off.',
@@ -769,6 +785,14 @@ const byKind = new Map(WidgetKinds.map(k => [k.kind, k]));
  */
 export function isSteady(info: Pick<CatalogKey, 'constant' | 'setBy'> | undefined): boolean {
   return info?.constant === true || info?.setBy !== undefined;
+}
+
+/** Whether the kind is made for this data (forKeys). */
+export function isMadeFor(kind: WidgetKind, key: string): boolean {
+  return (kind.forKeys ?? []).some(pattern => {
+    const [start, end] = pattern.split('*');
+    return end === undefined ? key === pattern : key.startsWith(start) && key.endsWith(end) && key.length > start.length + end.length;
+  });
 }
 
 export function findWidgetKind(kind: string): WidgetKind | undefined {

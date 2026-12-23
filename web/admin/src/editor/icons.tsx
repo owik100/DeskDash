@@ -25,6 +25,8 @@ const PATHS: Record<Area, string> = {
   system: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2',
   // A battery on its side with two bars of charge.
   battery: 'M3 8h15v8H3z M21 11v2 M6.5 11v2 M10 11v2',
+  // A cloud with the sun behind it.
+  weather: 'M7.5 20a4 4 0 0 1-.4-8a5.2 5.2 0 0 1 10-.6a4.3 4.3 0 0 1-.6 8.6z M12.5 5.5a3.6 3.6 0 0 1 6.4 3 M15.8 1.5v1 M21.5 4l-.8.6 M10.4 3.6l.8.7',
   // An hourglass: clocks (System has the clock face).
   time: 'M6 3h12 M6 21h12 M7.5 3v3.5L12 12l4.5-5.5V3 M7.5 21v-3.5L12 12l4.5 5.5V21',
   // A bell.
