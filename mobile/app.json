@@ -2,7 +2,7 @@
   "expo": {
     "name": "DeskDash",
     "slug": "DeskDash",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "deskdash",
@@ -38,7 +38,7 @@
         "me.everything.badger.permission.BADGE_COUNT_WRITE"
       ],
       "package": "io.github.owik100.deskdash",
-      "versionCode": 300
+      "versionCode": 400
     },
     "web": {
       "output": "single",
