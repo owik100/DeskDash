@@ -64,6 +64,21 @@ namespace DeskDash.Core.Tests.Data
         }
 
         [Fact]
+        public void Unregister_TakesTheKeyOut_AndItCanComeBackEmpty()
+        {
+            Publish("cpu.usage", 50.0);
+            var info = _store.GetInfo("cpu.usage")!;
+
+            _store.Unregister(["cpu.usage", "not.there"]);
+
+            _store.Get("cpu.usage").Should().BeNull();
+            _store.GetInfo("cpu.usage").Should().BeNull();
+            _store.Keys.Should().NotContain(info);
+            _store.Register([info]);
+            _store.Get("cpu.usage").Should().Be(DataValue.Empty);
+        }
+
+        [Fact]
         public void Publish_UnregisteredKey_Throws()
         {
             var act = () => Publish("nope.key", 1);

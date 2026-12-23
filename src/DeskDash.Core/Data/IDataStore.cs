@@ -14,6 +14,9 @@ public interface IDataStore
     /// <summary>Adds keys to the store. A key cannot be both a leaf and a prefix of another key.</summary>
     void Register(IEnumerable<DataKeyInfo> keys);
 
+    /// <summary>Takes keys out of the store with their values; ones that are not registered are ignored.</summary>
+    void Unregister(IEnumerable<string> keys);
+
     DataKeyInfo? GetInfo(string key);
 
     /// <summary>Current value of a key, or null when the key is not registered.</summary>

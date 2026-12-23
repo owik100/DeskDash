@@ -76,6 +76,13 @@ public sealed record AdminDashboardsDto(IReadOnlyList<AdminDashboardDto> Dashboa
 
 public sealed record AdminDashboardDto(string Id, string Name, string Profile, int Pages, string File);
 
+/// <summary>A place found by name: { "name": "Kraków", "region": "Lesser Poland", "country": "Poland", "key": "weather.n50-06_e19-94.report" }.</summary>
+public sealed record WeatherPlaceDto(
+    string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Region,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Country,
+    string Key);
+
 /// <summary>Response of PUT /api/admin/dashboards/{id}.</summary>
 public sealed record DashboardSavedDto(string Id, string File, bool Created);
 
