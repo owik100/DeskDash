@@ -24,6 +24,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IClaudeLimitsSource>(sp => sp.GetRequiredService<FakeClaudeLimitsSource>());
         services.AddSingleton<FakeCodexLimitsSource>(sp => new FakeCodexLimitsSource(TimeProvider.System));
         services.AddSingleton<ICodexLimitsSource>(sp => sp.GetRequiredService<FakeCodexLimitsSource>());
+        services.AddSingleton<FakeOpenCodeLimitsSource>(sp => new FakeOpenCodeLimitsSource(TimeProvider.System));
+        services.AddSingleton<IOpenCodeLimitsSource>(sp => sp.GetRequiredService<FakeOpenCodeLimitsSource>());
         services.AddSingleton<FakeAudioController>();
         services.AddSingleton<IAudioController>(sp => sp.GetRequiredService<FakeAudioController>());
         services.AddSingleton<FakeMicrophoneController>();

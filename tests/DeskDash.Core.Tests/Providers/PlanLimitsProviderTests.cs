@@ -158,6 +158,7 @@ namespace DeskDash.Core.Tests.Providers
         [Theory]
         [InlineData(PlanProblem.NotInstalled, "notInstalled")]
         [InlineData(PlanProblem.NoPlan, "noPlan")]
+        [InlineData(PlanProblem.Outdated, "outdated")]
         public void WhatHasToBeSetUp_IsSaid_AndLookedAtAgainEveryMinute(PlanProblem problem, string said)
         {
             _source.Answer = () => PlanLimits.Without(problem);
@@ -208,6 +209,29 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Fact]
+        public void OpenCode_HasThreeLimits_EachStartingAgainOnItsOwn()
+        {
+            var openCode = new OpenCodeLimitsProvider(_source, _time, NullLogger<OpenCodeLimitsProvider>.Instance);
+            var store = new DataStore(_time);
+            store.Register(openCode.Keys);
+            openCode.Keys.Select(k => k.Key).Should().Equal("opencode.limits", "opencode.5h.used", "opencode.7d.used", "opencode.30d.used");
+            var reads = 0;
+            _source.Answer = () => ++reads > 1
+                ? throw new PlanLimitsException("No network.")
+                : new PlanLimits(new LimitWindow(300, 1, null), new LimitWindow(10080, 29, _time.Now.AddDays(2)), new LimitWindow(43200, 26, _time.Now.AddMinutes(3)));
+            openCode.Collect(store);
+            store.Get("opencode.30d.used")!.Value!.GetValue<double>().Should().Be(26);
+            store.Get("opencode.limits")!.Value!["windows"]!.AsArray().Should().HaveCount(3);
+
+            _time.Advance(TimeSpan.FromMinutes(3));
+            openCode.Collect(store);
+
+            reads.Should().Be(2, "it is read sooner when any of them starts again");
+            store.Get("opencode.30d.used")!.Value.Should().BeNull();
+            store.Get("opencode.7d.used")!.Value!.GetValue<double>().Should().Be(29);
+        }
+
+        [Fact]
         public void AClockSetBack_DoesNotStopTheReading()
         {
             _source.Answer = () => Limits();
@@ -219,7 +243,7 @@ namespace DeskDash.Core.Tests.Providers
             _source.Asked.Should().Be(2);
         }
 
-        private sealed class ScriptedLimits : IClaudeLimitsSource, ICodexLimitsSource
+        private sealed class ScriptedLimits : IClaudeLimitsSource, ICodexLimitsSource, IOpenCodeLimitsSource
         {
             public Func<PlanLimits> Answer { get; set; } = () => PlanLimits.Without(PlanProblem.NotInstalled);
 

@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DeskDash.Server.Tests.Integration
 {
-    /// <summary>The limits of the Claude and Codex plans through the whole server, on the fake platform: no program is started.</summary>
+    /// <summary>The limits of the Claude, Codex and OpenCode plans through the whole server, on the fake platform: no program is started.</summary>
     public sealed class PlanLimitsApiTests : IAsyncDisposable
     {
         private readonly FakeServerFactory _server = new();
@@ -39,6 +39,10 @@ namespace DeskDash.Server.Tests.Integration
             values = await _server.WaitForDataAsync("codex.*", v => v["codex.limits"]?["v"] is not null);
             values["codex.limits"]!["v"]!["windows"]!.AsArray().Should().HaveCount(2);
             Codex.Requests.Should().Be(1);
+
+            _server.Services.GetRequiredService<DemandTracker>().Subscribe("phone", ["opencode.limits"]);
+            values = await _server.WaitForDataAsync("opencode.*", v => v["opencode.limits"]?["v"] is not null);
+            values["opencode.limits"]!["v"]!["windows"]!.AsArray().Should().HaveCount(3);
         }
     }
 }

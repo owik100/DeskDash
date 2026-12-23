@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { demoValues, initialAudio } from '../demo/demo-data.ts';
 import type { DashboardWidget, JsonValue } from '../protocol/types';
-import { limitLevel, limitTexts, problemText, readPlanLimits } from './limits.ts';
+import { fullest, limitLevel, limitTexts, problemText, readPlanLimits } from './limits.ts';
 import { isPlanLimitsKey, planServiceOf } from './services.ts';
 
 const NOW = 1_800_000_000;
@@ -45,10 +45,17 @@ describe('the limits of an AI plan', () => {
   it('are only those the plan has', () => {
     assert.deepEqual(texts(seven(25)).map(limit => limit.name), ['7d'], 'a verified Ultra account');
     assert.deepEqual(texts(), []);
+    const month = { minutes: 43_200, used: 26, resetsAt: null };
+    assert.deepEqual(texts(five(0), seven(29), month, month).map(limit => limit.name), ['5h', '7d', '30d'], 'OpenCode Go; more than three never');
+  });
+
+  it('on a card with too little room are the most used ones, in their own order', () => {
+    const of = (...used: (number | null)[]) => fullest(used.map((n, i) => ({ used: n, i })), 2).map(limit => limit.i);
+    assert.deepEqual([of(5, 80, 60), of(90, 10, 40), of(7, 7, 7), of(null, 0, null), of(3)], [[1, 2], [0, 2], [0, 1], [0, 1], [0]]);
   });
 
   it('turn to the warning color from 50% and the critical one from 80%, or from what the widget sets', () => {
-    for (const kind of ['claude', 'codex']) {
+    for (const kind of ['claude', 'codex', 'opencode']) {
       const widget = (config?: DashboardWidget['config']): DashboardWidget => ({ id: 'w', kind, bind: {}, config });
       assert.deepEqual([null, 49, 50, 79, 80, 100].map(n => limitLevel(widget(), n)), [undefined, undefined, 'warning', 'warning', 'critical', 'critical']);
       assert.deepEqual([80, 90, 95].map(n => limitLevel(widget({ warningAt: 90, criticalAt: 95 }), n)), [undefined, 'warning', 'critical']);
@@ -58,6 +65,7 @@ describe('the limits of an AI plan', () => {
   it('say what to set up on the PC, by the service', () => {
     assert.equal(problemText('notInstalled', 'claude'), 'Needs Claude Code on the PC');
     assert.equal(problemText('noPlan', 'codex'), 'Sign in to the Codex CLI on the PC');
+    assert.equal(problemText(readPlanLimits({ windows: [], problem: 'outdated' })!.problem!, 'opencode'), 'Update OpenCode on the PC');
     assert.equal(readPlanLimits({ windows: [], problem: 'noAnswer' })?.problem, 'noAnswer');
   });
 
@@ -69,13 +77,14 @@ describe('the limits of an AI plan', () => {
   it('of the demo are real ones all week', () => {
     for (let t = NOW; t < NOW + 7 * 86_400; t += 1777) {
       const values = demoValues(t, initialAudio());
-      for (const service of ['claude', 'codex']) {
+      for (const service of ['claude', 'codex', 'opencode']) {
         const [first, second] = limitTexts(readPlanLimits(values[`${service}.limits`])!, t * 1000);
         // Read every five minutes: right after a reset it is known again, as the readings fall on it.
         assert.equal(first.used, values[`${service}.5h.used`]);
         assert.equal(second.used, values[`${service}.7d.used`]);
         assert.ok(first.left && second.left);
       }
+      assert.equal(limitTexts(readPlanLimits(values['opencode.limits'])!, t * 1000)[2].used, values['opencode.30d.used']);
     }
   });
 });

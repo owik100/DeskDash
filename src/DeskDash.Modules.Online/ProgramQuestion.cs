@@ -9,12 +9,12 @@ public sealed record ProgramReply(PlanLimits? Limits, string? Send = null);
 
 /// <summary>
 /// Asks a program on this computer for the limits of the user's plan: starts it for a moment without a window, talks to it
-/// in lines of JSON, and closes it. The program asks its service with its own sign-in, which DeskDash never reads.
+/// in lines of JSON (or, without a <see cref="FirstLine"/>, reads all it writes until it ends), and closes it. The program asks its service with its own sign-in, which DeskDash never reads.
 /// </summary>
 internal sealed class ProgramQuestion
 {
     /// <summary>It answers within a second or two; longer when the computer or the network is busy.</summary>
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
 
     /// <summary>For closing by itself once its input ends.</summary>
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(3);
@@ -30,10 +30,14 @@ internal sealed class ProgramQuestion
     /// <summary>Environment variables it gets on top.</summary>
     public (string Name, string Value)[] Settings { get; init; } = [];
 
-    public required string FirstLine { get; init; }
+    /// <summary>What it is asked; null when its arguments say it all and it ends by itself.</summary>
+    public string? FirstLine { get; init; }
 
     /// <summary>One line of its output; null when it is something else than an answer.</summary>
-    public required Func<string, ProgramReply?> Read { get; init; }
+    public Func<string, ProgramReply?> Read { get; init; } = _ => null;
+
+    /// <summary>Without a <see cref="FirstLine"/>: all of its output and all of its errors.</summary>
+    public Func<string, string, PlanLimits>? ReadAll { get; init; }
 
     /// <param name="path">The whole path of the program, null when it is not installed.</param>
     public PlanLimits Ask(string? path) =>
@@ -44,11 +48,21 @@ internal sealed class ProgramQuestion
     {
         using var process = Start(path);
         using var timeout = new CancellationTokenSource(Timeout);
-        // Read so that a full pipe does not hold it up; its words are not needed.
-        process.ErrorDataReceived += (_, _) => { };
-        process.BeginErrorReadLine();
+        // Stopping it also ends a read that waits for its words.
+        await using var stop = timeout.Token.Register(() => Stop(process));
+        // Read all the time, so that a full pipe does not hold it up.
+        var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
+            if (FirstLine is null)
+            {
+                process.StandardInput.Close();
+                var output = await process.StandardOutput.ReadToEndAsync(timeout.Token);
+                var said = await errors;
+                timeout.Token.ThrowIfCancellationRequested();
+                return ReadAll!(output, said);
+            }
+
             await SendAsync(process, FirstLine, timeout.Token);
             while (await process.StandardOutput.ReadLineAsync(timeout.Token) is { } line)
             {
@@ -64,9 +78,10 @@ internal sealed class ProgramQuestion
                 }
             }
 
+            timeout.Token.ThrowIfCancellationRequested();
             throw new PlanLimitsException($"{Program} closed without an answer.");
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is OperationCanceledException || (ex is IOException && timeout.IsCancellationRequested))
         {
             throw new PlanLimitsException($"{Program} did not answer within {Timeout.TotalSeconds} s.");
         }
@@ -77,6 +92,8 @@ internal sealed class ProgramQuestion
         finally
         {
             await CloseAsync(process);
+            // Its end ends this reading too; a failure of it matters to nobody.
+            _ = errors.ContinueWith(static read => _ = read.Exception, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
     }
 
@@ -144,14 +161,19 @@ internal sealed class ProgramQuestion
         }
         catch (OperationCanceledException)
         {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
-            {
-                // It ended meanwhile.
-            }
+            Stop(process);
+        }
+    }
+
+    private static void Stop(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
+        {
+            // It ended meanwhile.
         }
     }
 }

@@ -18,6 +18,9 @@ public interface IClaudeLimitsSource : IPlanLimitsSource;
 /// <summary>The ChatGPT plan's limits of Codex, from the Codex CLI.</summary>
 public interface ICodexLimitsSource : IPlanLimitsSource;
 
+/// <summary>The OpenCode Go plan, from OpenCode.</summary>
+public interface IOpenCodeLimitsSource : IPlanLimitsSource;
+
 /// <summary>No usable answer this time; the message says why, for the log.</summary>
 public sealed class PlanLimitsException(string message, Exception? inner = null) : Exception(message, inner);
 
@@ -29,6 +32,9 @@ public enum PlanProblem
 
     /// <summary>The program is not signed in to a plan with limits (not at all, or with an API key).</summary>
     NoPlan,
+
+    /// <summary>The program is too old to know the question.</summary>
+    Outdated,
 
     /// <summary>It gave no answer, and there is no earlier one to show; the reason is in the log.</summary>
     NoAnswer,
@@ -47,33 +53,38 @@ public sealed record LimitWindow(int? Minutes, double? Used, DateTimeOffset? Res
     public bool Lasts(int minutes) => Minutes is { } own && Math.Abs(own - minutes) <= minutes / 20;
 }
 
-/// <summary>The limits a plan has: two, one (a verified Ultra account, a free Codex) or none (paid by usage).</summary>
-/// <param name="First">The shorter one, or the only one.</param>
-/// <param name="Second">The longer one; null when the plan has no second.</param>
-public sealed record PlanLimits(LimitWindow? First, LimitWindow? Second = null, PlanProblem? Problem = null)
+/// <summary>The limits a plan has: up to three (OpenCode Go), one (a verified Ultra account, a free Codex) or none (paid by usage).</summary>
+/// <param name="First">The shortest one, or the only one.</param>
+/// <param name="Second">A longer one; null when the plan has no second.</param>
+/// <param name="Third">The longest one; null when the plan has no third.</param>
+public sealed record PlanLimits(LimitWindow? First, LimitWindow? Second = null, LimitWindow? Third = null, PlanProblem? Problem = null)
 {
-    public static PlanLimits Without(PlanProblem problem) => new(null, null, problem);
+    public static PlanLimits Without(PlanProblem problem) => new(null, Problem: problem);
+
+    private IEnumerable<LimitWindow> Windows => new[] { First, Second, Third }.OfType<LimitWindow>();
 
     /// <summary>
     /// The limits at a later time: a window that has started again since is not known until the next reading (its old
     /// percentage would be wrong, and the service may be in use already).
     /// </summary>
-    public PlanLimits At(DateTimeOffset now) => this with { First = Current(First, now), Second = Current(Second, now) };
+    public PlanLimits At(DateTimeOffset now) =>
+        this with { First = Current(First, now), Second = Current(Second, now), Third = Current(Third, now) };
 
     /// <summary>When the first of the windows starts again; null when none is running.</summary>
-    public DateTimeOffset? NextReset => new[] { First?.ResetsAt, Second?.ResetsAt }.Min();
+    public DateTimeOffset? NextReset => Windows.Min(w => w.ResetsAt);
 
     /// <summary>Percent used of the limit of this length; null when the plan has none or it is not known.</summary>
-    public double? Used(int minutes) => new[] { First, Second }.FirstOrDefault(w => w?.Lasts(minutes) == true)?.Used;
+    public double? Used(int minutes) => Windows.FirstOrDefault(w => w.Lasts(minutes))?.Used;
 
-    /// <summary>The value of claude.limits and codex.limits; times are Unix seconds.</summary>
+    /// <summary>The value of claude.limits, codex.limits and opencode.limits; times are Unix seconds.</summary>
     public JsonObject ToJson() => new()
     {
-        ["windows"] = new JsonArray(new[] { First, Second }.OfType<LimitWindow>().Select(Json).ToArray<JsonNode?>()),
+        ["windows"] = new JsonArray(Windows.Select(Json).ToArray<JsonNode?>()),
         ["problem"] = Problem switch
         {
             PlanProblem.NotInstalled => "notInstalled",
             PlanProblem.NoPlan => "noPlan",
+            PlanProblem.Outdated => "outdated",
             PlanProblem.NoAnswer => "noAnswer",
             _ => null,
         },

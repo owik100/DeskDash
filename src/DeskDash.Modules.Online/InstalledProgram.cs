@@ -5,13 +5,13 @@ public static class InstalledProgram
 {
     /// <summary>The whole path of the program, null when it is not on this computer.</summary>
     /// <param name="name">As it is typed: "claude".</param>
-    /// <param name="localFolder">Where its own installer puts it on Windows, under %LOCALAPPDATA%.</param>
-    public static string? Find(string name, string? localFolder = null) => Locate(
+    /// <param name="own">The whole path of the folder its own installer puts it in, when that is none of the usual ones.</param>
+    public static string? Find(string name, string? own = null) => Locate(
         name,
         Environment.GetEnvironmentVariable("PATH"),
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        localFolder is null ? null : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), localFolder),
+        own,
         OperatingSystem.IsWindows(),
         File.Exists);
 
@@ -29,10 +29,11 @@ public static class InstalledProgram
         if (windows)
         {
             folders = folders.Append(Path.Combine(roaming, "npm"));
-            if (own is not null)
-            {
-                folders = folders.Append(own);
-            }
+        }
+
+        if (own is not null)
+        {
+            folders = folders.Append(own);
         }
 
         return folders.SelectMany(folder => names.Select(file => Path.Combine(folder, file))).FirstOrDefault(exists);

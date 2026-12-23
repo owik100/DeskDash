@@ -11,6 +11,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWeatherSource>(_ => new OpenMeteoWeather());
         services.AddSingleton<IClaudeLimitsSource, ClaudeCodeLimits>();
         services.AddSingleton<ICodexLimitsSource, CodexLimits>();
+        services.AddSingleton<IOpenCodeLimitsSource, OpenCodeLimits>();
         return services;
     }
 }
