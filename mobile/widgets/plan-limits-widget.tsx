@@ -2,11 +2,13 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Ring } from '@/components/charts/ring';
+import { Pulse } from '@/components/pulse';
 import type { ThemeTokens } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
-import { NO_LIMITS, fullest, limitLevel, limitTexts, problemText, readPlanLimits, type LimitText } from '@/lib/plan-limits/limits';
+import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
+import { NO_LIMITS, awaitedLimits, fullest, limitLevel, limitTexts, problemText, readPlanLimits, type LimitText } from '@/lib/plan-limits/limits';
 import { BAR_GAP, LIMIT_GAP, MARK, MARK_GAP, TEXT_GAP, limitsCard, lineOf, type BarsCard, type LimitsLook, type NestedCard, type RingsCard } from '@/lib/plan-limits/limits-card';
 import { planServiceOf } from '@/lib/plan-limits/services';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
@@ -24,7 +26,8 @@ const REST_WITH_DETAILS = 60;
 /**
  * kinds "claude", "codex" and "opencode": how much of each limit of the user's plan is used and when it starts again, as
  * bars, rings, or rings in one another. A plan has one to three (a free Codex, Claude, OpenCode Go). The PC asks the service's
- * own program every five minutes; the time left counts down here. Options: lib/protocol/widget-kinds.ts; texts:
+ * own program every five minutes; the time left counts down here. Until the first answer the limits are there, empty and
+ * pulsing. Options: lib/protocol/widget-kinds.ts; texts:
  * lib/plan-limits/limits.ts; sizes: lib/plan-limits/limits-card.ts.
  */
 export const PlanLimitsWidget = memo(function PlanLimitsWidget({ widget, width, height }: WidgetProps) {
@@ -32,6 +35,7 @@ export const PlanLimitsWidget = memo(function PlanLimitsWidget({ widget, width, 
   const key = widget.bind.value;
   const value = useData(key);
   const now = useNow('minute').getTime();
+  const waitingFor = useWaitingFor();
   const limits = readPlanLimits(value?.v);
   const accent = widgetAccent(widget, theme);
   const title = widgetTitle(widget.title);
@@ -40,29 +44,36 @@ export const PlanLimitsWidget = memo(function PlanLimitsWidget({ widget, width, 
   const showDetails = details.length > 0 && inner.width >= DETAILS_FROM && inner.height - DETAILS_HEIGHT >= REST_WITH_DETAILS;
   const room = { width: inner.width, height: inner.height - (showDetails ? DETAILS_HEIGHT : 0) };
 
-  const shown = limits ? limitTexts(limits, now).map(limit => ({ ...limit, color: levelColor(limitLevel(widget, limit.used), theme) ?? accent })) : [];
+  const service = planServiceOf(key) ?? 'claude';
+  const shown = (limits ? limitTexts(limits, now) : awaitedLimits(service)).map(limit => ({
+    ...limit,
+    color: levelColor(limitLevel(widget, limit.used), theme) ?? accent,
+  }));
   const look = optionString(widget, 'look') as LimitsLook;
   const card = limitsCard(room, look, optionBoolean(widget, 'resets') !== false, shown.map(limit => limit.name));
-  const note = !limits ? 'Loading…' : limits.problem ? problemText(limits.problem, planServiceOf(key) ?? 'claude') : shown.length === 0 ? NO_LIMITS : undefined;
+  const missing = waitingFor === 'pc' ? WAITING_FOR_PC : undefined;
+  const note = !limits ? missing : limits.problem ? problemText(limits.problem, service) : shown.length === 0 ? NO_LIMITS : undefined;
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
       {!note ? (
-        <View
-          style={[
-            styles.body,
-            (card.as === 'nested' ? card.legend : card.place) === 'beside' && styles.beside,
-            { gap: card.gap },
-            value?.stale && styles.stale,
-          ]}>
-          {card.as === 'nested' ? (
-            <NestedRings card={card} limits={shown} />
-          ) : (
-            (card.as === 'bars' ? fullest(shown, card.count) : shown).map((limit, i) =>
-              card.as === 'rings' ? <LimitRing key={i} card={card} limit={limit} /> : <LimitBar key={i} card={card} limit={limit} />,
-            )
-          )}
-        </View>
+        <Pulse on={!limits} style={styles.fill}>
+          <View
+            style={[
+              styles.body,
+              (card.as === 'nested' ? card.legend : card.place) === 'beside' && styles.beside,
+              { gap: card.gap },
+              value?.stale && styles.stale,
+            ]}>
+            {card.as === 'nested' ? (
+              <NestedRings card={card} limits={shown} />
+            ) : (
+              (card.as === 'bars' ? fullest(shown, card.count) : shown).map((limit, i) =>
+                card.as === 'rings' ? <LimitRing key={i} card={card} limit={limit} /> : <LimitBar key={i} card={card} limit={limit} />,
+              )
+            )}
+          </View>
+        </Pulse>
       ) : (
         <View style={styles.body}>
           <Text style={[styles.note, { color: theme.muted }]} numberOfLines={3} allowFontScaling={false}>
@@ -204,6 +215,7 @@ function NestedRings({ card, limits }: { card: NestedCard; limits: ShownLimit[] 
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   beside: { flexDirection: 'row' },
   centered: { alignItems: 'center', justifyContent: 'center' },

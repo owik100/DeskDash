@@ -3,9 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { MovingSky } from '@/components/moving-sky';
 import { SkyPicture } from '@/components/picture';
+import { Pulse } from '@/components/pulse';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
+import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { useData } from '@/lib/use-data';
 import {
@@ -46,6 +48,8 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 const REST_WITH_DETAILS = 100;
 /** A row of a day this wide has a bar between its lowest and highest temperature. */
 const BAR_FROM = 180;
+/** The whole text about the weather on its way fits a card this wide. */
+const GETTING_FROM = 134;
 /** The picture of a weather that is not the newest any more. */
 const OLD_OPACITY = 0.45;
 
@@ -63,6 +67,7 @@ export const WeatherWidget = memo(function WeatherWidget(props: WidgetProps) {
   // By the minute: hours that have passed go.
   const now = useNow('minute').getTime();
   const report = readWeather(value?.v);
+  const waitingFor = useWaitingFor();
   const accent = widgetAccent(widget, theme);
   const title = widgetTitle(widget.title);
   const inner = cardInner(width, height, title !== undefined);
@@ -103,7 +108,9 @@ export const WeatherWidget = memo(function WeatherWidget(props: WidgetProps) {
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
-      {report ? (
+      {!report && key && !value?.stale && waitingFor === 'data' ? (
+        <Awaited room={room} place={optionString(widget, 'place')} picture={optionBoolean(widget, 'art') !== false} moving={optionBoolean(widget, 'motion') !== false} />
+      ) : report ? (
         <View style={[styles.body, styles.beside]}>
           <View style={[styles.left, card.hours?.at === 'beside' && styles.beside]}>
             {card.readings?.at === 'beside' ? (
@@ -123,14 +130,44 @@ export const WeatherWidget = memo(function WeatherWidget(props: WidgetProps) {
           {card.days?.at === 'beside' && daysPart}
         </View>
       ) : (
-        <Nothing room={room} text={!key ? (room.width < 120 ? 'Choose a city' : 'Choose a city in the editor') : value?.stale ? 'No weather now' : 'Loading…'} />
+        <Nothing
+          room={room}
+          text={!key ? (room.width < 120 ? 'Choose a city' : 'Choose a city in the editor') : waitingFor === 'pc' ? WAITING_FOR_PC : 'No weather now'}
+        />
       )}
       {showDetails && <DetailsLine widget={widget} keys={details} mainKey={undefined} width={inner.width} />}
     </WidgetCard>
   );
 });
 
-/** Before a city is chosen, before the first report, and when there is none to show any more. */
+/** Until the first report: a cloud on its way, and whose weather is coming. */
+function Awaited({ room, place, picture, moving }: { room: { width: number; height: number }; place: string | undefined; picture: boolean; moving: boolean }) {
+  const theme = useTheme();
+  const line = { fontSize: 11, lineHeight: lineOf(11) };
+  const text = room.width < GETTING_FROM ? 'Loading…' : 'Getting the weather…';
+  const named = place && room.height >= 2 * lineOf(11) ? place : undefined;
+  const size = picture ? Math.floor(Math.min(room.width, room.height - 2 * lineOf(11), 72)) : 0;
+  const Sky = moving ? MovingSky : SkyPicture;
+  return (
+    <View style={[styles.body, styles.centered]} accessible accessibilityLabel={[place, 'getting the weather'].filter(Boolean).join(': ')}>
+      {size >= 20 && (
+        <Pulse on>
+          <Sky sky="overcast" day size={size} />
+        </Pulse>
+      )}
+      {named && (
+        <Text style={[styles.centerText, styles.first, line, { color: theme.text }]} numberOfLines={1} allowFontScaling={false}>
+          {named}
+        </Text>
+      )}
+      <Text style={[styles.centerText, line, { color: theme.muted }]} numberOfLines={1} allowFontScaling={false}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/** Before a city is chosen, without the PC, and when there is no report to show any more. */
 function Nothing({ room, text }: { room: { width: number; height: number }; text: string }) {
   const theme = useTheme();
   const picture = Math.floor(Math.min(room.width, room.height - 2 * lineOf(11), 72));

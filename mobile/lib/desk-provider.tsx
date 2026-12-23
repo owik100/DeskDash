@@ -112,6 +112,15 @@ export function useConnection(): DeskConnection {
   return state;
 }
 
+/** What a widget without its first data waits for: the PC getting it (also while the app connects at the start), or the PC itself. */
+export function useWaitingFor(): 'data' | 'pc' {
+  const connection = useConnection();
+  return connection.status === 'connected' || (connection.status === 'connecting' && !connection.retry) ? 'data' : 'pc';
+}
+
+/** Shown when it is the PC. */
+export const WAITING_FOR_PC = 'Waiting for the PC';
+
 /**
  * True when the phone has to pair before anything works: it never paired, or the server refused its token (it was
  * removed in the admin panel, or this is another computer).

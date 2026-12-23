@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { demoValues, initialAudio } from '../demo/demo-data.ts';
 import type { DashboardWidget, JsonValue } from '../protocol/types';
-import { fullest, limitLevel, limitTexts, problemText, readPlanLimits } from './limits.ts';
+import { awaitedLimits, fullest, limitLevel, limitTexts, problemText, readPlanLimits } from './limits.ts';
 import { isPlanLimitsKey, planServiceOf } from './services.ts';
 
 const NOW = 1_800_000_000;
@@ -60,6 +60,12 @@ describe('the limits of an AI plan', () => {
       assert.deepEqual([null, 49, 50, 79, 80, 100].map(n => limitLevel(widget(), n)), [undefined, undefined, 'warning', 'warning', 'critical', 'critical']);
       assert.deepEqual([80, 90, 95].map(n => limitLevel(widget({ warningAt: 90, criticalAt: 95 }), n)), [undefined, 'warning', 'critical']);
     }
+  });
+
+  it('are empty before the first reading, in the places of the real ones', () => {
+    const names = (service: 'claude' | 'codex' | 'opencode') => awaitedLimits(service).map(limit => limit.name);
+    assert.deepEqual([names('claude'), names('codex'), names('opencode')], [['5h', '7d'], ['limit'], ['5h', '7d', '30d']]);
+    assert.deepEqual(awaitedLimits('claude')[0], { name: '5h', used: null, percent: '…', left: undefined, spoken: 'Getting the Claude limits' });
   });
 
   it('say what to set up on the PC, by the service', () => {

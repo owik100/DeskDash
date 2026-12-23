@@ -92,6 +92,12 @@ export function limitTexts(limits: PlanLimits, now: number): LimitText[] {
   });
 }
 
+/** Before the first reading: the limits the plan is likely to have, empty, where the real ones will be. */
+export function awaitedLimits(service: PlanService): LimitText[] {
+  const { name: of, limits } = PlanServices[service];
+  return limits.map(name => ({ name, used: null, percent: '…', left: undefined, spoken: `Getting the ${of} limits` }));
+}
+
 /** The limits for a card with room for `count`: the most used ones, in their own order. */
 export function fullest<T extends Pick<LimitText, 'used'>>(limits: readonly T[], count: number): T[] {
   const byUse = [...limits].sort((a, b) => (b.used ?? -1) - (a.used ?? -1)).slice(0, count);
