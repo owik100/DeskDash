@@ -28,6 +28,20 @@ describe('extra data', () => {
     assert.match(text(demoValues(1_800_000_000, initialAudio())['media.now']).value, / · /);
   });
 
+  it('the Claude limits: both percentages used, or a dash', () => {
+    const w = widget({ value: 'cpu.usage', detail1: 'claude.limits' });
+    const NOW = 1_800_000_000;
+    const text = (v: JsonValue) => extraText(w, 'claude.limits', 'cpu.usage', { v }, undefined, undefined, NOW * 1000);
+    const limits = { fiveHour: { used: 8, resetsAt: NOW + 60 }, sevenDay: { used: 25, resetsAt: NOW + 600 }, problem: null };
+    assert.deepEqual(text(limits), { label: 'CLAUDE USED', short: 'CLAUDE', value: '5h 8% · 7d 25%' });
+    assert.equal(text({ ...limits, fiveHour: { used: 90, resetsAt: NOW } }).value, '5h — · 7d 25%', 'started again since');
+    assert.equal(text({ fiveHour: null, sevenDay: null, problem: 'noPlan' }).value, '—');
+    assert.equal(text({ ...limits, fiveHour: null }).value, '7d 25%', 'a plan without the 5-hour limit');
+    assert.equal(text({ ...limits, fiveHour: null, sevenDay: null }).value, '—');
+    assert.equal(text(null).value, '—');
+    assert.equal(extraText(w, 'claude.5h.used', 'cpu.usage', { v: 8 }, { unit: '%', precision: 0 }).label, 'CLAUDE 5H USED');
+  });
+
   it('the weather: the temperature and the sky under the name of its city, in the units chosen', () => {
     const report = { ...(demoWeather(KRAKOW, 1_800_000_000) as Record<string, JsonValue>), temp: 5.4, code: 2, day: false };
     const bind = { value: 'cpu.usage', detail1: KRAKOW, detail2: LONDON };

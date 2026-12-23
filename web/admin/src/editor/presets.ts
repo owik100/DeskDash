@@ -29,7 +29,10 @@ export interface Preset {
   widget: NewWidget;
 }
 
-/** The ready-made widgets of data from the internet. Their keys are not in the catalog: the city is chosen in the widget. */
+/**
+ * The ready-made widgets of data from the internet whose keys are not in the catalog: the city is chosen in the widget.
+ * The Claude limits are in the catalog, so they come from presetsFrom.
+ */
 export const ONLINE_PRESETS: readonly Preset[] = [
   {
     id: 'online.weather',
@@ -154,7 +157,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     const main = keys.get(widget.bind.value ?? '') ?? items[0]!;
     presets.push({
       id,
-      source: 'PC',
+      source: id.startsWith('claude.') ? 'Online' : 'PC',
       group: groupOf(id),
       label,
       description: main.description,
@@ -243,6 +246,10 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     reading(`disk.${letter}.active`, 'Activity', `${letter.toUpperCase()}: activity`, 'value');
   }
 
+  add('claude.limits', 'Limits', { kind: 'claude', title: 'Claude used', bind: { value: 'claude.limits' } });
+  reading('claude.5h.used', '5-hour limit used', 'Claude 5h');
+  reading('claude.7d.used', '7-day limit used', 'Claude 7d');
+
   reading('system.uptime', 'Uptime', 'Uptime', 'value');
   reading('battery.level', 'Level', 'Battery');
   reading('battery.remaining', 'Time left', 'Battery time', 'value');
@@ -293,11 +300,12 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('system.')) return 'System';
   if (key.startsWith('battery.')) return 'Battery';
   if (key.startsWith('weather.')) return 'Weather';
+  if (key.startsWith('claude.')) return 'Claude';
   return 'Other';
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'claude' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -311,6 +319,7 @@ export function areaOf(group: string): Area {
   if (group === 'System') return 'system';
   if (group === 'Battery') return 'battery';
   if (group === 'Weather') return 'weather';
+  if (group === 'Claude') return 'claude';
   if (group === 'Time') return 'time';
   if (group === 'Reminders') return 'reminders';
   return 'other';
@@ -332,7 +341,7 @@ export interface KeyGroup<K> {
 
 /**
  * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Microphone, Media, Network, the
- * drives by letter, System, Battery, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
+ * drives by letter, System, Battery, Claude, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
 export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
@@ -355,6 +364,7 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
     if (disk) return 5 + disk[1].charCodeAt(0) / 1000;
     if (key.startsWith('system.')) return 6;
     if (key.startsWith('battery.')) return 7;
+    if (key.startsWith('claude.')) return 7.5;
     return 8;
   };
   const groups = new Map<string, { group: string; rank: number; keys: K[] }>();

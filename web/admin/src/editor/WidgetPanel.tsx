@@ -5,6 +5,7 @@ import { WidgetKinds, detailPlaceOption, findWidgetKind, isWeatherKey, widgetPro
 
 import { ColorPicker, Field, NumberField, NumbersField } from './fields';
 import { KindPicture, TabIcon } from './icons';
+import { CLAUDE_KEY } from '../../../../mobile/lib/claude/limits.ts';
 import { MEDIA_KEY } from '../../../../mobile/lib/extra-text.ts';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
@@ -370,6 +371,8 @@ function DetailField({
         note: STATE_NOTE[k.state] || undefined,
         ...(k.key === MEDIA_KEY
           ? { label: 'Now playing', description: 'The title and the artist of what plays on the PC (media player).' }
+          : k.key === CLAUDE_KEY
+            ? { label: 'Claude limits', description: 'How much of the 5-hour and the 7-day limit of your Claude plan is used. Needs Claude Code on the PC, signed in.' }
           : { description: k.description }),
       })),
     gpuNames,

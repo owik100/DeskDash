@@ -1,3 +1,4 @@
+import { CLAUDE_KEY, limitTexts, readClaudeLimits } from './claude/limits.ts';
 import { readMediaNow } from './media.ts';
 import type { CatalogKey, DashboardWidget, DataValue } from './protocol/types';
 import { detailPlaceOption, isWeatherKey } from './protocol/widget-kinds.ts';
@@ -21,7 +22,7 @@ export interface ExtraText {
 
 /**
  * The extra data as text: of what plays its title and artist, of the weather the temperature with the picture of the
- * sky, under the city's name; anything else as a label and its value (lib/widget-logic.ts detailText).
+ * sky, under the city's name; of the Claude limits both percentages; anything else as a label and its value (lib/widget-logic.ts detailText).
  */
 export function extraText(
   widget: DashboardWidget,
@@ -30,6 +31,8 @@ export function extraText(
   value: DataValue | undefined,
   info: Pick<CatalogKey, 'unit' | 'precision'> | undefined,
   rate?: Rate,
+  /** The time in ms: a Claude limit that has started again since the last reading is not known. */
+  now: number = Date.now(),
 ): ExtraText {
   if (key === MEDIA_KEY) {
     const playing = { label: 'NOW PLAYING', short: '♪' };
@@ -52,6 +55,12 @@ export function extraText(
       value: degrees(report?.temp ?? null, widget.config?.degrees === 'f' ? 'f' : 'c'),
       ...(report && sky ? { picture: { sky: sky.sky, day: report.day, words: sky.text } } : {}),
     };
+  }
+
+  if (key === CLAUDE_KEY) {
+    const limits = readClaudeLimits(value?.v);
+    const used = limits && !limits.problem ? limitTexts(limits, now).map(limit => `${limit.name} ${limit.percent}`).join(' · ') || '—' : '—';
+    return { label: 'CLAUDE USED', short: 'CLAUDE', value: used };
   }
 
   const label = detailLabel(mainKey, key);

@@ -9,6 +9,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddOnlineSources(this IServiceCollection services)
     {
         services.AddSingleton<IWeatherSource>(_ => new OpenMeteoWeather());
+        services.AddSingleton<IClaudeLimitsSource, ClaudeCodeLimits>();
         return services;
     }
 }

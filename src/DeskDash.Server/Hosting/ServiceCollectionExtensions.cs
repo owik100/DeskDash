@@ -59,6 +59,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MediaArtCache>();
         services.AddSingleton<MediaSelection>();
         services.AddSingleton<IDataProvider, MediaProvider>();
+        services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
 
         services.AddSingleton<IDataStore>(sp =>
         {

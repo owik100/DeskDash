@@ -113,7 +113,9 @@ export function NumbersField({
   );
 }
 
-const PALETTE = Object.keys(Palette) as PaletteName[];
+const NAMES = Object.keys(Palette) as PaletteName[];
+/** The colors to choose from: not clay, the Claude limits' own, which is close to the warning colors on other data. */
+const PALETTE = NAMES.filter(name => name !== 'clay');
 
 /**
  * A color: "Default" (what the widget or the theme uses when none is set), one of the app's palette colors (they fit
@@ -132,11 +134,11 @@ export function ColorPicker({
   /** CSS color of the first swatch. */
   defaultColor: string;
 }) {
-  const custom = value !== undefined && !PALETTE.includes(value as PaletteName);
+  const custom = value !== undefined && !NAMES.includes(value as PaletteName);
   const [hex, setHex] = useState(custom ? value : '');
 
   useEffect(() => {
-    if (value !== undefined && !PALETTE.includes(value as PaletteName)) setHex(value);
+    if (value !== undefined && !NAMES.includes(value as PaletteName)) setHex(value);
   }, [value]);
 
   return (

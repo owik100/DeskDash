@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 
 import { ButtonsWidget } from '@/widgets/buttons-widget';
 import { ChartWidget } from '@/widgets/chart-widget';
+import { ClaudeWidget } from '@/widgets/claude-widget';
 import { ClockWidget } from '@/widgets/clock-widget';
 import { GaugeWidget } from '@/widgets/gauge-widget';
 import { MediaWidget } from '@/widgets/media-widget';
@@ -30,6 +31,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   swap: SwapWidget,
   media: MediaWidget,
   weather: WeatherWidget,
+  claude: ClaudeWidget,
   clock: ClockWidget,
   stopwatch: StopwatchWidget,
   timer: TimerWidget,
