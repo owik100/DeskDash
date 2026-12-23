@@ -5,8 +5,8 @@ import { WidgetKinds, detailPlaceOption, findWidgetKind, isWeatherKey, widgetPro
 
 import { ColorPicker, Field, NumberField, NumbersField } from './fields';
 import { KindPicture, TabIcon } from './icons';
-import { CLAUDE_KEY } from '../../../../mobile/lib/claude/limits.ts';
 import { MEDIA_KEY } from '../../../../mobile/lib/extra-text.ts';
+import { PlanServices, isPlanLimitsKey, planServiceOf } from '../../../../mobile/lib/plan-limits/services.ts';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
 import {
@@ -333,6 +333,12 @@ function WeatherSource() {
   );
 }
 
+/** "Claude limits" for claude.limits; undefined for data shown by its key. */
+function planLimitsLabel(key: string): string | undefined {
+  const service = planServiceOf(key);
+  return service && isPlanLimitsKey(key) ? `${PlanServices[service].name} limits` : undefined;
+}
+
 /** The choice of the extra data list that stands for the weather, whatever the city: no data key looks like it. */
 const WEATHER = '(weather)';
 
@@ -371,9 +377,7 @@ function DetailField({
         note: STATE_NOTE[k.state] || undefined,
         ...(k.key === MEDIA_KEY
           ? { label: 'Now playing', description: 'The title and the artist of what plays on the PC (media player).' }
-          : k.key === CLAUDE_KEY
-            ? { label: 'Claude limits', description: 'How much of the 5-hour and the 7-day limit of your Claude plan is used. Needs Claude Code on the PC, signed in.' }
-          : { description: k.description }),
+          : { label: planLimitsLabel(k.key), description: k.description }),
       })),
     gpuNames,
     main,

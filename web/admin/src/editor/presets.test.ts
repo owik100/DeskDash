@@ -451,9 +451,9 @@ describe('shortCardName', () => {
   });
 });
 
-describe('the Claude limits', () => {
+describe('the limits of AI plans', () => {
   const claude = {
-    keys: [key('claude.limits', 'object'), key('claude.5h.used', 'number', { unit: '%' }), key('claude.7d.used', 'number', { unit: '%' }), key('cpu.usage', 'number', { unit: '%' })],
+    keys: [key('codex.limits', 'object'), key('codex.30d.used', 'number', { unit: '%' }), key('claude.limits', 'object'), key('claude.5h.used', 'number', { unit: '%' }), key('claude.7d.used', 'number', { unit: '%' }), key('cpu.usage', 'number', { unit: '%' })],
     actions: [],
   };
   const presets = presetsFrom(claude);
@@ -466,7 +466,12 @@ describe('the Claude limits', () => {
       ['Online', '7-day limit used', 'gauge'],
     ]);
     assert.equal(presets.find(p => p.id === 'cpu.usage')?.source, 'PC');
-    assert.equal(areaOf('Claude'), 'claude');
+    assert.deepEqual(presets.filter(p => p.group === 'Codex').map(p => [p.source, p.label, p.widget.kind]), [
+      ['Online', 'Limits', 'codex'],
+      ['Online', '30-day limit used (free plan)', 'gauge'],
+    ]);
+    assert.deepEqual(presets.filter(p => p.source === 'Online').map(p => p.group), ['Claude', 'Claude', 'Claude', 'Codex', 'Codex']);
+    assert.deepEqual([areaOf('Claude'), areaOf('Codex')], ['claude', 'codex']);
     assert.deepEqual(widgetProblems({ id: 'w', ...own[0].widget }), []);
     assert.deepEqual(startOf(presets, own[0].widget), own[0].widget);
   });
@@ -474,7 +479,7 @@ describe('the Claude limits', () => {
   it('together are only this kind, and other data never is', () => {
     const infoOf = (k: string) => claude.keys.find(x => x.key === k);
     const kinds = (value: string) => kindChoices({ id: 'w', kind: 'x', bind: { value } }, infoOf).map(k => k.kind);
-    assert.deepEqual(kinds('claude.limits'), ['claude']);
+    assert.deepEqual([kinds('claude.limits'), kinds('codex.limits')], [['claude'], ['codex']]);
     assert.ok(kinds('claude.5h.used').includes('gauge') && !kinds('claude.5h.used').includes('claude'));
   });
 });

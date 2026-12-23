@@ -1,3 +1,4 @@
+import type { PlanService } from '../plan-limits/services.ts';
 import type { Catalog, CatalogKey, Dashboard, DashboardSummary, DataValue, JsonValue, WidgetStatus } from '../protocol/types';
 import { demoMediaNow, initialMedia, type DemoMedia } from './demo-media.ts';
 
@@ -159,7 +160,15 @@ export const DEMO_DASHBOARD: Dashboard = {
           kind: 'claude',
           title: 'Claude used',
           bind: { value: 'claude.limits' },
-          position: { row: 6, column: 0, rowSpan: 2, columnSpan: 4 },
+          position: { row: 6, column: 0, rowSpan: 2, columnSpan: 2 },
+        },
+        {
+          id: 'codex',
+          kind: 'codex',
+          title: 'Codex used',
+          bind: { value: 'codex.limits' },
+          position: { row: 6, column: 2, rowSpan: 2, columnSpan: 2 },
+          config: { look: 'rings' },
         },
       ],
     },
@@ -226,6 +235,16 @@ export const DEMO_CATALOG: Catalog = {
     },
     { ...reading('claude.5h.used', 'How much of the 5-hour limit of your Claude plan is used. Needs Claude Code on the PC, signed in', '%'), cost: 'onDemand' },
     { ...reading('claude.7d.used', 'How much of the 7-day limit of your Claude plan is used. Needs Claude Code on the PC, signed in', '%'), cost: 'onDemand' },
+    {
+      key: 'codex.limits',
+      type: 'object',
+      description:
+        'The limits of your Codex plan, 5 hours and 7 days, or 30 days on the free one: how much is used and when each starts again. Needs the Codex CLI on the PC, signed in with ChatGPT',
+      cost: 'onDemand',
+      state: 'available',
+    },
+    { ...reading('codex.5h.used', 'How much of the 5-hour limit of your Codex plan is used. Needs the Codex CLI on the PC, signed in with ChatGPT', '%'), cost: 'onDemand' },
+    { ...reading('codex.7d.used', 'How much of the 7-day limit of your Codex plan is used. Needs the Codex CLI on the PC, signed in with ChatGPT', '%'), cost: 'onDemand' },
     { ...reading('system.uptime', "Time since the computer started, as Task Manager's Up time", 's'), cost: 'cheap' },
     reading('battery.level', "Charge of the computer's battery", '%'),
     { key: 'battery.plugged', type: 'bool', description: 'Whether the computer is plugged in (on mains power)', cost: 'cheap', state: 'available' },
@@ -435,7 +454,8 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     ...demoPing(t),
     ...demoDisk(t),
     ...demoSystem(t),
-    ...demoClaude(t),
+    ...demoLimits('claude', t),
+    ...demoLimits('codex', t, 50 * 3600),
     'audio.volume': audio.volume,
     'audio.muted': audio.muted,
     'audio.device': { id: device.id, name: device.name },
@@ -462,18 +482,21 @@ function demoPing(t: number): Record<string, JsonValue> {
   };
 }
 
-/** The Claude limits: both grow until they start again (like the fake platform), read every five minutes. */
-function demoClaude(t: number): Record<string, JsonValue> {
+/**
+ * The limits of an AI plan: both grow until they start again (like the fake platform), read every five minutes. `ahead`:
+ * how many seconds this service's time is ahead, so that two do not show the same.
+ */
+function demoLimits(service: PlanService, t: number, ahead = 0): Record<string, JsonValue> {
   const at = Math.floor(t / 300) * 300;
   const limit = (length: number, from: number, to: number) => {
-    const passed = at % length;
-    return { used: Math.round(from + ((to - from) * passed) / length), resetsAt: at - passed + length };
+    const passed = (at + ahead) % length;
+    return { minutes: length / 60, used: Math.round(from + ((to - from) * passed) / length), resetsAt: at - passed + length };
   };
   const [fiveHour, sevenDay] = [limit(5 * 3600, 5, 90), limit(7 * 86_400, 10, 70)];
   return {
-    'claude.limits': { fiveHour, sevenDay, problem: null },
-    'claude.5h.used': fiveHour.used,
-    'claude.7d.used': sevenDay.used,
+    [`${service}.limits`]: { windows: [fiveHour, sevenDay], problem: null },
+    [`${service}.5h.used`]: fiveHour.used,
+    [`${service}.7d.used`]: sevenDay.used,
   };
 }
 

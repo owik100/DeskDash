@@ -7,7 +7,7 @@ using Xunit;
 
 namespace DeskDash.Core.Tests.Providers
 {
-    public class ClaudeLimitsProviderTests
+    public class PlanLimitsProviderTests
     {
         private static readonly string[] AllKeys = ["claude.limits", "claude.5h.used", "claude.7d.used"];
 
@@ -16,7 +16,7 @@ namespace DeskDash.Core.Tests.Providers
         private readonly ClaudeLimitsProvider _provider;
         private readonly DataStore _store;
 
-        public ClaudeLimitsProviderTests()
+        public PlanLimitsProviderTests()
         {
             _provider = new ClaudeLimitsProvider(_source, _time, NullLogger<ClaudeLimitsProvider>.Instance);
             _store = new DataStore(_time);
@@ -37,8 +37,8 @@ namespace DeskDash.Core.Tests.Providers
             }
         }
 
-        private ClaudeLimits Limits(double five = 8, double seven = 25, double resetInMinutes = 130) =>
-            new(new ClaudeWindow(five, _time.Now.AddMinutes(resetInMinutes)), new ClaudeWindow(seven, _time.Now.AddDays(5)));
+        private PlanLimits Limits(double five = 8, double seven = 25, double resetInMinutes = 130) =>
+            new(new LimitWindow(LimitWindow.FiveHours, five, _time.Now.AddMinutes(resetInMinutes)), new LimitWindow(LimitWindow.SevenDays, seven, _time.Now.AddDays(5)));
 
         [Fact]
         public void Keys_AreTheLimitsTogether_AndEachInPercent_AllOnDemand()
@@ -59,9 +59,9 @@ namespace DeskDash.Core.Tests.Providers
             Number("claude.5h.used").Should().Be(8);
             Number("claude.7d.used").Should().Be(25);
             var limits = _store.Get("claude.limits")!.Value!;
-            limits["fiveHour"]!["used"]!.GetValue<double>().Should().Be(8);
-            limits["fiveHour"]!["resetsAt"]!.GetValue<long>().Should().Be(reset);
-            limits["sevenDay"]!["used"]!.GetValue<double>().Should().Be(25);
+            limits["windows"]![0]!["used"]!.GetValue<double>().Should().Be(8);
+            limits["windows"]![0]!["resetsAt"]!.GetValue<long>().Should().Be(reset);
+            limits["windows"]![1]!["used"]!.GetValue<double>().Should().Be(25);
             limits["problem"].Should().BeNull();
         }
 
@@ -105,7 +105,7 @@ namespace DeskDash.Core.Tests.Providers
             _provider.Collect(_store);
 
             Number("claude.5h.used").Should().BeNull("90% was before the reset");
-            _store.Get("claude.limits")!.Value!["fiveHour"].Should().NotBeNull("the plan still has that limit");
+            _store.Get("claude.limits")!.Value!["windows"]!.AsArray().Should().HaveCount(2, "the plan still has that limit");
             Number("claude.7d.used").Should().Be(25);
 
             Run(TimeSpan.FromSeconds(45));
@@ -119,7 +119,7 @@ namespace DeskDash.Core.Tests.Providers
         {
             _source.Answer = () => Limits(resetInMinutes: 20);
             _provider.Collect(_store);
-            _source.Answer = () => throw new ClaudeLimitsException("No network.");
+            _source.Answer = () => throw new PlanLimitsException("No network.");
 
             Run(TimeSpan.FromMinutes(5));
             _source.Asked.Should().Be(2);
@@ -156,11 +156,11 @@ namespace DeskDash.Core.Tests.Providers
         }
 
         [Theory]
-        [InlineData(ClaudeProblem.NotInstalled, "notInstalled")]
-        [InlineData(ClaudeProblem.NoPlan, "noPlan")]
-        public void WhatHasToBeSetUp_IsSaid_AndLookedAtAgainEveryMinute(ClaudeProblem problem, string said)
+        [InlineData(PlanProblem.NotInstalled, "notInstalled")]
+        [InlineData(PlanProblem.NoPlan, "noPlan")]
+        public void WhatHasToBeSetUp_IsSaid_AndLookedAtAgainEveryMinute(PlanProblem problem, string said)
         {
-            _source.Answer = () => ClaudeLimits.Without(problem);
+            _source.Answer = () => PlanLimits.Without(problem);
             _provider.Collect(_store);
 
             _store.Get("claude.limits")!.Value!["problem"]!.GetValue<string>().Should().Be(said);
@@ -176,13 +176,35 @@ namespace DeskDash.Core.Tests.Providers
         [Fact]
         public void APlanWithoutThe5HourLimit_ShowsOnlyTheOtherOne()
         {
-            _source.Answer = () => Limits() with { FiveHour = null };
+            _source.Answer = () => new PlanLimits(Limits().Second);
 
             _provider.Collect(_store);
 
-            _store.Get("claude.limits")!.Value!["fiveHour"].Should().BeNull();
+            _store.Get("claude.limits")!.Value!["windows"]!.AsArray().Should().ContainSingle();
             Number("claude.5h.used").Should().BeNull();
             Number("claude.7d.used").Should().Be(25);
+        }
+
+        [Fact]
+        public void Codex_HasTheLimitsOfItsPlan_WhateverTheirLength()
+        {
+            var codex = new CodexLimitsProvider(_source, _time, NullLogger<CodexLimitsProvider>.Instance);
+            var store = new DataStore(_time);
+            store.Register(codex.Keys);
+            double? Used(string name) => store.Get($"codex.{name}.used")!.Value?.GetValue<double>();
+            codex.Keys.Select(k => k.Key).Should().Equal("codex.limits", "codex.5h.used", "codex.7d.used", "codex.30d.used");
+            codex.Keys.Should().OnlyContain(k => k.Cost == DataCost.OnDemand);
+
+            _source.Answer = () => new PlanLimits(new LimitWindow(43200, 12, _time.Now.AddDays(30)));
+            codex.Collect(store);
+            new[] { Used("5h"), Used("7d"), Used("30d") }.Should().Equal(null, null, 12);
+            store.Get("codex.limits")!.Value!["windows"]![0]!["minutes"]!.GetValue<int>().Should().Be(43200);
+
+            // Another plan since; a service may count a minute less.
+            _source.Answer = () => new PlanLimits(new LimitWindow(299, 40, _time.Now.AddHours(1)), new LimitWindow(10080, 60, null));
+            _time.Advance(PlanLimitsProvider.ReadEvery);
+            codex.Collect(store);
+            new[] { Used("5h"), Used("7d"), Used("30d") }.Should().Equal(40, 60, null);
         }
 
         [Fact]
@@ -197,13 +219,13 @@ namespace DeskDash.Core.Tests.Providers
             _source.Asked.Should().Be(2);
         }
 
-        private sealed class ScriptedLimits : IClaudeLimitsSource
+        private sealed class ScriptedLimits : IClaudeLimitsSource, ICodexLimitsSource
         {
-            public Func<ClaudeLimits> Answer { get; set; } = () => ClaudeLimits.Without(ClaudeProblem.NotInstalled);
+            public Func<PlanLimits> Answer { get; set; } = () => PlanLimits.Without(PlanProblem.NotInstalled);
 
             public int Asked { get; private set; }
 
-            public ClaudeLimits Read()
+            public PlanLimits Read()
             {
                 Asked++;
                 return Answer();

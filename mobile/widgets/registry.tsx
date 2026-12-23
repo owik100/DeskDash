@@ -2,11 +2,11 @@ import type { ComponentType } from 'react';
 
 import { ButtonsWidget } from '@/widgets/buttons-widget';
 import { ChartWidget } from '@/widgets/chart-widget';
-import { ClaudeWidget } from '@/widgets/claude-widget';
 import { ClockWidget } from '@/widgets/clock-widget';
 import { GaugeWidget } from '@/widgets/gauge-widget';
 import { MediaWidget } from '@/widgets/media-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
+import { PlanLimitsWidget } from '@/widgets/plan-limits-widget';
 import { SelectWidget } from '@/widgets/select-widget';
 import { SliderWidget } from '@/widgets/slider-widget';
 import { PomodoroWidget } from '@/widgets/pomodoro-widget';
@@ -31,7 +31,8 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   swap: SwapWidget,
   media: MediaWidget,
   weather: WeatherWidget,
-  claude: ClaudeWidget,
+  claude: PlanLimitsWidget,
+  codex: PlanLimitsWidget,
   clock: ClockWidget,
   stopwatch: StopwatchWidget,
   timer: TimerWidget,

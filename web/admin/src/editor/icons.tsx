@@ -29,6 +29,8 @@ const PATHS: Record<Area, string> = {
   weather: 'M7.5 20a4 4 0 0 1-.4-8a5.2 5.2 0 0 1 10-.6a4.3 4.3 0 0 1-.6 8.6z M12.5 5.5a3.6 3.6 0 0 1 6.4 3 M15.8 1.5v1 M21.5 4l-.8.6 M10.4 3.6l.8.7',
   // "Cl" on a tile: our own mark for the service, not its logo.
   claude: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M12.3 9.6A3.4 4 0 1 0 12.3 14.4 M16.6 7.5v9',
+  // "Cx", drawn the same way.
+  codex: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M11 9.6A3.2 4 0 1 0 11 14.4 M14.2 11.3l4 4.7 M18.2 11.3l-4 4.7',
   // An hourglass: clocks (System has the clock face).
   time: 'M6 3h12 M6 21h12 M7.5 3v3.5L12 12l4.5-5.5V3 M7.5 21v-3.5L12 12l4.5 5.5V21',
   // A bell.
@@ -183,6 +185,7 @@ function picture(kind: string) {
         </>
       );
     case 'claude':
+    case 'codex':
       return (
         <>
           <path className="kind-track" d="M7 11H41M7 21H41" strokeWidth={5} strokeLinecap="round" />

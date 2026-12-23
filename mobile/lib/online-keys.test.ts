@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { onlineKeysOf } from './online-keys.ts';
+import type { DashboardWidget } from './protocol/types';
+
+test('the data from the internet is found on every page of a dashboard, each once, also as readings and extra data', () => {
+  const page = (id: string, ...binds: DashboardWidget['bind'][]) => ({
+    id,
+    name: id,
+    widgets: binds.map((bind, i) => ({ id: `${id}${i}`, kind: 'value', bind, position: { row: 0, column: 0, rowSpan: 1, columnSpan: 1 } })),
+  });
+  const [london, tokyo] = ['weather.n51-51_w0-13.report', 'weather.n35-69_e139-69.report'];
+  const pages = [
+    page('a', { value: 'cpu.usage', detail1: 'claude.limits', detail2: london }, {}),
+    page('b', { value: 'codex.30d.used' }, { value: 'claude.limits' }, { value: tokyo }, { value: 'net.ping.time' }, { action: 'media.next' }),
+  ];
+  assert.deepEqual(onlineKeysOf({ pages }), ['claude.limits', london, 'codex.30d.used', tokyo]);
+  assert.deepEqual(onlineKeysOf({ pages: [] }), []);
+
+  const cities = (count: number) => page('c', { value: 'claude.limits' }, ...Array.from({ length: count }, (_, i) => ({ value: `weather.n${10 + i}-00_e10-00.report` })));
+  assert.equal(onlineKeysOf({ pages: [cities(12)] }).length, 13);
+  assert.deepEqual(onlineKeysOf({ pages: [cities(13)] }), ['claude.limits'], 'more cities than the PC keeps: only those on screen');
+});

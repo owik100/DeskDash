@@ -13,18 +13,18 @@ function inside(columns: number, rows: number, titled: boolean): Room {
 
 const everyCard = [1, 2, 3, 4].flatMap(columns => [1, 2, 3, 4, 6].flatMap(rows => [true, false].map(titled => ({ columns, rows, titled }))));
 
-const lineWidth = (card: BarsCard) => {
-  const name = card.name === 'used' ? '5h used' : '5h';
+const lineWidth = (card: BarsCard, limit: string) => {
+  const name = card.name === 'used' ? `${limit} used` : limit;
   const left = { reset: 'reset 23h 59m', short: '23h 59m', none: '' }[card.left];
   return (name.length + left.length) * card.text * 0.6 + 4 * card.percent * 0.6 + TEXT_GAP * (left ? 2 : 1);
 };
 
-function fitsNested(card: NestedCard, room: Room, left: boolean, name: string) {
+function fitsNested(card: NestedCard, room: Room, left: boolean, limit: string, name: string) {
   assert.ok(card.ring >= 60 && card.inner > 0, name);
   if (card.legend === 'inside') {
     assert.ok(card.ring <= Math.min(room.width, room.height), name);
     const hole = card.inner - 2 * card.stroke;
-    assert.ok(Math.hypot('5h 100%'.length * card.percent * 0.6, 2 * lineOf(card.percent)) <= hole + 1, name);
+    assert.ok(Math.hypot(`${limit} 100%`.length * card.percent * 0.6, 2 * lineOf(card.percent)) <= hole + 1, name);
   } else if (card.legend === 'beside') {
     assert.ok(card.ring + card.gap + card.width <= room.width && card.ring <= room.height, name);
     const lines = lineOf(card.percent) + (card.left === 'under' ? lineOf(11) : 0);
@@ -35,25 +35,30 @@ function fitsNested(card: NestedCard, room: Room, left: boolean, name: string) {
   if (!left) assert.equal(card.left, 'none', name);
 }
 
-describe('the card of the Claude limits', () => {
+describe('the card of the limits of a plan', () => {
   it('fits one or both limits in on every size, as bars and as rings', () => {
     for (const { columns, rows, titled } of everyCard) {
       const room = inside(columns, rows, titled);
-      for (const [look, count] of [['bars', 2], ['rings', 2], ['nested', 2], ['bars', 1], ['nested', 1]] as const) {
+      for (const [look, ...names] of [
+        ['bars', '5h', '7d'], ['rings', '5h', '7d'], ['nested', '5h', '7d'],
+        ['bars', '7d', '30d'], ['rings', '7d', '30d'], ['nested', '7d', '30d'],
+        ['bars', '30d'], ['nested', '30d'], ['bars', 'limit'],
+      ] as const) {
+        const longest = names[names.length - 1];
         for (const left of [true, false]) {
-          const card = limitsCard(room, look, left, count);
-          const name = `${columns}x${rows} ${titled ? 'titled ' : ''}${look} ${count} ${JSON.stringify(card)}`;
+          const card = limitsCard(room, look, left, names);
+          const name = `${columns}x${rows} ${titled ? 'titled ' : ''}${look} ${names} ${JSON.stringify(card)}`;
           if (card.as === 'nested') {
-            fitsNested(card, room, left, name);
+            fitsNested(card, room, left, longest, name);
             continue;
           }
-          const [across, down] = count === 1 ? [1, 1] : card.place === 'beside' ? [2, 1] : [1, 2];
+          const [across, down] = names.length === 1 ? [1, 1] : card.place === 'beside' ? [2, 1] : [1, 2];
           assert.ok(across * card.width + (across - 1) * card.gap <= room.width, name);
           if (card.as === 'rings') {
             assert.ok(down * (card.ring + 2 + lineOf(card.text) * (card.left === 'under' ? 2 : 1)) + (down - 1) * card.gap <= room.height, name);
             assert.ok(card.ring <= card.width, name);
           } else {
-            assert.ok(lineWidth(card) <= card.width + 1, name);
+            assert.ok(lineWidth(card, longest) <= card.width + 1, name);
             const content = lineOf(card.percent) + (card.bar > 0 ? BAR_GAP + card.bar : 0);
             assert.ok(content <= card.height && down * card.height + (down - 1) * card.gap <= room.height, name);
           }
@@ -87,7 +92,7 @@ describe('the card of the Claude limits', () => {
     };
     assert.deepEqual([legend(4, 2), legend(2, 2), legend(2, 3)], ['beside', 'inside', 'under']);
     assert.notEqual(legend(1, 1), 'inside');
-    assert.equal(limitsCard(inside(2, 2, false), 'nested', true, 1).as, 'rings', 'one limit has no ring to put in it');
+    assert.equal(limitsCard(inside(2, 2, false), 'nested', true, ['30d']).as, 'rings', 'one limit has no ring to put in it');
   });
 
   it('shows bars where rings would be too small', () => {

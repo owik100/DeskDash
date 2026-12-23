@@ -21,9 +21,9 @@ namespace DeskDash.Server.Tests.Platform
                                 "seven_day_opus":null},"behaviors":null}
                 """));
 
-            limits.Should().Be(new ClaudeLimits(
-                new ClaudeWindow(8, new DateTimeOffset(2026, 12, 23, 16, 30, 0, TimeSpan.Zero)),
-                new ClaudeWindow(25, new DateTimeOffset(2026, 12, 29, 7, 0, 0, TimeSpan.Zero))));
+            limits.Should().Be(new PlanLimits(
+                new LimitWindow(300, 8, new DateTimeOffset(2026, 12, 23, 16, 30, 0, TimeSpan.Zero)),
+                new LimitWindow(10080, 25, new DateTimeOffset(2026, 12, 29, 7, 0, 0, TimeSpan.Zero))));
         }
 
         [Fact]
@@ -31,21 +31,21 @@ namespace DeskDash.Server.Tests.Platform
         {
             var limits = ClaudeCodeLimits.ReadLine(Answer("""{"rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":0,"resets_at":null},"seven_day":null}}"""));
 
-            limits.Should().Be(new ClaudeLimits(new ClaudeWindow(0, null), null));
+            limits.Should().Be(new PlanLimits(new LimitWindow(300, 0, null)));
         }
 
         [Fact]
         public void APlanWithoutThe5HourLimit_HasTheOtherOne_AndALimitWithoutAPercentageIsNotKnown()
         {
             ClaudeCodeLimits.ReadLine(Answer("""{"rate_limits_available":true,"rate_limits":{"five_hour":null,"seven_day":{"utilization":null,"resets_at":null}}}"""))
-                .Should().Be(new ClaudeLimits(null, new ClaudeWindow(null, null)));
+                .Should().Be(new PlanLimits(new LimitWindow(10080, null, null)));
         }
 
         [Fact]
         public void WithoutAPlan_TheUserHasToSignIn()
         {
             ClaudeCodeLimits.ReadLine(Answer("""{"subscription_type":null,"rate_limits_available":false,"rate_limits":null}"""))
-                .Should().Be(ClaudeLimits.Without(ClaudeProblem.NoPlan));
+                .Should().Be(PlanLimits.Without(PlanProblem.NoPlan));
         }
 
         [Theory]
@@ -55,7 +55,7 @@ namespace DeskDash.Server.Tests.Platform
         {
             var read = () => ClaudeCodeLimits.ReadLine(Answer(usage));
 
-            read.Should().Throw<ClaudeLimitsException>();
+            read.Should().Throw<PlanLimitsException>();
         }
 
         [Fact]
@@ -63,7 +63,7 @@ namespace DeskDash.Server.Tests.Platform
         {
             var read = () => ClaudeCodeLimits.ReadLine("""{"type":"control_response","response":{"subtype":"error","request_id":"deskdash","error":"Unsupported"}}""");
 
-            read.Should().Throw<ClaudeLimitsException>().WithMessage("*Unsupported*");
+            read.Should().Throw<PlanLimitsException>().WithMessage("*Unsupported*");
         }
 
         [Theory]
@@ -82,16 +82,17 @@ namespace DeskDash.Server.Tests.Platform
         {
             var root = Path.GetTempPath();
             string At(params string[] parts) => Path.Combine([root, .. parts]);
-            string? Find(params string[] there) => ClaudeCodeLimits.Locate(
-                string.Join(Path.PathSeparator, "relative", $"\"{At("first")}\"", At("second")), At("home"), At("roaming"), windows: true, there.Contains);
+            string? Find(params string[] there) => InstalledProgram.Locate(
+                "claude", string.Join(Path.PathSeparator, "relative", $"\"{At("first")}\"", At("second")), At("home"), At("roaming"), At("own"), windows: true, there.Contains);
 
             Find(At("second", "claude.exe"), At("home", ".local", "bin", "claude.exe")).Should().Be(At("second", "claude.exe"));
             Find(At("first", "claude.cmd"), At("second", "claude.exe")).Should().Be(At("first", "claude.cmd"));
             Find(At("home", ".local", "bin", "claude.exe")).Should().Be(At("home", ".local", "bin", "claude.exe"));
             Find(At("roaming", "npm", "claude.cmd")).Should().Be(At("roaming", "npm", "claude.cmd"));
+            Find(At("own", "claude.exe")).Should().Be(At("own", "claude.exe"));
             Find(Path.Combine("relative", "claude.exe")).Should().BeNull("only a whole path is started");
             Find().Should().BeNull();
-            ClaudeCodeLimits.Locate(null, At("home"), At("roaming"), windows: false, _ => true).Should().Be(At("home", ".local", "bin", "claude"));
+            InstalledProgram.Locate("claude", null, At("home"), At("roaming"), null, windows: false, _ => true).Should().Be(At("home", ".local", "bin", "claude"));
         }
     }
 }

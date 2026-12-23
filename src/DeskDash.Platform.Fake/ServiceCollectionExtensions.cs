@@ -22,6 +22,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWeatherSource>(sp => sp.GetRequiredService<FakeWeatherSource>());
         services.AddSingleton<FakeClaudeLimitsSource>(sp => new FakeClaudeLimitsSource(TimeProvider.System));
         services.AddSingleton<IClaudeLimitsSource>(sp => sp.GetRequiredService<FakeClaudeLimitsSource>());
+        services.AddSingleton<FakeCodexLimitsSource>(sp => new FakeCodexLimitsSource(TimeProvider.System));
+        services.AddSingleton<ICodexLimitsSource>(sp => sp.GetRequiredService<FakeCodexLimitsSource>());
         services.AddSingleton<FakeAudioController>();
         services.AddSingleton<IAudioController>(sp => sp.GetRequiredService<FakeAudioController>());
         services.AddSingleton<FakeMicrophoneController>();
