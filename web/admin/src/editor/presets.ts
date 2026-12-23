@@ -29,16 +29,16 @@ export interface Preset {
   widget: NewWidget;
 }
 
-/** The ready-made widgets of data from the internet. Its keys are not in the catalog: they are made for the place asked for. */
+/** The ready-made widgets of data from the internet. Their keys are not in the catalog: the city is chosen in the widget. */
 export const ONLINE_PRESETS: readonly Preset[] = [
   {
-    id: 'weather.n52-23_e21-01.report',
+    id: 'online.weather',
     source: 'Online',
     group: 'Weather',
     label: 'Weather',
     description: findWidgetKind('weather')?.description,
     state: 'available',
-    widget: { kind: 'weather', bind: { value: 'weather.n52-23_e21-01.report' }, config: { place: 'Warsaw' } },
+    widget: { kind: 'weather', bind: {} },
   },
 ];
 
@@ -110,19 +110,22 @@ export const DEVICE_PRESETS: readonly Preset[] = [
 ];
 
 /**
- * The ready-made widget this one came from, for Reset: the one of its data; for a Device widget the one of its kind,
- * and of its picture where a kind has several (the reminders).
+ * The ready-made widget this one came from, for Reset: the one of its data; for an Online widget the one of its kind,
+ * with the name of the city it shows, as the city stays; for a Device widget the one of its kind, and of its picture
+ * where a kind has several (the reminders).
  */
 export function startOf(presets: readonly Preset[], widget: NewWidget): NewWidget | undefined {
+  const online = ONLINE_PRESETS.find(p => p.widget.kind === widget.kind)?.widget;
+  if (online) return widget.config?.place === undefined ? online : { ...online, config: { ...online.config, place: widget.config.place } };
   const key = widget.bind.value;
   if (key) return presets.find(p => p.id === key)?.widget;
   return DEVICE_PRESETS.find(p => p.widget.kind === widget.kind && p.widget.config?.picture === widget.config?.picture)?.widget;
 }
 
-/** The heading of a widget on a page, for its icon: its data's area, or the Device heading of its kind. */
+/** The heading of a widget on a page, for its icon: its data's area, or the Online or Device heading of its kind. */
 export function widgetGroup(widget: NewWidget): string {
   const key = widget.bind.value;
-  return (key ? undefined : DEVICE_PRESETS.find(p => p.widget.kind === widget.kind)?.group) ?? keyGroup(key ?? '');
+  return (key ? undefined : [...ONLINE_PRESETS, ...DEVICE_PRESETS].find(p => p.widget.kind === widget.kind)?.group) ?? keyGroup(key ?? '');
 }
 
 const ORDER: CapabilityState[] = ['available', 'needsSetup', 'unsupported'];

@@ -143,6 +143,12 @@
   overflow-y: auto;
 }
 
+.picker-message {
+  margin: 0;
+  padding: 2px 8px 4px;
+  font-size: 13px;
+}
+
 .picker-group {
   padding: 6px 8px 2px;
   font-size: 12px;

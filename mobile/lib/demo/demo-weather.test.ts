@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { comingDays, comingHours, readWeather, weatherOf } from '../weather/report.ts';
+import { DEMO_CITIES, demoWeather, findDemoCities } from './demo-weather.ts';
+
+const T = 1_800_000_000;
+
+describe('the demo weather', () => {
+  it('is a whole report for every city, at any time of the day', () => {
+    for (const city of DEMO_CITIES) {
+      for (let t = T; t < T + 86_400; t += 3 * 3600 + 700) {
+        const report = readWeather(demoWeather(city.key, t))!;
+        assert.equal(report.zone, city.zone);
+        assert.ok(t * 1000 - report.at < 15 * 60_000 && report.at <= t * 1000, city.name);
+        assert.deepEqual([report.hours.length, report.days.length], [24, 7]);
+        assert.equal(comingHours(report, t * 1000).length, 23);
+        // The day at the place may have begun an hour off the sun's: no day is missing from the start either way.
+        assert.ok(comingDays(report, t * 1000).length >= 6, city.name);
+        for (const { code } of [report, ...report.hours, ...report.days]) assert.ok(weatherOf(code), String(code));
+        for (const { min, max } of report.days) assert.ok(min! < max!);
+      }
+    }
+  });
+
+  it('stays the same for 15 minutes, differs between places, and is there for a place that is not listed', () => {
+    const [london, , , tokyo] = DEMO_CITIES;
+    const start = Math.floor(T / 900) * 900;
+    assert.deepEqual(demoWeather(london.key, start), demoWeather(london.key, start + 899));
+    assert.notDeepEqual(demoWeather(london.key, start), demoWeather(tokyo.key, start));
+    assert.ok(readWeather(demoWeather('weather.n48-86_e2-35.report', T)));
+    assert.equal(demoWeather('weather.krakow.report', T), undefined);
+    assert.equal(demoWeather('cpu.usage', T), undefined);
+  });
+
+  it('finds a city by the start of its name, with or without its accents', () => {
+    assert.deepEqual(findDemoCities('lon').map(c => c.country), ['United Kingdom', 'Canada']);
+    assert.deepEqual(findDemoCities(' krakow').map(c => c.name), ['Kraków']);
+    assert.deepEqual(findDemoCities('KRAKÓ').map(c => c.name), ['Kraków']);
+    assert.deepEqual([findDemoCities('l'), findDemoCities('zzz')], [[], []]);
+  });
+});

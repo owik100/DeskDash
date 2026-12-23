@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
+import { usePopover } from './popover';
 import { searchGroups, type KeyGroup } from './presets';
 
 /** One piece of data in the picker: its key, a note after it ("(needs setup)") and what it is. */
@@ -36,13 +37,11 @@ export function DataPicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  // Where the list shows: fixed to the window and drawn in the page's body, so neither a panel that scrolls on its own
-  // nor the save bar cuts it off or covers it.
-  const [place, setPlace] = useState<CSSProperties>();
-  const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const place = usePopover(open, close, button, pop);
 
   const shown = useMemo(() => searchGroups(groups, query), [groups, query]);
   // Every choice in the order shown, the empty one first while nothing is typed: what the arrows move through.
@@ -53,41 +52,6 @@ export function DataPicker({
 
   const chosen = groups.flatMap(g => g.keys).find(k => k.key === value);
   const label = value === '' ? (empty ?? '') : chosen ? `${chosen.key}${chosen.note ?? ''}` : (unknown ?? value);
-
-  // Closes on a click anywhere else.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!root.current?.contains(target) && !pop.current?.contains(target)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open]);
-
-  // Under the field, or over it when the window has more room there; again when the page or the panel scrolls.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const measure = () => {
-      const box = button.current?.getBoundingClientRect();
-      if (!box) return;
-      const width = Math.max(box.width, 300);
-      const left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8));
-      const below = window.innerHeight - box.bottom;
-      setPlace(
-        below >= 340 || below >= box.top
-          ? { position: 'fixed', top: box.bottom + 4, bottom: 'auto', left, right: 'auto', width, maxHeight: below - 12 }
-          : { position: 'fixed', top: 'auto', bottom: window.innerHeight - box.top + 4, left, right: 'auto', width, maxHeight: box.top - 12 },
-      );
-    };
-    measure();
-    window.addEventListener('scroll', measure, true);
-    window.addEventListener('resize', measure);
-    return () => {
-      window.removeEventListener('scroll', measure, true);
-      window.removeEventListener('resize', measure);
-    };
-  }, [open]);
 
   // The active choice stays in view: only the list scrolls, never the panel or the page under it.
   useEffect(() => {
@@ -145,7 +109,7 @@ export function DataPicker({
   };
 
   return (
-    <div className="picker" ref={root}>
+    <div className="picker">
       <button
         ref={button}
         type="button"

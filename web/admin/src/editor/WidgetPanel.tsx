@@ -7,8 +7,9 @@ import { ColorPicker, Field, NumberField, NumbersField } from './fields';
 import { KindPicture, TabIcon } from './icons';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
-import { LEVEL_OPTIONS, catalogBind, kindChoices, optionShown, resetWidget, sameJson, setBind, setOption, setTitle, withoutLevels, type NewWidget } from './model';
+import { LEVEL_OPTIONS, catalogBind, kindChoices, optionShown, resetWidget, sameJson, setBind, setOption, setPlace, setTitle, withoutLevels, type NewWidget } from './model';
 import { SetupNote } from '../components';
+import { CityPicker } from './CityPicker';
 import { DataPicker } from './DataPicker';
 import { groupedKeys, startLevels } from './presets';
 import { SourceTab, type SourceSettings } from './SourceTab';
@@ -200,6 +201,22 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, style, sourceSet
               />
             </Field>
 
+            {kind?.binds.some(slot => slot.target === 'key' && slot.unlisted) && (
+              <Field label="City" group>
+                <CityPicker
+                  name={typeof widget.config?.place === 'string' ? widget.config.place : undefined}
+                  chosen={widget.bind.value !== undefined}
+                  onPick={place => onChange(setPlace(widget, place))}
+                />
+                <span className="muted small">
+                  Weather data by{' '}
+                  <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
+                    Open-Meteo.com
+                  </a>{' '}
+                  (CC BY 4.0), cities by GeoNames. Your PC sends it the name you type and the city's coordinates.
+                </span>
+              </Field>
+            )}
             {rows(dataOptions)}
             {kind?.binds.filter(slot => !setByCatalog(slot, widget, info) && !(slot.target === 'key' && slot.unlisted)).map(slot => (
               <Fragment key={slot.name}>

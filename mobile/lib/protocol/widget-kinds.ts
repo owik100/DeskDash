@@ -549,7 +549,8 @@ export const WidgetKinds: readonly WidgetKind[] = [
     kind: 'weather',
     name: 'Weather',
     forKeys: ['weather.*.report'],
-    description: 'The weather in a city. The bigger the card, the more it shows: the temperature, what the weather is, the next hours, the next days.',
+    description:
+      'The weather in a city, from the internet. The bigger the card, the more it shows: the temperature, what the weather is, the next hours, the next days.',
     binds: [{ name: 'value', label: 'City', target: 'key', types: ['object'], required: true, unlisted: true }, ...details],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 2, rows: 2 },
@@ -557,6 +558,31 @@ export const WidgetKinds: readonly WidgetKind[] = [
       deviceColor,
       // The city's name for the card: the report has none. The editor sets it with the city.
       { type: 'text', name: 'place', data: true, label: 'City name', otherwise: 'No name on the card', maxLength: 60 },
+      {
+        type: 'choice',
+        name: 'degrees',
+        data: true,
+        label: 'Units',
+        default: 'c',
+        choices: [
+          { value: 'c', label: '°C, km/h' },
+          { value: 'f', label: '°F, mph' },
+        ],
+      },
+      { type: 'boolean', name: 'feels', data: true, label: 'Feels like', help: 'These four show on bigger cards, the first ones first.', default: true },
+      { type: 'boolean', name: 'chance', data: true, label: 'Chance of rain or snow', default: true },
+      { type: 'boolean', name: 'wind', data: true, label: 'Wind', default: true },
+      { type: 'boolean', name: 'humidity', data: true, label: 'Humidity', default: true },
+      art('The big one; the hours and days keep theirs. Off: more room for the temperature.'),
+      {
+        type: 'boolean',
+        name: 'motion',
+        label: 'Moving picture',
+        help: 'Gently: turning rays, drifting clouds, falling rain. Devices set to reduce motion show it still.',
+        default: true,
+      },
+      { type: 'boolean', name: 'hours', label: 'Next hours', help: 'When the card has room.', default: true },
+      { type: 'boolean', name: 'days', label: 'Next days', help: 'When the card has room.', default: true },
     ],
   },
   {
@@ -896,7 +922,7 @@ export function widgetProblems(widget: DashboardWidget): string[] {
 
   for (const slot of kind.binds) {
     if (slot.required && !widget.bind[slot.name]) {
-      problems.push(`${slot.label}: choose ${slot.target === 'key' ? 'the data' : 'the action'}.`);
+      problems.push(`${slot.label}: choose ${slot.target === 'action' ? 'the action' : slot.unlisted ? 'one' : 'the data'}.`);
     }
   }
 

@@ -38,8 +38,25 @@ export interface ForecastPart extends Room {
   value: number;
 }
 
+/** The small readings of the weather now (feels like, wind): a label over a value each, in a grid of cells this big. */
+export interface ReadingsPart extends Room {
+  at: 'beside' | 'under';
+  count: number;
+  columns: number;
+}
+
+/** What the widget is set to show besides the forecast. */
+export interface Extras {
+  /** The big picture. */
+  picture: boolean;
+  /** How many small readings. */
+  readings: number;
+}
+
 export interface WeatherCard {
   now: NowPart;
+  /** Beside the weather now, or under it. */
+  readings: ReadingsPart | undefined;
   hours: (ForecastPart & { at: 'beside' | 'under' }) | undefined;
   days: (ForecastPart & { at: 'beside' | 'under' }) | undefined;
 }
@@ -76,6 +93,13 @@ const MAX_HOURS = 12;
 const HOUR = { min: 35, best: 46 };
 const DAY = { min: 40, best: 48 };
 const ROW = { min: 22, best: 26, max: 40 };
+/** Font sizes of a small reading, and its cell: as wide as "112 km/h". */
+export const READING = { label: 11, value: 13, gap: 5 };
+const CELL = { width: 60, best: 76, height: lineOf(READING.label) + lineOf(READING.value) };
+/** Beside the readings the weather now keeps this much width; over them, with no days under it, this much height. */
+const NOW_BESIDE = 170;
+const NOW_OVER = 80;
+const NO_EXTRAS: Extras = { picture: true, readings: 0 };
 
 /** Columns of hours or days in this room, as many as fit; undefined: too low, or fewer than three. */
 function columns(room: Room, count: number, size: { min: number; best: number }, temps: 1 | 2): ForecastPart | undefined {
@@ -107,9 +131,9 @@ function rows(room: Room, count: number, holds: typeof HOUR_ROW): ForecastPart |
 }
 
 /** The picture at the left, the temperature and the texts at its right. */
-function nowRow({ width, height }: Room): NowPart {
-  const picture = Math.floor(Math.min(height, width * (height >= 70 ? 0.4 : 0.36), MAX_PICTURE));
-  const across = width - picture - PART_GAP;
+function nowRow({ width, height }: Room, art: boolean): NowPart {
+  const picture = art ? Math.floor(Math.min(height, width * (height >= 70 ? 0.4 : 0.36), MAX_PICTURE)) : 0;
+  const across = art ? width - picture - PART_GAP : width;
   const text = between(11, Math.min(height * 0.16, across / TEXT_WIDTH), 15);
   const line = lineOf(text);
   const widest = across / TEMP_WIDTH;
@@ -127,8 +151,14 @@ function nowRow({ width, height }: Room): NowPart {
 }
 
 /** On a narrow card: the picture over the temperature, then the texts where the card is tall. */
-function nowColumn({ width, height }: Room): NowPart {
+function nowColumn({ width, height }: Room, art: boolean): NowPart {
   const size = { width: Math.floor(width), height: Math.floor(height) };
+  if (!art) {
+    const text = 11;
+    const all = Math.max(0, Math.min(3, Math.floor((height - tempLineOf(20)) / lineOf(text))));
+    const temp = Math.floor(Math.min((height - all * lineOf(text)) / 1.15, width / TEMP_WIDTH, 40));
+    return { place: 'column', ...size, picture: 0, temp, text, lines: Math.min(2, all), range: all === 3 ? 'under' : 'none' };
+  }
   if (height < SMALL_BELOW) {
     const temp = between(13, height * 0.45, width / 2 / TEMP_WIDTH);
     const picture = Math.floor(Math.min(height, width - temp * TEMP_WIDTH - 4));
@@ -143,20 +173,39 @@ function nowColumn({ width, height }: Room): NowPart {
   return { place: 'column', ...size, picture, temp, text, lines, range: range ? 'under' : 'none' };
 }
 
-export function weatherCard({ width, height }: Room, forecast: Forecast): WeatherCard {
+/** The weather now with the small readings at its right, as many as there is room for. */
+function nowWithReadings(room: Room, extras: Extras): Pick<WeatherCard, 'now' | 'readings'> {
+  const down = Math.min(extras.readings, Math.floor((room.height + READING.gap) / (CELL.height + READING.gap)));
+  const across = room.width - NOW_BESIDE - SIDE_GAP;
+  // One column where the card is high enough, two where that leaves some out and there is much room, or it is lower; four
+  // in one line only on a low and long card.
+  const roomy = extras.readings > down && across >= 2 * CELL.best + 50;
+  const wanted = down >= 3 ? (roomy ? 2 : 1) : down === 2 ? 2 : 4;
+  const columnCount = Math.min(wanted, extras.readings, Math.floor(across / CELL.width));
+  if (down < 1 || columnCount < 1) return { now: nowRow(room, extras.picture), readings: undefined };
+  const width = between(CELL.width, across / columnCount, CELL.best);
+  return {
+    now: nowRow({ width: room.width - columnCount * width - SIDE_GAP, height: room.height }, extras.picture),
+    readings: { at: 'beside', count: Math.min(extras.readings, columnCount * down), columns: columnCount, width, height: CELL.height },
+  };
+}
+
+export function weatherCard({ width, height }: Room, forecast: Forecast, extras: Extras = NO_EXTRAS): WeatherCard {
   if (width < COLUMN_BELOW) {
     const least = 132 + PART_GAP + 2 * ROW.best;
-    if (height < least || forecast.hours === 0) return { now: nowColumn({ width, height }), hours: undefined, days: undefined };
-    const now = nowColumn({ width, height: Math.min(168, Math.max(132, height * 0.5)) });
+    if (height < least || forecast.hours === 0) {
+      return { now: nowColumn({ width, height: Math.min(height, 190) }, extras.picture), readings: undefined, hours: undefined, days: undefined };
+    }
+    const now = nowColumn({ width, height: Math.min(168, Math.max(132, height * 0.5)) }, extras.picture);
     const hours = rows({ width, height: height - now.height - PART_GAP }, forecast.hours, HOUR_ROW);
-    return { now, hours: hours && { ...hours, at: 'under' }, days: undefined };
+    return { now, readings: undefined, hours: hours && { ...hours, at: 'under' }, days: undefined };
   }
 
   const split = width >= SPLIT_FROM ? height >= 3 * ROW.min : width >= LOW_SPLIT.width && height >= LOW_SPLIT.from && height < LOW_SPLIT.below;
   if (split && forecast.days >= 3) {
     const side = between(MIN_SIDE, width * 0.4, 320);
     const days = rows({ width: side, height }, forecast.days, DAY_ROW);
-    const left = weatherCard({ width: width - side - SIDE_GAP, height }, { hours: forecast.hours, days: 0 });
+    const left = weatherCard({ width: width - side - SIDE_GAP, height }, { hours: forecast.hours, days: 0 }, extras);
     return { ...left, days: days && { ...days, at: 'beside' } };
   }
 
@@ -166,14 +215,31 @@ export function weatherCard({ width, height }: Room, forecast: Forecast): Weathe
   if (!under) {
     const nowWidth = between(MIN_NOW_WIDTH, width * 0.42, 230);
     const beside = columns({ width: width - nowWidth - SIDE_GAP, height: Math.min(height, 84) }, hourCount, HOUR, 1);
-    if (beside) return { now: nowRow({ width: nowWidth, height }), hours: { ...beside, at: 'beside' }, days: undefined };
+    if (beside) {
+      return { now: nowRow({ width: nowWidth, height }, extras.picture), readings: undefined, hours: { ...beside, at: 'beside' }, days: undefined };
+    }
   }
 
   /** What is left for the weather now and the days. */
   const rest = under ? height - under.height - PART_GAP : height;
   const days = daysUnder(width, rest, forecast.days);
-  const now = nowRow({ width, height: Math.min(130, rest - (days ? days.taken + PART_GAP : 0)) });
-  return { now, hours: under && { ...under, at: 'under' }, days: days && { ...days.part, at: 'under' } };
+  const hours = under && { ...under, at: 'under' as const };
+  const nowHeight = (from: number, taken: number) => Math.min(130, from - (taken > 0 ? taken + PART_GAP : 0));
+
+  // A card too narrow for readings at the right of the weather now has two under it, where they cost neither the days
+  // nor a big picture.
+  if (extras.readings > 0 && width < NOW_BESIDE + SIDE_GAP + CELL.width) {
+    const left = rest - CELL.height - PART_GAP;
+    const fewer = daysUnder(width, left, forecast.days);
+    const nowLeft = nowHeight(left, fewer?.taken ?? 0);
+    if (days ? fewer !== undefined : nowLeft >= NOW_OVER) {
+      const readings = { at: 'under' as const, count: Math.min(2, extras.readings), columns: 2, width: Math.floor(width / 2), height: CELL.height };
+      return { now: nowRow({ width, height: nowLeft }, extras.picture), readings, hours, days: fewer && { ...fewer.part, at: 'under' } };
+    }
+  }
+
+  const now = nowWithReadings({ width, height: nowHeight(rest, days?.taken ?? 0) }, extras);
+  return { ...now, hours, days: days && { ...days.part, at: 'under' } };
 }
 
 /** The days under the rest: in rows where the card is tall enough or narrow, else in columns. */

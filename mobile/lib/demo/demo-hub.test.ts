@@ -8,6 +8,7 @@ import { layoutGrid } from '../grid-layout.ts';
 import { findWidgetKind, widgetProblems } from '../protocol/widget-kinds.ts';
 import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValue, demoValues, initialAudio } from './demo-data.ts';
 import { DemoHub } from './demo-hub.ts';
+import { demoWeather } from './demo-weather.ts';
 import { simulatedAnswer } from './simulated-api.ts';
 import { SimulatedServer } from './simulation.ts';
 
@@ -49,8 +50,10 @@ describe('demo data', () => {
     for (const page of DEMO_DASHBOARD.pages) {
       for (const widget of page.widgets) {
         for (const [slot, key] of Object.entries(widget.bind)) {
-          const target = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot)?.target;
-          if (target === 'action') {
+          const bound = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot);
+          if (bound?.target === 'key' && bound.unlisted) {
+            assert.ok(demoWeather(key, T0 / 1000), `${key} has no value`);
+          } else if (bound?.target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {
             assert.ok(keys.has(key), `${widget.id}: ${key} is not in the catalog`);
@@ -77,6 +80,12 @@ describe('demo data', () => {
 });
 
 describe('DemoHub', () => {
+  test('the weather of any place, though it is not in the catalog', async () => {
+    const { seen } = await demoClient(['weather.n48-86_e2-35.report', 'weather.nowhere.report']);
+    assert.deepEqual(seen.get('weather.n48-86_e2-35.report')?.v, demoWeather('weather.n48-86_e2-35.report', T0 / 1000));
+    assert.equal(seen.get('weather.nowhere.report')?.v, null);
+  });
+
   test('the client connects to it and gets the values it watches', async () => {
     const { client, seen } = await demoClient(['cpu.usage', 'audio.device']);
 

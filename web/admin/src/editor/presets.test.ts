@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
 import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
-import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption } from './model.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setPlace } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
@@ -120,17 +120,36 @@ describe('the Device widgets', () => {
 });
 
 describe('the Online widgets', () => {
-  it('are added without problems, reset to how they were added, and are found by the search', () => {
+  it('are added with only the city to choose, and are found by the search', () => {
     const all = [...presetsFrom(catalog), ...ONLINE_PRESETS, ...DEVICE_PRESETS];
     for (const p of ONLINE_PRESETS) {
       assert.equal(p.source, 'Online');
+      assert.ok(p.id.startsWith('online.'), p.id);
       const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
       assert.ok(added.ok, p.id);
       const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
-      assert.deepEqual(widgetProblems(widget), [], p.id);
-      assert.deepEqual(resetWidget(setOption(widget, 'accent', '#112233'), startOf(all, widget)), widget, p.id);
+      assert.deepEqual(widgetProblems(widget), ['City: choose one.'], p.id);
+      assert.equal(widgetGroup(widget), 'Weather');
     }
     assert.deepEqual(searchPresets(all, 'weather').map(p => p.source), ['Online']);
+  });
+
+  it('the city chosen gives the weather its data and its name, and a reset keeps both', () => {
+    const added = { id: 'w', ...ONLINE_PRESETS[0].widget };
+    const krakow = setPlace(added, { name: 'Kraków', key: 'weather.n50-06_e19-94.report' });
+    assert.deepEqual(krakow, { id: 'w', kind: 'weather', bind: { value: 'weather.n50-06_e19-94.report' }, config: { place: 'Kraków' } });
+    assert.deepEqual(widgetProblems(krakow), []);
+    const changed = setOption(setOption(krakow, 'accent', '#112233'), 'degrees', 'f');
+    assert.deepEqual(resetWidget(changed, startOf(ONLINE_PRESETS, changed)), krakow);
+    assert.deepEqual(resetWidget(setOption(added, 'days', false), startOf(ONLINE_PRESETS, added)), added);
+    assert.deepEqual(widgetProblems(setPlace(added, { name: 'x'.repeat(90), key: 'weather.n1-00_e1-00.report' })), []);
+  });
+
+  it('the panel shows every option of the weather but the name, which comes with the city', () => {
+    const weather = { id: 'w', ...ONLINE_PRESETS[0].widget };
+    const shown = (w: typeof weather) => findWidgetKind('weather')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
+    assert.deepEqual(shown(weather), ['accent', 'degrees', 'feels', 'chance', 'wind', 'humidity', 'art', 'motion', 'hours', 'days']);
+    assert.ok(!shown({ ...weather, config: { art: false } }).includes('motion'));
   });
 
   it('the weather is its own kind only, under its own icon, whatever the city', () => {
