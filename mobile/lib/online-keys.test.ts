@@ -21,4 +21,9 @@ test('the data from the internet is found on every page of a dashboard, each onc
   const cities = (count: number) => page('c', { value: 'claude.limits' }, ...Array.from({ length: count }, (_, i) => ({ value: `weather.n${10 + i}-00_e10-00.report` })));
   assert.equal(onlineKeysOf({ pages: [cities(12)] }).length, 13);
   assert.deepEqual(onlineKeysOf({ pages: [cities(13)] }), ['claude.limits'], 'more cities than the PC keeps: only those on screen');
+
+  const [euro, bitcoin] = ['currency.eur_pln.rate', 'crypto.bitcoin_pln.rate'];
+  assert.deepEqual(onlineKeysOf({ pages: [page('r', { value: euro }, { value: bitcoin }, { value: euro })] }), [euro, bitcoin]);
+  const coins = page('m', ...Array.from({ length: 31 }, (_, i) => ({ value: `crypto.coin-${i}_usd.rate` })));
+  assert.deepEqual(onlineKeysOf({ pages: [coins, page('r', { value: euro }), cities(1)] }), [euro, 'claude.limits', 'weather.n10-00_e10-00.report']);
 });

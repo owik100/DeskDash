@@ -183,6 +183,21 @@ export const DEMO_DASHBOARD: Dashboard = {
       ],
     },
     {
+      id: 'rates',
+      name: 'Rates',
+      widgets: [
+        { id: 'bitcoin', kind: 'rate', bind: { value: 'crypto.bitcoin_usd.rate' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 } },
+        { id: 'euro', kind: 'rate', bind: { value: 'currency.eur_usd.rate' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 } },
+        { id: 'pound', kind: 'rate', bind: { value: 'currency.gbp_usd.rate' }, position: { row: 3, column: 2, rowSpan: 2, columnSpan: 2 } },
+        { id: 'ethereum', kind: 'rate', bind: { value: 'crypto.ethereum_usd.rate' }, position: { row: 5, column: 0, rowSpan: 1, columnSpan: 4 } },
+        { id: 'solana', kind: 'rate', bind: { value: 'crypto.solana_usd.rate' }, position: { row: 6, column: 0, rowSpan: 1, columnSpan: 2 } },
+        { id: 'dogecoin', kind: 'rate', bind: { value: 'crypto.dogecoin_usd.rate' }, position: { row: 6, column: 2, rowSpan: 1, columnSpan: 2 } },
+        { id: 'yen', kind: 'rate', bind: { value: 'currency.usd_jpy.rate' }, position: { row: 7, column: 0, rowSpan: 1, columnSpan: 2 } },
+        { id: 'franc', kind: 'rate', bind: { value: 'currency.eur_chf.rate' }, position: { row: 7, column: 2, rowSpan: 1, columnSpan: 1 } },
+        { id: 'zloty', kind: 'rate', bind: { value: 'currency.eur_pln.rate' }, position: { row: 7, column: 3, rowSpan: 1, columnSpan: 1 } },
+      ],
+    },
+    {
       id: 'net',
       name: 'Network',
       widgets: [

@@ -645,6 +645,27 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'rate',
+    name: 'Rate',
+    forKeys: ['currency.*.rate', 'crypto.*.rate'],
+    description:
+      'What a currency or a cryptocurrency costs in another currency, from the internet, and how it changed. The bigger the card, the more it shows: the day of the rate, a chart of the last days.',
+    binds: [{ name: 'value', label: 'Pair', target: 'key', types: ['object'], required: true, unlisted: true }, ...details],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      { ...deviceColor, label: 'Chart color' },
+      {
+        type: 'boolean',
+        name: 'change',
+        label: 'Change',
+        help: 'In percent: since the previous working day for a currency, over 24 hours for a cryptocurrency.',
+        default: true,
+      },
+      { type: 'boolean', name: 'chart', label: 'Chart', help: 'The last 30 days of a currency or 7 of a cryptocurrency, when the card has room.', default: true },
+    ],
+  },
+  {
     kind: 'claude',
     name: 'Claude limits',
     forKeys: ['claude.limits'],
@@ -907,6 +928,11 @@ export function isMadeFor(kind: WidgetKind, key: string): boolean {
 /** Whether the data is the weather of a place, which the catalog does not list. */
 export function isWeatherKey(key: string | undefined): boolean {
   return key !== undefined && isMadeFor(byKind.get('weather')!, key);
+}
+
+/** Whether the data is the rate of a currency or a coin, which the catalog does not list either. */
+export function isRateKey(key: string | undefined): boolean {
+  return key !== undefined && isMadeFor(byKind.get('rate')!, key);
 }
 
 export function findWidgetKind(kind: string): WidgetKind | undefined {

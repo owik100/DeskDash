@@ -27,6 +27,8 @@ const PATHS: Record<Area, string> = {
   battery: 'M3 8h15v8H3z M21 11v2 M6.5 11v2 M10 11v2',
   // A cloud with the sun behind it.
   weather: 'M7.5 20a4 4 0 0 1-.4-8a5.2 5.2 0 0 1 10-.6a4.3 4.3 0 0 1-.6 8.6z M12.5 5.5a3.6 3.6 0 0 1 6.4 3 M15.8 1.5v1 M21.5 4l-.8.6 M10.4 3.6l.8.7',
+  // A line that goes up and down over its axis, with a coin: rates.
+  rates: 'M3 3v18h18 M6.5 15.5l3.5-4l3 2.5l3-4 M18.5 4a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5',
   // "Cl" on a tile: our own mark for the service, not its logo.
   claude: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M12.3 9.6A3.4 4 0 1 0 12.3 14.4 M16.6 7.5v9',
   // "Cx", drawn the same way.

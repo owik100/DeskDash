@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 
 import type { Catalog, CatalogKey, DashboardWidget, JsonValue } from '@protocol/types';
-import { WidgetKinds, detailPlaceOption, findWidgetKind, isWeatherKey, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
+import { WidgetKinds, detailPlaceOption, findWidgetKind, isRateKey, isWeatherKey, widgetProblems, type BindSlot, type WidgetKind, type WidgetOption } from '@protocol/widget-kinds';
 
 import { ColorPicker, Field, NumberField, NumbersField } from './fields';
 import { KindPicture, TabIcon } from './icons';
@@ -221,7 +221,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sou
               />
             </Field>
 
-            {kind?.binds.some(slot => slot.target === 'key' && slot.unlisted) && (
+            {widget.kind === 'weather' && (
               <Field label="City" group>
                 <CityPicker
                   name={typeof widget.config?.place === 'string' ? widget.config.place : undefined}
@@ -229,6 +229,11 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sou
                   onPick={place => onChange(setPlace(widget, place))}
                 />
                 <WeatherSource />
+              </Field>
+            )}
+            {isRateKey(widget.bind.value) && (
+              <Field label="Pair">
+                <span>{widget.bind.value!.split('.')[1].split('_').join(' / ').toUpperCase()}</span>
               </Field>
             )}
             {rows(dataOptions)}

@@ -6,7 +6,7 @@
  */
 import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
-import { findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
+import { findWidgetKind, isRateKey } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 import { PlanServices, planServiceOf } from '../../../../mobile/lib/plan-limits/services.ts';
 import type { NewWidget } from './model.ts';
 
@@ -31,7 +31,8 @@ export interface Preset {
 }
 
 /**
- * The ready-made widgets of data from the internet whose keys are not in the catalog: the city is chosen in the widget.
+ * The ready-made widgets of data from the internet whose keys are not in the catalog: the city or the pair is chosen in
+ * the widget.
  * The limits of the AI plans are in the catalog, so they come from presetsFrom.
  */
 export const ONLINE_PRESETS: readonly Preset[] = [
@@ -43,6 +44,24 @@ export const ONLINE_PRESETS: readonly Preset[] = [
     description: findWidgetKind('weather')?.description,
     state: 'available',
     widget: { kind: 'weather', bind: {} },
+  },
+  {
+    id: 'online.currency',
+    source: 'Online',
+    group: 'Rates',
+    label: 'Currency',
+    description: 'What a currency costs in another one, by the European Central Bank, and its last 30 days.',
+    state: 'available',
+    widget: { kind: 'rate', bind: { value: 'currency.eur_usd.rate' } },
+  },
+  {
+    id: 'online.crypto',
+    source: 'Online',
+    group: 'Rates',
+    label: 'Cryptocurrency',
+    description: 'What a cryptocurrency costs now, and its last 7 days.',
+    state: 'available',
+    widget: { kind: 'rate', bind: { value: 'crypto.bitcoin_usd.rate' } },
   },
 ];
 
@@ -311,12 +330,13 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('system.')) return 'System';
   if (key.startsWith('battery.')) return 'Battery';
   if (key.startsWith('weather.')) return 'Weather';
+  if (isRateKey(key)) return 'Rates';
   const service = planServiceOf(key);
   return service ? PlanServices[service].name : 'Other';
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -330,6 +350,7 @@ export function areaOf(group: string): Area {
   if (group === 'System') return 'system';
   if (group === 'Battery') return 'battery';
   if (group === 'Weather') return 'weather';
+  if (group === 'Rates') return 'rates';
   if (group === 'Claude') return 'claude';
   if (group === 'Codex') return 'codex';
   if (group === 'OpenCode') return 'opencode';
