@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text.Json;
 using DeskDash.Core.Platform;
 
@@ -18,27 +17,17 @@ public sealed class OpenMeteoWeather : IWeatherSource, IDisposable
 
     private const string ForecastUrl = "https://api.open-meteo.com/v1/forecast";
     private const string SearchUrl = "https://geocoding-api.open-meteo.com/v1/search";
-    private const int MaxResponseBytes = 1024 * 1024;
 
-    private readonly HttpClient _http;
+    private readonly WebService _service;
 
     /// <param name="handler">For tests; null uses a normal connection.</param>
     /// <param name="timeout">For tests; 10 seconds when left out.</param>
     public OpenMeteoWeather(HttpMessageHandler? handler = null, TimeSpan? timeout = null)
     {
-        _http = new HttpClient(handler ?? new SocketsHttpHandler
-        {
-            AutomaticDecompression = DecompressionMethods.All,
-            // A server that runs for weeks notices when the service moves to another address.
-            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        })
-        {
-            Timeout = timeout ?? TimeSpan.FromSeconds(10),
-            MaxResponseContentBufferSize = MaxResponseBytes,
-        };
+        _service = new WebService("Open-Meteo", "reason", (message, inner) => new WeatherException(message, inner), handler, timeout);
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose() => _service.Dispose();
 
     public Task<WeatherReport> GetAsync(WeatherPlace place, CancellationToken cancellationToken)
     {
@@ -48,58 +37,13 @@ public sealed class OpenMeteoWeather : IWeatherSource, IDisposable
             "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
             $"&forecast_hours={Hours}&forecast_days={Days}&timezone=auto&timeformat=unixtime";
-        return AskAsync(url, Report, cancellationToken);
+        return _service.AskAsync(url, Report, cancellationToken);
     }
 
     public Task<IReadOnlyList<FoundPlace>> FindAsync(string name, string language, CancellationToken cancellationToken)
     {
         var url = $"{SearchUrl}?name={Uri.EscapeDataString(name)}&count={MaxFound}&language={Uri.EscapeDataString(language)}&format=json";
-        return AskAsync(url, Places, cancellationToken);
-    }
-
-    /// <summary>Every way this can fail comes out as a <see cref="WeatherException"/>, except the caller's own cancellation.</summary>
-    private async Task<T> AskAsync<T>(string url, Func<JsonElement, T> read, CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var response = await _http.GetAsync(url, cancellationToken);
-            var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new WeatherException(response.StatusCode == HttpStatusCode.TooManyRequests
-                    ? "Open-Meteo got too many requests from this network."
-                    : $"Open-Meteo answered with an error ({(int)response.StatusCode}{Reason(body)}).");
-            }
-
-            using var json = JsonDocument.Parse(body);
-            return read(json.RootElement);
-        }
-        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new WeatherException("Open-Meteo did not answer in time.", ex);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new WeatherException($"Open-Meteo can't be reached: {ex.Message.TrimEnd('.')}.", ex);
-        }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or ArgumentOutOfRangeException)
-        {
-            throw new WeatherException("Open-Meteo's answer is not what DeskDash expects.", ex);
-        }
-    }
-
-    /// <summary>": Latitude must be in range..." from { "error": true, "reason": "..." }; "" when it says none.</summary>
-    private static string Reason(byte[] body)
-    {
-        try
-        {
-            using var json = JsonDocument.Parse(body);
-            return Text(json.RootElement, "reason") is { } reason ? $": {reason.TrimEnd('.')}" : "";
-        }
-        catch (JsonException)
-        {
-            return "";
-        }
+        return _service.AskAsync(url, Places, cancellationToken);
     }
 
     private static WeatherReport Report(JsonElement root)

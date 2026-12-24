@@ -83,6 +83,13 @@ public sealed record WeatherPlaceDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Country,
     string Key);
 
+/// <summary>A currency to choose: { "code": "PLN", "name": "Polish złoty", "forCoins": true }.</summary>
+/// <param name="ForCoins">Whether the prices of cryptocurrencies come in it.</param>
+public sealed record CurrencyDto(string Code, string Name, bool ForCoins);
+
+/// <summary>A cryptocurrency to choose: { "id": "bitcoin", "symbol": "BTC", "name": "Bitcoin" }; its data key has the id.</summary>
+public sealed record CoinDto(string Id, string Symbol, string Name);
+
 /// <summary>Response of PUT /api/admin/dashboards/{id}.</summary>
 public sealed record DashboardSavedDto(string Id, string File, bool Created);
 

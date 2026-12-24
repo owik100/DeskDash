@@ -104,7 +104,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<DataHistory>();
         services.AddHostedService<HistoryWorker>();
         services.AddSingleton<WeatherProvider>();
-        services.AddHostedService<WeatherWorker>();
+        services.AddHostedService<WatchedKeysWorker<WeatherProvider>>();
+        services.AddSingleton<CurrencyProvider>();
+        services.AddHostedService<WatchedKeysWorker<CurrencyProvider>>();
+        services.AddSingleton<CoinProvider>();
+        services.AddHostedService<WatchedKeysWorker<CoinProvider>>();
         return services;
     }
 
