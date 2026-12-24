@@ -128,11 +128,12 @@ describe('the Online widgets', () => {
       const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
       assert.ok(added.ok, p.id);
       const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
-      assert.deepEqual(widgetProblems(widget), widget.kind === 'weather' ? ['City: choose one.'] : [], p.id);
+      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : [], p.id);
       assert.equal(widgetGroup(widget), p.group);
       assert.notEqual(areaOf(p.group), 'other');
     }
-    assert.deepEqual(searchPresets(all, 'weather').map(p => p.source), ['Online']);
+    assert.deepEqual(searchPresets(all, 'weather').map(p => p.id), ['online.weather', 'online.air']);
+    assert.deepEqual(searchPresets(all, 'air quality').map(p => p.id), ['online.air']);
     assert.deepEqual(searchPresets(all, 'currency').map(p => p.id), ['online.currency', 'online.crypto']);
   });
 
@@ -145,6 +146,17 @@ describe('the Online widgets', () => {
     assert.deepEqual(resetWidget(changed, startOf(ONLINE_PRESETS, changed)), krakow);
     assert.deepEqual(resetWidget(setOption(added, 'days', false), startOf(ONLINE_PRESETS, added)), added);
     assert.deepEqual(widgetProblems(setPlace(added, { name: 'x'.repeat(90), key: 'weather.n1-00_e1-00.report' })), []);
+  });
+
+  it('the city chosen gives the air the key of the same place, and it is its own kind only', () => {
+    const added = { id: 'a', ...ONLINE_PRESETS.find(p => p.id === 'online.air')!.widget };
+    const krakow = setPlace(added, { name: 'Kraków', key: 'weather.n50-06_e19-94.report' });
+    assert.deepEqual(krakow, { id: 'a', kind: 'air', bind: { value: 'air.n50-06_e19-94.report' }, config: { place: 'Kraków' } });
+    assert.deepEqual(widgetProblems(krakow), []);
+    assert.equal(widgetGroup(krakow), 'Weather');
+    assert.deepEqual(kindChoices(krakow, () => undefined).map(k => k.kind), ['air']);
+    assert.deepEqual(resetWidget(setOption(krakow, 'dust', false), startOf(ONLINE_PRESETS, krakow)), krakow);
+    assert.deepEqual(findWidgetKind('air')!.options.filter(o => optionShown(o, krakow, undefined)).map(o => o.name), ['dust', 'hours']);
   });
 
   it('the panel shows every option of the weather but the name, which comes with the city', () => {

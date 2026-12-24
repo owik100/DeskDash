@@ -8,6 +8,7 @@
 import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
 import { AreaAccents } from '../../../../mobile/constants/theme.ts';
+import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
 import { widgetStyle } from '../../../../mobile/constants/widget-styles.ts';
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
 import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/head-kinds.ts';
@@ -18,6 +19,7 @@ import {
   findWidgetKind,
   isMadeFor,
   isSteady,
+  isAirKey,
   isWeatherKey,
   optionProblem,
   widgetProblems,
@@ -267,7 +269,7 @@ export function addWidget(dashboard: Dashboard, pageIndex: number, widget: NewWi
     if (!spot) continue;
     const base = widget.title?.trim() || widget.bind.value || widget.kind;
     const id = uniqueId(slug(base, widget.kind), widgetIds(dashboard));
-    const added: DashboardWidget = { id, ...widget, position: position(spot.row, spot.column, size.rows, size.columns) };
+    const added = withCity(dashboard, { id, ...widget, position: position(spot.row, spot.column, size.rows, size.columns) });
     return { ok: true, id, dashboard: replacePage(dashboard, pageIndex, { ...page, widgets: [...page.widgets, added] }) };
   }
 
@@ -434,9 +436,9 @@ export function setRatePair(widget: DashboardWidget, change: { base?: string; qu
   return setBind(widget, 'value', rateKeyOf(next));
 }
 
-/** The widget showing the weather of this place, under its name. */
+/** The widget showing the weather or the air of this place, under its name; the place comes with the key of its weather. */
 export function setPlace(widget: DashboardWidget, place: { name: string; key: string }): DashboardWidget {
-  return setOption(setBind(widget, 'value', place.key), 'place', place.name.slice(0, 60));
+  return setOption(setBind(widget, 'value', widget.kind === 'air' ? airKeyOf(place.key) : place.key), 'place', place.name.slice(0, 60));
 }
 
 /** A city and the data key of its weather. */
@@ -459,15 +461,32 @@ export function firstWeatherDetail(widget: DashboardWidget): string | undefined 
   return DETAIL_SLOTS.find(slot => isWeatherKey(widget.bind[slot]));
 }
 
-/** The first city whose weather the dashboard shows, in a widget or as extra data: what new extra weather starts with. */
-export function firstCity(dashboard: Dashboard): City | undefined {
+/**
+ * The cities whose weather or air the dashboard shows, in a widget or as extra data, each once: what the choice of a
+ * city offers before anything is typed. New extra weather starts with the first.
+ */
+export function citiesOf(dashboard: Dashboard): City[] {
+  const cities = new Map<string, City>();
   for (const widget of dashboard.pages.flatMap(p => p.widgets)) {
     for (const [slot, key] of Object.entries(widget.bind)) {
       const name = widget.config?.[slot === 'value' ? 'place' : detailPlaceOption(slot)];
-      if (isWeatherKey(key) && typeof name === 'string') return { name, key };
+      const place = isAirKey(key) ? weatherKeyOf(key) : key;
+      if (isWeatherKey(place) && typeof name === 'string' && !cities.has(place)) cities.set(place, { name, key: place });
     }
   }
-  return undefined;
+  return [...cities.values()];
+}
+
+/**
+ * New weather or air starts with a city the dashboard already shows, so it is chosen once: the first one that no widget
+ * of this kind has yet, else the first. Any other widget, and one that has its city, stays as it is.
+ */
+function withCity(dashboard: Dashboard, widget: DashboardWidget): DashboardWidget {
+  if ((widget.kind !== 'weather' && widget.kind !== 'air') || widget.bind.value) return widget;
+  const shown = new Set(dashboard.pages.flatMap(p => p.widgets.filter(w => w.kind === widget.kind).map(w => weatherKeyOf(w.bind.value ?? ''))));
+  const cities = citiesOf(dashboard);
+  const city = cities.find(c => !shown.has(c.key)) ?? cities[0];
+  return city ? setPlace(widget, city) : widget;
 }
 
 /** The widget without warning levels: the levels and their blinking and sound leave its config. */

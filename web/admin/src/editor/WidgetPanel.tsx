@@ -28,6 +28,7 @@ import {
   type NewWidget,
 } from './model';
 import { SetupNote } from '../components';
+import { weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
 import { CityPicker } from './CityPicker';
 import { DataPicker, type DataChoice } from './DataPicker';
 import { RateFields } from './RateFields';
@@ -53,8 +54,8 @@ interface Props {
   gpuNames: Readonly<Record<string, string>>;
   /** The ready-made widget for its data, which "Reset widget" brings back. */
   start: NewWidget | undefined;
-  /** The city new extra weather starts with: the first one the dashboard shows. */
-  city: City | undefined;
+  /** The cities the dashboard shows, to choose from without a search; new extra weather starts with the first. */
+  cities: readonly City[];
   /** The dashboard's widget style (basic, neon): the Auto color depends on it for data without an area. */
   style: string | undefined;
   /** The data source settings the Source tab edits: one form for the editor (EditorPage), see SourceTab. */
@@ -77,7 +78,7 @@ interface Props {
  */
 type Tab = 'data' | 'look' | 'warnings' | 'source';
 
-export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sourceSettings, onChange, onKind, onData, onRemove }: Props) {
+export function WidgetPanel({ widget, catalog, gpuNames, start, cities, style, sourceSettings, onChange, onKind, onData, onRemove }: Props) {
   // Kept while another widget is selected, so the same group of several widgets can be gone through.
   const [tab, setTab] = useState<Tab>('data');
   const kind = findWidgetKind(widget.kind);
@@ -223,14 +224,15 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sou
               />
             </Field>
 
-            {widget.kind === 'weather' && (
+            {(widget.kind === 'weather' || widget.kind === 'air') && (
               <Field label="City" group>
                 <CityPicker
                   name={typeof widget.config?.place === 'string' ? widget.config.place : undefined}
                   chosen={widget.bind.value !== undefined}
+                  cities={cities.filter(c => c.key !== weatherKeyOf(widget.bind.value ?? ''))}
                   onPick={place => onChange(setPlace(widget, place))}
                 />
-                <WeatherSource />
+                <WeatherSource air={widget.kind === 'air'} />
               </Field>
             )}
             {isRateKey(widget.bind.value) && (
@@ -240,7 +242,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sou
             {kind?.binds.filter(slot => !setByCatalog(slot, widget, info) && !(slot.target === 'key' && slot.unlisted)).map(slot => (
               <Fragment key={slot.name}>
                 {slot.name.startsWith('detail') && slot.target === 'key' ? (
-                  <DetailField key={widget.id} slot={slot} widget={widget} catalog={catalog} gpuNames={gpuNames} city={city} onChange={onChange} />
+                  <DetailField key={widget.id} slot={slot} widget={widget} catalog={catalog} gpuNames={gpuNames} cities={cities} onChange={onChange} />
                 ) : (
                   <BindField
                     slot={slot}
@@ -325,15 +327,15 @@ function setByCatalog(slot: BindSlot, widget: DashboardWidget, info: CatalogKey 
   return given !== undefined && widget.bind[slot.name] === given;
 }
 
-/** Where the weather comes from, and what is sent for it. */
-function WeatherSource() {
+/** Where the weather or the air comes from, and what is sent for it. */
+function WeatherSource({ air }: { air?: boolean }) {
   return (
     <span className="muted small">
-      Weather data by{' '}
+      {air ? 'Air quality' : 'Weather data'} by{' '}
       <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
         Open-Meteo.com
       </a>{' '}
-      (CC BY 4.0), cities by GeoNames. Your PC sends it the name you type and the city's coordinates.
+      (CC BY 4.0){air && ', from the Copernicus Atmosphere Monitoring Service'}, cities by GeoNames. Your PC sends it the name you type and the city's coordinates.
     </span>
   );
 }
@@ -356,14 +358,14 @@ function DetailField({
   widget,
   catalog,
   gpuNames,
-  city,
+  cities,
   onChange,
 }: {
   slot: Extract<BindSlot, { target: 'key' }>;
   widget: DashboardWidget;
   catalog: Catalog | undefined;
   gpuNames: Readonly<Record<string, string>>;
-  city: City | undefined;
+  cities: readonly City[];
   onChange: (widget: DashboardWidget) => void;
 }) {
   // The weather is chosen but its city not yet: the widget has no such data until then.
@@ -399,6 +401,7 @@ function DetailField({
 
   function pick(key: string) {
     // Not the city this weather widget shows itself.
+    const city = cities.at(0);
     const start = key === WEATHER && city && city.key !== main ? city : undefined;
     setAsking(key === WEATHER && !start);
     if (start) onChange(setDetail(widget, slot.name, start.key, start.name));
@@ -421,6 +424,7 @@ function DetailField({
           <CityPicker
             name={typeof name === 'string' ? name : undefined}
             chosen={current !== undefined}
+            cities={cities.filter(c => c.key !== current)}
             onPick={place => {
               setAsking(false);
               onChange(setDetail(widget, slot.name, place.key, place.name));

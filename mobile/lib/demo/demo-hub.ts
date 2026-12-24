@@ -2,7 +2,7 @@ import { PROTOCOL_VERSION, type HubLike } from '../protocol/client.ts';
 import type { ActionResult, DataMessage, DataValue, HistoryMessage, JsonValue, WelcomeMessage } from '../protocol/types';
 import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_MICROPHONES, DEMO_SERVER, demoDataValue, demoValues, initialAudio, levelsOf, type DemoAudio } from './demo-data.ts';
 import { demoRate } from './demo-rates.ts';
-import { demoWeather } from './demo-weather.ts';
+import { demoAir, demoWeather } from './demo-weather.ts';
 import { chooseSource, nextTrack, playPause, previousTrack, seekTrack, setAppVolume } from './demo-media.ts';
 import type { SimulatedServer } from './simulation.ts';
 
@@ -200,7 +200,7 @@ export class DemoHub implements HubLike {
     const values: Record<string, DataValue> = {};
     for (const key of keys) {
       if (!this.subscribed.has(key)) continue;
-      const value = demoDataValue(key, key in now ? now[key] : (demoWeather(key, this.second()) ?? demoRate(key, this.second()) ?? null), levels);
+      const value = demoDataValue(key, key in now ? now[key] : (demoWeather(key, this.second()) ?? demoAir(key, this.second()) ?? demoRate(key, this.second()) ?? null), levels);
       const json = JSON.stringify(value);
       if (!all && this.sent.get(key) === json) continue;
       this.sent.set(key, json);

@@ -131,6 +131,7 @@ test('a kind made for certain data takes only it, a * standing for any part of t
   assert.ok(made('opencode', 'opencode.limits') && !made('opencode', 'codex.limits') && !made('opencode', 'opencode.30d.used'));
   assert.ok(!made('weather', 'weather.report') && !made('weather', 'weather..report') && !made('weather', 'media.now'));
   assert.ok(made('rate', 'currency.eur_pln.rate') && made('rate', 'crypto.usd-coin_pln.rate') && !made('rate', 'currency.eur_pln') && !made('weather', 'currency.eur_pln.rate'));
+  assert.ok(made('air', 'air.n50-06_e19-94.report') && !made('air', 'weather.n50-06_e19-94.report') && !made('weather', 'air.n50-06_e19-94.report'));
   assert.ok(!made('value', 'media.now'));
 });
 

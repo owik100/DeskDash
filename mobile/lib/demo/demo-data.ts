@@ -151,11 +151,11 @@ export const DEMO_DASHBOARD: Dashboard = {
           config: { place: 'New York' },
         },
         {
-          id: 'weather-tokyo',
-          kind: 'weather',
-          bind: { value: 'weather.n35-69_e139-69.report' },
+          id: 'air-london',
+          kind: 'air',
+          bind: { value: 'air.n51-51_w0-13.report' },
           position: { row: 3, column: 2, rowSpan: 2, columnSpan: 2 },
-          config: { place: 'Tokyo' },
+          config: { place: 'London' },
         },
         {
           id: 'claude',

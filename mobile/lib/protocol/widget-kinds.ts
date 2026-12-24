@@ -645,6 +645,22 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'air',
+    name: 'Air quality',
+    forKeys: ['air.*.report'],
+    description:
+      'How clean the air is in a city, by the European index, from the internet. The bigger the card, the more it shows: the level, the dust, the next hours.',
+    binds: [{ name: 'value', label: 'City', target: 'key', types: ['object'], required: true, unlisted: true }, ...details],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    // No color to choose: the colors are those of the levels.
+    options: [
+      { type: 'text', name: 'place', data: true, label: 'City name', otherwise: 'No name on the card', maxLength: 60 },
+      { type: 'boolean', name: 'dust', data: true, label: 'PM2.5 and PM10', help: 'Fine and coarser dust, when the card has room.', default: true },
+      { type: 'boolean', name: 'hours', label: 'Next hours', help: 'A bar for each, in the color of its level, when the card has room.', default: true },
+    ],
+  },
+  {
     kind: 'rate',
     name: 'Rate',
     forKeys: ['currency.*.rate', 'crypto.*.rate'],
@@ -955,6 +971,11 @@ export function isMadeFor(kind: WidgetKind, key: string): boolean {
 /** Whether the data is the weather of a place, which the catalog does not list. */
 export function isWeatherKey(key: string | undefined): boolean {
   return key !== undefined && isMadeFor(byKind.get('weather')!, key);
+}
+
+/** Whether the data is the air of a place. */
+export function isAirKey(key: string | undefined): boolean {
+  return key !== undefined && isMadeFor(byKind.get('air')!, key);
 }
 
 /** Whether the data is the rate of a currency or a coin, which the catalog does not list either. */

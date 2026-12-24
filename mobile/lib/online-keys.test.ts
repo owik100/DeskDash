@@ -22,6 +22,10 @@ test('the data from the internet is found on every page of a dashboard, each onc
   assert.equal(onlineKeysOf({ pages: [cities(12)] }).length, 13);
   assert.deepEqual(onlineKeysOf({ pages: [cities(13)] }), ['claude.limits'], 'more cities than the PC keeps: only those on screen');
 
+  const air = page('q', ...Array.from({ length: 13 }, (_, i) => ({ value: `air.n${10 + i}-00_e10-00.report` })));
+  assert.deepEqual(onlineKeysOf({ pages: [{ ...air, widgets: air.widgets.slice(1) }, cities(12)] }).length, 25, 'the air has a limit of its own');
+  assert.deepEqual(onlineKeysOf({ pages: [air, cities(1)] }), ['claude.limits', 'weather.n10-00_e10-00.report']);
+
   const [euro, bitcoin] = ['currency.eur_pln.rate', 'crypto.bitcoin_pln.rate'];
   assert.deepEqual(onlineKeysOf({ pages: [page('r', { value: euro }, { value: bitcoin }, { value: euro })] }), [euro, bitcoin]);
   const year = { ...page('y', { value: bitcoin }).widgets[0], kind: 'rate', config: { span: '1y' } };

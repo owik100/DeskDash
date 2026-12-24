@@ -1,3 +1,4 @@
+import { airKeyOf } from '../air/air.ts';
 import type { JsonValue } from '../protocol/types';
 
 /**
@@ -43,6 +44,8 @@ const SNOW_UP_TO = 1;
 const LIGHT_RAIN = 61;
 
 const KEY = /^weather\.([ns])(\d{1,2})-(\d\d)_([ew])(\d{1,3})-(\d\d)\.report$/;
+
+const AIR_KEY = /^air\.[ns]\d{1,2}-\d\d_[ew]\d{1,3}-\d\d\.report$/;
 
 /** The weather at second `t` for a key of a place; undefined for any other key. The same for 15 minutes, as the real one. */
 export function demoWeather(key: string, t: number): JsonValue | undefined {
@@ -100,6 +103,27 @@ export function demoWeather(key: string, t: number): JsonValue | undefined {
         sunset: midnight + 20 * HOUR,
       };
     }),
+  };
+}
+
+/** The air at second `t` for its key of a place, as the server's AirReport: worse in the morning and the evening, from clean to poor. */
+export function demoAir(key: string, t: number): JsonValue | undefined {
+  const city = DEMO_CITIES.find(c => airKeyOf(c.key) === key);
+  if (!city && !AIR_KEY.test(key)) return undefined;
+  const shift = [...key].reduce((sum, c) => sum + c.charCodeAt(0), 0);
+  const index = (when: number) => {
+    const hour = when / HOUR + shift;
+    return Math.round(38 + 20 * Math.sin((hour / 12) * Math.PI) + 12 * Math.sin((hour / 6) * Math.PI) + 4 * Math.sin(hour * 1.3));
+  };
+  const at = Math.floor(t / 1800) * 1800;
+  const now = Math.floor(at / HOUR) * HOUR;
+  return {
+    at,
+    zone: city?.zone ?? 'UTC',
+    index: index(now),
+    pm25: round(index(now) * 0.36),
+    pm10: round(index(now) * 0.55),
+    hours: Array.from({ length: 24 }, (_, i) => ({ at: now + i * HOUR, index: index(now + i * HOUR) })),
   };
 }
 

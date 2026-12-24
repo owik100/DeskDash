@@ -10,6 +10,7 @@ import { PlanLimitsWidget } from '@/widgets/plan-limits-widget';
 import { SelectWidget } from '@/widgets/select-widget';
 import { SliderWidget } from '@/widgets/slider-widget';
 import { PomodoroWidget } from '@/widgets/pomodoro-widget';
+import { AirWidget } from '@/widgets/air-widget';
 import { RateWidget } from '@/widgets/rate-widget';
 import { ReminderWidget } from '@/widgets/reminder-widget';
 import { StopwatchWidget } from '@/widgets/stopwatch-widget';
@@ -32,6 +33,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   swap: SwapWidget,
   media: MediaWidget,
   weather: WeatherWidget,
+  air: AirWidget,
   rate: RateWidget,
   claude: PlanLimitsWidget,
   codex: PlanLimitsWidget,

@@ -46,6 +46,15 @@ export const ONLINE_PRESETS: readonly Preset[] = [
     widget: { kind: 'weather', bind: {} },
   },
   {
+    id: 'online.air',
+    source: 'Online',
+    group: 'Weather',
+    label: 'Air quality',
+    description: findWidgetKind('air')?.description,
+    state: 'available',
+    widget: { kind: 'air', bind: {} },
+  },
+  {
     id: 'online.currency',
     source: 'Online',
     group: 'Rates',
@@ -329,7 +338,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (disk) return `Disk ${disk[1].toUpperCase()}:`;
   if (key.startsWith('system.')) return 'System';
   if (key.startsWith('battery.')) return 'Battery';
-  if (key.startsWith('weather.')) return 'Weather';
+  if (key.startsWith('weather.') || key.startsWith('air.')) return 'Weather';
   if (isRateKey(key)) return 'Rates';
   const service = planServiceOf(key);
   return service ? PlanServices[service].name : 'Other';
