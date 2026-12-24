@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { ButtonsWidget } from '@/widgets/buttons-widget';
 import { ChartWidget } from '@/widgets/chart-widget';
 import { ClockWidget } from '@/widgets/clock-widget';
+import { FeedWidget } from '@/widgets/feed-widget';
 import { GaugeWidget } from '@/widgets/gauge-widget';
 import { MediaWidget } from '@/widgets/media-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
@@ -35,6 +36,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   weather: WeatherWidget,
   air: AirWidget,
   rate: RateWidget,
+  feed: FeedWidget,
   claude: PlanLimitsWidget,
   codex: PlanLimitsWidget,
   opencode: PlanLimitsWidget,

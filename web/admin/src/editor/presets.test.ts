@@ -128,12 +128,14 @@ describe('the Online widgets', () => {
       const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
       assert.ok(added.ok, p.id);
       const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
-      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : [], p.id);
+      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : widget.kind === 'feed' ? ['Feed: choose one.'] : [], p.id);
       assert.equal(widgetGroup(widget), p.group);
       assert.notEqual(areaOf(p.group), 'other');
     }
     assert.deepEqual(searchPresets(all, 'weather').map(p => p.id), ['online.weather', 'online.air']);
     assert.deepEqual(searchPresets(all, 'air quality').map(p => p.id), ['online.air']);
+    assert.deepEqual(searchPresets(all, 'rss').map(p => p.id), ['online.feed']);
+    assert.deepEqual(searchPresets(all, 'news').map(p => p.id), ['online.feed']);
     assert.deepEqual(searchPresets(all, 'currency').map(p => p.id), ['online.currency', 'online.crypto']);
   });
 
@@ -157,6 +159,14 @@ describe('the Online widgets', () => {
     assert.deepEqual(kindChoices(krakow, () => undefined).map(k => k.kind), ['air']);
     assert.deepEqual(resetWidget(setOption(krakow, 'dust', false), startOf(ONLINE_PRESETS, krakow)), krakow);
     assert.deepEqual(findWidgetKind('air')!.options.filter(o => optionShown(o, krakow, undefined)).map(o => o.name), ['dust', 'hours']);
+  });
+
+  it('the feed chosen stays when the widget is reset, and it is its own kind only', () => {
+    const feed = { id: 'f', ...ONLINE_PRESETS.find(p => p.id === 'online.feed')!.widget, bind: { value: 'feed.1f0a22b3c4d5.items' } };
+    assert.deepEqual(widgetProblems(feed), []);
+    assert.equal(widgetGroup(feed), 'News');
+    assert.deepEqual(kindChoices(feed, () => undefined).map(k => k.kind), ['feed']);
+    assert.deepEqual(resetWidget(setOption(feed, 'age', false), startOf(ONLINE_PRESETS, feed)), feed);
   });
 
   it('the panel shows every option of the weather but the name, which comes with the city', () => {

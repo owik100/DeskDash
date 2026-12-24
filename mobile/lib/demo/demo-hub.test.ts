@@ -9,6 +9,7 @@ import { WidgetKinds, findWidgetKind, widgetProblems } from '../protocol/widget-
 import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValue, demoValues, initialAudio } from './demo-data.ts';
 import { DemoHub } from './demo-hub.ts';
 import { demoRate } from './demo-rates.ts';
+import { demoFeed } from './demo-feeds.ts';
 import { demoAir, demoWeather } from './demo-weather.ts';
 import { simulatedAnswer } from './simulated-api.ts';
 import { SimulatedServer } from './simulation.ts';
@@ -53,7 +54,7 @@ describe('demo data', () => {
         for (const [slot, key] of Object.entries(widget.bind)) {
           const bound = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot);
           if (bound?.target === 'key' && bound.unlisted) {
-            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000), `${key} has no value`);
+            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000), `${key} has no value`);
           } else if (bound?.target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {
@@ -91,6 +92,12 @@ describe('DemoHub', () => {
     const { seen } = await demoClient(['crypto.bitcoin_usd.rate', 'currency.eur_xyz.rate']);
     assert.deepEqual(seen.get('crypto.bitcoin_usd.rate')?.v, demoRate('crypto.bitcoin_usd.rate', T0 / 1000));
     assert.equal(seen.get('currency.eur_xyz.rate')?.v, null);
+  });
+
+  test('the news of its own feeds', async () => {
+    const { seen } = await demoClient(['feed.00000000d001.items', 'feed.1f0a22b3c4d5.items']);
+    assert.deepEqual(seen.get('feed.00000000d001.items')?.v, demoFeed('feed.00000000d001.items', T0 / 1000));
+    assert.equal(seen.get('feed.1f0a22b3c4d5.items')?.v, null);
   });
 
   test('the client connects to it and gets the values it watches', async () => {

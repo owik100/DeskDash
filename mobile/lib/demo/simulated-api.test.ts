@@ -125,6 +125,17 @@ describe('simulatedAnswer', () => {
     assert.match(none.notice ?? '', /London, New York, Tokyo/);
   });
 
+  test('the feeds to choose from, each with news, and a word on why no other can be added', () => {
+    const feeds = ask(fresh(), 'GET', '/api/admin/feeds').body as { id: string; key: string }[];
+    assert.ok(feeds.length > 0);
+    const body = ask(fresh(), 'GET', `/api/data?keys=${feeds.map(f => f.key).join(',')}`).body as { values: Record<string, unknown> };
+    assert.deepEqual(Object.keys(body.values), feeds.map(f => f.key));
+    const added = ask(fresh(), 'POST', '/api/admin/feeds', { url: 'example.com' });
+    assert.equal(added.status, 502);
+    assert.match((added.body as { error: string }).error, /made-up feeds/);
+    assert.equal(ask(fresh(), 'DELETE', `/api/admin/feeds/${feeds[0].id}`).status, 409);
+  });
+
   test('opening a folder: nothing to open, and a word on why', () => {
     const answer = ask(fresh(), 'POST', '/api/admin/dashboards/folder/open');
 

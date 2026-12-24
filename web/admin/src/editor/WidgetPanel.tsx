@@ -31,6 +31,7 @@ import { SetupNote } from '../components';
 import { weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
 import { CityPicker } from './CityPicker';
 import { DataPicker, type DataChoice } from './DataPicker';
+import { FeedFields } from './FeedFields';
 import { RateFields } from './RateFields';
 import { groupedKeys, startLevels, type KeyGroup } from './presets';
 import { SourceTab, type SourceSettings } from './SourceTab';
@@ -238,6 +239,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, cities, style, s
             {isRateKey(widget.bind.value) && (
               <RateFields widget={widget} onChange={onChange} />
             )}
+            {widget.kind === 'feed' && <FeedFields key={widget.id} widget={widget} onChange={onChange} />}
             {rows(dataOptions)}
             {kind?.binds.filter(slot => !setByCatalog(slot, widget, info) && !(slot.target === 'key' && slot.unlisted)).map(slot => (
               <Fragment key={slot.name}>
