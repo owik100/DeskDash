@@ -1,7 +1,7 @@
 import { PROTOCOL_VERSION } from '../protocol/client.ts';
 import type { Dashboard, DashboardSummary, DataValue } from '../protocol/types';
 import { DEMO_CATALOG, demoValues } from './demo-data.ts';
-import { demoRate } from './demo-rates.ts';
+import { DEMO_COINS, DEMO_CURRENCIES, demoRate } from './demo-rates.ts';
 import { DEMO_CITIES, demoWeather, findDemoCities } from './demo-weather.ts';
 import type { SimulatedServer } from './simulation.ts';
 
@@ -81,6 +81,8 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
     const found = findDemoCities(url.searchParams.get('name') ?? '').map(({ name, region, country, key }) => ({ name, region, country, key }));
     return found.length > 0 ? ok(found) : { ...ok(found), notice: CITIES_NOTICE };
   }
+  if (route === 'GET /api/admin/rates/currencies') return ok(DEMO_CURRENCIES);
+  if (route === 'GET /api/admin/rates/coins') return ok(DEMO_COINS);
   if (route === 'POST /api/admin/viewer-token') return ok({ token: 'demo' });
   // "Open the folder" buttons: nothing to open in a browser.
   if (method === 'POST' && parts[parts.length - 1] === 'open') return { status: 204, notice: OPEN_NOTICE };

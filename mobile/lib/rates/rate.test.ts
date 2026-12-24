@@ -1,25 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { amountText, changeOf, chartRange, noteTexts, pairText, readRate, spreadText, type RateReport } from './rate.ts';
+import { amountText, changeText, chartRange, noteTexts, pairText, readRate, spreadText, type RateReport } from './rate.ts';
 
 /** As the server sent them on 2026-12-24, the histories shortened. */
-const EURO = { at: 1798117200, base: 'EUR', name: 'Euro', quote: 'PLN', rate: 4.4325, change: -0.029, date: '2026-12-23', history: [4.4599, 4.4838, 4.4228, 4.4325], days: 30 };
-const BITCOIN = { at: 1798117200, base: 'BTC', name: 'Bitcoin', quote: 'PLN', rate: 201225, change: 2.642, date: null, history: [189710, 201225], days: 7 };
+const EURO = { at: 1798117200, base: 'EUR', name: 'Euro', quote: 'PLN', rate: 4.4325, change: -0.029, weekChange: null, date: '2026-12-23', history: [4.4599, 4.4838, 4.4228, 4.4325], days: 30 };
+const BITCOIN = { at: 1798117200, base: 'BTC', name: 'Bitcoin', quote: 'PLN', rate: 201225, change: 2.642, weekChange: 6.039, date: null, history: [189710, 201225], days: 7 };
 const read = (value: object): RateReport => readRate(value as never)!;
 
 describe('readRate', () => {
   it('reads a currency and a coin', () => {
     assert.deepEqual(read(EURO), { ...EURO, at: EURO.at * 1000 });
     assert.equal(pairText(read(BITCOIN)), 'BTC/PLN');
-    assert.equal(read(BITCOIN).date, null);
+    assert.deepEqual([read(BITCOIN).date, read(BITCOIN).weekChange], [null, 6.039]);
   });
 
   it('is null for anything else, and goes without the parts that are not known', () => {
     for (const bad of [undefined, null, 5, 'x', [], {}, { ...EURO, rate: null }, { ...EURO, base: '' }, { ...EURO, at: 'now' }]) assert.equal(readRate(bad as never), null);
     const bare = read({ at: 1, base: 'EUR', quote: 'PLN', rate: 4, change: null, date: 'soon', history: [1, null, 'x', 2] });
     assert.deepEqual([bare.name, bare.change, bare.date, bare.history, bare.days], ['', null, null, [1, 2], 0]);
-    assert.equal(changeOf(bare), undefined);
+    assert.equal(bare.weekChange, null, 'a server that does not send it');
+    assert.equal(changeText(bare.change), undefined);
   });
 });
 
@@ -32,10 +33,9 @@ describe('the texts of a rate', () => {
   });
 
   it('a change has an arrow, unless it rounds to none', () => {
-    const change = (value: number) => changeOf(read({ ...EURO, change: value }));
-    assert.deepEqual(change(2.642), { text: '▲ 2.64%', direction: 'up', spoken: 'up 2.64%' });
-    assert.deepEqual(change(-0.029), { text: '▼ 0.03%', direction: 'down', spoken: 'down 0.03%' });
-    assert.deepEqual(change(-0.004), { text: '0.00%', direction: 'same', spoken: 'no change' });
+    assert.deepEqual(changeText(2.642), { text: '▲ 2.64%', direction: 'up', spoken: 'up 2.64%' });
+    assert.deepEqual(changeText(-0.029), { text: '▼ 0.03%', direction: 'down', spoken: 'down 0.03%' });
+    assert.deepEqual(changeText(-0.004), { text: '0.00%', direction: 'same', spoken: 'no change' });
   });
 
   it('a currency says its day, a coin the time only once it is old', () => {
@@ -46,9 +46,9 @@ describe('the texts of a rate', () => {
   });
 
   it('the chart has its lowest and highest rate, and room for a flat line', () => {
-    assert.equal(spreadText(read(EURO)), '4.4228 – 4.4838');
-    assert.equal(spreadText(read(BITCOIN)), '189,710 – 201,225');
-    assert.equal(spreadText(read({ ...EURO, history: [4] })), undefined);
+    assert.equal(spreadText(EURO.history, false), '4.4228 – 4.4838');
+    assert.equal(spreadText(BITCOIN.history, true), '189,710 – 201,225');
+    assert.equal(spreadText([4], false), undefined);
     const { min, max } = chartRange([4, 5]);
     assert.ok(min < 4 && min > 3.8 && max > 5 && max < 5.2);
     for (const flat of [[1, 1], [0, 0], [0.00001, 0.00001]]) {

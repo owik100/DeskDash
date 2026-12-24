@@ -14,6 +14,8 @@ export interface RateTexts {
   rate: string;
   /** Left out: not known, or turned off. */
   change?: string;
+  /** The days the change is over, after it where there is room. */
+  period?: string;
   /** What the rate is of and from when, the longest first. */
   notes: readonly string[];
   /** Under the chart: how long it is, and the lowest and the highest rate. */
@@ -38,6 +40,8 @@ export interface RateCard {
   pair: boolean;
   /** At the right of the pair, or in a line under the rate. */
   change: 'beside' | 'under' | 'none';
+  /** Whether its days fit after it. */
+  period: boolean;
   /** The line under the rate; undefined: no room. */
   note: string | undefined;
   chart: ChartPart | undefined;
@@ -70,6 +74,9 @@ export function widthOf(text: string, font: number): number {
   return ems * font;
 }
 
+/** The change with its days, as wide as it is drawn. */
+export const withPeriod = (texts: Pick<RateTexts, 'change' | 'period'>) => `${texts.change} ${texts.period}`;
+
 /** @param chart Whether there is a history to draw. */
 export function rateCard(room: Room, texts: RateTexts, chart: boolean): RateCard {
   const { width, height } = room;
@@ -80,9 +87,12 @@ export function rateCard(room: Room, texts: RateTexts, chart: boolean): RateCard
 
   const pair = height >= line + rateLineOf(GOOD_RATE);
   const top = pair ? line : 0;
-  const nextToPair = pair && texts.change !== undefined && widthOf(texts.pair, text) + TEXT_GAP + widthOf(texts.change, text) <= left;
+  const besidePair = (change: string) => widthOf(texts.pair, text) + TEXT_GAP + widthOf(change, text) <= left;
+  const nextToPair = pair && texts.change !== undefined && besidePair(texts.change);
   const underRate = !nextToPair && texts.change !== undefined && height - top - line >= rateLineOf(GOOD_RATE);
   const change = nextToPair ? 'beside' : underRate ? 'under' : 'none';
+  const full = withPeriod(texts);
+  const period = texts.period !== undefined && (nextToPair ? besidePair(full) : underRate && widthOf(full, text) <= left);
   const taken = top + (underRate ? line : 0);
 
   const fits = (font: number) => {
@@ -114,5 +124,5 @@ export function rateCard(room: Room, texts: RateTexts, chart: boolean): RateCard
     const both = captioned && texts.spread !== undefined && widthOf(texts.span!, text) + 2 * TEXT_GAP + widthOf(texts.spread, text) <= width;
     part = { at: 'under', width, height: own - (captioned ? line : 0), caption: both ? 'both' : captioned ? 'span' : 'none' };
   }
-  return { width: left, rate, text, pair, change, note, chart: part };
+  return { width: left, rate, text, pair, change, period, note, chart: part };
 }

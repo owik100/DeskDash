@@ -102,6 +102,15 @@ describe('simulatedAnswer', () => {
     assert.equal(body.values['gpu.0.name'].v, 'Demo GPU');
   });
 
+  test('the currencies and coins to choose from, each with a rate', () => {
+    const currencies = ask(fresh(), 'GET', '/api/admin/rates/currencies').body as { code: string }[];
+    const coins = ask(fresh(), 'GET', '/api/admin/rates/coins').body as { id: string; symbol: string; name: string }[];
+    assert.deepEqual(coins[0], { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin' });
+    const keys = [...currencies.filter(c => c.code !== 'USD').map(c => `currency.${c.code.toLowerCase()}_usd.rate`), ...coins.map(c => `crypto.${c.id}_pln.rate`)];
+    const body = ask(fresh(), 'GET', `/api/data?keys=${keys.join(',')}`).body as { values: Record<string, unknown> };
+    assert.deepEqual(Object.keys(body.values), keys);
+  });
+
   test('cities by name, each with weather, and a word on which there are when none is found', () => {
     const found = ask(fresh(), 'GET', `/api/admin/weather/places?name=${encodeURIComponent('krakó')}&lang=pl`);
     assert.deepEqual(found, { status: 200, body: [{ name: 'Kraków', region: 'Lesser Poland', country: 'Poland', key: 'weather.n50-06_e19-94.report' }] });

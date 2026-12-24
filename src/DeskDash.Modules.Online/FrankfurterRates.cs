@@ -14,7 +14,8 @@ namespace DeskDash.Modules.Online;
 /// </summary>
 public sealed class FrankfurterRates : ICurrencySource, IDisposable
 {
-    public const int HistoryDays = 30;
+    /// <summary>The widget shows a part of it, down to a week.</summary>
+    public const int HistoryDays = 365;
 
     private const string Url = "https://api.frankfurter.dev/v1/";
     private const string Euro = "EUR";

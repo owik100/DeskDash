@@ -35,7 +35,7 @@ namespace DeskDash.Server.Tests.Platform
 
         /// <summary>A week of hourly prices in dollars, 48011 to 48178, ending at 48180.</summary>
         private static string Coin(string id, string price, string change = "2.5") =>
-            $$"""{"id":"{{id}}","symbol":"btc","name":"Bitcoin","current_price":{{price}},"price_change_percentage_24h":9.9,"sparkline_in_7d":{"price":[{{string.Join(',', Enumerable.Range(0, 167).Select(i => 48011 + i))}},48180]},"price_change_percentage_24h_in_currency":{{change}}}""";
+            $$"""{"id":"{{id}}","symbol":"btc","name":"Bitcoin","current_price":{{price}},"price_change_percentage_24h":9.9,"price_change_percentage_7d_in_currency":6.03934,"sparkline_in_7d":{"price":[{{string.Join(',', Enumerable.Range(0, 167).Select(i => 48011 + i))}},48180]},"price_change_percentage_24h_in_currency":{{change}}}""";
 
         [Fact]
         public async Task Currencies_AreAskedAgainstTheEuro_AndPairsWorkedOut()
@@ -45,9 +45,9 @@ namespace DeskDash.Server.Tests.Platform
 
             var found = await rates.GetAsync(pairs, Ct);
 
-            handler.Asked.Single().RequestUri!.AbsoluteUri.Should().Be("https://api.frankfurter.dev/v1/2026-11-24..?base=EUR&symbols=IDR,PLN,USD");
+            handler.Asked.Single().RequestUri!.AbsoluteUri.Should().Be("https://api.frankfurter.dev/v1/2025-12-24..?base=EUR&symbols=IDR,PLN,USD");
             var euro = found[pairs[0]];
-            (euro.Symbol, euro.Name, euro.Rate, euro.ChangePercent, euro.Date, euro.HistoryDays).Should().Be(("EUR", "Euro", 4.4325, -0.029, new DateOnly(2026, 12, 23), 30));
+            (euro.Symbol, euro.Name, euro.Rate, euro.ChangePercent, euro.Date, euro.HistoryDays).Should().Be(("EUR", "Euro", 4.4325, -0.029, new DateOnly(2026, 12, 23), 365));
             euro.History.Should().Equal(4.4253, 4.4338, 4.4325);
 
             found[pairs[1]].Rate.Should().BeApproximately(4.4325 / 1.0678, 1e-6);
@@ -76,13 +76,14 @@ namespace DeskDash.Server.Tests.Platform
             var report = (await prices.GetAsync([pair, Pair("crypto.no-such-coin_pln.rate")], Ct)).Should().ContainSingle().Which.Value;
 
             (report.Symbol, report.Name, report.Rate, report.ChangePercent, report.Date, report.HistoryDays).Should().Be(("BTC", "Bitcoin", 200431, 2.195, null, 7));
-            report.History.Should().HaveCount(42);
+            report.WeekChangePercent.Should().Be(6.039, "in złoty, not from the week in dollars");
+            report.History.Should().HaveCount(168);
             report.History[^1].Should().Be(200431, "the week comes in dollars and must end at the price in złoty");
-            report.History[0].Should().BeApproximately(48014 / 48180.0 * 200431, 1);
+            report.History[0].Should().BeApproximately(48011 / 48180.0 * 200431, 1);
 
             var asked = handler.Asked.Single();
             asked.RequestUri!.Host.Should().Be("api.coingecko.com");
-            asked.RequestUri.Query.Should().StartWith("?vs_currency=pln&ids=bitcoin%2Cno-such-coin&sparkline=true");
+            asked.RequestUri.Query.Should().StartWith("?vs_currency=pln&ids=bitcoin%2Cno-such-coin&sparkline=true&price_change_percentage=24h,7d");
             asked.Headers.UserAgent.ToString().Should().NotBeEmpty("it answers 403 without one").And.NotContain("DeskDash");
         }
 
@@ -95,8 +96,26 @@ namespace DeskDash.Server.Tests.Platform
 
             var report = (await prices.GetAsync([Pair("crypto.bitcoin_pln.rate")], Ct)).Values.Single();
 
-            (report.Rate, report.ChangePercent).Should().Be((5, null));
+            (report.Rate, report.ChangePercent, report.WeekChangePercent).Should().Be((5, null, null));
             report.History.Should().BeEmpty();
+        }
+
+        [Fact]
+        public async Task TheYearOfACoin_IsAskedForAlone_InItsCurrency()
+        {
+            var (prices, handler, _) = Prices(_ => (HttpStatusCode.OK, """{"prices":[[1766620800000,313367.22486859246],[1766707200000,null],[1798118180000,201738.9674171307]],"market_caps":[],"total_volumes":[]}"""));
+
+            (await prices.YearAsync(Pair("crypto.bitcoin_pln.rate"), Ct)).Should().Equal(313367, 201739);
+
+            handler.Asked.Single().RequestUri!.AbsoluteUri.Should().Be("https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=pln&days=365&interval=daily");
+        }
+
+        [Fact]
+        public async Task TheYearOfAnUnknownCoin_IsARatesException()
+        {
+            var (prices, _, _) = Prices(_ => (HttpStatusCode.NotFound, """{"error":"coin not found"}"""));
+            var get = () => prices.YearAsync(Pair("crypto.no-such-coin_pln.rate"), Ct);
+            await get.Should().ThrowAsync<RatesException>().WithMessage("CoinGecko answered with an error (404: coin not found).");
         }
 
         [Fact]

@@ -21,6 +21,12 @@ public interface ICoinSource : IRatesSource
 {
     /// <summary>The coins to choose from, the biggest first. Throws <see cref="RatesException"/> when there is no answer.</summary>
     Task<IReadOnlyList<Coin>> CoinsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The price on each of the last 365 days, the oldest first and the last one now. One request for each coin. Throws
+    /// <see cref="RatesException"/> when there is no answer.
+    /// </summary>
+    Task<IReadOnlyList<double>> YearAsync(RatePair pair, CancellationToken cancellationToken);
 }
 
 /// <summary>The rates' service gave no usable answer; the message says why, for the log and the panel.</summary>
@@ -83,6 +89,9 @@ public static class Currencies
 /// </summary>
 public readonly partial record struct RatePair
 {
+    private const string RateSuffix = ".rate";
+    private const string YearSuffix = ".year";
+
     private RatePair(bool isCoin, string @base, string quote)
     {
         IsCoin = isCoin;
@@ -99,7 +108,20 @@ public readonly partial record struct RatePair
     public string Quote { get; }
 
     /// <summary>The data key of its rate.</summary>
-    public string Key => $"{(IsCoin ? "crypto" : "currency")}.{Base.ToLowerInvariant()}_{Quote.ToLowerInvariant()}.rate";
+    public string Key => $"{(IsCoin ? "crypto" : "currency")}.{Base.ToLowerInvariant()}_{Quote.ToLowerInvariant()}{RateSuffix}";
+
+    /// <summary>
+    /// The data key of a coin's last year, "crypto.bitcoin_pln.year": apart from its rate, which has only the last week, as
+    /// it takes a request of its own that most widgets don't need. A currency has the year in its rate.
+    /// </summary>
+    public string YearKey => Key[..^RateSuffix.Length] + YearSuffix;
+
+    /// <summary>The pair of a coin's year key; false for any other key.</summary>
+    public static bool TryParseYear(string key, out RatePair pair)
+    {
+        pair = default;
+        return key.EndsWith(YearSuffix, StringComparison.Ordinal) && TryParse(key[..^YearSuffix.Length] + RateSuffix, out pair) && pair.IsCoin;
+    }
 
     /// <summary>The pair of a rate's key; false for any other key, and for a currency there are no rates of.</summary>
     public static bool TryParse(string key, out RatePair pair)
@@ -137,8 +159,10 @@ public readonly partial record struct RatePair
 /// <param name="Date">The day a currency's rate is of: there is one a working day. Null for a coin, whose price is of now.</param>
 /// <param name="History">Rates at even steps, the oldest first, the last one now; empty when not known.</param>
 /// <param name="HistoryDays">How many days the history covers.</param>
+/// <param name="WeekChangePercent">Over 7 days for a coin, whose history has the shape of its price in dollars; null for a currency, whose history tells it.</param>
 public sealed record RateReport(
-    string Symbol, string Name, double Rate, double? ChangePercent, DateOnly? Date, IReadOnlyList<double> History, int HistoryDays)
+    string Symbol, string Name, double Rate, double? ChangePercent, DateOnly? Date, IReadOnlyList<double> History, int HistoryDays,
+    double? WeekChangePercent = null)
 {
     /// <summary>The value of the pair's data key; the time is Unix seconds.</summary>
     /// <param name="at">When the report was fetched.</param>
@@ -150,6 +174,7 @@ public sealed record RateReport(
         ["quote"] = pair.Quote,
         ["rate"] = Rate,
         ["change"] = ChangePercent,
+        ["weekChange"] = WeekChangePercent,
         ["date"] = Date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         ["history"] = new JsonArray([.. History.Select(rate => JsonValue.Create(rate))]),
         ["days"] = HistoryDays,

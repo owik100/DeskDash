@@ -28,31 +28,38 @@ const of = <T>(known: Record<string, T>, name: string | undefined): T | undefine
 const DAY = 86400;
 const STEP = 4 * 3600;
 
-/** The rate at second `t` for a key of a pair; undefined for any other key and for what the demo does not know. */
+/** What the simulated editor offers to choose. */
+export const DEMO_CURRENCIES = Object.entries(CURRENCIES).map(([code, [, name]]) => ({ code: code.toUpperCase(), name, forCoins: true }));
+export const DEMO_COINS = Object.entries(COINS).map(([id, [, name, symbol]]) => ({ id, symbol, name }));
+
+/** The rate, or a coin's last year, at second `t` for a key of a pair; undefined for any other key and for what the demo does not know. */
 export function demoRate(key: string, t: number): JsonValue | undefined {
-  const [, area, base, quote] = /^(currency|crypto)\.([a-z0-9-]+)_([a-z]{3})\.rate$/.exec(key) ?? [];
+  const [, area, base, quote] = /^(currency|crypto)\.([a-z0-9-]+)_([a-z]{3})\.(?:rate|year)$/.exec(key) ?? [];
+  const year = key.endsWith('.year');
   const to = of(CURRENCIES, quote);
   if (!to || base === quote) return undefined;
   // Another course for each pair.
-  const shift = [...key].reduce((sum, c) => sum + c.charCodeAt(0), 0);
+  const shift = [...`${area}${base}${quote}`].reduce((sum, c) => sum + c.charCodeAt(0), 0);
 
   if (area === 'currency') {
+    if (year) return undefined;
     const from = of(CURRENCIES, base);
     if (!from) return undefined;
     // One rate a working day.
     const days: number[] = [];
-    for (let day = Math.floor(t / DAY); days.length < 22; day--) if (![0, 6].includes(new Date(day * DAY * 1000).getUTCDay())) days.unshift(day);
+    for (let day = Math.floor(t / DAY); days.length < 262; day--) if (![0, 6].includes(new Date(day * DAY * 1000).getUTCDay())) days.unshift(day);
     const history = days.map(day => digits((from[0] / to[0]) * course(day + shift, 0.012)));
     const date = new Date(days[days.length - 1] * DAY * 1000).toISOString().slice(0, 10);
-    return report(t, base.toUpperCase(), from[1], quote, history, 1, date, 30);
+    return report(t, base.toUpperCase(), from[1], quote, history, 1, date, 365);
   }
 
   const coin = of(COINS, base);
   if (!coin) return undefined;
   // Every five minutes a new price, as the real ones.
   const now = Math.floor(t / 300) * 300;
-  const history = Array.from({ length: 42 }, (_, i) => digits((coin[0] / to[0]) * course((now - (41 - i) * STEP) / STEP + shift, 0.045)));
-  return report(now, coin[2], coin[1], quote, history, DAY / STEP, null, 7);
+  const price = (when: number) => digits((coin[0] / to[0]) * (course(when / STEP + shift, 0.045) + 0.25 * Math.sin(when / (40 * DAY) + shift)));
+  if (year) return { at: now, history: Array.from({ length: 366 }, (_, i) => price(now - (365 - i) * DAY)), days: 365 };
+  return report(now, coin[2], coin[1], quote, Array.from({ length: 168 }, (_, i) => price(now - (167 - i) * 3600)), 24, null, 7);
 }
 
 /** Slow waves with quicker ones on them, around 1. */
@@ -63,5 +70,6 @@ const digits = (n: number) => Number(n.toPrecision(6));
 function report(at: number, base: string, name: string, quote: string, history: number[], back: number, date: string | null, days: number): JsonValue {
   const rate = history[history.length - 1];
   const change = Math.round((rate / history[history.length - 1 - back] - 1) * 1e5) / 1e3;
-  return { at, base, name, quote: quote.toUpperCase(), rate, change, date, history, days };
+  const weekChange = date === null ? Math.round((rate / history[0] - 1) * 1e5) / 1e3 : null;
+  return { at, base, name, quote: quote.toUpperCase(), rate, change, weekChange, date, history, days };
 }

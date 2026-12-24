@@ -14,6 +14,7 @@ import {
   catalogBind,
   firstWeatherDetail,
   kindChoices,
+  optionFor,
   optionShown,
   resetWidget,
   sameJson,
@@ -29,6 +30,7 @@ import {
 import { SetupNote } from '../components';
 import { CityPicker } from './CityPicker';
 import { DataPicker, type DataChoice } from './DataPicker';
+import { RateFields } from './RateFields';
 import { groupedKeys, startLevels, type KeyGroup } from './presets';
 import { SourceTab, type SourceSettings } from './SourceTab';
 import { sourcesOf } from '../data-sources';
@@ -87,7 +89,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sou
   const reset = resetWidget(widget, start);
 
   // Options in two parts: the widget's look, then the optional warning levels section (a checkbox first).
-  const visible = kind ? kind.options.filter(o => optionShown(o, widget, info)) : [];
+  const visible = kind ? kind.options.filter(o => optionShown(o, widget, info)).map(o => optionFor(o, widget)) : [];
   // Which items of a list show (a choice's devices) right under the data, before the extra data; the rest after it.
   const isList = (o: WidgetOption) => o.type === 'hiddenItems' || o.type === 'pickedItems';
   const listOptions = visible.filter(isList);
@@ -232,9 +234,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, city, style, sou
               </Field>
             )}
             {isRateKey(widget.bind.value) && (
-              <Field label="Pair">
-                <span>{widget.bind.value!.split('.')[1].split('_').join(' / ').toUpperCase()}</span>
-              </Field>
+              <RateFields widget={widget} onChange={onChange} />
             )}
             {rows(dataOptions)}
             {kind?.binds.filter(slot => !setByCatalog(slot, widget, info) && !(slot.target === 'key' && slot.unlisted)).map(slot => (

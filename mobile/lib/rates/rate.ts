@@ -15,6 +15,8 @@ export interface RateReport {
   rate: number;
   /** In percent: since the previous working day for a currency, over 24 hours for a coin; null: not known. */
   change: number | null;
+  /** In percent, over the 7 days of a coin's history, which has the shape of its price in dollars; null: not known, or a currency. */
+  weekChange: number | null;
   /** The day a currency's rate is of, "2026-12-23"; null for a coin, whose price is of now. */
   date: string | null;
   /** At even steps, the oldest first; empty: not known. */
@@ -38,6 +40,7 @@ export function readRate(value: JsonValue | undefined): RateReport | null {
     quote: text(report.quote),
     rate: report.rate,
     change: finite(report.change) ? report.change : null,
+    weekChange: finite(report.weekChange) ? report.weekChange : null,
     date: /^\d{4}-\d\d-\d\d$/.test(text(report.date)) ? text(report.date) : null,
     history: Array.isArray(report.history) ? report.history.filter(finite) : [],
     days: finite(report.days) ? report.days : 0,
@@ -61,10 +64,10 @@ export function amountText(value: number, isCoin: boolean): string {
 export type Direction = 'up' | 'down' | 'same';
 
 /** "▲ 2.64%"; the arrow says what the color does. Undefined when the change is not known. */
-export function changeOf(report: RateReport): { text: string; direction: Direction; spoken: string } | undefined {
-  if (report.change === null) return undefined;
-  const size = Math.abs(report.change).toFixed(2);
-  const direction: Direction = Number(size) === 0 ? 'same' : report.change > 0 ? 'up' : 'down';
+export function changeText(percent: number | null): { text: string; direction: Direction; spoken: string } | undefined {
+  if (percent === null) return undefined;
+  const size = Math.abs(percent).toFixed(2);
+  const direction: Direction = Number(size) === 0 ? 'same' : percent > 0 ? 'up' : 'down';
   return {
     text: direction === 'same' ? `${size}%` : `${direction === 'up' ? '▲' : '▼'} ${size}%`,
     direction,
@@ -89,11 +92,10 @@ export function noteTexts(report: RateReport, old: boolean): string[] {
   return [[report.name, when].filter(Boolean).join(' · '), when || report.name].filter(Boolean);
 }
 
-/** The lowest and the highest rate of the history: "4.4228 – 4.4838"; undefined without one. */
-export function spreadText(report: RateReport): string | undefined {
-  if (report.history.length < 2) return undefined;
-  const isCoin = report.date === null;
-  return `${amountText(Math.min(...report.history), isCoin)} – ${amountText(Math.max(...report.history), isCoin)}`;
+/** The lowest and the highest rate of what the chart shows: "4.4228 – 4.4838"; undefined without one. */
+export function spreadText(history: readonly number[], isCoin: boolean): string | undefined {
+  if (history.length < 2) return undefined;
+  return `${amountText(Math.min(...history), isCoin)} – ${amountText(Math.max(...history), isCoin)}`;
 }
 
 /** The range of the chart, with a little room; a history that never moved is a line in the middle. */

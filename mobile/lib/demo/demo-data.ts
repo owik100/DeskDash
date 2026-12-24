@@ -186,7 +186,7 @@ export const DEMO_DASHBOARD: Dashboard = {
       id: 'rates',
       name: 'Rates',
       widgets: [
-        { id: 'bitcoin', kind: 'rate', bind: { value: 'crypto.bitcoin_usd.rate' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 } },
+        { id: 'bitcoin', kind: 'rate', bind: { value: 'crypto.bitcoin_usd.rate' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 }, config: { span: '1y' } },
         { id: 'euro', kind: 'rate', bind: { value: 'currency.eur_usd.rate' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 } },
         { id: 'pound', kind: 'rate', bind: { value: 'currency.gbp_usd.rate' }, position: { row: 3, column: 2, rowSpan: 2, columnSpan: 2 } },
         { id: 'ethereum', kind: 'rate', bind: { value: 'crypto.ethereum_usd.rate' }, position: { row: 5, column: 0, rowSpan: 1, columnSpan: 4 } },

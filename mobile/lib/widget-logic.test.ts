@@ -456,6 +456,8 @@ describe('network speeds', () => {
   test('the battery and the system have area colors', () => {
     assert.equal(AreaAccents.find(a => a.match('battery.level'))?.color, 'jade');
     assert.equal(AreaAccents.find(a => a.match('system.uptime'))?.color, 'sky');
+    assert.equal(AreaAccents.find(a => a.match('currency.eur_pln.rate'))?.color, 'iris');
+    assert.equal(AreaAccents.find(a => a.match('crypto.bitcoin_pln.rate'))?.color, 'clay');
     assert.equal(AreaAccents.find(a => a.match('mic.muted'))?.color, 'sky', 'the microphone in the blue of the audio');
     assert.equal(AreaAccents.find(a => a.match('media.now'))?.color, 'sky', 'what plays too');
   });

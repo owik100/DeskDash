@@ -32,6 +32,14 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task TheYearOfACoin_ComesUnderItsOwnKey()
+        {
+            const string Year = "crypto.bitcoin_pln.year";
+            var values = await _server.WaitForDataAsync(Year, v => v[Year]?["v"] is not null);
+            values[Year]!["v"]!["history"]!.AsArray().Should().HaveCount(366);
+        }
+
+        [Fact]
         public async Task ThePanel_GetsWhatThereIsToChoose()
         {
             using var admin = _server.CreateClient();
@@ -71,6 +79,8 @@ namespace DeskDash.Server.Tests.Integration
         private sealed class Offline : ICoinSource
         {
             public Task<IReadOnlyDictionary<RatePair, RateReport>> GetAsync(IReadOnlyCollection<RatePair> pairs, CancellationToken cancellationToken) => throw new RatesException("No internet.");
+
+            public Task<IReadOnlyList<double>> YearAsync(RatePair pair, CancellationToken cancellationToken) => throw new RatesException("No internet.");
 
             public Task<IReadOnlyList<Coin>> CoinsAsync(CancellationToken cancellationToken) => throw new RatesException("No internet.");
         }

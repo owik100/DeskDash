@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
 import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
-import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setPlace } from './model.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setPlace, optionFor, setRatePair } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
@@ -152,6 +152,37 @@ describe('the Online widgets', () => {
     const shown = (w: typeof weather) => findWidgetKind('weather')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
     assert.deepEqual(shown(weather), ['accent', 'degrees', 'feels', 'chance', 'wind', 'humidity', 'art', 'motion', 'hours', 'days']);
     assert.ok(!shown({ ...weather, config: { art: false } }).includes('motion'));
+  });
+
+  it('the pair of a rate can be changed, and one taken twice changes places', () => {
+    const euro = { id: 'r', kind: 'rate', bind: { value: 'currency.eur_usd.rate' }, config: { span: '1y' } };
+    const value = (w: { bind: Record<string, string> }) => w.bind.value;
+    assert.deepEqual(setRatePair(euro, { quote: 'pln' }), { ...euro, bind: { value: 'currency.eur_pln.rate' } });
+    assert.equal(value(setRatePair(euro, { base: 'usd' })), 'currency.usd_eur.rate');
+    assert.equal(value(setRatePair(euro, { quote: 'eur' })), 'currency.usd_eur.rate');
+    assert.equal(value(setRatePair({ ...euro, bind: { value: 'crypto.bitcoin_usd.rate' } }, { base: 'usd-coin' })), 'crypto.usd-coin_usd.rate');
+    assert.deepEqual(setRatePair(euro, { base: 'usd', quote: 'eur' }), { ...euro, bind: { value: 'currency.usd_eur.rate' } }, 'the swap button');
+    const cpu = { id: 'c', kind: 'gauge', bind: { value: 'cpu.usage' } };
+    assert.equal(setRatePair(cpu, { base: 'usd' }), cpu);
+  });
+
+  it('a rate asks what its change is over only with a change and a chart', () => {
+    const rate = { id: 'r', kind: 'rate', bind: { value: 'currency.eur_usd.rate' } };
+    const shown = (config?: Record<string, boolean>) => findWidgetKind('rate')!.options.filter(o => optionShown(o, { ...rate, config }, undefined)).map(o => o.name);
+    assert.deepEqual(shown(), ['accent', 'change', 'chart', 'span', 'changeOver']);
+    assert.deepEqual(shown({ change: false }), ['accent', 'change', 'chart', 'span']);
+    assert.deepEqual(shown({ chart: false }), ['accent', 'change', 'chart']);
+  });
+
+  it('the time a chart shows names its usual one once, and only a coin has 24 hours', () => {
+    const labels = (value: string, config?: Record<string, string>) => {
+      const w = { id: 'r', kind: 'rate', bind: { value }, config };
+      const option = optionFor(findWidgetKind('rate')!.options.find(o => o.name === 'span')!, w);
+      return option.type === 'choice' ? option.choices.map(c => c.label) : [];
+    };
+    assert.deepEqual(labels('currency.eur_usd.rate'), ['7 days', '30 days (usual)', '90 days', '1 year']);
+    assert.deepEqual(labels('crypto.bitcoin_usd.rate'), ['24 hours', '7 days (usual)', '30 days', '90 days', '1 year']);
+    assert.deepEqual(labels('currency.eur_usd.rate', { span: '30d' }), ['7 days', '30 days (usual)', '30 days', '90 days', '1 year'], 'one set by hand still shows');
   });
 
   it('a rate is its own kind only, and a reset keeps its pair', () => {

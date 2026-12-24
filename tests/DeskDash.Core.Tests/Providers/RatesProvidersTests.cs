@@ -44,6 +44,49 @@ namespace DeskDash.Core.Tests.Providers
             RatePair.TryParse(key, out _).Should().BeFalse();
     }
 
+    public class CoinYearTests
+    {
+        [Fact]
+        public void OnlyACoin_HasAKeyForItsYear()
+        {
+            RatePair.TryParseYear("crypto.bitcoin_pln.year", out var pair).Should().BeTrue();
+            (pair.Key, pair.YearKey).Should().Be(("crypto.bitcoin_pln.rate", "crypto.bitcoin_pln.year"));
+            foreach (var other in new[] { "crypto.bitcoin_pln.rate", "currency.eur_pln.year", "crypto.bitcoin_ron.year", "crypto.*", ".year" })
+            {
+                RatePair.TryParseYear(other, out _).Should().BeFalse(other);
+            }
+        }
+
+        [Fact]
+        public async Task Years_AreFetchedOneInARefresh_AndOneThatFailsDoesNotHoldTheOthers()
+        {
+            var time = new ManualTimeProvider();
+            var source = new FakeRatesSource(time);
+            var store = new DataStore(time);
+            var demand = new DemandTracker(time);
+            var years = new CoinYearProvider(source, store, demand, time, NullLogger<CoinYearProvider>.Instance);
+            string[] keys = ["crypto.no-such-coin_pln.year", "crypto.bitcoin_pln.year", "crypto.ethereum_pln.year"];
+            demand.Subscribe("phone", keys);
+
+            for (var i = 1; i <= 3; i++)
+            {
+                await years.RefreshAsync(TestContext.Current.CancellationToken);
+                source.Requests.Should().Be(i);
+            }
+
+            store.Get(keys[0])!.Value.Should().BeNull();
+            foreach (var key in keys[1..])
+            {
+                var year = store.Get(key)!.Value!;
+                year["days"]!.GetValue<int>().Should().Be(365);
+                year["history"]!.AsArray().Should().HaveCount(366);
+            }
+
+            await years.RefreshAsync(TestContext.Current.CancellationToken);
+            source.Requests.Should().Be(3, "nothing is due before the one that failed is tried again");
+        }
+    }
+
     public class RatesProvidersTests
     {
         private const string EurPln = "currency.eur_pln.rate";
@@ -82,7 +125,7 @@ namespace DeskDash.Core.Tests.Providers
 
             var value = _store.Get(EurPln)!.Value!.ToJsonString();
             var expected = JsonNode.Parse($$"""
-                { "at": {{_time.Now.ToUnixTimeSeconds()}}, "base": "EUR", "name": "Euro", "quote": "PLN", "rate": 4.4325, "change": -0.029,
+                { "at": {{_time.Now.ToUnixTimeSeconds()}}, "base": "EUR", "name": "Euro", "quote": "PLN", "rate": 4.4325, "change": -0.029, "weekChange": null,
                   "date": "2026-12-23", "history": [4.4253, 4.4338, 4.4325], "days": 30 }
                 """);
             JsonNode.DeepEquals(JsonNode.Parse(value), expected).Should().BeTrue(value);

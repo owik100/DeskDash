@@ -29,7 +29,8 @@ public interface IWatchedKeys
 /// Items kept at once: a client can ask for any, and the services are free for a sensible number of requests. For one
 /// more, an item nobody watches makes room.
 /// </param>
-public sealed record WatchedKeysRules(string Name, TimeSpan Interval, TimeSpan MaxAge, int MaxItems);
+/// <param name="MaxAtOnce">Requests in one refresh, for a service that takes only a few a minute; the others wait for the next one.</param>
+public sealed record WatchedKeysRules(string Name, TimeSpan Interval, TimeSpan MaxAge, int MaxItems, int MaxAtOnce = int.MaxValue);
 
 /// <summary>
 /// Data from the internet about whatever the widgets ask for (the weather of a city, the rate of a currency). Not an
@@ -123,6 +124,9 @@ public abstract class WatchedKeysProvider<T> : IWatchedKeys
             due = _entries.Where(e => watched.ContainsKey(e.Key))
                 .GroupBy(e => BatchOf(e.Value.Item))
                 .Where(batch => batch.Any(e => e.Value.NextTry <= now || e.Value.NextTry > now + _rules.Interval))
+                // Those waiting the longest first, so one that fails does not keep the others from their turn.
+                .OrderBy(batch => batch.Min(e => e.Value.NextTry))
+                .Take(_rules.MaxAtOnce)
                 .Select(batch => batch.ToList())
                 .ToList();
         }

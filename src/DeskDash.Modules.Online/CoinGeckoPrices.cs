@@ -15,10 +15,8 @@ public sealed class CoinGeckoPrices : ICoinSource, IDisposable
 
     public static readonly TimeSpan CoinsFor = TimeSpan.FromDays(1);
 
-    private const string Url = "https://api.coingecko.com/api/v3/coins/markets";
-
-    /// <summary>Its hourly points are thinned to one in this many: a card has no room for more.</summary>
-    private const int HistoryStep = 4;
+    private const string CoinsUrl = "https://api.coingecko.com/api/v3/coins/";
+    private const string Url = CoinsUrl + "markets";
 
     private readonly TimeProvider _time;
     private readonly WebService _service;
@@ -46,7 +44,7 @@ public sealed class CoinGeckoPrices : ICoinSource, IDisposable
         foreach (var inOne in pairs.GroupBy(p => p.Quote))
         {
             var ids = Uri.EscapeDataString(string.Join(',', inOne.Select(p => p.Base).Order(StringComparer.Ordinal)));
-            var url = $"{Url}?vs_currency={inOne.Key.ToLowerInvariant()}&ids={ids}&sparkline=true&price_change_percentage=24h";
+            var url = $"{Url}?vs_currency={inOne.Key.ToLowerInvariant()}&ids={ids}&sparkline=true&price_change_percentage=24h,7d";
             var found = await _service.AskAsync(url, Prices, cancellationToken);
             foreach (var pair in inOne)
             {
@@ -81,6 +79,16 @@ public sealed class CoinGeckoPrices : ICoinSource, IDisposable
         }
     }
 
+    public Task<IReadOnlyList<double>> YearAsync(RatePair pair, CancellationToken cancellationToken) =>
+        _service.AskAsync($"{CoinsUrl}{Uri.EscapeDataString(pair.Base)}/market_chart?vs_currency={pair.Quote.ToLowerInvariant()}&days=365&interval=daily", Year, cancellationToken);
+
+    /// <summary>{ "prices": [[time, price], ...] }, in the currency asked for.</summary>
+    private static IReadOnlyList<double> Year(JsonElement root) =>
+        root.GetProperty("prices").EnumerateArray()
+            .Where(p => p[1].ValueKind == JsonValueKind.Number)
+            .Select(p => Rounding.Digits(p[1].GetDouble(), 6))
+            .ToList();
+
     private static IReadOnlyList<Coin> Biggest(JsonElement root) =>
         root.EnumerateArray().Select(c => new Coin(c.GetProperty("id").GetString() ?? "", Symbol(c), Name(c)))
             // Its key must be one we can read back.
@@ -96,7 +104,8 @@ public sealed class CoinGeckoPrices : ICoinSource, IDisposable
             {
                 double? change = JsonParts.Number(coin, "price_change_percentage_24h_in_currency") ?? JsonParts.Number(coin, "price_change_percentage_24h");
                 reports[coin.GetProperty("id").GetString() ?? ""] = new RateReport(
-                    Symbol(coin), Name(coin), price, change is { } c ? Math.Round(c, 3) : null, null, History(coin, price), HistoryDays);
+                    Symbol(coin), Name(coin), price, Percent(change), null, History(coin, price), HistoryDays,
+                    Percent(JsonParts.Number(coin, "price_change_percentage_7d_in_currency")));
             }
         }
 
@@ -104,7 +113,7 @@ public sealed class CoinGeckoPrices : ICoinSource, IDisposable
     }
 
     /// <summary>
-    /// The last seven days. They come in dollars whatever the currency asked for, so they are scaled to end at the price
+    /// The last seven days, a point an hour. They come in dollars whatever the currency asked for, so they are scaled to end at the price
     /// now: the shape is the coin's in dollars, which in another currency differs only by how that one moved in the week.
     /// </summary>
     private static IReadOnlyList<double> History(JsonElement coin, double price)
@@ -121,9 +130,10 @@ public sealed class CoinGeckoPrices : ICoinSource, IDisposable
         }
 
         var scale = price / hours[^1];
-        // Counted from the end, so the last one is always there.
-        return hours.Where((_, i) => (hours.Count - 1 - i) % HistoryStep == 0).Select(p => Rounding.Digits(p * scale, 6)).ToList();
+        return hours.ConvertAll(p => Rounding.Digits(p * scale, 6));
     }
+
+    private static double? Percent(double? change) => change is { } c ? Math.Round(c, 3) : null;
 
     private static string Symbol(JsonElement coin) => (JsonParts.Text(coin, "symbol") ?? "").ToUpperInvariant();
 
