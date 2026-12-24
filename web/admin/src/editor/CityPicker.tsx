@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { adminFetch } from '../api';
 import type { WeatherPlace } from '../admin-types';
+import type { City } from './model';
 import { usePopover } from './popover';
 
 /** After the last letter typed the search waits this long, so a name typed is one question and not one per letter. */
@@ -15,10 +16,21 @@ type Search =
   | { state: 'failed'; error: string };
 
 /**
- * The city of a weather widget: a click opens a search by name (the server asks Open-Meteo), with the region and the
- * country of each place found. Arrows move, Enter picks, Escape closes.
+ * The city of a weather or an air widget: a click opens a search by name (the server asks Open-Meteo), with the region and the
+ * country of each place found. Until a name is typed it offers the other cities of the dashboard. Arrows move, Enter picks, Escape closes.
  */
-export function CityPicker({ name, chosen, onPick }: { name: string | undefined; chosen: boolean; onPick: (place: WeatherPlace) => void }) {
+export function CityPicker({
+  name,
+  chosen,
+  cities,
+  onPick,
+}: {
+  name: string | undefined;
+  chosen: boolean;
+  /** The other cities the dashboard shows. */
+  cities: readonly City[];
+  onPick: (place: City) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState<Search>({ state: 'idle' });
@@ -28,7 +40,8 @@ export function CityPicker({ name, chosen, onPick }: { name: string | undefined;
   const close = useCallback(() => setOpen(false), []);
   const place = usePopover(open, close, button, pop);
   const text = query.trim();
-  const places = search.state === 'found' ? search.places : [];
+  const known = search.state === 'idle' && cities.length > 0;
+  const places: readonly (City & Partial<WeatherPlace>)[] = search.state === 'found' ? search.places : known ? cities : [];
 
   useEffect(() => {
     if (!open || text.length < MIN_LETTERS) return;
@@ -54,16 +67,20 @@ export function CityPicker({ name, chosen, onPick }: { name: string | undefined;
   function type(value: string) {
     setQuery(value);
     // The places of the last name go at once: Enter must not pick one of them for the new name.
-    if (value.trim() !== text) setSearch({ state: value.trim().length < MIN_LETTERS ? 'idle' : 'searching' });
+    if (value.trim() !== text) {
+      setSearch({ state: value.trim().length < MIN_LETTERS ? 'idle' : 'searching' });
+      setActive(0);
+    }
   }
 
   function show() {
     setQuery('');
     setSearch({ state: 'idle' });
+    setActive(0);
     setOpen(true);
   }
 
-  function pick(found: WeatherPlace) {
+  function pick(found: City) {
     setOpen(false);
     button.current?.focus();
     onPick(found);
@@ -126,6 +143,7 @@ export function CityPicker({ name, chosen, onPick }: { name: string | undefined;
                 {message}
               </p>
             )}
+            {known && <p className="picker-group">On this dashboard</p>}
             {places.length > 0 && (
               <ul className="picker-list" role="listbox" aria-label="Cities">
                 {places.map((found, i) => (

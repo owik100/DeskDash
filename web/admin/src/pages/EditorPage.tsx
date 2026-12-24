@@ -16,6 +16,7 @@ import { HeadWidgetPanel } from '../editor/HeadWidgetPanel';
 import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useCatalog, useGpuNames } from '../editor/live';
 import {
+  citiesOf,
   MAX_PAGES,
   PROFILES,
   addPage,
@@ -24,7 +25,6 @@ import {
   changeKind,
   changeProfile,
   editorProblems,
-  firstCity,
   addHeadWidget,
   headIndexOf,
   headSelection,
@@ -558,7 +558,7 @@ export function EditorPage() {
                   catalog={catalog}
                   gpuNames={gpuNames}
                   start={startOf(presets, selectedWidget)}
-                  city={firstCity(draft)}
+                  cities={citiesOf(draft)}
                   style={draft.style}
                   sourceSettings={sourceSettings}
                   onChange={widget => edit(d => updateWidget(d, currentPage, selectedWidget.id, () => widget))}

@@ -117,6 +117,9 @@ describe('simulatedAnswer', () => {
     const body = ask(fresh(), 'GET', '/api/data?keys=weather.n50-06_e19-94.report').body as { values: Record<string, { v: { zone: string } }> };
     assert.equal(body.values['weather.n50-06_e19-94.report'].v.zone, 'Europe/Warsaw');
 
+    const air = ask(fresh(), 'GET', '/api/data?keys=air.n50-06_e19-94.report').body as { values: Record<string, { v: { zone: string } }> };
+    assert.equal(air.values['air.n50-06_e19-94.report'].v.zone, 'Europe/Warsaw');
+
     const none = ask(fresh(), 'GET', '/api/admin/weather/places?name=par&lang=en');
     assert.deepEqual([none.status, none.body], [200, []]);
     assert.match(none.notice ?? '', /London, New York, Tokyo/);

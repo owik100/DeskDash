@@ -1,5 +1,6 @@
 /**
  * Where the rate widget puts its parts on a card of any size: the pair, the rate, its change, what it is of, the chart.
+ * The air widget has the same parts: the city, the index, its level, the dust, the next hours.
  * No React here: tested under Node (rate-card.test.ts) on the sizes of real cards.
  */
 
@@ -70,7 +71,7 @@ const between = (min: number, n: number, max: number) => Math.floor(Math.min(max
 /** The width of a text in px, a little generous: digits are all as wide. */
 export function widthOf(text: string, font: number): number {
   let ems = 0;
-  for (const c of text) ems += /\d/.test(c) ? 0.62 : /[.,:· ]/.test(c) ? 0.32 : /[A-Z%–]/.test(c) ? 0.76 : /[▲▼]/.test(c) ? 0.9 : 0.58;
+  for (const c of text) ems += /\d/.test(c) ? 0.62 : /[.,:· ]/.test(c) ? 0.32 : /[A-Z%–]/.test(c) ? 0.76 : /[▲▼●]/.test(c) ? 0.9 : 0.58;
   return ems * font;
 }
 

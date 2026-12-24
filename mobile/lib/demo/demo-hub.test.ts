@@ -9,7 +9,7 @@ import { WidgetKinds, findWidgetKind, widgetProblems } from '../protocol/widget-
 import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValue, demoValues, initialAudio } from './demo-data.ts';
 import { DemoHub } from './demo-hub.ts';
 import { demoRate } from './demo-rates.ts';
-import { demoWeather } from './demo-weather.ts';
+import { demoAir, demoWeather } from './demo-weather.ts';
 import { simulatedAnswer } from './simulated-api.ts';
 import { SimulatedServer } from './simulation.ts';
 
@@ -53,7 +53,7 @@ describe('demo data', () => {
         for (const [slot, key] of Object.entries(widget.bind)) {
           const bound = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot);
           if (bound?.target === 'key' && bound.unlisted) {
-            assert.ok(demoWeather(key, T0 / 1000) ?? demoRate(key, T0 / 1000), `${key} has no value`);
+            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000), `${key} has no value`);
           } else if (bound?.target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {

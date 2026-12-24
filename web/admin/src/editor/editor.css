@@ -150,6 +150,7 @@
 }
 
 .picker-group {
+  margin: 0;
   padding: 6px 8px 2px;
   font-size: 12px;
   font-weight: 600;

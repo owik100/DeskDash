@@ -12,8 +12,8 @@ import {
   changeData,
   changeKind,
   changeProfile,
+  citiesOf,
   editorProblems,
-  firstCity,
   firstWeatherDetail,
   headIndexOf,
   headSelection,
@@ -566,8 +566,35 @@ describe('the weather as extra data', () => {
     const other = changeData(d, 0, 'a', 'ram.usage', () => undefined, () => undefined);
     assert.ok(other.ok);
     assert.deepEqual(other.dashboard.pages[0].widgets[0].config, undefined);
-    assert.deepEqual(firstCity(d), { name: 'Kraków', key: KRAKOW });
-    assert.equal(firstCity(other.dashboard), undefined);
+    assert.deepEqual(citiesOf(d), [{ name: 'Kraków', key: KRAKOW }]);
+    assert.deepEqual(citiesOf(other.dashboard), []);
+  });
+
+  it('new weather and new air start with a city the dashboard shows, the first their kind does not have yet', () => {
+    const LONDON = 'weather.n51-51_w0-13.report';
+    const add = (d: Dashboard, kind: string, config?: Record<string, string>, value?: string) => {
+      const result = addWidget(d, 0, { kind, bind: value ? { value } : {}, ...(config ? { config } : {}) });
+      assert.ok(result.ok);
+      const widget = result.dashboard.pages[0].widgets.find(w => w.id === result.id)!;
+      return { dashboard: result.dashboard, id: result.id, shows: [widget.bind.value, widget.config?.place] };
+    };
+    const empty = add(dashboard([]), 'weather');
+    assert.deepEqual(empty.shows, [undefined, undefined], 'no city yet: it is to be chosen');
+
+    const krakow = add(dashboard([]), 'weather', { place: 'Kraków' }, KRAKOW);
+    const air = add(krakow.dashboard, 'air');
+    assert.deepEqual([air.id, ...air.shows], ['air', 'air.n50-06_e19-94.report', 'Kraków']);
+    assert.deepEqual(citiesOf(air.dashboard), [{ name: 'Kraków', key: KRAKOW }], 'the same city once');
+
+    const london = add(air.dashboard, 'weather', { place: 'London' }, LONDON);
+    assert.deepEqual(citiesOf(london.dashboard).map(c => c.name), ['Kraków', 'London']);
+    const second = add(london.dashboard, 'air');
+    assert.deepEqual(second.shows, ['air.n51-51_w0-13.report', 'London']);
+    assert.deepEqual(add(second.dashboard, 'air').shows[1], 'Kraków', 'all shown: the first again');
+
+    const onlyAir = add(dashboard([]), 'air', { place: 'London' }, 'air.n51-51_w0-13.report');
+    assert.deepEqual(add(onlyAir.dashboard, 'weather').shows, [LONDON, 'London']);
+    assert.deepEqual(add(onlyAir.dashboard, 'gauge', undefined, 'cpu.usage').shows, ['cpu.usage', undefined]);
   });
 });
 

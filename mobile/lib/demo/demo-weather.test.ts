@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, test } from 'node:test';
 
+import { airHours, airKeyOf, airLevel, readAir } from '../air/air.ts';
 import { comingDays, comingHours, readWeather, weatherOf } from '../weather/report.ts';
-import { DEMO_CITIES, demoWeather, findDemoCities } from './demo-weather.ts';
+import { DEMO_CITIES, demoAir, demoWeather, findDemoCities } from './demo-weather.ts';
 
 const T = 1_800_000_000;
 
@@ -49,4 +50,18 @@ describe('the demo weather', () => {
     assert.deepEqual(findDemoCities('KRAKÓ').map(c => c.name), ['Kraków']);
     assert.deepEqual([findDemoCities('l'), findDemoCities('zzz')], [[], []]);
   });
+});
+
+test('the demo air is a whole report of every city, at several levels within a day', () => {
+  for (const { key, name } of DEMO_CITIES) {
+    const air = airKeyOf(key);
+    const report = readAir(demoAir(air, T))!;
+    assert.deepEqual([report.hours.length, airHours(report, T * 1000).length, report.hours[0].index], [24, 24, report.index], name);
+    assert.ok(report.hours.every(h => h.index >= 0 && h.index <= 100), name);
+    assert.ok(new Set(report.hours.map(h => airLevel(h.index).text)).size >= 3, name);
+    assert.deepEqual(demoAir(air, Math.floor(T / 1800) * 1800 + 1799), demoAir(air, T), 'the same for half an hour');
+  }
+  assert.ok(readAir(demoAir('air.n48-86_e2-35.report', T)));
+  for (const key of ['weather.n51-51_w0-13.report', 'air.krakow.report', 'cpu.usage']) assert.equal(demoAir(key, T), undefined);
+  assert.equal(demoWeather('air.n51-51_w0-13.report', T), undefined);
 });
