@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 
 import { lineOf } from '../rates/rate-card.ts';
 import type { JsonValue } from '../protocol/types';
-import { ROW_GAP, TOP_GAP, ageText, feedCard, linesOf, readFeed, type Feed, type FeedCard } from './feed.ts';
+import { ROW_GAP, SWITCH_GAP, TOP_GAP, ageText, feedCard, feedKeysOf, hasSwitch, linesOf, nextWithNews, readFeed, type Feed, type FeedCard } from './feed.ts';
 
 const NOW = Date.UTC(2026, 11, 24, 15);
 const HOUR = 3_600_000;
@@ -22,8 +22,8 @@ const news: Feed = {
 };
 
 /** The height the card's parts take. */
-function heightOf(card: FeedCard): number {
-  const top = card.top === undefined ? 0 : lineOf(card.small) + TOP_GAP;
+function heightOf(card: FeedCard, several = false): number {
+  const top = card.top === undefined ? 0 : lineOf(card.small) + (several ? SWITCH_GAP : TOP_GAP);
   const ages = card.look === 'list' && card.ages === 'under' ? card.rows.filter(row => row.age).length * lineOf(card.small) : 0;
   return top + ages + card.rows.reduce((sum, row) => sum + row.lines * lineOf(card.font), 0) + (card.rows.length - 1) * ROW_GAP;
 }
@@ -73,6 +73,16 @@ test('lines break between words, and a word longer than a line goes on', () => {
   assert.equal(linesOf('東京で新しい駅が開業', 13, 100), 2, 'wide letters');
 });
 
+test('the feeds of a widget in their order, each once, and the next one with news', () => {
+  assert.deepEqual(feedKeysOf({ value: 'a', feed3: 'c', feed2: 'b', other: 'x' }), ['a', 'b', 'c']);
+  assert.deepEqual(feedKeysOf({ value: 'a', feed2: 'a' }), ['a']);
+  assert.deepEqual(feedKeysOf({}), []);
+  assert.equal(nextWithNews([true, true, true], 2), 0);
+  assert.equal(nextWithNews([true, false, true], 0), 2, 'past one without news');
+  assert.equal(nextWithNews([true, false, false], 0), 0);
+  assert.equal(nextWithNews([], 0), 0);
+});
+
 describe('feedCard', () => {
   // The insides of real cards: 1x1, 2x1, 4x1, 2x2, 2x3, 4x2, 4x3, 4x8, and a wide one on a phone turned sideways.
   const rooms = [[62, 58], [146, 58], [320, 58], [146, 140], [146, 226], [320, 140], [320, 226], [320, 640], [560, 120]].map(([width, height]) => ({ width, height }));
@@ -99,6 +109,20 @@ describe('feedCard', () => {
     assert.ok(tall.rows.length >= 12, `${tall.rows.length} rows`);
     assert.deepEqual([tall.top, tall.ages, tall.rows[2].age], ['BBC News', 'beside', '2 h']);
     assert.equal(feedCard({ width: 146, height: 226 }, news, both, NOW).ages, 'under');
+  });
+
+  test('with several feeds the line that switches them is there or not by the size of the card, whatever the news', () => {
+    assert.deepEqual(rooms.map(hasSwitch), [false, true, true, true, true, true, true, true, true]);
+    for (const room of [...rooms, { width: 62, height: 140 }, { width: 146, height: 40 }, { width: 100, height: 90 }]) {
+      for (const source of [true, false]) {
+        for (let from = 0; from < TITLES.length; from++) {
+          const card = feedCard(room, { ...news, items: news.items.slice(from) }, { source, age: true, several: true }, NOW);
+          assert.equal(card.top !== undefined, hasSwitch(room), `${room.width}x${room.height}`);
+          assert.ok(heightOf(card, true) <= room.height, `${room.width}x${room.height}: ${heightOf(card, true)} px`);
+        }
+      }
+    }
+    assert.equal(feedCard({ width: 320, height: 226 }, news, { source: false, age: true, several: true }, NOW).top, '');
   });
 
   test('the headline of a small card is whole before the name has its line', () => {

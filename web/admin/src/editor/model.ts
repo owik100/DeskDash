@@ -7,6 +7,7 @@
  */
 import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
+import { FEED_SLOTS, feedKeysOf } from '../../../../mobile/lib/feeds/feed.ts';
 import { AreaAccents } from '../../../../mobile/constants/theme.ts';
 import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
 import { widgetStyle } from '../../../../mobile/constants/widget-styles.ts';
@@ -401,6 +402,7 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   // Hands have no 24 hours; the rings have the time in digits in the middle.
   if (option.name === 'format') return !['numbers', 'bars', 'minimal'].includes(String(c?.face));
   if (option.name === 'span') return c?.chart !== false;
+  if (option.name === 'rotate') return feedKeysOf(widget.bind).length > 1;
   // Without a chart the change is of the last day anyway.
   if (option.name === 'changeOver') return c?.chart !== false && c?.change !== false;
   if (option.name === 'dateFormat') return c?.date !== false;
@@ -439,6 +441,11 @@ export function setRatePair(widget: DashboardWidget, change: { base?: string; qu
 /** The widget showing the weather or the air of this place, under its name; the place comes with the key of its weather. */
 export function setPlace(widget: DashboardWidget, place: { name: string; key: string }): DashboardWidget {
   return setOption(setBind(widget, 'value', widget.kind === 'air' ? airKeyOf(place.key) : place.key), 'place', place.name.slice(0, 60));
+}
+
+/** The widget with these news feeds, in this order; more than it can have are left out. */
+export function setFeeds(widget: DashboardWidget, keys: readonly string[]): DashboardWidget {
+  return FEED_SLOTS.reduce((next, slot, i) => setBind(next, slot, keys[i]), widget);
 }
 
 /** A city and the data key of its weather. */

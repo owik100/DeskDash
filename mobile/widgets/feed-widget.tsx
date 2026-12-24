@@ -1,12 +1,14 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
+import { useDashboardId } from '@/lib/dashboard-context';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
-import { AGE_GAP, ROW_GAP, TOP_GAP, feedCard, readFeed, type FeedCard, type FeedRow } from '@/lib/feeds/feed';
+import { AGE_GAP, ROW_GAP, SWITCH_GAP, TOP_GAP, feedCard, feedKeysOf, hasSwitch, nextWithNews, readFeed, smallOf, type FeedCard, type FeedRow } from '@/lib/feeds/feed';
 import { openLink } from '@/lib/open-link';
-import { optionBoolean } from '@/lib/protocol/widget-kinds';
+import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { lineOf } from '@/lib/rates/rate-card';
 import { useData } from '@/lib/use-data';
 import { widgetTitle } from '@/lib/widget-logic';
@@ -15,19 +17,53 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** News that are not the newest any more, as on other cards. */
 const OLD_OPACITY = 0.45;
+const FADE_MS = 250;
+
+/** The feed each widget showed last (dashboard/widget → data key), so it is still there after a look at another page. */
+const lastShown = new Map<string, string>();
+
+function useFeed(key: string | undefined) {
+  const value = useData(key);
+  const feed = useMemo(() => readFeed(value?.v), [value?.v]);
+  return { feed, stale: value?.stale === true };
+}
 
 /**
  * kind "feed": the headlines of a news feed, the newest one on a small card and a list on a bigger one; a tap opens the
  * article in the device's browser. The value is the server's (feed.<id>.items). When the site does not answer, the last
- * headlines stay, faded, until the server drops them. Options: lib/protocol/widget-kinds.ts; what fits: lib/feeds/feed.ts.
+ * headlines stay, faded, until the server drops them. With several feeds (bind feed2 to feed5) a tap on the line at the
+ * top shows the next one, and it can change by itself; all are watched, so the next is there at once. Options: lib/protocol/widget-kinds.ts; what fits: lib/feeds/feed.ts.
  */
 export const FeedWidget = memo(function FeedWidget({ widget, width, height }: WidgetProps) {
   const theme = useTheme();
-  const key = widget.bind.value;
-  const value = useData(key);
+  const keys = useMemo(() => feedKeysOf(widget.bind), [widget.bind]);
+  // As many as there are slots, always: hooks can't be called in a loop of any length.
+  const feeds = [useFeed(keys[0]), useFeed(keys[1]), useFeed(keys[2]), useFeed(keys[3]), useFeed(keys[4])];
+  const several = keys.length > 1;
+  const memory = `${useDashboardId()}/${widget.id}`;
+  const [picked, setPicked] = useState(() => lastShown.get(memory));
+  const index = Math.max(0, keys.indexOf(picked ?? ''));
+  const key: string | undefined = keys[index];
+  const { feed, stale } = feeds[index];
+  const show = useCallback(
+    (next: string) => {
+      lastShown.set(memory, next);
+      setPicked(next);
+    },
+    [memory],
+  );
+
+  // Counted again from every change, by a tap too.
+  const seconds = Number(optionString(widget, 'rotate')) || 0;
+  const following = keys[nextWithNews(keys.map((_, i) => (feeds[i].feed?.items.length ?? 0) > 0), index)];
+  useEffect(() => {
+    if (seconds === 0 || following === undefined || following === key) return;
+    const timer = setTimeout(() => show(following), seconds * 1000);
+    return () => clearTimeout(timer);
+  }, [seconds, key, following, show]);
+
   // By the minute: the ages.
   const now = useNow('minute').getTime();
-  const feed = useMemo(() => readFeed(value?.v), [value?.v]);
   const waitingFor = useWaitingFor();
   const title = widgetTitle(widget.title);
   const accent = widgetAccent(widget, theme);
@@ -35,8 +71,8 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
   const source = optionBoolean(widget, 'source') !== false;
   const age = optionBoolean(widget, 'age') !== false;
   const card = useMemo(
-    () => (feed && feed.items.length > 0 ? feedCard({ width: inner.width, height: inner.height }, feed, { source, age }, now) : undefined),
-    [feed, inner.width, inner.height, source, age, now],
+    () => (feed && feed.items.length > 0 ? feedCard({ width: inner.width, height: inner.height }, feed, { source, age, several }, now) : undefined),
+    [feed, inner.width, inner.height, source, age, several, now],
   );
 
   const nothing = !key
@@ -47,14 +83,28 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
       ? 'Nothing in this feed yet'
       : waitingFor === 'pc'
         ? WAITING_FOR_PC
-        : value?.stale
+        : stale
           ? 'No news now'
           : 'Loading…';
 
+  // Without news too, so a feed that has none does not keep the others away.
+  const line = several && hasSwitch(inner) ? (card?.top ?? (source ? (feed?.title ?? '') : '')) : card?.top;
+
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
+      {line !== undefined && (
+        <TopLine
+          text={line}
+          font={smallOf(inner.width)}
+          accent={accent}
+          old={stale}
+          several={several ? { count: keys.length, index, onNext: () => show(keys[(index + 1) % keys.length]) } : undefined}
+        />
+      )}
       {card ? (
-        <Headlines card={card} accent={accent} old={value?.stale === true} />
+        <Animated.View key={key} entering={several ? FadeIn.duration(FADE_MS) : undefined} style={styles.body}>
+          <Headlines card={card} old={stale} />
+        </Animated.View>
       ) : (
         <View style={styles.nothing}>
           <Text style={[styles.center, { color: theme.muted, fontSize: 11, lineHeight: lineOf(11) }]} numberOfLines={2} allowFontScaling={false}>
@@ -66,15 +116,40 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
   );
 });
 
-function Headlines({ card, accent, old }: { card: FeedCard; accent: string; old: boolean }) {
+/** The feed's name; with several feeds also a dot for each, and a tap on the line shows the next one. */
+function TopLine({ text, font, accent, old, several }: { text: string; font: number; accent: string; old: boolean; several: { count: number; index: number; onNext: () => void } | undefined }) {
   const theme = useTheme();
+  const name = (
+    <Text style={[styles.name, { color: theme.muted, fontSize: font, lineHeight: lineOf(font) }]} numberOfLines={1} allowFontScaling={false}>
+      {text !== '' && (
+        <>
+          <Text style={{ color: accent }}>●</Text> {text}
+        </>
+      )}
+    </Text>
+  );
+  if (!several) return <View style={[styles.top, old && styles.old]}>{name}</View>;
+  return (
+    <Pressable
+      onPress={several.onNext}
+      // Into the card's edge: the line alone is too low for a finger.
+      hitSlop={{ top: 14, bottom: SWITCH_GAP - ROW_GAP / 2, left: 14, right: 14 }}
+      accessibilityRole="button"
+      accessibilityLabel={`${text ? `${text}, ` : ''}feed ${several.index + 1} of ${several.count}. Show the next one`}
+      style={({ pressed }) => [styles.switch, pressed && styles.pressed]}>
+      {name}
+      <View style={styles.dots}>
+        {Array.from({ length: several.count }, (_, i) => (
+          <View key={i} style={[styles.dot, { backgroundColor: i === several.index ? accent : theme.track }]} />
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+function Headlines({ card, old }: { card: FeedCard; old: boolean }) {
   return (
     <View style={[styles.body, card.look === 'one' && styles.middle, old && styles.old]}>
-      {card.top !== undefined && (
-        <Text style={[styles.top, { color: theme.muted, fontSize: card.small, lineHeight: lineOf(card.small) }]} numberOfLines={1} allowFontScaling={false}>
-          <Text style={{ color: accent }}>●</Text> {card.top}
-        </Text>
-      )}
       <View style={styles.rows}>
         {card.rows.map((row, i) => (
           <Headline key={`${row.item.link ?? row.item.title}${i}`} card={card} row={row} />
@@ -119,7 +194,11 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   middle: { justifyContent: 'center' },
   old: { opacity: OLD_OPACITY },
-  top: { marginBottom: TOP_GAP, fontWeight: '600' },
+  top: { marginBottom: TOP_GAP },
+  switch: { marginBottom: SWITCH_GAP, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { flex: 1, fontWeight: '600' },
+  dots: { flexDirection: 'row', gap: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
   rows: { gap: ROW_GAP },
   beside: { flexDirection: 'row' },
   fill: { flex: 1 },

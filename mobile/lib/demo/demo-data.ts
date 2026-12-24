@@ -201,10 +201,10 @@ export const DEMO_DASHBOARD: Dashboard = {
       id: 'news',
       name: 'News',
       widgets: [
-        { id: 'news-daily', kind: 'feed', bind: { value: 'feed.00000000d001.items' }, position: { row: 0, column: 0, rowSpan: 4, columnSpan: 4 } },
+        { id: 'news-daily', kind: 'feed', bind: { value: 'feed.00000000d001.items', feed2: 'feed.00000000d002.items', feed3: 'feed.00000000d003.items' }, position: { row: 0, column: 0, rowSpan: 4, columnSpan: 4 } },
         { id: 'news-tech', kind: 'feed', bind: { value: 'feed.00000000d002.items' }, position: { row: 4, column: 0, rowSpan: 3, columnSpan: 2 }, config: { accent: 'sky' } },
         { id: 'news-releases', kind: 'feed', bind: { value: 'feed.00000000d003.items' }, position: { row: 4, column: 2, rowSpan: 3, columnSpan: 2 }, config: { accent: 'violet' } },
-        { id: 'news-headline', kind: 'feed', bind: { value: 'feed.00000000d002.items' }, position: { row: 7, column: 0, rowSpan: 1, columnSpan: 4 }, config: { accent: 'sky' } },
+        { id: 'news-headline', kind: 'feed', bind: { value: 'feed.00000000d002.items', feed2: 'feed.00000000d001.items' }, position: { row: 7, column: 0, rowSpan: 1, columnSpan: 4 }, config: { rotate: '15' } },
       ],
     },
     {

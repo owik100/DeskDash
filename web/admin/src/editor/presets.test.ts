@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
 import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
-import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setPlace, optionFor, setRatePair } from './model.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
@@ -167,6 +167,21 @@ describe('the Online widgets', () => {
     assert.equal(widgetGroup(feed), 'News');
     assert.deepEqual(kindChoices(feed, () => undefined).map(k => k.kind), ['feed']);
     assert.deepEqual(resetWidget(setOption(feed, 'age', false), startOf(ONLINE_PRESETS, feed)), feed);
+  });
+
+  it('a news widget takes up to five feeds in their order, and changes by itself only with more than one', () => {
+    const keys = Array.from({ length: 6 }, (_, i) => `feed.00000000000${i}.items`);
+    const one = setFeeds({ id: 'f', ...ONLINE_PRESETS.find(p => p.id === 'online.feed')!.widget }, keys.slice(0, 1));
+    assert.deepEqual(one.bind, { value: keys[0] });
+    const all = setFeeds(one, keys);
+    assert.deepEqual(all.bind, { value: keys[0], feed2: keys[1], feed3: keys[2], feed4: keys[3], feed5: keys[4] });
+    assert.deepEqual(widgetProblems(all), []);
+    assert.deepEqual(resetWidget(setOption(all, 'rotate', '30'), startOf(ONLINE_PRESETS, all)), all, 'a reset keeps the feeds');
+    assert.deepEqual(setFeeds(all, [keys[2], keys[0]]).bind, { value: keys[2], feed2: keys[0] });
+    assert.deepEqual(widgetProblems(setFeeds(all, [])), ['Feed: choose one.']);
+    const shown = (w: typeof one) => findWidgetKind('feed')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
+    assert.deepEqual(shown(one), ['accent', 'source', 'age']);
+    assert.deepEqual(shown(all), ['accent', 'rotate', 'source', 'age']);
   });
 
   it('the panel shows every option of the weather but the name, which comes with the city', () => {

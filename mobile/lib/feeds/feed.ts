@@ -21,6 +21,23 @@ export interface Feed {
   items: FeedItem[];
 }
 
+/** The slots of a widget's feeds, in the order they are shown. */
+export const FEED_SLOTS = ['value', 'feed2', 'feed3', 'feed4', 'feed5'] as const;
+
+/** The data keys of a widget's feeds, each once. */
+export function feedKeysOf(bind: Readonly<Record<string, string>>): string[] {
+  return [...new Set(FEED_SLOTS.flatMap(slot => bind[slot] || []))];
+}
+
+/** The feed that comes by itself after this one: the next with news (`news`, one for each feed); this one when no other has any. */
+export function nextWithNews(news: readonly boolean[], from: number): number {
+  for (let step = 1; step < news.length; step++) {
+    const next = (from + step) % news.length;
+    if (news[next]) return next;
+  }
+  return from;
+}
+
 const isObject = (value: JsonValue | undefined): value is Record<string, JsonValue> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The feed from a data value; null when there is none or the value is not one. */
@@ -97,7 +114,10 @@ export interface FeedCard {
   /** Font sizes of the headlines and of the rest. */
   font: number;
   small: number;
-  /** The line at the top: the feed's name, on a card with one headline with its age. Undefined: none, or no room. */
+  /**
+   * The line at the top: the feed's name, on a card with one headline with its age. Undefined: none, or no room. Empty:
+   * only what switches between several feeds.
+   */
   top: string | undefined;
   /** Where a list has the ages: in a column at the right, or on a narrow card in a line under each headline. */
   ages: 'beside' | 'under';
@@ -107,9 +127,10 @@ export interface FeedCard {
   rows: FeedRow[];
 }
 
-/** Between two headlines, between the name of the feed and the first, and before the ages. */
+/** Between two headlines, between the line at the top and the first (more where it is tapped to switch), and before the ages. */
 export const ROW_GAP = 8;
 export const TOP_GAP = 4;
+export const SWITCH_GAP = 8;
 export const AGE_GAP = 10;
 
 const MIN_FONT = 11;
@@ -117,21 +138,36 @@ const MAX_ONE = 22;
 /** From this width on the ages have a column of their own, and two lines are enough for a headline. */
 const WIDE = 200;
 
+const fontOf = (width: number) => between(12, width * 0.043, 15);
+/** The font size of the line at the top and of the ages. */
+export const smallOf = (width: number) => Math.max(MIN_FONT, fontOf(width) - 2);
+
+/**
+ * Whether a card with several feeds has the line that switches between them. By its size only, never by the headline: with
+ * a line that comes and goes, a tap could lead to a feed with no way on.
+ */
+export function hasSwitch({ width, height }: Room): boolean {
+  return height >= 100 || (width >= 120 && height >= lineOf(smallOf(width)) + SWITCH_GAP + 2 * lineOf(MIN_FONT));
+}
+
 const between = (min: number, n: number, max: number) => Math.floor(Math.min(max, Math.max(min, n)));
 
 /** What a card of this size shows: a list when at least two headlines fit with their lines, else the newest one. */
-export function feedCard(room: Room, feed: Feed, options: { source: boolean; age: boolean }, now: number): FeedCard {
+export function feedCard(room: Room, feed: Feed, options: { source: boolean; age: boolean; several?: boolean }, now: number): FeedCard {
   const { width, height } = room;
   const items = feed.items.map(item => ({ item, age: options.age ? ageText(item.at, now) : '' }));
-  const source = options.source && feed.title !== '' ? feed.title : undefined;
+  const name = options.source && feed.title !== '' ? feed.title : undefined;
+  const fixed = options.several === true && hasSwitch(room);
+  const source = fixed ? (name ?? '') : options.several ? undefined : name;
 
-  const font = between(12, width * 0.043, 15);
-  const small = Math.max(MIN_FONT, font - 2);
+  const font = fontOf(width);
+  const small = smallOf(width);
+  const topHeight = lineOf(small) + (fixed ? SWITCH_GAP : TOP_GAP);
   const wide = width >= WIDE;
   const ageWidth = wide ? Math.ceil(Math.max(0, ...items.map(({ age }) => (age ? widthOf(age, small) : 0)))) : 0;
   const textWidth = width - (ageWidth > 0 ? ageWidth + AGE_GAP : 0);
   const rows: FeedRow[] = [];
-  let left = height - (source === undefined ? 0 : lineOf(small) + TOP_GAP);
+  let left = height - (source === undefined ? 0 : topHeight);
   for (const { item, age } of items) {
     const lines = Math.min(wide ? 2 : 3, linesOf(item.title, font, textWidth));
     const gap = rows.length > 0 ? ROW_GAP : 0;
@@ -144,15 +180,14 @@ export function feedCard(room: Room, feed: Feed, options: { source: boolean; age
 
   // One headline: whole if it can be, so its size gives way first and then the line at the top.
   const { item, age } = items[0];
-  const top = [source, age].filter(Boolean).join(' · ') || undefined;
-  const topHeight = lineOf(MIN_FONT) + TOP_GAP;
-  for (const over of top === undefined ? [0] : [topHeight, 0]) {
+  const one = (size: number, line: string | undefined, lines: number): FeedCard => ({ look: 'one', font: size, small, top: line, ages: 'beside', ageWidth: 0, rows: [{ item, lines, age }] });
+  const texts = [source, age].filter(Boolean).join(' · ');
+  const top = fixed ? texts : options.several ? undefined : texts || undefined;
+  for (const over of top === undefined ? [0] : fixed ? [topHeight] : [topHeight, 0]) {
     for (let size = MAX_ONE; size >= MIN_FONT; size--) {
       const lines = linesOf(item.title, size, width);
-      if (lines * lineOf(size) <= height - over) return one(size, over > 0 ? top : undefined, { item, lines, age });
+      if (lines * lineOf(size) <= height - over) return one(size, over > 0 ? top : undefined, lines);
     }
   }
-  return one(MIN_FONT, undefined, { item, lines: Math.max(1, Math.floor(height / lineOf(MIN_FONT))), age });
+  return one(MIN_FONT, fixed ? top : undefined, Math.max(1, Math.floor((height - (fixed ? topHeight : 0)) / lineOf(MIN_FONT))));
 }
-
-const one = (font: number, top: string | undefined, row: FeedRow): FeedCard => ({ look: 'one', font, small: MIN_FONT, top, ages: 'beside', ageWidth: 0, rows: [row] });
