@@ -4,22 +4,23 @@ using DeskDash.Core.Subscriptions;
 namespace DeskDash.Server.Workers;
 
 /// <summary>
-/// Runs the <see cref="WeatherProvider"/>: at once when someone starts watching a place, then a look every
+/// Runs a provider of watched keys (the weather, the rates): at once when someone starts watching one, then a look every
 /// <see cref="Look"/> at whose time has come. With nobody watching it sleeps and nothing goes out to the internet.
 /// </summary>
-public sealed class WeatherWorker : BackgroundService
+public sealed class WatchedKeysWorker<TProvider> : BackgroundService
+    where TProvider : IWatchedKeys
 {
-    /// <summary>Short and by the clock, not one long wait: after the PC slept, the weather is fetched within this time.</summary>
+    /// <summary>Short and by the clock, not one long wait: after the PC slept, the data is fetched within this time.</summary>
     public static readonly TimeSpan Look = TimeSpan.FromSeconds(20);
 
-    private readonly WeatherProvider _weather;
+    private readonly TProvider _provider;
     private readonly DemandTracker _demand;
-    private readonly ILogger<WeatherWorker> _logger;
+    private readonly ILogger<WatchedKeysWorker<TProvider>> _logger;
     private readonly SemaphoreSlim _wake = new(0, 1);
 
-    public WeatherWorker(WeatherProvider weather, DemandTracker demand, ILogger<WeatherWorker> logger)
+    public WatchedKeysWorker(TProvider provider, DemandTracker demand, ILogger<WatchedKeysWorker<TProvider>> logger)
     {
-        _weather = weather;
+        _provider = provider;
         _demand = demand;
         _logger = logger;
     }
@@ -46,11 +47,11 @@ public sealed class WeatherWorker : BackgroundService
                 var watched = true;
                 try
                 {
-                    watched = await _weather.RefreshAsync(stoppingToken);
+                    watched = await _provider.RefreshAsync(stoppingToken);
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {
-                    _logger.LogError(ex, "Reading the weather failed");
+                    _logger.LogError(ex, "{Name}: reading failed", _provider.Name);
                 }
 
                 await _wake.WaitAsync(watched ? Look : Timeout.InfiniteTimeSpan, stoppingToken);
@@ -62,10 +63,10 @@ public sealed class WeatherWorker : BackgroundService
         }
     }
 
-    /// <summary>On the subscriber's thread: its place has a key before the server answers with the current values.</summary>
+    /// <summary>On the subscriber's thread: what it asks for has a key before the server answers with the current values.</summary>
     private void OnDemandChanged()
     {
-        if (!_weather.Follow())
+        if (!_provider.Follow())
         {
             return;
         }

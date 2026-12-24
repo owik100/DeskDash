@@ -19,7 +19,7 @@ public interface IWeatherSource
 }
 
 /// <summary>The weather service gave no usable answer; the message says why, for the log and the panel.</summary>
-public sealed class WeatherException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class WeatherException(string message, Exception? inner = null) : OnlineException(message, inner);
 
 /// <param name="Region">E.g. the voivodeship or state; null when not known.</param>
 public sealed record FoundPlace(string Name, string? Region, string? Country, WeatherPlace Place);
