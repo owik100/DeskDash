@@ -260,6 +260,15 @@ export interface CoinChoice {
   name: string;
 }
 
+/** One of GET /api/admin/feeds, and the answer of POST: a news feed added on this PC. */
+export interface FeedChoice {
+  id: string;
+  /** What the feed calls itself. */
+  name: string;
+  url: string;
+  key: string;
+}
+
 /** GET /api/admin/logs?after=<id>. */
 export interface AdminLogs {
   /** Oldest first. */

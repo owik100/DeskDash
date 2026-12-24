@@ -661,6 +661,21 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'feed',
+    name: 'News feed',
+    forKeys: ['feed.*.items'],
+    description:
+      'The headlines of a news site, a blog or any other RSS or Atom feed, from the internet. A small card shows the newest one, a bigger one a list; a tap opens the article on the device.',
+    binds: [{ name: 'value', label: 'Feed', target: 'key', types: ['object'], required: true, unlisted: true }],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 4, rows: 3 },
+    options: [
+      deviceColor,
+      { type: 'boolean', name: 'source', label: "Feed's name", help: 'Over the headlines, when the card has room.', default: true },
+      { type: 'boolean', name: 'age', label: 'Age', help: 'How long ago each was published.', default: true },
+    ],
+  },
+  {
     kind: 'rate',
     name: 'Rate',
     forKeys: ['currency.*.rate', 'crypto.*.rate'],
@@ -981,6 +996,11 @@ export function isAirKey(key: string | undefined): boolean {
 /** Whether the data is the rate of a currency or a coin, which the catalog does not list either. */
 export function isRateKey(key: string | undefined): boolean {
   return key !== undefined && isMadeFor(byKind.get('rate')!, key);
+}
+
+/** Whether the data is the headlines of a news feed. */
+export function isFeedKey(key: string | undefined): boolean {
+  return key !== undefined && isMadeFor(byKind.get('feed')!, key);
 }
 
 export function findWidgetKind(kind: string): WidgetKind | undefined {

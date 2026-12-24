@@ -981,6 +981,27 @@
   background: var(--card);
 }
 
+/* The address of a news feed and its button; the feed chosen, with its address cut to the panel. */
+.feed-add {
+  display: flex;
+  gap: 6px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.feed-add .input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.feed-chosen {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
 /* Several numbers: in one line at the right of the name, or under it when the panel is too narrow for both. */
 .widget-body .field[role='group']:has(> .numbers) {
   flex-direction: row;

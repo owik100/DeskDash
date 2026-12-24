@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION } from '../protocol/client.ts';
 import type { Dashboard, DashboardSummary, DataValue } from '../protocol/types';
 import { DEMO_CATALOG, demoValues } from './demo-data.ts';
+import { DEMO_FEEDS, demoFeed } from './demo-feeds.ts';
 import { DEMO_COINS, DEMO_CURRENCIES, demoRate } from './demo-rates.ts';
 import { DEMO_CITIES, demoAir, demoWeather, findDemoCities } from './demo-weather.ts';
 import type { SimulatedServer } from './simulation.ts';
@@ -34,6 +35,7 @@ const NETWORK = 'https://192.168.1.20:5268';
 const PHONE_ADDRESS = '192.168.1.31';
 const OPEN_NOTICE = 'Opening folders works in DeskDash on your PC. Here, the dashboards are kept in your browser.';
 const CITIES_NOTICE = `DeskDash on your PC finds any city. The simulation knows only ${[...new Set(DEMO_CITIES.map(city => city.name))].join(', ')}, with made-up weather.`;
+const FEEDS_NOTE = 'The simulation reads no sites: it has only its own made-up feeds. DeskDash on your PC takes any address.';
 const NOT_FOUND: SimulatedAnswer = { status: 404, body: { error: 'Not part of the simulation.' } };
 const FEATURES = ['cpuUsage', 'cpuTemperature', 'ramUsage', 'gpuUsage', 'gpuTemperature', 'audioVolume', 'audioOutputSwitch', 'network', 'disks', 'gpuMemory', 'gpuPower', 'gpuFan', 'cpuPower', 'cpuFan', 'battery', 'microphone', 'media'];
 let firstCall: number | undefined;
@@ -83,6 +85,9 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
   }
   if (route === 'GET /api/admin/rates/currencies') return ok(DEMO_CURRENCIES);
   if (route === 'GET /api/admin/rates/coins') return ok(DEMO_COINS);
+  if (route === 'GET /api/admin/feeds') return ok(DEMO_FEEDS.map(({ id, name, url, key }) => ({ id, name, url, key })));
+  if (route === 'POST /api/admin/feeds') return { status: 502, body: { error: FEEDS_NOTE } };
+  if (method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'feeds') return { status: 409, body: { error: 'The feeds of the simulation stay.' } };
   if (route === 'POST /api/admin/viewer-token') return ok({ token: 'demo' });
   // "Open the folder" buttons: nothing to open in a browser.
   if (method === 'POST' && parts[parts.length - 1] === 'open') return { status: 204, notice: OPEN_NOTICE };
@@ -119,7 +124,7 @@ function data(keys: string, now: number, server: SimulatedServer): Record<string
     if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
   }
   for (const key of wanted) {
-    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000));
+    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000));
     if (online !== undefined) values[key] = { v: online };
   }
   return values;
