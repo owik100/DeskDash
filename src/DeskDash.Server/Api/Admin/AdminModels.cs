@@ -90,6 +90,12 @@ public sealed record CurrencyDto(string Code, string Name, bool ForCoins);
 /// <summary>A cryptocurrency to choose: { "id": "bitcoin", "symbol": "BTC", "name": "Bitcoin" }; its data key has the id.</summary>
 public sealed record CoinDto(string Id, string Symbol, string Name);
 
+/// <summary>A feed added: { "id": "1f0a22b3c4d5", "name": "BBC News", "url": "https://...", "key": "feed.1f0a22b3c4d5.items" }.</summary>
+public sealed record FeedDto(string Id, string Name, string Url, string Key);
+
+/// <summary>Body of POST /api/admin/feeds.</summary>
+public sealed record AddFeedDto(string? Url);
+
 /// <summary>Response of PUT /api/admin/dashboards/{id}.</summary>
 public sealed record DashboardSavedDto(string Id, string File, bool Created);
 

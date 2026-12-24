@@ -11,6 +11,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IWeatherSource>(_ => new OpenMeteoWeather());
         services.AddSingleton<ICurrencySource>(sp => new FrankfurterRates(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<ICoinSource>(sp => new CoinGeckoPrices(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IFeedSource>(_ => new FeedReader());
         services.AddSingleton<IClaudeLimitsSource, ClaudeCodeLimits>();
         services.AddSingleton<ICodexLimitsSource, CodexLimits>();
         services.AddSingleton<IOpenCodeLimitsSource, OpenCodeLimits>();
