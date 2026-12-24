@@ -71,6 +71,33 @@ namespace DeskDash.Server.Tests.Platform
         }
 
         [Fact]
+        public async Task TheAir_IsRead_FromItsOwnAddress()
+        {
+            var (weather, handler) = Create("""
+                {"latitude":52.2,"longitude":21.0,"utc_offset_seconds":3600,"timezone":"Europe/Warsaw",
+                 "current":{"time":1798120800,"interval":3600,"european_aqi":31,"pm2_5":9.5,"pm10":12.2},
+                 "hourly":{"time":[1798120800,1798124400],"european_aqi":[31,null]}}
+                """);
+
+            var air = await weather.GetAirAsync(Warsaw, Ct);
+
+            (air.Zone, air.Index, air.Pm25, air.Pm10).Should().Be(("Europe/Warsaw", 31, 9.5, 12.2));
+            air.Hours.Should().Equal(
+                new AirHour(DateTimeOffset.FromUnixTimeSeconds(1798120800), 31),
+                new AirHour(DateTimeOffset.FromUnixTimeSeconds(1798124400), null));
+            handler.Asked.Single().AbsoluteUri.Should().Be("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=52.23&longitude=21.01" +
+                "&current=european_aqi,pm2_5,pm10&hourly=european_aqi&forecast_hours=24&timezone=auto&timeformat=unixtime");
+        }
+
+        [Fact]
+        public async Task AnAnswerWithoutTheAir_IsAWeatherException()
+        {
+            var (weather, _) = Create("{}");
+            var get = () => weather.GetAirAsync(Warsaw, Ct);
+            await get.Should().ThrowAsync<WeatherException>();
+        }
+
+        [Fact]
         public async Task ADayAfterTheClocksChange_KeepsItsDate()
         {
             // Asked in summer time (+2 h) about 26 October 2026: its midnight is at +1 h, 23:00 UTC the day before.

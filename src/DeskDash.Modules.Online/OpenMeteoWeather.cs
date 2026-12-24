@@ -5,8 +5,8 @@ using DeskDash.Core.Platform;
 namespace DeskDash.Modules.Online;
 
 /// <summary>
-/// Weather from Open-Meteo (open-meteo.com): no account or key, free for non-commercial use up to 10,000 requests a day,
-/// data under CC BY 4.0, so it is named where the weather is set up. Its place search uses GeoNames. All it gets is the
+/// Weather and air quality from Open-Meteo (open-meteo.com): no account or key, free for non-commercial use up to 10,000 requests a day,
+/// data under CC BY 4.0, so it is named where the weather is set up. Its air quality is that of the Copernicus service (CAMS); its place search uses GeoNames. All it gets is the
 /// coordinates of the place, or the name searched for.
 /// </summary>
 public sealed class OpenMeteoWeather : IWeatherSource, IDisposable
@@ -16,6 +16,7 @@ public sealed class OpenMeteoWeather : IWeatherSource, IDisposable
     public const int MaxFound = 10;
 
     private const string ForecastUrl = "https://api.open-meteo.com/v1/forecast";
+    private const string AirUrl = "https://air-quality-api.open-meteo.com/v1/air-quality";
     private const string SearchUrl = "https://geocoding-api.open-meteo.com/v1/search";
 
     private readonly WebService _service;
@@ -31,8 +32,7 @@ public sealed class OpenMeteoWeather : IWeatherSource, IDisposable
 
     public Task<WeatherReport> GetAsync(WeatherPlace place, CancellationToken cancellationToken)
     {
-        var where = string.Create(CultureInfo.InvariantCulture, $"latitude={place.Latitude:0.00}&longitude={place.Longitude:0.00}");
-        var url = $"{ForecastUrl}?{where}" +
+        var url = $"{ForecastUrl}?{Where(place)}" +
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m" +
             "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
@@ -40,10 +40,32 @@ public sealed class OpenMeteoWeather : IWeatherSource, IDisposable
         return _service.AskAsync(url, Report, cancellationToken);
     }
 
+    public Task<AirReport> GetAirAsync(WeatherPlace place, CancellationToken cancellationToken)
+    {
+        var url = $"{AirUrl}?{Where(place)}&current=european_aqi,pm2_5,pm10&hourly=european_aqi" +
+            $"&forecast_hours={Hours}&timezone=auto&timeformat=unixtime";
+        return _service.AskAsync(url, Air, cancellationToken);
+    }
+
     public Task<IReadOnlyList<FoundPlace>> FindAsync(string name, string language, CancellationToken cancellationToken)
     {
         var url = $"{SearchUrl}?name={Uri.EscapeDataString(name)}&count={MaxFound}&language={Uri.EscapeDataString(language)}&format=json";
         return _service.AskAsync(url, Places, cancellationToken);
+    }
+
+    private static string Where(WeatherPlace place) =>
+        string.Create(CultureInfo.InvariantCulture, $"latitude={place.Latitude:0.00}&longitude={place.Longitude:0.00}");
+
+    private static AirReport Air(JsonElement root)
+    {
+        var current = root.GetProperty("current");
+        var hourly = root.GetProperty("hourly");
+        return new AirReport(
+            Text(root, "timezone") ?? "UTC",
+            Number(current, "european_aqi"),
+            Number(current, "pm2_5"),
+            Number(current, "pm10"),
+            Times(hourly).Select((at, i) => new AirHour(at, Item(hourly, "european_aqi", i))).ToList());
     }
 
     private static WeatherReport Report(JsonElement root)

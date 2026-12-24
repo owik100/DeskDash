@@ -62,6 +62,18 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task TheAirOfAPlace_ComesUnderItsOwnKey_WithoutAskingForItsWeather()
+        {
+            const string Air = "air.n50-06_e19-94.report";
+            var values = await _server.WaitForDataAsync(Air, v => v[Air]?["v"] is not null);
+
+            values[Air]!["v"]!["hours"]!.AsArray().Should().HaveCount(24);
+            Weather.AirRequests.Should().Be(1);
+            Weather.Requests.Should().Be(0);
+            (await _server.CreateDeviceClient().GetStringAsync("/api/catalog", Ct)).Should().NotContain("\"air.");
+        }
+
+        [Fact]
         public async Task TheCatalog_DoesNotListPlaces()
         {
             await _server.WaitForDataAsync(Krakow, v => v[Krakow]?["v"] is not null);
@@ -125,6 +137,8 @@ namespace DeskDash.Server.Tests.Integration
         private sealed class Offline : IWeatherSource
         {
             public Task<WeatherReport> GetAsync(WeatherPlace place, CancellationToken cancellationToken) => throw new WeatherException("No internet.");
+
+            public Task<AirReport> GetAirAsync(WeatherPlace place, CancellationToken cancellationToken) => throw new WeatherException("No internet.");
 
             public Task<IReadOnlyList<FoundPlace>> FindAsync(string name, string language, CancellationToken cancellationToken) => throw new WeatherException("No internet.");
         }
