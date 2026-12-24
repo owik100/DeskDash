@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION } from '../protocol/client.ts';
 import type { Dashboard, DashboardSummary, DataValue } from '../protocol/types';
 import { DEMO_CATALOG, demoValues } from './demo-data.ts';
+import { demoRate } from './demo-rates.ts';
 import { DEMO_CITIES, demoWeather, findDemoCities } from './demo-weather.ts';
 import type { SimulatedServer } from './simulation.ts';
 
@@ -116,8 +117,8 @@ function data(keys: string, now: number, server: SimulatedServer): Record<string
     if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
   }
   for (const key of wanted) {
-    const weather = demoWeather(key, Math.floor(now / 1000));
-    if (weather !== undefined) values[key] = { v: weather };
+    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000));
+    if (online !== undefined) values[key] = { v: online };
   }
   return values;
 }

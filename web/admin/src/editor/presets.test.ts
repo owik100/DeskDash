@@ -120,7 +120,7 @@ describe('the Device widgets', () => {
 });
 
 describe('the Online widgets', () => {
-  it('are added with only the city to choose, and are found by the search', () => {
+  it('are added with at most the city to choose, and are found by the search', () => {
     const all = [...presetsFrom(catalog), ...ONLINE_PRESETS, ...DEVICE_PRESETS];
     for (const p of ONLINE_PRESETS) {
       assert.equal(p.source, 'Online');
@@ -128,10 +128,12 @@ describe('the Online widgets', () => {
       const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
       assert.ok(added.ok, p.id);
       const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
-      assert.deepEqual(widgetProblems(widget), ['City: choose one.'], p.id);
-      assert.equal(widgetGroup(widget), 'Weather');
+      assert.deepEqual(widgetProblems(widget), widget.kind === 'weather' ? ['City: choose one.'] : [], p.id);
+      assert.equal(widgetGroup(widget), p.group);
+      assert.notEqual(areaOf(p.group), 'other');
     }
     assert.deepEqual(searchPresets(all, 'weather').map(p => p.source), ['Online']);
+    assert.deepEqual(searchPresets(all, 'currency').map(p => p.id), ['online.currency', 'online.crypto']);
   });
 
   it('the city chosen gives the weather its data and its name, and a reset keeps both', () => {
@@ -150,6 +152,13 @@ describe('the Online widgets', () => {
     const shown = (w: typeof weather) => findWidgetKind('weather')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
     assert.deepEqual(shown(weather), ['accent', 'degrees', 'feels', 'chance', 'wind', 'humidity', 'art', 'motion', 'hours', 'days']);
     assert.ok(!shown({ ...weather, config: { art: false } }).includes('motion'));
+  });
+
+  it('a rate is its own kind only, and a reset keeps its pair', () => {
+    const rate = { id: 'r', kind: 'rate', bind: { value: 'crypto.ethereum_pln.rate' } };
+    assert.deepEqual(kindChoices(rate, () => undefined).map(k => k.kind), ['rate']);
+    assert.equal(widgetGroup(rate), 'Rates');
+    assert.deepEqual(resetWidget(setOption(rate, 'chart', false), startOf(ONLINE_PRESETS, rate)), rate);
   });
 
   it('the weather is its own kind only, under its own icon, whatever the city', () => {
