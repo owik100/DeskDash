@@ -23,6 +23,16 @@ describe('the demo weather', () => {
     }
   });
 
+  it('has snow only where it is cold', () => {
+    const skies = (key: string) =>
+      Array.from({ length: 10 }, (_, i) => readWeather(demoWeather(key, T + i * 86_400))!).flatMap(({ hours, days }) => [
+        ...hours.map(h => ({ code: h.code, temp: h.temp! })),
+        ...days.map(d => ({ code: d.code, temp: d.max! })),
+      ]);
+    for (const { key, name } of DEMO_CITIES) assert.ok(skies(key).every(s => s.code !== 73 || s.temp <= 1), name);
+    assert.ok(skies('weather.n89-00_e10-00.report').some(s => s.code === 73), 'near the pole');
+  });
+
   it('stays the same for 15 minutes, differs between places, and is there for a place that is not listed', () => {
     const [london, , , tokyo] = DEMO_CITIES;
     const start = Math.floor(T / 900) * 900;

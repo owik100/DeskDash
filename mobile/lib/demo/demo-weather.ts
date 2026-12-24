@@ -2,7 +2,7 @@ import type { JsonValue } from '../protocol/types';
 
 /**
  * The weather of the demo: made up from the time and the place, in the shape the server sends (DeskDash.Core
- * WeatherReport). Nothing is asked on the internet. Warmer by day, another sky every few hours, all kinds of it in a week.
+ * WeatherReport). Nothing is asked on the internet. Warmer by day, another sky every few hours, snow only where it is cold.
  */
 
 export interface DemoCity {
@@ -37,6 +37,10 @@ const HOUR = 3600;
 const DAY = 24 * HOUR;
 /** WMO codes: partly cloudy, clear, overcast, drizzle, rain, showers, mostly clear, thunderstorm, snow, fog. */
 const CODES = [2, 0, 3, 53, 63, 80, 1, 95, 73, 45];
+const SNOW = 73;
+/** What falls instead of snow when it is warmer than this (°C): light rain. */
+const SNOW_UP_TO = 1;
+const LIGHT_RAIN = 61;
 
 const KEY = /^weather\.([ns])(\d{1,2})-(\d\d)_([ew])(\d{1,3})-(\d\d)\.report$/;
 
@@ -56,8 +60,11 @@ export function demoWeather(key: string, t: number): JsonValue | undefined {
     const hour = (((when + ahead) % DAY) + DAY) % DAY;
     return hour >= 6 * HOUR && hour < 20 * HOUR;
   };
-  const code = (step: number) => CODES[(step + Math.round(Math.abs(longitude))) % CODES.length];
-  const codeAt = (when: number) => code(Math.floor(when / (3 * HOUR)));
+  const code = (step: number, temp: number) => {
+    const sky = CODES[(step + Math.round(Math.abs(longitude))) % CODES.length];
+    return sky === SNOW && temp > SNOW_UP_TO ? LIGHT_RAIN : sky;
+  };
+  const codeAt = (when: number) => code(Math.floor(when / (3 * HOUR)), temperature(when));
   const chance = (c: number) => (c >= 50 ? 80 : c === 3 || c === 45 ? 30 : 5);
 
   const hour = Math.floor(at / HOUR) * HOUR;
@@ -81,12 +88,14 @@ export function demoWeather(key: string, t: number): JsonValue | undefined {
     })),
     days: Array.from({ length: 7 }, (_, i) => today + i).map(date => {
       const midnight = date * DAY - ahead;
+      const max = temperature(midnight + 14 * HOUR);
+      const sky = code(date, max);
       return {
         date: new Date(date * DAY * 1000).toISOString().slice(0, 10),
-        code: code(date),
-        max: temperature(midnight + 14 * HOUR),
+        code: sky,
+        max,
         min: temperature(midnight + 2 * HOUR),
-        chance: chance(code(date)),
+        chance: chance(sky),
         sunrise: midnight + 6 * HOUR,
         sunset: midnight + 20 * HOUR,
       };

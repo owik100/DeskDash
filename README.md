@@ -5,8 +5,8 @@
 <h1 align="center">DeskDash</h1>
 
 <p align="center">
-  <strong>Your PC's vitals and controls, live on an Android phone or tablet.</strong><br>
-  CPU, GPU, memory, temperatures and sound, as widgets you lay out yourself.
+  <strong>Your PC's vitals and controls, live on an Android phone or tablet, or in a web browser.</strong><br>
+  CPU, GPU, memory, temperatures, sound, weather, timers and AI limits, as widgets you lay out yourself.
 </p>
 
 <p align="center">
@@ -20,11 +20,12 @@
   <a href="https://github.com/owik100/DeskDash/actions/workflows/ci.yml"><img src="https://github.com/owik100/DeskDash/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-3f3f46" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/Android-phone%20%7C%20tablet-3f3f46" alt="Android phone or tablet">
+  <img src="https://img.shields.io/badge/Browser-iPhone%20%7C%20computer-3f3f46" alt="Web browser on an iPhone or a computer">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3f3f46" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <img src=".github/readme/dashboard.png" width="330" alt="A DeskDash dashboard on a phone: CPU and GPU usage on rings with charts, CPU and GPU temperature, RAM usage with a chart, and the sound output with volume and mute">
+  <img src=".github/readme/dashboard.png" width="880" alt="DeskDash on three phones. Upright: a clock, a pomodoro and reminders to drink water and to stretch. Sideways: CPU, GPU, disk, memory and ping with the music that plays, the microphone and the sound output; and the weather with the limits of Claude, Codex and OpenCode">
 </p>
 
 ---
@@ -36,7 +37,7 @@ Put a spare Android phone or tablet next to your monitor and keep an eye on your
 DeskDash has two parts: a small program on your Windows PC that collects the readings, and the app on your device that shows them. You decide what goes on the screen, and where.
 
 <p align="center">
-  <img src=".github/readme/desk.jpg" width="760" alt="A phone held in front of a monitor shows a DeskDash dashboard with CPU, GPU, RAM, volume and sound output widgets; behind it, the same dashboard in the preview of the admin panel's editor">
+  <img src=".github/readme/desk.jpg" width="760" alt="A phone in a stand on a desk, turned sideways, shows a DeskDash dashboard: a clock with the weather, CPU usage, the limits of Claude, a pomodoro, the sound output, a reminder to drink water, the volume and the music that plays">
 </p>
 
 > **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, clocks, timers and reminders, the weather, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
@@ -121,7 +122,7 @@ The browser stays paired until you remove it in **Devices**, choose **Unpair** i
 In the admin panel, open **Editor**. Pick a widget from the list, drag it onto the grid, pull its corner to resize it, and set its title, colour and warning levels on the right. Click **Save**, and the device updates by itself. Choose which dashboard a device shows in **Devices**, or on the device in Settings.
 
 <p align="center">
-  <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with CPU, GPU, RAM, volume and sound output widgets, and the options of the selected widget next to it">
+  <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with the weather in three cities and the limits of Claude, Codex and OpenCode, and the look options of the selected weather widget next to it">
 </p>
 
 ### CPU temperature, power and fan
