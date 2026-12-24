@@ -4,11 +4,14 @@ using System.Text.RegularExpressions;
 
 namespace DeskDash.Core.Platform;
 
-/// <summary>Weather from the internet: the forecast of a place, and places by name.</summary>
+/// <summary>Weather from the internet: the forecast and the air of a place, and places by name.</summary>
 public interface IWeatherSource
 {
     /// <summary>The weather now, the next hours and days. Throws <see cref="WeatherException"/> when there is no answer.</summary>
     Task<WeatherReport> GetAsync(WeatherPlace place, CancellationToken cancellationToken);
+
+    /// <summary>How clean the air is now and in the next hours. Throws <see cref="WeatherException"/> when there is no answer.</summary>
+    Task<AirReport> GetAirAsync(WeatherPlace place, CancellationToken cancellationToken);
 
     /// <summary>
     /// Places with this name, the best match first; empty when there is none. Throws <see cref="WeatherException"/> when
@@ -33,6 +36,7 @@ public readonly partial record struct WeatherPlace
 {
     private const string Prefix = "weather.";
     private const string Suffix = ".report";
+    private const string AirPrefix = "air.";
 
     private readonly int _latitude;
     private readonly int _longitude;
@@ -50,6 +54,9 @@ public readonly partial record struct WeatherPlace
     /// <summary>The data key of its weather.</summary>
     public string Key => string.Create(CultureInfo.InvariantCulture,
         $"{Prefix}{(_latitude < 0 ? 's' : 'n')}{Part(_latitude)}_{(_longitude < 0 ? 'w' : 'e')}{Part(_longitude)}{Suffix}");
+
+    /// <summary>The data key of its air, "air.n50-06_e19-94.report".</summary>
+    public string AirKey => AirPrefix + Key[Prefix.Length..];
 
     /// <summary>Rounds the coordinates; throws when they are not on the map.</summary>
     public static WeatherPlace At(double latitude, double longitude)
@@ -86,6 +93,13 @@ public readonly partial record struct WeatherPlace
 
         place = new(match.Groups[1].Value == "s" ? -latitude : latitude, match.Groups[4].Value == "w" ? -longitude : longitude);
         return place.Key == key;
+    }
+
+    /// <summary>The place of an air key; false for any other key.</summary>
+    public static bool TryParseAir(string key, out WeatherPlace place)
+    {
+        place = default;
+        return key.StartsWith(AirPrefix, StringComparison.Ordinal) && TryParse(Prefix + key[AirPrefix.Length..], out place);
     }
 
     private static string Part(int hundredths) =>
@@ -158,3 +172,34 @@ public sealed record WeatherHour(DateTimeOffset At, double? Temperature, int? Co
 /// <param name="Sunrise">Null, like the sunset, where the sun does not rise or does not set that day.</param>
 public sealed record WeatherDay(
     DateOnly Date, int? Code, double? Highest, double? Lowest, double? PrecipitationChance, DateTimeOffset? Sunrise, DateTimeOffset? Sunset);
+
+/// <summary>The air of a place; a value the service left out is null.</summary>
+/// <param name="Zone">The place's time zone, "Europe/Warsaw": the hours are shown in it.</param>
+/// <param name="Index">
+/// The European air quality index now: up to 20 good, 40 fair, 60 moderate, 80 poor, 100 very poor, above it extremely
+/// poor. It is the worst of its pollutants, so it can be high while the dust is low.
+/// </param>
+/// <param name="Pm25">Fine dust in µg/m³.</param>
+/// <param name="Pm10">Coarser dust in µg/m³.</param>
+/// <param name="Hours">The forecast, from the hour now.</param>
+public sealed record AirReport(string Zone, double? Index, double? Pm25, double? Pm10, IReadOnlyList<AirHour> Hours)
+{
+    /// <summary>The value of the place's data key; times are Unix seconds.</summary>
+    /// <param name="at">When the report was fetched.</param>
+    public JsonObject ToJson(DateTimeOffset at) => new()
+    {
+        ["at"] = at.ToUnixTimeSeconds(),
+        ["zone"] = Zone,
+        ["index"] = Index,
+        ["pm25"] = Pm25,
+        ["pm10"] = Pm10,
+        ["hours"] = new JsonArray([.. Hours.Select(h => new JsonObject
+        {
+            ["at"] = h.At.ToUnixTimeSeconds(),
+            ["index"] = h.Index,
+        })]),
+    };
+}
+
+/// <param name="At">The start of the hour.</param>
+public sealed record AirHour(DateTimeOffset At, double? Index);

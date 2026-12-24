@@ -23,6 +23,7 @@ public sealed class FakeWeatherSource : IWeatherSource
 
     private readonly TimeProvider _time;
     private int _requests;
+    private int _airRequests;
 
     public FakeWeatherSource(TimeProvider time)
     {
@@ -35,6 +36,11 @@ public sealed class FakeWeatherSource : IWeatherSource
     /// <summary>How many times <see cref="GetAsync"/> was called.</summary>
     public int Requests => Volatile.Read(ref _requests);
 
+    /// <summary>The same for <see cref="GetAirAsync"/>.</summary>
+    public Func<WeatherPlace, AirReport>? FixedAir { get; set; }
+
+    public int AirRequests => Volatile.Read(ref _airRequests);
+
     public Task<WeatherReport> GetAsync(WeatherPlace place, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _requests);
@@ -45,6 +51,19 @@ public sealed class FakeWeatherSource : IWeatherSource
         catch (Exception ex)
         {
             return Task.FromException<WeatherReport>(ex);
+        }
+    }
+
+    public Task<AirReport> GetAirAsync(WeatherPlace place, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _airRequests);
+        try
+        {
+            return Task.FromResult(FixedAir is { } answer ? answer(place) : MadeUpAir(place));
+        }
+        catch (Exception ex)
+        {
+            return Task.FromException<AirReport>(ex);
         }
     }
 
@@ -67,6 +86,18 @@ public sealed class FakeWeatherSource : IWeatherSource
         }).ToList();
         var temperature = Temperature(place, now);
         return new WeatherReport("UTC", temperature, temperature - 1.5, 64, 12, 230, hours[0].Code, IsDay(now), hours, days);
+    }
+
+    /// <summary>From good to very poor and back within the day, so every level shows.</summary>
+    private AirReport MadeUpAir(WeatherPlace place)
+    {
+        var now = _time.GetUtcNow();
+        var hour = new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, 0, 0, TimeSpan.Zero);
+        var hours = Enumerable.Range(0, 24).Select(i => new AirHour(hour.AddHours(i), Index(hour.AddHours(i)))).ToList();
+        var index = hours[0].Index!.Value;
+        return new AirReport("UTC", index, Math.Round(index * 0.5, 1), Math.Round(index * 0.8, 1), hours);
+
+        double Index(DateTimeOffset at) => Math.Round(50 - 40 * Math.Cos((at.Hour + Shift(place)) / 12.0 * Math.PI));
     }
 
     private static WeatherHour HourAt(WeatherPlace place, DateTimeOffset at)
