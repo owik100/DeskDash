@@ -180,8 +180,8 @@ describe('the Online widgets', () => {
     assert.deepEqual(setFeeds(all, [keys[2], keys[0]]).bind, { value: keys[2], feed2: keys[0] });
     assert.deepEqual(widgetProblems(setFeeds(all, [])), ['Feed: choose one.']);
     const shown = (w: typeof one) => findWidgetKind('feed')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
-    assert.deepEqual(shown(one), ['accent', 'source', 'age']);
-    assert.deepEqual(shown(all), ['accent', 'rotate', 'source', 'age']);
+    assert.deepEqual(shown(one), ['accent', 'opens', 'source', 'age']);
+    assert.deepEqual(shown(all), ['accent', 'rotate', 'opens', 'source', 'age']);
   });
 
   it('the panel shows every option of the weather but the name, which comes with the city', () => {

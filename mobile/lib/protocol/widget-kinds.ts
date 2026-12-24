@@ -665,7 +665,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'News feed',
     forKeys: ['feed.*.items'],
     description:
-      'The headlines of a news site, a blog or any other RSS or Atom feed, from the internet. A small card shows the newest one, a bigger one a list; a tap opens the article on the device. Up to five feeds in one widget, changed by a tap or by themselves.',
+      'The headlines of a news site, a blog or any other RSS or Atom feed, from the internet. A small card shows the newest one, a bigger one a list; a tap opens the article on the device or on the PC. Up to five feeds in one widget, changed by a tap or by themselves.',
     binds: [
       { name: 'value', label: 'Feed', target: 'key', types: ['object'], required: true, unlisted: true },
       // More feeds to change to (lib/feeds/feed.ts FEED_SLOTS).
@@ -688,6 +688,17 @@ export const WidgetKinds: readonly WidgetKind[] = [
           { value: '30', label: 'Every 30 s' },
           { value: '60', label: 'Every minute' },
           { value: '300', label: 'Every 5 min' },
+        ],
+      },
+      {
+        type: 'choice',
+        name: 'opens',
+        label: 'Open articles',
+        help: 'Where a tap on a headline opens it: in the browser of the device or of the PC.',
+        default: 'device',
+        choices: [
+          { value: 'device', label: 'On the device' },
+          { value: 'pc', label: 'On the PC' },
         ],
       },
       { type: 'boolean', name: 'source', label: "Feed's name", help: 'Over the headlines, when the card has room.', default: true },
