@@ -981,7 +981,7 @@
   background: var(--card);
 }
 
-/* The address of a news feed and its button; the feed chosen, with its address cut to the panel. */
+/* The address of a news feed and its button. */
 .feed-add {
   display: flex;
   gap: 6px;
@@ -995,11 +995,34 @@
   min-width: 0;
 }
 
-.feed-chosen {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
+/* The feeds of a news widget, and all of the PC's to remove from. */
+.feed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 100%;
   min-width: 0;
+}
+
+.feed-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 0;
+}
+
+.feed-list .ellipsis {
+  flex: 1;
+  min-width: 0;
+}
+
+.feed-list .icon-button {
+  width: 26px;
+  height: 26px;
+}
+
+.feed-manage summary {
+  cursor: pointer;
 }
 
 /* Several numbers: in one line at the right of the name, or under it when the panel is too narrow for both. */

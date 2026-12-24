@@ -40,7 +40,7 @@ async function demoClient(keys: string[], hub = new DemoHub({ now: () => T0, tic
   client = new DeskClient({ url: DEMO_URL, device: 'test phone', token: () => 'demo', createHub: () => hub });
   for (const key of keys) client.watch(key, () => {});
   client.start();
-  await settle(20);
+  await until(() => client!.getState().status === 'connected' && keys.every(key => client!.get(key) !== undefined));
   const seen = { get: (key: string) => client!.get(key) };
   return { client, seen };
 }

@@ -665,12 +665,31 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'News feed',
     forKeys: ['feed.*.items'],
     description:
-      'The headlines of a news site, a blog or any other RSS or Atom feed, from the internet. A small card shows the newest one, a bigger one a list; a tap opens the article on the device.',
-    binds: [{ name: 'value', label: 'Feed', target: 'key', types: ['object'], required: true, unlisted: true }],
+      'The headlines of a news site, a blog or any other RSS or Atom feed, from the internet. A small card shows the newest one, a bigger one a list; a tap opens the article on the device. Up to five feeds in one widget, changed by a tap or by themselves.',
+    binds: [
+      { name: 'value', label: 'Feed', target: 'key', types: ['object'], required: true, unlisted: true },
+      // More feeds to change to (lib/feeds/feed.ts FEED_SLOTS).
+      ...[2, 3, 4, 5].map((n): BindSlot => ({ name: `feed${n}`, label: `Feed ${n}`, target: 'key', types: ['object'], required: false, unlisted: true })),
+    ],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 4, rows: 3 },
     options: [
       deviceColor,
+      {
+        type: 'choice',
+        name: 'rotate',
+        label: 'Change by itself',
+        help: 'To the next feed. A tap on the name of the feed changes it too.',
+        default: 'off',
+        // In seconds.
+        choices: [
+          { value: 'off', label: 'Off' },
+          { value: '15', label: 'Every 15 s' },
+          { value: '30', label: 'Every 30 s' },
+          { value: '60', label: 'Every minute' },
+          { value: '300', label: 'Every 5 min' },
+        ],
+      },
       { type: 'boolean', name: 'source', label: "Feed's name", help: 'Over the headlines, when the card has room.', default: true },
       { type: 'boolean', name: 'age', label: 'Age', help: 'How long ago each was published.', default: true },
     ],
