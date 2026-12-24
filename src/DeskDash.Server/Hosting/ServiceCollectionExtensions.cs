@@ -3,6 +3,7 @@ using DeskDash.Core.Catalog;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Data;
 using DeskDash.Core.Devices;
+using DeskDash.Core.Feeds;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
@@ -113,6 +114,9 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<WatchedKeysWorker<CoinProvider>>();
         services.AddSingleton<CoinYearProvider>();
         services.AddHostedService<WatchedKeysWorker<CoinYearProvider>>();
+        services.AddSingleton(sp => new FeedList(sp.GetRequiredService<AppPaths>().FeedsFile, sp.GetRequiredService<ILogger<FeedList>>()));
+        services.AddSingleton<FeedProvider>();
+        services.AddHostedService<WatchedKeysWorker<FeedProvider>>();
         return services;
     }
 

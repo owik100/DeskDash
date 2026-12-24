@@ -102,6 +102,7 @@ public static class AdminEndpoints
         group.MapLogs();
         group.MapWeather();
         group.MapRates();
+        group.MapFeeds();
         return app;
     }
 
