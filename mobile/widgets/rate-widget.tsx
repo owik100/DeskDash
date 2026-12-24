@@ -6,8 +6,9 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
 import { optionBoolean } from '@/lib/protocol/widget-kinds';
-import { amountText, changeOf, chartRange, noteTexts, pairText, readRate, spreadText, type RateReport } from '@/lib/rates/rate';
+import { amountText, changeText, chartRange, noteTexts, pairText, readRate, spreadText, type RateReport } from '@/lib/rates/rate';
 import { PART_GAP, SIDE_GAP, TEXT_GAP, lineOf, rateCard, rateLineOf, type ChartPart, type Room } from '@/lib/rates/rate-card';
+import { changeOver, chartHistory, periodText, readYear, spanDays, spanText, yearKeyOf, type History } from '@/lib/rates/span';
 import { useData } from '@/lib/use-data';
 import { DETAILS_FROM, DETAILS_HEIGHT, widgetDetails, widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
@@ -30,6 +31,10 @@ export const RateWidget = memo(function RateWidget({ widget, width, height }: Wi
   const key = widget.bind.value;
   const value = useData(key);
   const report = useMemo(() => readRate(value?.v), [value?.v]);
+  const yearValue = useData(yearKeyOf(widget));
+  const days = spanDays(widget);
+  const history = useMemo(() => report && chartHistory(report, readYear(yearValue?.v), days), [report, yearValue?.v, days]);
+  const change = report && history && optionBoolean(widget, 'change') !== false ? changeOver(widget, report, history) : undefined;
   const waitingFor = useWaitingFor();
   const accent = widgetAccent(widget, theme);
   const title = widgetTitle(widget.title);
@@ -48,13 +53,14 @@ export const RateWidget = memo(function RateWidget({ widget, width, height }: Wi
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
-      {report ? (
+      {report && history ? (
         <Rate
           report={report}
+          history={history}
           room={room}
           color={accent}
           old={value?.stale === true}
-          withChange={optionBoolean(widget, 'change') !== false}
+          changed={change}
           withChart={optionBoolean(widget, 'chart') !== false}
         />
       ) : (
@@ -71,50 +77,56 @@ export const RateWidget = memo(function RateWidget({ widget, width, height }: Wi
 
 function Rate({
   report,
+  history,
   room,
   color,
   old,
-  withChange,
+  changed,
   withChart,
 }: {
   report: RateReport;
+  history: History;
   room: Room;
   color: string;
   old: boolean;
-  withChange: boolean;
+  /** In percent, and over how many days; undefined: turned off. */
+  changed: { percent: number | null; days: number } | undefined;
   withChart: boolean;
 }) {
   const theme = useTheme();
   const { numberWeight } = useWidgetShape();
-  const change = withChange ? changeOf(report) : undefined;
   const pair = pairText(report);
-  const rate = amountText(report.rate, report.date === null);
-  const span = report.days > 0 ? `${report.days} days` : undefined;
-  const spread = spreadText(report);
-  const card = rateCard(room, { pair, rate, change: change?.text, notes: noteTexts(report, old), span, spread }, withChart && report.history.length > 1);
+  const isCoin = report.date === null;
+  const change = changed && changeText(changed.percent);
+  const period = changed && periodText(changed.days, isCoin);
+  const rate = amountText(report.rate, isCoin);
+  const span = spanText(history.days);
+  const spread = spreadText(history.rates, isCoin);
+  const card = rateCard(room, { pair, rate, change: change?.text, period, notes: noteTexts(report, old), span, spread }, withChart && history.rates.length > 1);
 
   const line = { fontSize: card.text, lineHeight: lineOf(card.text) };
   // Not the warning and critical colors: a rate that fell is no alarm. The arrow says the same without color.
   const changeColor = change?.direction === 'up' ? theme.palette.jade : change?.direction === 'down' ? theme.palette.rose : theme.muted;
-  const changeText = change && (
+  const changeLine = change && (
     <Text style={[styles.number, styles.strong, line, { color: changeColor }]} numberOfLines={1} allowFontScaling={false}>
       {change.text}
+      {card.period && <Text style={[styles.period, { color: theme.muted }]}> {period}</Text>}
     </Text>
   );
-  const chart = card.chart && <Chart part={card.chart} history={report.history} color={color} text={card.text} span={span} spread={spread} />;
+  const chart = card.chart && <Chart part={card.chart} history={history.rates} color={color} text={card.text} span={span} spread={spread} />;
 
   return (
     <View
       style={[styles.body, card.chart?.at === 'beside' ? styles.beside : !card.chart && styles.middle, old && styles.old]}
       accessible
-      accessibilityLabel={[`${pair} ${rate}`, change?.spoken, noteTexts(report, old)[0]].filter(Boolean).join(', ')}>
+      accessibilityLabel={[`${pair} ${rate}`, change && changed && `${change.spoken} in ${spanText(changed.days)}`, noteTexts(report, old)[0]].filter(Boolean).join(', ')}>
       <View style={{ width: card.width }}>
         {card.pair && (
           <View style={styles.top}>
             <Text style={[styles.pair, line, { color: theme.muted }]} numberOfLines={1} allowFontScaling={false}>
               {pair}
             </Text>
-            {card.change === 'beside' && changeText}
+            {card.change === 'beside' && changeLine}
           </View>
         )}
         <Text
@@ -123,7 +135,7 @@ function Rate({
           allowFontScaling={false}>
           {rate}
         </Text>
-        {card.change === 'under' && changeText}
+        {card.change === 'under' && changeLine}
         {card.note !== undefined && (
           <Text style={[line, { color: theme.muted }]} numberOfLines={1} allowFontScaling={false}>
             {card.note}
@@ -182,6 +194,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: TEXT_GAP },
   pair: { flexShrink: 1, fontWeight: '600' },
   number: { fontVariant: ['tabular-nums'] },
+  period: { fontWeight: '400' },
   strong: { fontWeight: '600' },
   chartBeside: { marginLeft: SIDE_GAP },
   chartUnder: { marginTop: PART_GAP },

@@ -44,3 +44,37 @@ public sealed class CoinProvider(ICoinSource source, IDataStore store, DemandTra
     protected override async Task<IReadOnlyDictionary<RatePair, JsonObject>> FetchAsync(IReadOnlyList<RatePair> items, CancellationToken cancellationToken) =>
         (await source.GetAsync(items, cancellationToken)).ToDictionary(r => r.Key, r => r.Value.ToJson(r.Key, Time.GetUtcNow()));
 }
+
+/// <summary>
+/// crypto.&lt;coin&gt;_&lt;currency&gt;.year: the last 365 days of the coins shown on a longer chart than the week that comes with
+/// the price: { "at": ..., "history": [...], "days": 365 }.
+/// </summary>
+public sealed class CoinYearProvider(ICoinSource source, IDataStore store, DemandTracker demand, TimeProvider time, ILogger<CoinYearProvider> logger)
+    : WatchedKeysProvider<RatePair>(new("Crypto history", Interval, MaxAge, MaxPairs, MaxAtOnce: 1), store, demand, time, logger)
+{
+    /// <summary>A point a day: a few hours change little, and the price now comes with the rate.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+
+    public static readonly TimeSpan MaxAge = TimeSpan.FromDays(2);
+
+    public const int MaxPairs = CoinProvider.MaxPairs;
+
+    protected override bool TryParse(string key, out RatePair item) => RatePair.TryParseYear(key, out item);
+
+    protected override async Task<IReadOnlyDictionary<RatePair, JsonObject>> FetchAsync(IReadOnlyList<RatePair> items, CancellationToken cancellationToken)
+    {
+        var values = new Dictionary<RatePair, JsonObject>();
+        foreach (var pair in items)
+        {
+            var year = await source.YearAsync(pair, cancellationToken);
+            values[pair] = new JsonObject
+            {
+                ["at"] = Time.GetUtcNow().ToUnixTimeSeconds(),
+                ["history"] = new JsonArray([.. year.Select(price => JsonValue.Create(price))]),
+                ["days"] = 365,
+            };
+        }
+
+        return values;
+    }
+}

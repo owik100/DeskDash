@@ -11,6 +11,7 @@ import { AreaAccents } from '../../../../mobile/constants/theme.ts';
 import { widgetStyle } from '../../../../mobile/constants/widget-styles.ts';
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
 import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/head-kinds.ts';
+import { rateKeyOf, ratePairOf, usualSpan } from '../../../../mobile/lib/rates/span.ts';
 import {
   WidgetKinds,
   detailPlaceOption,
@@ -397,12 +398,40 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
   // Hands have no 24 hours; the rings have the time in digits in the middle.
   if (option.name === 'format') return !['numbers', 'bars', 'minimal'].includes(String(c?.face));
+  if (option.name === 'span') return c?.chart !== false;
+  // Without a chart the change is of the last day anyway.
+  if (option.name === 'changeOver') return c?.chart !== false && c?.change !== false;
   if (option.name === 'dateFormat') return c?.date !== false;
   // Which picture a reminder has, and whether the weather's moves, only while it shows one.
   if (option.name === 'picture' || option.name === 'motion') return c?.art !== false;
   if (option.name === 'alertSound') return c?.alert !== undefined && c.alert !== 'none';
   if (option.name === 'soundAfter') return c?.critical !== undefined && c?.sound === true;
   return true;
+}
+
+/**
+ * The option as this widget has it: a rate's chart names its usual span (30 days of a currency, 7 of a cryptocurrency) in
+ * place of the same choice, and a currency, with one rate a day, has no 24 hours.
+ */
+export function optionFor(option: WidgetOption, widget: DashboardWidget): WidgetOption {
+  if (widget.kind !== 'rate' || option.name !== 'span' || option.type !== 'choice') return option;
+  const coin = ratePairOf(widget.bind.value)?.coin ?? false;
+  const usual = option.choices.find(c => c.value === usualSpan(coin))!;
+  const others = option.choices.filter(c => c.value !== 'auto' && (c.value !== usual.value || widget.config?.span === usual.value) && (coin || c.value !== '1d'));
+  const at = option.choices.filter(c => c.value !== 'auto' && (coin || c.value !== '1d')).indexOf(usual);
+  return { ...option, choices: [...others.slice(0, at), { value: 'auto', label: `${usual.label} (usual)` }, ...others.slice(at)] };
+}
+
+/**
+ * The widget with another base or another currency of its rate. The one that is the other's already changes places with
+ * it: a currency has no rate to itself.
+ */
+export function setRatePair(widget: DashboardWidget, change: { base?: string; quote?: string }): DashboardWidget {
+  const pair = ratePairOf(widget.bind.value);
+  if (!pair) return widget;
+  const next = { ...pair, ...change };
+  if (next.base === next.quote) Object.assign(next, { base: pair.quote, quote: pair.base });
+  return setBind(widget, 'value', rateKeyOf(next));
 }
 
 /** The widget showing the weather of this place, under its name. */

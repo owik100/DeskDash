@@ -1,5 +1,6 @@
 import { planServiceOf } from './plan-limits/services.ts';
 import type { Dashboard } from './protocol/types';
+import { yearKeyOf } from './rates/span.ts';
 import { isRateKey, isWeatherKey } from './protocol/widget-kinds.ts';
 
 /**
@@ -21,5 +22,8 @@ export function onlineKeysOf(dashboard: Pick<Dashboard, 'pages'>): string[] {
   const targets = dashboard.pages.flatMap(page => page.widgets.flatMap(widget => Object.values(widget.bind)));
   const keys = [...new Set(targets.filter(key => isWeatherKey(key) || isRateKey(key) || planServiceOf(key) !== undefined))];
   const tooMany = KEPT.filter(({ is, most }) => keys.filter(is).length > most);
-  return keys.filter(key => !tooMany.some(({ is }) => is(key)));
+  const kept = keys.filter(key => !tooMany.some(({ is }) => is(key)));
+  // The year of a coin whose chart shows more than comes with its price.
+  const years = dashboard.pages.flatMap(page => page.widgets.filter(w => kept.includes(w.bind.value)).flatMap(w => yearKeyOf(w) ?? []));
+  return [...kept, ...new Set(years)];
 }

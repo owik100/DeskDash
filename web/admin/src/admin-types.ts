@@ -243,6 +243,23 @@ export interface WeatherPlace {
   key: string;
 }
 
+/** One of GET /api/admin/rates/currencies. */
+export interface CurrencyChoice {
+  /** "PLN". */
+  code: string;
+  name: string;
+  /** Whether the prices of cryptocurrencies come in it. */
+  forCoins: boolean;
+}
+
+/** One of GET /api/admin/rates/coins, the biggest first. */
+export interface CoinChoice {
+  /** "bitcoin", as in its data key. */
+  id: string;
+  symbol: string;
+  name: string;
+}
+
 /** GET /api/admin/logs?after=<id>. */
 export interface AdminLogs {
   /** Oldest first. */

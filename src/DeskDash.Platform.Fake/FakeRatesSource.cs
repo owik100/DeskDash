@@ -55,14 +55,27 @@ public sealed class FakeRatesSource : ICurrencySource, ICoinSource
     public Task<IReadOnlyList<Coin>> CoinsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Coin>>(Known.Select(k => k.Coin).ToList());
 
+    public Task<IReadOnlyList<double>> YearAsync(RatePair pair, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _requests);
+        var known = Known.FirstOrDefault(k => k.Coin.Id == pair.Base);
+        if (known.Coin is null)
+        {
+            return Task.FromException<IReadOnlyList<double>>(new RatesException("No such coin."));
+        }
+
+        var today = (int)(_time.GetUtcNow().ToUnixTimeSeconds() / 86400);
+        return Task.FromResult<IReadOnlyList<double>>(Enumerable.Range(0, 366).Select(i => At(known.InDollars / InDollars(pair.Quote), today - 365 + i, 0.2)).ToList());
+    }
+
     private RateReport? MadeUp(RatePair pair)
     {
         var now = _time.GetUtcNow();
         if (!pair.IsCoin)
         {
             var today = DateOnly.FromDateTime(now.UtcDateTime);
-            var days = Enumerable.Range(0, 22).Select(i => At(InDollars(pair.Base) / InDollars(pair.Quote), today.DayNumber - 21 + i, 0.01)).ToList();
-            return new RateReport(pair.Base, Currencies.Find(pair.Base)!.Name, days[^1], Change(days[^2], days[^1]), today, days, 30);
+            var days = Enumerable.Range(0, 256).Select(i => At(InDollars(pair.Base) / InDollars(pair.Quote), today.DayNumber - 255 + i, 0.01)).ToList();
+            return new RateReport(pair.Base, Currencies.Find(pair.Base)!.Name, days[^1], Change(days[^2], days[^1]), today, days, 365);
         }
 
         var known = Known.FirstOrDefault(k => k.Coin.Id == pair.Base);
@@ -72,8 +85,8 @@ public sealed class FakeRatesSource : ICurrencySource, ICoinSource
         }
 
         var hour = (int)(now.ToUnixTimeSeconds() / 3600);
-        var hours = Enumerable.Range(0, 42).Select(i => At(known.InDollars / InDollars(pair.Quote), hour - (41 - i) * 4, 0.04)).ToList();
-        return new RateReport(known.Coin.Symbol, known.Coin.Name, hours[^1], Change(hours[^7], hours[^1]), null, hours, 7);
+        var hours = Enumerable.Range(0, 168).Select(i => At(known.InDollars / InDollars(pair.Quote), hour - 167 + i, 0.04)).ToList();
+        return new RateReport(known.Coin.Symbol, known.Coin.Name, hours[^1], Change(hours[^25], hours[^1]), null, hours, 7, Change(hours[0], hours[^1]));
     }
 
     /// <summary>Roughly right for a few, and the same for the rest.</summary>

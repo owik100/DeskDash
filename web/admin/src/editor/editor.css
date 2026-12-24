@@ -966,6 +966,20 @@
   align-items: stretch;
 }
 
+/* Between the two currencies of a rate: a button on the line that parts them, at its right end, taking no room. */
+.rate-swap {
+  position: relative;
+  height: 0;
+}
+
+.rate-swap .icon-button {
+  position: absolute;
+  z-index: 1;
+  top: -15px;
+  right: 0;
+  background: var(--card);
+}
+
 /* Several numbers: in one line at the right of the name, or under it when the panel is too narrow for both. */
 .widget-body .field[role='group']:has(> .numbers) {
   flex-direction: row;

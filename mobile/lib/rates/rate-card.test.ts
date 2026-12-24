@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { PART_GAP, SIDE_GAP, TEXT_GAP, lineOf, rateCard, rateLineOf, widthOf, type RateTexts } from './rate-card.ts';
+import { PART_GAP, SIDE_GAP, TEXT_GAP, lineOf, rateCard, rateLineOf, widthOf, withPeriod, type RateTexts } from './rate-card.ts';
 
-const EURO: RateTexts = { pair: 'EUR/PLN', rate: '4.4325', change: '▼ 0.03%', notes: ['Euro · 23 Dec', '23 Dec'], span: '30 days', spread: '4.4228 – 4.4838' };
-const BITCOIN: RateTexts = { pair: 'BTC/PLN', rate: '201,225', change: '▲ 2.64%', notes: ['Bitcoin', 'Bitcoin'], span: '7 days', spread: '189,710 – 201,225' };
-const LONG: RateTexts = { pair: 'FIGR_HELOC/IDR', rate: '860,123,456', change: '▲ 12.64%', notes: ['Figure Heloc · as of 14:15', 'as of 14:15'], span: '7 days', spread: '810,123,456 – 880,123,456' };
+const EURO: RateTexts = { pair: 'EUR/PLN', rate: '4.4325', change: '▼ 0.03%', period: '30d', notes: ['Euro · 23 Dec', '23 Dec'], span: '30 days', spread: '4.4228 – 4.4838' };
+const BITCOIN: RateTexts = { pair: 'BTC/PLN', rate: '201,225', change: '▲ 2.64%', period: '7d', notes: ['Bitcoin', 'Bitcoin'], span: '7 days', spread: '189,710 – 201,225' };
+const LONG: RateTexts = { pair: 'FIGR_HELOC/IDR', rate: '860,123,456', change: '▲ 12.64%', period: '24h', notes: ['Figure Heloc · as of 14:15', 'as of 14:15'], span: '7 days', spread: '810,123,456 – 880,123,456' };
 const TINY: RateTexts = { ...LONG, pair: 'SHIB/PLN', rate: '0.00001335' };
 const BARE: RateTexts = { pair: 'EUR/PLN', rate: '4.4325', notes: [] };
 
@@ -22,7 +22,8 @@ describe('rateCard', () => {
         const down = (card.pair ? lineOf(card.text) : 0) + rateLineOf(card.rate) + (card.change === 'under' ? lineOf(card.text) : 0) + (card.note === undefined ? 0 : lineOf(card.text));
         const under = part?.at === 'under' ? PART_GAP + part.height + (part.caption === 'none' ? 0 : lineOf(card.text)) : 0;
         assert.ok(down + under <= height, `${down} + ${under} in ${name}`);
-        if (card.change === 'beside') assert.ok(card.pair && widthOf(texts.pair, card.text) + TEXT_GAP + widthOf(texts.change!, card.text) <= card.width, name);
+        if (card.change === 'beside') assert.ok(card.pair && widthOf(texts.pair, card.text) + TEXT_GAP + widthOf(card.period ? withPeriod(texts) : texts.change!, card.text) <= card.width, name);
+        if (card.period) assert.ok(card.change !== 'none' && widthOf(withPeriod(texts), card.text) <= card.width, name);
         if (card.note !== undefined) assert.ok(widthOf(card.note, card.text) <= card.width, name);
         assert.ok(chart || part === undefined, name);
         if (!part) continue;
@@ -47,6 +48,15 @@ describe('rateCard', () => {
       for (const [w, h] of [[152, 138], [152, 162], [143, 120], [246, 162]]) assert.match(shows(w, h, texts), /^pair, change, note, chart under/, `2 or 3 x 2: ${w} x ${h}`);
       for (const [w, h] of [[341, 162], [341, 237], [322, 198], [341, 360], [680, 276], [246, 237]]) assert.equal(shows(w, h, texts), 'pair, change, note, chart under both', `bigger: ${w} x ${h}`);
     }
+  });
+
+  it('the change says its days on every usual card', () => {
+    for (const texts of [EURO, BITCOIN]) for (const chart of [true, false]) {
+      for (const [w, h] of [[70, 63], [70, 75], [70, 150], [164, 63], [155, 54], [353, 63], [334, 54], [152, 138], [143, 120], [341, 162], [322, 198]]) {
+        assert.ok(rateCard({ width: w, height: h }, texts, chart).period, `${texts.pair} ${w} x ${h}, chart ${chart}`);
+      }
+    }
+    assert.ok(!rateCard({ width: 64, height: 54 }, LONG, true).period, 'the first to go');
   });
 
   it('the rate stays the biggest text, and gets the room of a chart that is off', () => {

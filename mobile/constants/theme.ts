@@ -8,7 +8,8 @@
  *   ΔE ≥ 8.6, normal vision ≥ 17.7, both schemes; checked with the dataviz palette validator).
  * - Warning and critical are kept for status only: no accent is close to them (temperature is orchid, not rose,
  *   for that reason). Clay, an orange (hue 50, a little stronger in the light theme, where it would be brown), stands between
- *   the two, ΔE ≥ 10 from each. It is for the Claude limits, whose percentages say the level too, and is in no series order.
+ *   the two, ΔE ≥ 10 from each. It is for the Claude limits, whose percentages say the level too, and for
+ *   cryptocurrencies, which have no levels; it is in no series order.
  *
  * Users may pick their own colors later (config.accent takes a palette name or a #hex); the defaults are the
  * starting point that always fits together.
@@ -54,6 +55,9 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('claude.'), color: 'clay' },
   { match: key => key.startsWith('codex.'), color: 'teal' },
   { match: key => key.startsWith('opencode.'), color: 'violet' },
+  // Not jade or rose: those say that a rate went up or down.
+  { match: key => key.startsWith('currency.'), color: 'iris' },
+  { match: key => key.startsWith('crypto.'), color: 'clay' },
   // Green as a charged battery; the system (uptime) in the blue of the audio, as only rose is left, kept off data.
   { match: key => key.startsWith('battery.'), color: 'jade' },
   { match: key => key.startsWith('system.'), color: 'sky' },

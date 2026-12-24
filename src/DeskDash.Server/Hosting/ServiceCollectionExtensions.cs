@@ -109,6 +109,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<WatchedKeysWorker<CurrencyProvider>>();
         services.AddSingleton<CoinProvider>();
         services.AddHostedService<WatchedKeysWorker<CoinProvider>>();
+        services.AddSingleton<CoinYearProvider>();
+        services.AddHostedService<WatchedKeysWorker<CoinYearProvider>>();
         return services;
     }
 
