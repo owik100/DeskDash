@@ -43,7 +43,23 @@ namespace DeskDash.Server.Tests.Integration
             var values = await _server.WaitForDataAsync(key, v => v[key]?["v"] is not null);
             values[key]!["v"]!["items"]!.AsArray().Should().HaveCount(20);
             _server.Services.GetRequiredService<FakeFeedSource>().Requests.Should().Be(1);
-            (await _server.CreateDeviceClient().GetStringAsync("/api/catalog", Ct)).Should().NotContain("\"feed.");
+            JsonNode.Parse(await _server.CreateDeviceClient().GetStringAsync("/api/catalog", Ct))!["keys"]!.ToJsonString().Should().NotContain("\"feed.");
+        }
+
+        [Fact]
+        public async Task ADevice_OpensAnArticleOnThePc_ButNoOtherPage()
+        {
+            using var admin = Admin();
+            var key = JsonNode.Parse(await (await Add(admin, "https://example.com/feed")).Content.ReadAsStringAsync(Ct))!["key"]!.GetValue<string>();
+            var link = (await _server.WaitForDataAsync(key, v => v[key]?["v"] is not null))[key]!["v"]!["items"]![0]!["link"]!.GetValue<string>();
+            using var device = _server.CreateDeviceClient();
+
+            var opened = await device.PostAsJsonAsync("/api/actions/feed.open", new { value = link }, Ct);
+            var refused = await device.PostAsJsonAsync("/api/actions/feed.open", new { value = "https://evil.example/" }, Ct);
+
+            opened.StatusCode.Should().Be(HttpStatusCode.OK);
+            refused.IsSuccessStatusCode.Should().BeFalse();
+            _server.Services.GetRequiredService<FakeLinkOpener>().Opened.Should().Equal(new Uri(link));
         }
 
         [Fact]

@@ -39,6 +39,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMediaController>(sp => sp.GetRequiredService<FakeMediaController>());
         services.AddSingleton<FakePlatformCapabilities>();
         services.AddSingleton<IPlatformCapabilities>(sp => sp.GetRequiredService<FakePlatformCapabilities>());
+        services.AddSingleton<FakeLinkOpener>();
+        services.AddSingleton<ILinkOpener>(sp => sp.GetRequiredService<FakeLinkOpener>());
         services.AddSingleton<FakeFolderOpener>();
         services.AddSingleton<IFolderOpener>(sp => sp.GetRequiredService<FakeFolderOpener>());
         return services;

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -10,6 +10,7 @@ import { AGE_GAP, ROW_GAP, SWITCH_GAP, TOP_GAP, feedCard, feedKeysOf, hasSwitch,
 import { openLink } from '@/lib/open-link';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { lineOf } from '@/lib/rates/rate-card';
+import { useAction } from '@/lib/use-action';
 import { useData } from '@/lib/use-data';
 import { widgetTitle } from '@/lib/widget-logic';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
@@ -18,9 +19,48 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 /** News that are not the newest any more, as on other cards. */
 const OLD_OPACITY = 0.45;
 const FADE_MS = 250;
+/** How long a headline says that it opened on the PC, or why it did not. */
+const OPENED_MS = 2500;
+const FAILED_MS = 4000;
 
 /** The feed each widget showed last (dashboard/widget → data key), so it is still there after a look at another page. */
 const lastShown = new Map<string, string>();
+
+interface Said {
+  link: string;
+  text: string;
+  failed?: boolean;
+}
+
+/** Opens an article in the browser of the PC (the server's feed.open), and what to say about it in place of the headline. */
+function useOpenOnPc(): { said: Said | null; open: (link: string) => void } {
+  const action = useAction('feed.open');
+  const [said, setSaid] = useState<Said | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The last tap: an answer to an earlier one says nothing any more.
+  const last = useRef(0);
+  useEffect(
+    () => () => {
+      last.current = -1;
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const open = useCallback(
+    async (link: string) => {
+      const tap = ++last.current;
+      clearTimeout(timer.current);
+      setSaid({ link, text: 'Opening on the PC…' });
+      const result = await action(link);
+      if (tap !== last.current) return;
+      setSaid(result.ok ? { link, text: 'Opened on the PC' } : { link, text: result.error ?? 'Failed', failed: true });
+      timer.current = setTimeout(() => setSaid(null), result.ok ? OPENED_MS : FAILED_MS);
+    },
+    [action],
+  );
+  return { said, open: link => void open(link) };
+}
 
 function useFeed(key: string | undefined) {
   const value = useData(key);
@@ -30,7 +70,7 @@ function useFeed(key: string | undefined) {
 
 /**
  * kind "feed": the headlines of a news feed, the newest one on a small card and a list on a bigger one; a tap opens the
- * article in the device's browser. The value is the server's (feed.<id>.items). When the site does not answer, the last
+ * article in the browser of the device, or of the PC. The value is the server's (feed.<id>.items). When the site does not answer, the last
  * headlines stay, faded, until the server drops them. With several feeds (bind feed2 to feed5) a tap on the line at the
  * top shows the next one, and it can change by itself; all are watched, so the next is there at once. Options: lib/protocol/widget-kinds.ts; what fits: lib/feeds/feed.ts.
  */
@@ -70,6 +110,8 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
   const inner = cardInner(width, height, title !== undefined);
   const source = optionBoolean(widget, 'source') !== false;
   const age = optionBoolean(widget, 'age') !== false;
+  const onPc = useOpenOnPc();
+  const open = optionString(widget, 'opens') === 'pc' ? onPc.open : openLink;
   const card = useMemo(
     () => (feed && feed.items.length > 0 ? feedCard({ width: inner.width, height: inner.height }, feed, { source, age, several }, now) : undefined),
     [feed, inner.width, inner.height, source, age, several, now],
@@ -103,7 +145,7 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
       )}
       {card ? (
         <Animated.View key={key} entering={several ? FadeIn.duration(FADE_MS) : undefined} style={styles.body}>
-          <Headlines card={card} old={stale} />
+          <Headlines card={card} old={stale} said={onPc.said} onOpen={open} />
         </Animated.View>
       ) : (
         <View style={styles.nothing}>
@@ -147,19 +189,19 @@ function TopLine({ text, font, accent, old, several }: { text: string; font: num
   );
 }
 
-function Headlines({ card, old }: { card: FeedCard; old: boolean }) {
+function Headlines({ card, old, said, onOpen }: { card: FeedCard; old: boolean; said: Said | null; onOpen: (link: string) => void }) {
   return (
     <View style={[styles.body, card.look === 'one' && styles.middle, old && styles.old]}>
       <View style={styles.rows}>
         {card.rows.map((row, i) => (
-          <Headline key={`${row.item.link ?? row.item.title}${i}`} card={card} row={row} />
+          <Headline key={`${row.item.link ?? row.item.title}${i}`} card={card} row={row} said={said !== null && said.link === row.item.link ? said : undefined} onOpen={onOpen} />
         ))}
       </View>
     </View>
   );
 }
 
-function Headline({ card, row }: { card: FeedCard; row: FeedRow }) {
+function Headline({ card, row, said, onOpen }: { card: FeedCard; row: FeedRow; said: Said | undefined; onOpen: (link: string) => void }) {
   const theme = useTheme();
   const { title, link } = row.item;
   const inList = card.look === 'list' && row.age !== '';
@@ -174,16 +216,24 @@ function Headline({ card, row }: { card: FeedCard; row: FeedRow }) {
   return (
     <Pressable
       disabled={link === null}
-      onPress={() => link !== null && openLink(link)}
+      // Not again while it says that it opened: a second tap would open a second tab.
+      onPress={() => link !== null && (!said || said.failed) && onOpen(link)}
       hitSlop={{ top: ROW_GAP / 2, bottom: ROW_GAP / 2 }}
       accessibilityRole={link === null ? 'text' : 'link'}
-      accessibilityLabel={[title, row.age].filter(Boolean).join(', ')}
+      accessibilityLabel={[said?.text ?? title, said ? '' : row.age].filter(Boolean).join(', ')}
       style={({ pressed }) => [card.ages === 'beside' && styles.beside, pressed && styles.pressed]}>
       <Text
-        style={[styles.title, card.ages === 'beside' && styles.fill, card.look === 'one' && styles.strong, { color: theme.text, fontSize: card.font, lineHeight: lineOf(card.font) }]}
+        style={[
+          styles.title,
+          card.ages === 'beside' && styles.fill,
+          card.look === 'one' && styles.strong,
+          { color: said ? (said.failed ? theme.critical : theme.muted) : theme.text, fontSize: card.font, lineHeight: lineOf(card.font) },
+          // As high as the headline it stands in for, so the others stay in their places.
+          said && { minHeight: row.lines * lineOf(card.font) },
+        ]}
         numberOfLines={row.lines}
         allowFontScaling={false}>
-        {title}
+        {said?.text ?? title}
       </Text>
       {age}
     </Pressable>

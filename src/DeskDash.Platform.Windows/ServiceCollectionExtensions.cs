@@ -52,6 +52,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMicrophoneController, WindowsMicrophoneController>();
         services.AddSingleton<IMediaController, WindowsMediaController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
+        services.AddSingleton<ILinkOpener, WindowsLinkOpener>();
         return services;
     }
 }

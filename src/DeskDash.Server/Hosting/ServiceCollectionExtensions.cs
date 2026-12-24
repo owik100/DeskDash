@@ -89,6 +89,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, MediaSeekAction>();
         services.AddSingleton<IActionHandler, MediaSetSourceAction>();
         services.AddSingleton<IActionHandler, MediaSetVolumeAction>();
+        services.AddSingleton<IActionHandler, OpenArticleAction>();
         services.AddSingleton<ActionDispatcher>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.
