@@ -32,10 +32,11 @@ describe('the descriptions', () => {
     }
   });
 
-  test('a kind of the device needs no data, every other kind needs some', () => {
+  test('a kind of the device needs no data, every other kind needs some, but the calendar, a plain month without any', () => {
     for (const kind of WidgetKinds) {
-      assert.equal(kind.binds.some(b => b.required), !kind.device, kind.kind);
+      assert.equal(kind.binds.some(b => b.required), !kind.device && kind.kind !== 'calendar', kind.kind);
     }
+    assert.deepEqual(widgetProblems(widget('calendar')), []);
   });
 
   test('defaults fit their options, and every option without one says what is used instead', () => {

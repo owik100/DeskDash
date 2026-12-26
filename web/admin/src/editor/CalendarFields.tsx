@@ -18,6 +18,7 @@ export function CalendarFields({ widget, onChange }: { widget: DashboardWidget; 
       many="calendars"
       keys={keys}
       most={CALENDAR_SLOTS.length}
+      optional
       onChange={next => onChange(setCalendars(widget, next))}
       hostOf={hostOf}
       problemOf={problemOf}
@@ -43,8 +44,9 @@ export function CalendarFields({ widget, onChange }: { widget: DashboardWidget; 
             </ul>
           </details>
         </>
-      }
-    />
+      }>
+      {keys.length === 0 && <span className="muted small">Without a calendar the widget is a plain page of the month or the week.</span>}
+    </SourceFields>
   );
 }
 

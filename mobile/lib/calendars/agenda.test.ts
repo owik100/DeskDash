@@ -5,7 +5,7 @@ import { AreaAccents, PaletteOrder } from '../../constants/theme.ts';
 import { ROW_GAP } from '../feeds/feed.ts';
 import type { JsonValue } from '../protocol/types';
 import { lineOf } from '../rates/rate-card.ts';
-import { DAY_GAP, NAME_GAP, agendaCard, calendarColors, calendarKeysOf, dayText, nextOf, planned, readCalendar, whenTexts, type AgendaCard, type Calendar, type CalendarEvent } from './agenda.ts';
+import { DAY_GAP, DOTS_ABOVE, DOT_GAP, NAME_GAP, PART_GAP, agendaCard, calendarColors, calendarKeysOf, dayText, pageCard, nextOf, planned, readCalendar, todayCard, weekOf, weeksOf, whenTexts, withPast, type AgendaCard, type Calendar, type CalendarEvent } from './agenda.ts';
 
 /** Local times, so the tests say the same in every time zone. Thursday 24 December 2026, 10:00. */
 const at = (day: number, hours = 0, minutes = 0) => new Date(2026, 11, day, hours, minutes).getTime();
@@ -161,4 +161,124 @@ describe('the card', () => {
   });
 
   test('there is none without events', () => assert.equal(agendaCard({ width: 300, height: 300 }, [], options, NOW), undefined));
+});
+
+describe('the month', () => {
+  const calendars = [of(timed('Over', at(3, 9), at(3, 10)), timed('Dentist', at(28, 9), at(28, 10), 'Main St 1'), timed('Night', at(29, 22), at(30))), null, of(whole('Trip', 26, 29), timed('Party', at(31, 20), at(32, 3)))];
+  const all = withPast(calendars);
+  const next = planned(calendars, NOW);
+  const month = { ...options, span: 'month', weekStart: 'monday', marks: true } as const;
+
+  test('has every day once, under its weekday, with the calendars that have something on it', () => {
+    for (let m = 0; m < 14; m++) {
+      const now = new Date(2026, m, 15, 12).getTime();
+      for (const start of ['monday', 'sunday'] as const) {
+        const weeks = weeksOf([], now, start);
+        assert.ok(weeks.every(week => week.length === 7) && weeks.length >= 4 && weeks.length <= 6);
+        weeks.forEach(week => week.forEach((day, i) => day && assert.equal(new Date(day.day).getDay(), start === 'monday' ? (i + 1) % 7 : i)));
+        assert.deepEqual(weeks.flat().flatMap(day => day?.number ?? []), Array.from({ length: new Date(2026, m + 1, 0).getDate() }, (_, i) => i + 1));
+      }
+    }
+    const busy = weeksOf(all, NOW, 'monday').flat().flatMap(day => (day && day.calendars.length > 0 ? [[day.number, ...day.calendars]] : []));
+    assert.deepEqual(busy, [[3, 0], [26, 2], [27, 2], [28, 0, 2], [29, 0], [31, 2]], 'one that ends at midnight is not on the next day');
+  });
+
+  test('never takes more room than there is, at any size and in a month of six weeks', () => {
+    const august = new Date(2026, 7, 5, 12).getTime();
+    for (const [now, span] of [[NOW, 'month'], [august, 'month'], [NOW, 'week']] as const) {
+      for (let width = 50; width <= 900; width += 31) {
+        for (let height = 30; height <= 700; height += 19) {
+          for (const [note, marks] of [[false, true], [true, true], [false, false]]) {
+            const card = pageCard({ width, height }, all, marks ? next : [], { ...month, span, note, marks }, now);
+            if (!card) {
+              assert.ok(width < 7 * 18 || height < (span === 'week' ? 31 : 14 + 6 * 17) + (note ? 27 : 0), `${width}x${height} has room for a ${span}`);
+              continue;
+            }
+            const grid = { width: card.cell.width * 7, height: (card.head > 0 ? lineOf(card.head) + NAME_GAP : 0) + lineOf(card.small) + card.weeks.length * card.cell.height };
+            const list = card.list ? heightOf(card.list) : 0;
+            assert.ok(list <= card.room.height || !card.list);
+            const bottom = note ? lineOf(card.small) : 0;
+            const [w, h] = !card.list ? [grid.width, grid.height] : card.at === 'beside' ? [grid.width + PART_GAP.beside + card.room.width, Math.max(grid.height, card.drop + card.room.height)] : [grid.width, grid.height + PART_GAP.under + list];
+            assert.ok(w <= width && h + bottom <= height, `${width}x${height}: ${w}x${h}`);
+            assert.ok(card.disc < card.cell.width && card.disc + (marks ? DOTS_ABOVE + card.dot : 0) < card.cell.height);
+            // Two digits have room around them in the circle, but in the smallest cells.
+            if (card.cell.width >= 21 && card.cell.height >= 23) assert.ok(card.disc >= card.font * 1.65, `${width}x${height}: ${card.disc} for ${card.font}`);
+            if (marks) assert.ok(card.dots >= 3 && card.dots * (card.dot + DOT_GAP) - DOT_GAP <= card.cell.width);
+            else assert.equal(card.dots, 0);
+          }
+        }
+      }
+    }
+  });
+
+  test('has what comes next under it on a high card and beside it on a wide one, and nothing on a small one', () => {
+    const [high, wide, small] = [{ width: 334, height: 330 }, { width: 700, height: 250 }, { width: 148, height: 148 }].map(room => pageCard(room, all, next, month, NOW)!);
+    assert.deepEqual([high.at, high.list?.days[0].rows[0].event.title], ['under', 'Trip']);
+    assert.deepEqual([wide.at, wide.list !== undefined], ['beside', true]);
+    assert.deepEqual([small.list, small.name, small.weekdays.join('')], [undefined, 'December 2026', 'MTWTFSS']);
+    assert.equal(pageCard({ width: 148, height: 54 }, all, next, month, NOW), undefined, 'the next event is shown instead');
+    assert.equal(pageCard({ width: 334, height: 330 }, [], [], month, NOW)!.list, undefined, 'a month without plans is still shown');
+  });
+
+  test('is today\'s date on a card too small for it, whole or shorter', () => {
+    const texts = [{ width: 334, height: 54 }, { width: 148, height: 54 }, { width: 62, height: 62 }].map(room => {
+      const card = todayCard(room, NOW);
+      assert.ok(lineOf(card.small) + lineOf(card.font) <= room.height + 1, `${room.width}`);
+      return [card.weekday, card.date];
+    });
+    assert.deepEqual(texts, [['Thursday', '24 December'], ['Thursday', '24 December'], ['Thursday', '24']]);
+  });
+});
+
+describe('a bigger card', () => {
+  const august = new Date(2026, 7, 5, 9).getTime();
+  const calendars = [of(...Array.from({ length: 12 }, (_, i) => timed(`Review of the plans ${i}`, at(24 + i, 11), at(24 + i, 12), 'Room 5')), whole('Trip', 24, 27))];
+  const next = planned(calendars, NOW);
+  /** The first size where a card that is wider or higher has no longer what a smaller one had. */
+  const lost = (has: (room: { width: number; height: number }) => boolean) => {
+    const had = new Set<string>();
+    for (let width = 50; width <= 820; width += 7) {
+      for (let height = 40; height <= 400; height += 5) {
+        const before = had.has(`${width - 7}x${height}`) || had.has(`${width}x${height - 5}`);
+        const now = has({ width, height });
+        if (before && !now) return `${width}x${height}`;
+        if (now) had.add(`${width}x${height}`);
+      }
+    }
+    return undefined;
+  };
+
+  test('never loses the month, the week or the list a smaller one has', () => {
+    for (const now of [NOW, august]) {
+      for (const span of ['month', 'week'] as const) {
+        for (const marks of [true, false]) {
+          for (const note of [true, false]) {
+            assert.equal(lost(room => pageCard(room, marks ? withPast(calendars) : [], marks ? next : [], { ...options, span, weekStart: 'monday', marks, note }, now) !== undefined), undefined, `${span}, ${marks}, ${note}`);
+          }
+        }
+      }
+    }
+    for (const place of [true, false]) assert.equal(lost(room => agendaCard(room, next, { ...options, place }, NOW)?.look === 'list'), undefined);
+  });
+});
+
+describe('the week', () => {
+  const week = { ...options, span: 'week', weekStart: 'monday', marks: true } as const;
+  const plan = [of(timed('Dentist', at(26, 9), at(26, 10)), whole('Trip', 31, 34))];
+
+  test('has seven days from Monday or Sunday, also over the end of a month, with their dots', () => {
+    assert.deepEqual(weekOf(withPast(plan), NOW, 'monday').map(d => [d.number, d.calendars.length]), [[21, 0], [22, 0], [23, 0], [24, 0], [25, 0], [26, 1], [27, 0]]);
+    assert.deepEqual(weekOf([], NOW, 'sunday').map(d => d.number), [20, 21, 22, 23, 24, 25, 26]);
+    const card = pageCard({ width: 334, height: 80 }, withPast(plan), [], week, at(30, 12))!;
+    assert.deepEqual(card.weeks[0].map(d => [d!.number, d!.calendars.length]), [[28, 0], [29, 0], [30, 0], [31, 1], [1, 1], [2, 1], [3, 0]]);
+    assert.equal(card.name, 'Dec 2026 – Jan 2027');
+    assert.deepEqual(card.weekdays, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  });
+
+  test('fits a low card, and has what comes next under it on a higher one', () => {
+    const low = pageCard({ width: 148, height: 54 }, withPast(plan), planned(plan, NOW), week, NOW)!;
+    assert.deepEqual([low.weeks.length, low.list, low.weekdays.join('')], [1, undefined, 'MTWTFSS']);
+    const high = pageCard({ width: 334, height: 240 }, withPast(plan), planned(plan, NOW), week, NOW)!;
+    assert.deepEqual([high.at, high.list?.days[0].rows[0].event.title], ['under', 'Dentist']);
+  });
 });

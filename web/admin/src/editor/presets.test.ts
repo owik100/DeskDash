@@ -128,7 +128,7 @@ describe('the Online widgets', () => {
       const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
       assert.ok(added.ok, p.id);
       const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
-      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : widget.kind === 'feed' ? ['Feed: choose one.'] : widget.kind === 'calendar' ? ['Calendar: choose one.'] : [], p.id);
+      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : widget.kind === 'feed' ? ['Feed: choose one.'] : [], p.id);
       assert.equal(widgetGroup(widget), p.group);
       assert.notEqual(areaOf(p.group), 'other');
     }
@@ -195,8 +195,15 @@ describe('the Online widgets', () => {
     assert.deepEqual(kindChoices(all, () => undefined).map(k => k.kind), ['calendar']);
     assert.deepEqual(resetWidget(setOption(all, 'where', false), startOf(ONLINE_PRESETS, all)), all);
     assert.deepEqual(setCalendars(all, [keys[2]]).bind, { value: keys[2] });
-    assert.deepEqual(widgetProblems(setCalendars(all, [])), ['Calendar: choose one.']);
-    assert.deepEqual(findWidgetKind('calendar')!.options.filter(o => optionShown(o, all, undefined)).map(o => o.name), ['accent', 'format', 'where']);
+    const shown = (w: typeof all) => findWidgetKind('calendar')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
+    assert.deepEqual(shown(all), ['accent', 'look', 'weekStart', 'format', 'where']);
+    assert.deepEqual(shown(setOption(all, 'look', 'list')), ['accent', 'look', 'format', 'where']);
+    const none = setCalendars(all, []);
+    assert.deepEqual([widgetProblems(none), shown(none), widgetGroup(none)], [[], ['accent', 'look', 'weekStart'], 'Calendar'], 'a plain month');
+    assert.deepEqual(shown(setOption(all, 'look', 'week')), ['accent', 'look', 'weekStart', 'format', 'where']);
+    const look = findWidgetKind('calendar')!.options.find(o => o.name === 'look')!;
+    const choices = (w: typeof all) => { const o = optionFor(look, w); return o.type === 'choice' ? [o.default, ...o.choices.map(c => c.value)] : []; };
+    assert.deepEqual([choices(all), choices(none)], [['list', 'list', 'month', 'week'], ['month', 'month', 'week']]);
   });
 
   it('the panel shows every option of the weather but the name, which comes with the city', () => {

@@ -10,7 +10,7 @@ using CalendarReport = DeskDash.Core.Platform.CalendarReport;
 
 namespace DeskDash.Modules.Online;
 
-/// <param name="Series">The events that are not over, as text; a repeated one with its changed days, so each entry can be read by itself.</param>
+/// <param name="Series">The events of this month and later, as text; a repeated one with its changed days, so each entry can be read by itself.</param>
 internal sealed record CalendarFile(string Title, IReadOnlyList<string> Series);
 
 /// <summary>
@@ -22,6 +22,8 @@ internal static partial class CalendarParser
 {
     /// <summary>How far ahead events are sent.</summary>
     public const int Days = 31;
+
+    /// <summary>Of those to come, and as many of the past ones of this month.</summary>
     public const int MaxEvents = 100;
     public const int MaxText = 200;
 
@@ -31,12 +33,15 @@ internal static partial class CalendarParser
     /// </summary>
     private const int Margin = 2;
 
+    /// <summary>The most times one event is repeated in these weeks, many a day included.</summary>
+    private const int MaxOfOne = 1000;
+
     private const string NoTitle = "(No title)";
 
     /// <summary>What a rule such as "every 31 February" may try before it is given up.</summary>
     private static readonly EvaluationOptions Options = new() { MaxUnmatchedIncrementsLimit = 1000 };
 
-    /// <summary>The events of the file that are not over. Null when it is no calendar.</summary>
+    /// <summary>The events of the file from this month on. Null when it is no calendar.</summary>
     public static CalendarFile? Open(string text, string host, DateOnly today)
     {
         string? title = null;
@@ -88,37 +93,40 @@ internal static partial class CalendarParser
             : null;
     }
 
-    /// <summary>The events from today on, by their time.</summary>
+    /// <summary>The events from the first day of this month or week on, by their time: a page of the month shows its past days too.</summary>
     /// <param name="local">The time zone of this computer: of whole days, and of events that name none.</param>
     public static CalendarReport Report(CalendarFile file, DateTimeOffset now, TimeZoneInfo local)
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, local).DateTime);
-        var events = file.Series.SelectMany(series => Occurrences(series, today, local))
-            .OrderBy(e => e.Day ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.Start, local).DateTime))
+        var midnight = At(today.ToDateTime(TimeOnly.MinValue), local);
+        var all = InOrder(file.Series.SelectMany(series => Occurrences(series, today, local)), local).ToLookup(e =>
+            e.Until is { } until ? until > today : e.End > midnight || e.Start >= midnight);
+        // A busy month behind takes no room from what is to come.
+        return new CalendarReport(file.Title, [.. InOrder(all[false].TakeLast(MaxEvents).Concat(all[true].Take(MaxEvents)), local)]);
+    }
+
+    private static IEnumerable<CalendarEvent> InOrder(IEnumerable<CalendarEvent> events, TimeZoneInfo local) =>
+        events.OrderBy(e => e.Day ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.Start, local).DateTime))
             .ThenBy(e => e.Day is null)
             .ThenBy(e => e.Start)
-            .ThenBy(e => e.Title, StringComparer.Ordinal)
-            .Take(MaxEvents)
-            .ToList();
-        return new CalendarReport(file.Title, events);
-    }
+            .ThenBy(e => e.Title, StringComparer.Ordinal);
 
     private static List<CalendarEvent> Occurrences(string series, DateOnly today, TimeZoneInfo local)
     {
         try
         {
             var calendar = Calendar.Load($"BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{series}END:VCALENDAR\r\n");
+            var first = FirstDay(today);
             var last = today.AddDays(Days);
-            var midnight = At(today.ToDateTime(TimeOnly.MinValue), local);
+            var midnight = At(first.ToDateTime(TimeOnly.MinValue), local);
             var end = At(last.ToDateTime(TimeOnly.MinValue), local);
             // A little more on both sides: the library compares events without a zone as if they were in UTC.
-            return calendar!.GetOccurrences<Ical.Net.CalendarComponents.CalendarEvent>(new CalDateTime(today.AddDays(-Margin)), Options)
+            return calendar!.GetOccurrences<Ical.Net.CalendarComponents.CalendarEvent>(new CalDateTime(first.AddDays(-Margin)), Options)
                 .TakeWhile(o => o.Period.StartTime.Date < last.AddDays(Margin))
-                .Take(MaxEvents * 2)
+                .Take(MaxOfOne)
                 .Select(o => Event(o, local))
                 .OfType<CalendarEvent>()
-                .Where(e => e is { Day: { } day, Until: { } until } ? until > today && day < last : (e.End > midnight || e.Start >= midnight) && e.Start < end)
-                .Take(MaxEvents)
+                .Where(e => e is { Day: { } day, Until: { } until } ? until > first && day < last : (e.End > midnight || e.Start >= midnight) && e.Start < end)
                 .ToList();
         }
         // Whatever the library makes of one odd event (it throws many kinds), the others stay.
@@ -178,7 +186,10 @@ internal static partial class CalendarParser
         "UID", "DTSTAMP", "DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXDATE", "RECURRENCE-ID", "SEQUENCE", "SUMMARY", "LOCATION", "STATUS",
     };
 
-    /// <summary>Whether an event can still come or go on: not one long over, nor a rule no calendar of a person has (every second).</summary>
+    /// <summary>The first of this month, or of this week when it began in the last one, whichever day weeks start on.</summary>
+    private static DateOnly FirstDay(DateOnly today) => new DateOnly(today.Year, today.Month, 1) is var month && today.AddDays(-6) is var week && week < month ? week : month;
+
+    /// <summary>Whether an event can be of this month or later: not one long over, nor a rule no calendar of a person has (every second).</summary>
     private static bool CanCome(List<string> lines, DateOnly today)
     {
         var rule = lines.Find(l => NameOf(l) == "RRULE");
@@ -199,7 +210,7 @@ internal static partial class CalendarParser
         }
 
         var dates = lines.Where(l => NameOf(l) is "DTSTART" or "DTEND" or "RECURRENCE-ID").Select(l => DayOf(ValueOf(l))).ToList();
-        return dates.Exists(d => d is null || d >= today.AddDays(-Margin));
+        return dates.Exists(d => d is null || d >= FirstDay(today).AddDays(-Margin));
     }
 
     private static DateOnly? DayOf(string value) =>

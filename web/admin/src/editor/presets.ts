@@ -88,7 +88,8 @@ export const ONLINE_PRESETS: readonly Preset[] = [
     label: 'Calendar',
     description: findWidgetKind('calendar')?.description,
     state: 'available',
-    widget: { kind: 'calendar', bind: {} },
+    // A month from the start, without calendars too; it stays one when the first is added.
+    widget: { kind: 'calendar', bind: {}, config: { look: 'month' } },
   },
 ];
 

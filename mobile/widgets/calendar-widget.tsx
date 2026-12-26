@@ -1,24 +1,38 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { ThemeTokens } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import {
   DAY_GAP,
   DOT,
+  DOTS_ABOVE,
+  DOT_GAP,
   MARK,
   MARK_GAP,
   NAME_GAP,
+  NOTE_FONT,
+  PART_GAP,
   TIME_GAP,
   agendaCard,
   calendarColors,
   calendarKeysOf,
+  dayOf,
+  pageCard,
   planned,
   readCalendar,
+  todayCard,
+  withPast,
   type AgendaCard,
   type AgendaRow,
+  type MonthCard,
+  type MonthDay,
+  type TodayCard,
+  type WeekStart,
 } from '@/lib/calendars/agenda';
 import { clockFormatOf } from '@/lib/clock-text';
+import { contrast } from '@/lib/cover-colors';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
 import { ROW_GAP } from '@/lib/feeds/feed';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
@@ -40,10 +54,11 @@ function useCalendar(key: string | undefined) {
 }
 
 /**
- * kind "calendar": what is planned, the next event on a small card and a list by days on a bigger one. The values are the
- * server's (calendar.<id>.events, today and the next 31 days); up to five calendars (bind calendar2 to calendar5) make one
+ * kind "calendar": what is planned, the next event on a small card and a list by days, or a page of the month or the week, on a bigger one. The values are the
+ * server's (calendar.<id>.events, this month and the next 31 days); up to five calendars (bind calendar2 to calendar5) make one
  * list, each in its color. When a site does not answer, its last events stay, faded, until the server drops them; the list
- * then says that a calendar is missing, so an empty day is not taken for a free one. Options: lib/protocol/widget-kinds.ts;
+ * then says that a calendar is missing, so an empty day is not taken for a free one. Without a calendar it is a plain page
+ * of the month or the week, on a small card today's date, and needs nothing from the PC. Options: lib/protocol/widget-kinds.ts;
  * what fits: lib/calendars/agenda.ts.
  */
 export const CalendarWidget = memo(function CalendarWidget({ widget, width, height }: WidgetProps) {
@@ -61,31 +76,37 @@ export const CalendarWidget = memo(function CalendarWidget({ widget, width, heig
   const place = optionBoolean(widget, 'where') !== false;
   const format = clockFormatOf(widget.config);
   const failed = calendars.filter(calendar => calendar.failed).length;
-  const events = useMemo(
-    () => planned([a.calendar, b.calendar, c.calendar, d.calendar, e.calendar], now),
-    [a.calendar, b.calendar, c.calendar, d.calendar, e.calendar, now],
-  );
-  const card = useMemo(
-    () => agendaCard({ width: inner.width, height: inner.height }, events, { place, format, note: failed > 0 }, now),
-    [inner.width, inner.height, events, place, format, failed, now],
-  );
+  const look = optionString(widget, 'look');
+  const weekStart: WeekStart = optionString(widget, 'weekStart') === 'sunday' ? 'sunday' : 'monday';
+  const plain = keys.length === 0;
+  const card = useMemo(() => {
+    const read = [a.calendar, b.calendar, c.calendar, d.calendar, e.calendar];
+    const room = { width: inner.width, height: inner.height };
+    const events = planned(read, now);
+    const options = { place, format, note: failed > 0 };
+    if (plain) {
+      const page = { ...options, weekStart, marks: false };
+      // A card too low for the month still has room for the week.
+      return (look === 'week' ? undefined : pageCard(room, [], [], { ...page, span: 'month' }, now)) ?? pageCard(room, [], [], { ...page, span: 'week' }, now) ?? todayCard(room, now);
+    }
+    // A month without a plan is still a month; one that was not read would only look free.
+    const span = look === 'month' || look === 'week' ? look : undefined;
+    const page = span && read.some(calendar => calendar !== null) ? pageCard(room, withPast(read), events, { ...options, span, weekStart, marks: true }, now) : undefined;
+    return page ?? agendaCard(room, events, options, now);
+  }, [a.calendar, b.calendar, c.calendar, d.calendar, e.calendar, inner.width, inner.height, plain, look, weekStart, place, format, failed, now]);
 
   const configured = optionString(widget, 'accent');
   const colors = calendarColors(configured, keys.length).map((color, i) => (i === 0 ? accent : themeColor(color, theme, accent)));
   const lookOf = (i: number): EventLook => ({ color: colors[i] ?? accent, old: calendars[i]?.stale === true });
 
   const nothing =
-    keys.length === 0
-      ? inner.width < 120
-        ? 'Choose a calendar'
-        : 'Choose a calendar in the editor'
-      : calendars.every(({ calendar }) => calendar !== null)
-        ? 'Nothing planned'
-        : waitingFor === 'pc'
-          ? WAITING_FOR_PC
-          : failed > 0
-            ? missingText(failed, keys.length)
-            : 'Loading…';
+    calendars.every(({ calendar }) => calendar !== null)
+      ? 'Nothing planned'
+      : waitingFor === 'pc'
+        ? WAITING_FOR_PC
+        : failed > 0
+          ? missingText(failed, keys.length)
+          : 'Loading…';
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
@@ -97,6 +118,10 @@ export const CalendarWidget = memo(function CalendarWidget({ widget, width, heig
         </View>
       ) : card.look === 'one' ? (
         <NextEvent card={card} {...lookOf(card.event.calendar)} />
+      ) : card.look === 'today' ? (
+        <Today card={card} accent={accent} />
+      ) : card.look === 'month' ? (
+        <Month card={card} lookOf={lookOf} today={dayOf(now)} mark={plain ? accent : theme.text} note={missingText(failed, keys.length)} />
       ) : (
         <Days card={card} lookOf={lookOf} note={missingText(failed, keys.length)} />
       )}
@@ -134,6 +159,98 @@ function NextEvent({ card, color, old }: { card: AgendaCard & { look: 'one' } } 
     </View>
   );
 }
+
+function Today({ card, accent }: { card: TodayCard; accent: string }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.today} accessible accessibilityLabel={`${card.weekday}, ${card.date}`}>
+      <Text style={[styles.when, { color: accent, fontSize: card.small, lineHeight: lineOf(card.small) }]} numberOfLines={1} allowFontScaling={false}>
+        {card.weekday}
+      </Text>
+      <Text style={[styles.when, { color: theme.text, fontSize: card.font, lineHeight: lineOf(card.font) }]} numberOfLines={1} allowFontScaling={false}>
+        {card.date}
+      </Text>
+    </View>
+  );
+}
+
+/** @param mark The circle of today: the ink of the text where colors are those of the calendars, else the widget's color. */
+function Month({ card, lookOf, today, mark, note }: { card: MonthCard; lookOf: (calendar: number) => EventLook; today: number; mark: string; note: string }) {
+  const theme = useTheme();
+  const small = { color: theme.muted, fontSize: card.small, lineHeight: lineOf(card.small) };
+  const busy = card.weeks.flat().filter(day => day !== null && day.calendars.length > 0);
+  const width = card.cell.width * 7;
+  return (
+    <View style={styles.list}>
+      <View style={card.list ? (card.at === 'beside' ? styles.beside : styles.stacked) : styles.alone}>
+        <View style={{ width }} accessible accessibilityLabel={`${card.name || 'This month'}${busy.length > 0 ? `, something planned on ${busy.map(day => day!.number).join(', ')}` : ''}`}>
+          {card.head > 0 && (
+            <Text style={[styles.day, { color: theme.text, fontSize: card.head, lineHeight: lineOf(card.head), marginLeft: card.inset }]} numberOfLines={1} allowFontScaling={false}>
+              {card.name}
+            </Text>
+          )}
+          <View style={styles.row}>
+            {card.weekdays.map((letter, i) => (
+              <Text key={i} style={[styles.center, small, { width: card.cell.width }]} allowFontScaling={false}>
+                {letter}
+              </Text>
+            ))}
+          </View>
+          {card.weeks.map((week, i) => (
+            <View key={i} style={styles.row}>
+              {week.map((day, j) => (
+                <Day key={j} card={card} day={day} today={today} mark={mark} lookOf={lookOf} />
+              ))}
+            </View>
+          ))}
+        </View>
+        {card.list && (
+          <>
+            <View style={[card.at === 'beside' ? styles.lineBeside : styles.lineUnder, { backgroundColor: theme.line }]} />
+            <View style={{ width: card.room.width, height: card.room.height, marginTop: card.drop }}>
+              <Days card={card.list} lookOf={lookOf} note="" />
+            </View>
+          </>
+        )}
+      </View>
+      {card.note && (
+        <Text style={{ color: theme.muted, fontSize: NOTE_FONT, lineHeight: lineOf(NOTE_FONT) }} numberOfLines={1} allowFontScaling={false}>
+          {note}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function Day({ card, day, today, mark, lookOf }: { card: MonthCard; day: MonthDay | null; today: number; mark: string; lookOf: (calendar: number) => EventLook }) {
+  const theme = useTheme();
+  if (!day) return <View style={card.cell} />;
+  const isToday = day.day === today;
+  return (
+    <View style={[styles.cell, card.cell, day.day < today && styles.past]}>
+      <View style={[styles.number, { height: card.disc, width: card.disc, borderRadius: card.disc / 2 }, isToday && { backgroundColor: mark }]}>
+        <Text style={[isToday ? styles.when : styles.date, { color: isToday ? inkOn(mark, theme) : day.day > today && isWeekend(day.day) ? theme.muted : theme.text, fontSize: card.font, lineHeight: lineOf(card.font) }]} allowFontScaling={false}>
+          {day.number}
+        </Text>
+      </View>
+      {card.dots > 0 && (
+        <View style={[styles.dots, { height: card.dot }]}>
+          {day.calendars.slice(0, card.dots).map(calendar => {
+            const { color, old } = lookOf(calendar);
+            return <View key={calendar} style={[{ width: card.dot, height: card.dot, borderRadius: card.dot / 2, backgroundColor: color }, old && styles.old]} />;
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** The darker or the lighter ink of the theme, whichever reads better on this color. */
+function inkOn(color: string, { card, text }: Pick<ThemeTokens, 'card' | 'text'>): string {
+  return /^#[0-9a-f]{6}$/i.test(color) && contrast(text, color) > contrast(card, color) ? text : card;
+}
+
+const isWeekend = (day: number) => new Date(day).getDay() % 6 === 0;
 
 function Days({ card, lookOf, note }: { card: AgendaCard & { look: 'list' }; lookOf: (calendar: number) => EventLook; note: string }) {
   const theme = useTheme();
@@ -203,6 +320,17 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   title: { fontWeight: '500' },
   under: { fontVariant: ['tabular-nums'] },
+  today: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  beside: { flexDirection: 'row' },
+  stacked: { alignItems: 'center' },
+  lineBeside: { width: 1, marginHorizontal: (PART_GAP.beside - 1) / 2 },
+  lineUnder: { height: 1, alignSelf: 'stretch', marginVertical: (PART_GAP.under - 1) / 2 },
+  alone: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  cell: { alignItems: 'center', justifyContent: 'center' },
+  past: { opacity: 0.45 },
+  date: { fontWeight: '500', fontVariant: ['tabular-nums'] },
+  number: { alignItems: 'center', justifyContent: 'center' },
+  dots: { flexDirection: 'row', gap: DOT_GAP, marginTop: DOTS_ABOVE },
   nothing: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
 });

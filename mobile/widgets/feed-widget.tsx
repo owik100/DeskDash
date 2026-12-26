@@ -137,7 +137,7 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
       {line !== undefined && (
         <TopLine
           text={line}
-          font={smallOf(inner.width)}
+          font={card?.small ?? smallOf(inner.width)}
           accent={accent}
           old={stale}
           several={several ? { count: keys.length, index, onNext: () => show(keys[(index + 1) % keys.length]) } : undefined}

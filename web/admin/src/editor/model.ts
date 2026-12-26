@@ -7,7 +7,7 @@
  */
 import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
-import { CALENDAR_SLOTS } from '../../../../mobile/lib/calendars/agenda.ts';
+import { CALENDAR_SLOTS, calendarKeysOf } from '../../../../mobile/lib/calendars/agenda.ts';
 import { FEED_SLOTS, feedKeysOf } from '../../../../mobile/lib/feeds/feed.ts';
 import { AreaAccents } from '../../../../mobile/constants/theme.ts';
 import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
@@ -398,6 +398,11 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   // A time (uptime) is read as a number: its course over a minute shows nothing (user's decision 2026-12-16).
   if (option.name === 'chart' && info?.unit === 's') return false;
   const c = widget.config;
+  // Without calendars it is a plain page of the month or the week.
+  if (widget.kind === 'calendar' && ['format', 'where', 'weekStart'].includes(option.name)) {
+    const plain = calendarKeysOf(widget.bind).length === 0;
+    return option.name === 'weekStart' ? plain || c?.look === 'month' || c?.look === 'week' : !plain;
+  }
   if (option.name === 'blink' || option.name === 'sound') return c?.critical !== undefined;
   if (option.name === 'thresholds') return c?.warning !== undefined || c?.critical !== undefined;
   // Hands have no 24 hours; the rings have the time in digits in the middle.
@@ -416,9 +421,12 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
 
 /**
  * The option as this widget has it: a rate's chart names its usual span (30 days of a currency, 7 of a cryptocurrency) in
- * place of the same choice, and a currency, with one rate a day, has no 24 hours.
+ * place of the same choice, and a currency, with one rate a day, has no 24 hours. A calendar widget without calendars has no list.
  */
 export function optionFor(option: WidgetOption, widget: DashboardWidget): WidgetOption {
+  if (widget.kind === 'calendar' && option.name === 'look' && option.type === 'choice' && calendarKeysOf(widget.bind).length === 0) {
+    return { ...option, default: 'month', help: undefined, choices: option.choices.filter(c => c.value !== 'list') };
+  }
   if (widget.kind !== 'rate' || option.name !== 'span' || option.type !== 'choice') return option;
   const coin = ratePairOf(widget.bind.value)?.coin ?? false;
   const usual = option.choices.find(c => c.value === usualSpan(coin))!;

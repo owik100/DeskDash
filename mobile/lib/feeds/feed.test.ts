@@ -143,3 +143,20 @@ describe('feedCard', () => {
     assert.deepEqual(feedCard({ width: 320, height: 226 }, { ...news, items: [] }, both, NOW).rows, []);
   });
 });
+
+test('a bigger card never loses the list a smaller one has', () => {
+  for (const several of [false, true]) {
+    for (const options of [both, { source: true, age: false }, { source: false, age: true }]) {
+      const had = new Set<string>();
+      for (let width = 50; width <= 820; width += 7) {
+        for (let height = 40; height <= 400; height += 5) {
+          // The smallest cards have no line to switch several feeds; the first with it gives the room of a headline for it.
+          if (several && !hasSwitch({ width, height })) continue;
+          const list = feedCard({ width, height }, news, { ...options, several }, NOW).look === 'list';
+          assert.ok(list || !(had.has(`${width - 7}x${height}`) || had.has(`${width}x${height - 5}`)), `${width}x${height}, ${several}, ${JSON.stringify(options)}`);
+          if (list) had.add(`${width}x${height}`);
+        }
+      }
+    }
+  }
+});

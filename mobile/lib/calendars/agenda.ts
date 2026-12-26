@@ -4,7 +4,7 @@
  */
 import { PaletteOrder, type PaletteName } from '../../constants/theme.ts';
 import { clockText, type ClockFormat } from '../clock-text.ts';
-import { ROW_GAP, fontOf, linesOf, smallOf } from '../feeds/feed.ts';
+import { MIN_LIST, ROW_GAP, fontOf, linesOf, smallOf } from '../feeds/feed.ts';
 import type { JsonValue } from '../protocol/types';
 import { lineOf, widthOf, type Room } from '../rates/rate-card.ts';
 
@@ -88,8 +88,7 @@ const isOn = (event: CalendarEvent, now: number) => event.start <= now;
 
 /** The events of all the calendars that are not over, by day, those of whole days first. */
 export function planned(calendars: readonly (Calendar | null)[], now: number): PlannedEvent[] {
-  return calendars
-    .flatMap((calendar, i) => (calendar?.events ?? []).map(event => ({ ...event, calendar: i })))
+  return withPast(calendars)
     .filter(event => event.end > now || event.start >= now)
     .sort((a, b) => listedOn(a, now) - listedOn(b, now) || Number(b.wholeDay) - Number(a.wholeDay) || a.start - b.start || a.calendar - b.calendar || (a.title < b.title ? -1 : 1));
 }
@@ -228,15 +227,17 @@ export function agendaCard(room: Room, events: readonly PlannedEvent[], options:
   if (!next) return undefined;
   // Without the places when only so there is room for a list.
   for (const place of options.place ? [true, false] : [false]) {
-    const list = listCard(room, events, { ...options, place }, now);
-    if (list.days.reduce((sum, day) => sum + day.rows.length, 0) > 1) return list;
+    // A wider card has bigger texts; they give way before the list does, or it would show less than a narrower one.
+    for (let font = fontOf(room.width); font >= MIN_LIST; font--) {
+      const list = listCard(room, events, { ...options, place }, now, font);
+      if (list.days.reduce((sum, day) => sum + day.rows.length, 0) > 1) return list;
+    }
   }
   return oneCard(room, next, options, now);
 }
 
-function listCard({ width, height }: Room, events: readonly PlannedEvent[], { place, format, note }: AgendaOptions, now: number) {
-  const font = fontOf(width);
-  const small = smallOf(width);
+function listCard({ width, height }: Room, events: readonly PlannedEvent[], { place, format, note }: AgendaOptions, now: number, font = fontOf(width)): AgendaCard & { look: 'list' } {
+  const small = Math.max(MIN_FONT, font - 2);
   const wide = width >= WIDE;
   const timeOf = (event: PlannedEvent) => (event.wholeDay ? 'All day' : isOn(event, now) ? 'Now' : timeText(event.start, format));
   const timeWidth = wide ? Math.ceil(Math.max(...events.map(event => widthOf(timeOf(event), small)))) : 0;
@@ -256,7 +257,7 @@ function listCard({ width, height }: Room, events: readonly PlannedEvent[], { pl
     if (isNew) days.push({ day, name: dayText(day, now), rows: [] });
     days.at(-1)!.rows.push({ event, time: wide ? time : '', lines, under });
   }
-  return { look: 'list' as const, font, small, timeWidth, days, note: note === true };
+  return { look: 'list', font, small, timeWidth, days, note: note === true };
 }
 
 /** One event, whole if it can be: first its place gives way, then the size of its title. */
@@ -276,3 +277,245 @@ function oneCard({ width, height }: Room, event: PlannedEvent, options: AgendaOp
   const lines = Math.floor((height - lineOf(small)) / lineOf(MIN_FONT));
   return lines > 0 ? one(MIN_FONT, lines) : { ...one(MIN_FONT, 1), when: undefined };
 }
+
+/** A day of the month: how many plans it has, by the calendars they are in. */
+export interface MonthDay {
+  /** Its midnight. */
+  day: number;
+  /** 1 to 31. */
+  number: number;
+  /** The calendars with something on this day, for a dot of each. */
+  calendars: number[];
+}
+
+/** A page of a calendar: the month, or only this week. */
+export interface MonthCard {
+  look: 'month';
+  /** The font size of the letters of the weekdays. */
+  small: number;
+  /** Of the name of the month, 0 where there is no room for it; and how far it is from the edge: over the first letter. */
+  head: number;
+  inset: number;
+  /** "December 2026", or without the year where it does not fit; empty: no room. */
+  name: string;
+  /** "M", "T"... from the first day of the week; "Mon", "Tue"... over the wide days of a week. */
+  weekdays: string[];
+  /** Null: a day of another month. A week has them all. */
+  weeks: (MonthDay | null)[][];
+  cell: Room;
+  /** The font size of the numbers. */
+  font: number;
+  /** The width of the circle around today's number. */
+  disc: number;
+  /** The size of a dot, and how many fit under a number; 0: a month without calendars has none. */
+  dot: number;
+  dots: number;
+  /** Whether the line about calendars that can't be read is at the bottom. */
+  note: boolean;
+  /** What comes next, where there is room for it. */
+  list: (AgendaCard & { look: 'list' }) | undefined;
+  /** Where that is, how much room it has, and beside the month how much lower it starts, to be in line with its name. */
+  at: 'beside' | 'under';
+  room: Room;
+  drop: number;
+}
+
+export type WeekStart = 'monday' | 'sunday';
+export type PageSpan = 'month' | 'week';
+
+export interface PageOptions extends AgendaOptions {
+  span: PageSpan;
+  weekStart: WeekStart;
+  /** Whether there are calendars, and so dots. */
+  marks: boolean;
+}
+
+/** Between the month and the list, with a line in the middle. */
+export const PART_GAP = { beside: 28, under: 21 };
+export const DOT_GAP = 2;
+/** The space between a number and its dots. */
+export const DOTS_ABOVE = 1;
+
+/** The least a day can have, with dots and without. */
+const MIN_CELL = { width: 18, marked: 17, plain: 15 };
+/** The height a day should have before the name of the month gets big. */
+const GOOD_CELL = { marked: 24, plain: 20 };
+const MAX_CELL: Record<PageSpan, Room> = { month: { width: 72, height: 58 }, week: { width: 130, height: 84 } };
+/** A page with a list has days of this height at most: the rest is for the list. */
+const LISTED_CELL: Record<PageSpan, number> = { month: 34, week: 44 };
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** The events of this month and later with those that are over, for the days behind. */
+export function withPast(calendars: readonly (Calendar | null)[]): PlannedEvent[] {
+  return calendars.flatMap((calendar, i) => (calendar?.events ?? []).map(event => ({ ...event, calendar: i })));
+}
+
+function dayWith(events: readonly PlannedEvent[], day: number): MonthDay {
+  const on = events.filter(event => dayOf(event.start) <= day && lastDayOf(event) >= day).map(event => event.calendar);
+  return { day, number: new Date(day).getDate(), calendars: [...new Set(on)].sort((a, b) => a - b) };
+}
+
+/** The seven days of the week of this time, those of the next month too. */
+export function weekOf(events: readonly PlannedEvent[], now: number, start: WeekStart): MonthDay[] {
+  const before = (new Date(now).getDay() - (start === 'monday' ? 1 : 0) + 7) % 7;
+  return Array.from({ length: 7 }, (_, i) => dayWith(events, dayOf(now, i - before)));
+}
+
+/** The weeks of the month of this time; a plan of several days is on each of them. */
+export function weeksOf(events: readonly PlannedEvent[], now: number, start: WeekStart): (MonthDay | null)[][] {
+  const [year, month] = [new Date(now).getFullYear(), new Date(now).getMonth()];
+  const days = new Date(year, month + 1, 0).getDate();
+  const before = (new Date(year, month, 1).getDay() - (start === 'monday' ? 1 : 0) + 7) % 7;
+  const cells: (MonthDay | null)[] = Array.from({ length: before }, () => null);
+  for (let number = 1; number <= days; number++) cells.push(dayWith(events, new Date(year, month, number).getTime()));
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}
+
+/** The font size of the line about calendars that can't be read, under a page. */
+export const NOTE_FONT = MIN_FONT;
+
+/** The texts over the days: the name of the month (0: none) and the letters of the weekdays. */
+interface Head {
+  small: number;
+  head: number;
+  height: number;
+}
+
+const headOf = (small: number, head: number): Head => ({ small, head, height: (head > 0 ? lineOf(head) + NAME_GAP : 0) + lineOf(small) });
+
+/**
+ * The texts over days this wide, the best first. They give way to the days: a page is given up only when the days do not
+ * fit under the smallest, so a wider card never shows less than a narrower one, nor a month of six weeks less than others.
+ */
+function headsOf(width: number): Head[] {
+  const small = smallOf(width);
+  return [...(width >= 200 ? [headOf(small, 15)] : []), headOf(small, small), headOf(MIN_FONT, MIN_FONT), headOf(MIN_FONT, 0)];
+}
+
+/** How much lower than the name of the month the smaller name of a day starts, to stand on the same line. */
+const dropOf = ({ head, small }: Head) => (head > 0 ? lineOf(head) - lineOf(small) : 0);
+
+/**
+ * A page of the month or of this week, with calendars (`marks`) a dot for each that has something on a day, and what comes
+ * next beside or under it where there is room. Undefined: the card is too small for the days, so it shows something else.
+ */
+export function pageCard(room: Room, all: readonly PlannedEvent[], next: readonly PlannedEvent[], options: PageOptions, now: number): MonthCard | undefined {
+  const { span, weekStart, marks } = options;
+  const weeks = span === 'week' ? [weekOf(all, now, weekStart)] : weeksOf(all, now, weekStart);
+  const width = room.width;
+  const height = room.height - (options.note ? lineOf(NOTE_FONT) + ROW_GAP : 0);
+  const listIn = (rest: Room) => {
+    if (next.length === 0 || rest.width < WIDE / 2) return undefined;
+    const list = listCard(rest, next, { ...options, note: false }, now);
+    return list.days.length > 0 ? list : undefined;
+  };
+
+  /** The days in this room under the best head they fit with; undefined: too small. */
+  const daysIn = (space: Room, most = MAX_CELL[span].height): { cell: Room; head: Head } | undefined => {
+    const wide = Math.min(MAX_CELL[span].width, Math.floor(space.width / 7));
+    if (wide < MIN_CELL.width) return undefined;
+    // One line of days is not pulled apart on a high card.
+    const highest = span === 'week' ? Math.min(most, Math.max(LISTED_CELL.week, Math.round(wide * 0.9))) : most;
+    const heads = headsOf(wide * 7);
+    const highOf = (head: Head) => Math.min(highest, Math.floor((space.height - head.height) / weeks.length));
+    const size = marks ? 'marked' : 'plain';
+    const head = heads.find(h => highOf(h) >= GOOD_CELL[size]) ?? heads.find(h => h.head <= h.small && highOf(h) >= MIN_CELL[size]);
+    // Without the name only when it does not fit at all: it says more than bigger days.
+    const named = head?.head === 0 ? (heads.find(h => h.head > 0 && h.head <= h.small && highOf(h) >= MIN_CELL[size]) ?? head) : head;
+    return named && { cell: { width: wide, height: highOf(named) }, head: named };
+  };
+  const made = ({ cell, head }: { cell: Room; head: Head }, at: 'beside' | 'under', rest: Room, list: MonthCard['list']): MonthCard => {
+    const inset = Math.max(0, Math.floor((cell.width - widthOf('M', head.small)) / 2));
+    const names = WEEKDAYS.map(day => (span === 'week' && cell.width >= 34 ? day : day[0]));
+    return {
+      look: 'month',
+      small: head.small,
+      head: head.head,
+      inset,
+      name: head.head === 0 ? '' : (monthNames(weeks, now).find(name => widthOf(name, head.head) <= cell.width * 7 - inset) ?? ''),
+      weekdays: weekStart === 'monday' ? [...names.slice(1), names[0]] : names,
+      weeks,
+      cell,
+      ...numbersIn(cell, marks, span),
+      note: options.note === true,
+      list,
+      at,
+      room: rest,
+      drop: at === 'beside' ? dropOf(head) : 0,
+    };
+  };
+
+  const beside = () => {
+    const days = daysIn({ width: Math.min(width * 0.5, width - PART_GAP.beside - WIDE), height });
+    if (!days) return undefined;
+    const rest = { width: width - days.cell.width * 7 - PART_GAP.beside, height: height - dropOf(days.head) };
+    const list = listIn(rest);
+    return list && made(days, 'beside', rest, list);
+  };
+  const under = () => {
+    const days = daysIn({ width, height }, LISTED_CELL[span]);
+    if (!days) return undefined;
+    const rest = { width, height: height - days.head.height - days.cell.height * weeks.length - PART_GAP.under };
+    const list = rest.height > 0 ? listIn(rest) : undefined;
+    return list && made(days, 'under', rest, list);
+  };
+  // A month goes beside the list on a card much wider than high; a week is one line, best over it.
+  const listed = span === 'week' ? (under() ?? beside()) : ((width >= height * 1.25 ? beside() : undefined) ?? under());
+  if (listed) return listed;
+  const alone = daysIn({ width, height });
+  return alone && made(alone, 'under', { width: 0, height: 0 }, undefined);
+}
+
+/** The month of the days, the longest first: "December 2026", and of a week in two months "Dec 2026 – Jan 2027". */
+function monthNames(weeks: (MonthDay | null)[][], now: number): string[] {
+  const days = weeks.flat().flatMap(day => day?.day ?? []);
+  const [first, last] = [new Date(days[0]), new Date(days[days.length - 1])];
+  if (first.getMonth() === last.getMonth()) {
+    const date = new Date(now);
+    return [`${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`, MONTH_NAMES[date.getMonth()], MONTHS[date.getMonth()]];
+  }
+  const [a, b] = [MONTHS[first.getMonth()], MONTHS[last.getMonth()]];
+  const years = first.getFullYear() === last.getFullYear() ? `${a} – ${b} ${last.getFullYear()}` : `${a} ${first.getFullYear()} – ${b} ${last.getFullYear()}`;
+  return [years, `${a} – ${b}`];
+}
+
+/** The numbers as big as a day allows, with room around two digits in the circle of today, and the dots under them. */
+function numbersIn({ width, height }: Room, marks: boolean, span: PageSpan): Pick<MonthCard, 'font' | 'disc' | 'dot' | 'dots'> {
+  const dot = !marks ? 0 : width >= 30 && height >= 32 ? 5 : height >= 20 ? 4 : 3;
+  const most = Math.min(width - 1, height - 1 - (marks ? DOTS_ABOVE + dot : 0));
+  let font = span === 'week' ? 24 : marks ? 16 : 18;
+  while (font > 9 && Math.floor(font * DISC) > most) font--;
+  return { font, disc: Math.min(most, Math.floor(font * DISC)), dot, dots: marks ? Math.floor((width - 1 + DOT_GAP) / (dot + DOT_GAP)) : 0 };
+}
+
+/** The circle of today in font sizes: two digits are 1.2 wide. */
+const DISC = 1.75;
+
+/** Today's date alone, for a card without calendars that is too small for the month. */
+export interface TodayCard {
+  look: 'today';
+  small: number;
+  weekday: string;
+  font: number;
+  date: string;
+}
+
+export function todayCard({ width, height }: Room, now: number): TodayCard {
+  const small = smallOf(width);
+  const date = new Date(now);
+  const [day, month] = [date.getDate(), MONTH_NAMES[date.getMonth()]];
+  const highest = Math.max(MIN_FONT, Math.min(40, Math.floor((height - lineOf(small)) / 1.25)));
+  const sizeOf = (text: string) => {
+    let font = highest;
+    while (font > MIN_FONT && widthOf(text, font) > width) font--;
+    return font;
+  };
+  const texts = [`${day} ${month}`, `${day} ${month.slice(0, 3)}`, String(day)];
+  // The month goes before the day gets hard to read from a distance.
+  const text = texts.find(t => sizeOf(t) >= Math.min(highest, 18) && widthOf(t, sizeOf(t)) <= width) ?? texts[2];
+  const weekday = WEEKDAY_NAMES[date.getDay()];
+  return { look: 'today', small, weekday: widthOf(weekday, small) <= width ? weekday : weekday.slice(0, 3), font: sizeOf(text), date: text };
+}
+
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

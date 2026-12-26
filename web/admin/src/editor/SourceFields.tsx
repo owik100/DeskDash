@@ -24,6 +24,7 @@ export function SourceFields<T extends Source>({
   many,
   keys,
   most,
+  optional = false,
   onChange,
   hostOf,
   problemOf,
@@ -44,6 +45,8 @@ export function SourceFields<T extends Source>({
   keys: readonly string[];
   /** As many as one widget can have. */
   most: number;
+  /** The widget shows something without any too. */
+  optional?: boolean;
   onChange: (keys: readonly string[]) => void;
   hostOf: (source: T) => string;
   /** Why one of the widget's gives nothing; undefined: all is well. */
@@ -133,8 +136,8 @@ export function SourceFields<T extends Source>({
           <DataPicker
             value=""
             groups={groups}
-            empty={keys.length > 0 ? 'Add another…' : sources?.length === 0 ? 'Add one below' : 'Choose…'}
-            invalid={keys.length === 0}
+            empty={keys.length > 0 ? 'Add another…' : sources?.length === 0 ? 'Add one below' : optional ? 'None' : 'Choose…'}
+            invalid={keys.length === 0 && !optional}
             onPick={picked => picked && onChange([...keys, picked])}
           />
         )}

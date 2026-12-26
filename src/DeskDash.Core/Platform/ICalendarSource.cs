@@ -6,7 +6,7 @@ namespace DeskDash.Core.Platform;
 /// <summary>Calendars other programs publish in the iCalendar format (ICS): Google, Outlook, iCloud, Nextcloud.</summary>
 public interface ICalendarSource
 {
-    /// <summary>The events of today and the next weeks. Throws <see cref="CalendarException"/> when there is no answer or it is no calendar.</summary>
+    /// <summary>The events of this month, its past days too, and of the next weeks. Throws <see cref="CalendarException"/> when there is no answer or it is no calendar.</summary>
     Task<CalendarReport> GetAsync(Uri address, CancellationToken cancellationToken);
 }
 
