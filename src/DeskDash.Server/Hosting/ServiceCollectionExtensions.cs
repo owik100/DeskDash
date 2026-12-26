@@ -1,4 +1,5 @@
 using DeskDash.Core.Actions;
+using DeskDash.Core.Calendars;
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Dashboards;
 using DeskDash.Core.Data;
@@ -118,6 +119,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp => new FeedList(sp.GetRequiredService<AppPaths>().FeedsFile, sp.GetRequiredService<ILogger<FeedList>>()));
         services.AddSingleton<FeedProvider>();
         services.AddHostedService<WatchedKeysWorker<FeedProvider>>();
+        services.AddSingleton<ISecretProtector, UserSecrets>();
+        services.AddSingleton(sp => new CalendarList(
+            sp.GetRequiredService<AppPaths>().CalendarsFile,
+            sp.GetRequiredService<ISecretProtector>(),
+            sp.GetRequiredService<ILogger<CalendarList>>()));
+        services.AddSingleton<CalendarProvider>();
+        services.AddHostedService<WatchedKeysWorker<CalendarProvider>>();
         return services;
     }
 

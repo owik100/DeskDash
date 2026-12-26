@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="Server">
+    <PackageVersion Include="Ical.Net" Version="5.2.4" />
     <PackageVersion Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />

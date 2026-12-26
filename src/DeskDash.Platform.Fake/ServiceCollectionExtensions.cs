@@ -23,6 +23,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FakeRatesSource>(sp => new FakeRatesSource(TimeProvider.System));
         services.AddSingleton<ICurrencySource>(sp => sp.GetRequiredService<FakeRatesSource>());
         services.AddSingleton<ICoinSource>(sp => sp.GetRequiredService<FakeRatesSource>());
+        services.AddSingleton<FakeCalendarSource>(sp => new FakeCalendarSource(TimeProvider.System));
+        services.AddSingleton<ICalendarSource>(sp => sp.GetRequiredService<FakeCalendarSource>());
         services.AddSingleton<FakeFeedSource>(sp => new FakeFeedSource(TimeProvider.System));
         services.AddSingleton<IFeedSource>(sp => sp.GetRequiredService<FakeFeedSource>());
         services.AddSingleton<FakeClaudeLimitsSource>(sp => new FakeClaudeLimitsSource(TimeProvider.System));
