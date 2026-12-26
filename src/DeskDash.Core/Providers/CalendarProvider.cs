@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace DeskDash.Core.Providers;
 
-/// <summary>calendar.&lt;id&gt;.events: today and the next weeks of every calendar someone watches, each read on its own.</summary>
+/// <summary>calendar.&lt;id&gt;.events: this month and the next weeks of every calendar someone watches, each read on its own.</summary>
 public sealed class CalendarProvider(
     ICalendarSource source, CalendarList calendars, IDataStore store, DemandTracker demand, TimeProvider time, ILogger<CalendarProvider> logger)
     : WatchedKeysProvider<string>(new("Calendars", Interval, MaxAge, MaxCalendars), store, demand, time, logger)

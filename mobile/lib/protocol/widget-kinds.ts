@@ -710,9 +710,9 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Calendar',
     forKeys: ['calendar.*.events'],
     description:
-      'What is planned in your calendar (Google, Outlook, iCloud or any other with an iCal address), from the internet. A small card shows the next event, a bigger one a list by days. Up to five calendars in one widget, each in its color.',
+      'What is planned in your calendar (Google, Outlook, iCloud or any other with an iCal address), from the internet. A small card shows the next event, a bigger one a list by days, the month or the week. Up to five calendars in one widget, each in its color. Without any it is a plain page of the month or the week.',
     binds: [
-      { name: 'value', label: 'Calendar', target: 'key', types: ['object'], required: true, unlisted: true },
+      { name: 'value', label: 'Calendar', target: 'key', types: ['object'], required: false, unlisted: true },
       // More calendars in the same list (lib/calendars/agenda.ts CALENDAR_SLOTS).
       ...[2, 3, 4, 5].map((n): BindSlot => ({ name: `calendar${n}`, label: `Calendar ${n}`, target: 'key', types: ['object'], required: false, unlisted: true })),
     ],
@@ -720,6 +720,28 @@ export const WidgetKinds: readonly WidgetKind[] = [
     defaultSize: { columns: 4, rows: 3 },
     options: [
       { ...deviceColor, help: 'With several calendars it is the color of the first; the others get colors that differ from it.' },
+      {
+        type: 'choice',
+        name: 'look',
+        label: 'Shown as',
+        help: 'Month and Week have a dot on the days that have something, and what comes next where there is room. A card too small for them shows something shorter.',
+        default: 'list',
+        choices: [
+          { value: 'list', label: 'List by days' },
+          { value: 'month', label: 'Month' },
+          { value: 'week', label: 'Week' },
+        ],
+      },
+      {
+        type: 'choice',
+        name: 'weekStart',
+        label: 'Week starts on',
+        default: 'monday',
+        choices: [
+          { value: 'monday', label: 'Monday' },
+          { value: 'sunday', label: 'Sunday' },
+        ],
+      },
       {
         type: 'choice',
         name: 'format',

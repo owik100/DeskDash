@@ -14,6 +14,7 @@ test('every demo calendar has plans for the next weeks on any day of the week, i
       assert.equal(calendar.title, name);
       assert.ok(planned([calendar], now).length >= 8, `${name} on day ${day}`);
       for (let i = 1; i < calendar.events.length; i++) assert.ok(calendar.events[i].start >= calendar.events[i - 1].start);
+      assert.ok(calendar.events[0].start < new Date(2026, 11, 8).getTime(), 'the days of the month behind have plans too');
     }
   }
   assert.equal(demoCalendar('calendar.1f0a22b3c4d5.events', 0), undefined);

@@ -138,8 +138,10 @@ const MAX_ONE = 22;
 /** From this width on the ages have a column of their own, and two lines are enough for a headline. */
 const WIDE = 200;
 
+/** The smallest titles of a list. */
+export const MIN_LIST = 12;
 /** The font size of the titles in a list. */
-export const fontOf = (width: number) => between(12, width * 0.043, 15);
+export const fontOf = (width: number) => between(MIN_LIST, width * 0.043, 15);
 /** The font size of the line at the top and of the ages. */
 export const smallOf = (width: number) => Math.max(MIN_FONT, fontOf(width) - 2);
 
@@ -161,26 +163,34 @@ export function feedCard(room: Room, feed: Feed, options: { source: boolean; age
   const fixed = options.several === true && hasSwitch(room);
   const source = fixed ? (name ?? '') : options.several ? undefined : name;
 
-  const font = fontOf(width);
-  const small = smallOf(width);
-  const topHeight = lineOf(small) + (fixed ? SWITCH_GAP : TOP_GAP);
-  const wide = width >= WIDE;
-  const ageWidth = wide ? Math.ceil(Math.max(0, ...items.map(({ age }) => (age ? widthOf(age, small) : 0)))) : 0;
-  const textWidth = width - (ageWidth > 0 ? ageWidth + AGE_GAP : 0);
-  const rows: FeedRow[] = [];
-  let left = height - (source === undefined ? 0 : topHeight);
-  for (const { item, age } of items) {
-    const lines = Math.min(wide ? 2 : 3, linesOf(item.title, font, textWidth));
-    const gap = rows.length > 0 ? ROW_GAP : 0;
-    const row = gap + lines * lineOf(font) + (!wide && age ? lineOf(small) : 0);
-    if (row > left) break;
-    rows.push({ item, lines, age });
-    left -= row;
+  /** The headlines that fit in a list with texts of this size. */
+  const listOf = (font: number): FeedCard => {
+    const small = Math.max(MIN_FONT, font - 2);
+    const wide = width >= WIDE;
+    const ageWidth = wide ? Math.ceil(Math.max(0, ...items.map(({ age }) => (age ? widthOf(age, small) : 0)))) : 0;
+    const textWidth = width - (ageWidth > 0 ? ageWidth + AGE_GAP : 0);
+    const rows: FeedRow[] = [];
+    let left = height - (source === undefined ? 0 : lineOf(small) + (fixed ? SWITCH_GAP : TOP_GAP));
+    for (const { item, age } of items) {
+      const lines = Math.min(wide ? 2 : 3, linesOf(item.title, font, textWidth));
+      const gap = rows.length > 0 ? ROW_GAP : 0;
+      const row = gap + lines * lineOf(font) + (!wide && age ? lineOf(small) : 0);
+      if (row > left) break;
+      rows.push({ item, lines, age });
+      left -= row;
+    }
+    return { look: 'list', font, small, top: source, ages: wide ? 'beside' : 'under', ageWidth, rows };
+  };
+  // A wider card has bigger texts; they give way before the list does, or it would show less than a narrower one.
+  for (let font = fontOf(width); font >= MIN_LIST; font--) {
+    const list = listOf(font);
+    if (list.rows.length > 1 || items.length === 0) return list;
   }
-  if (rows.length > 1 || items.length === 0) return { look: 'list', font, small, top: source, ages: wide ? 'beside' : 'under', ageWidth, rows };
 
   // One headline: whole if it can be, so its size gives way first and then the line at the top.
   const { item, age } = items[0];
+  const small = smallOf(width);
+  const topHeight = lineOf(small) + (fixed ? SWITCH_GAP : TOP_GAP);
   const one = (size: number, line: string | undefined, lines: number): FeedCard => ({ look: 'one', font: size, small, top: line, ages: 'beside', ageWidth: 0, rows: [{ item, lines, age }] });
   const texts = [source, age].filter(Boolean).join(' · ');
   const top = fixed ? texts : options.several ? undefined : texts || undefined;

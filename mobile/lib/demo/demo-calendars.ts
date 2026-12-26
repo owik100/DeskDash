@@ -55,15 +55,15 @@ export function demoCalendar(key: string, t: number): JsonValue | undefined {
   if (!found) return undefined;
   const now = new Date(t * 1000);
   const events: { [name: string]: JsonValue }[] = [];
-  // From yesterday: a weekend away goes on.
-  for (let i = -1; i < DAYS; i++) {
+  // From the first of the month, as the server does; a day earlier, for a weekend that goes on into it.
+  for (let i = -now.getDate(); i < DAYS; i++) {
     const at = (hours: number, later = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + later, Math.floor(hours), (hours % 1) * 60);
     const day = at(0);
     for (const { title, on, from, to, days = 1, place } of found.plans) {
       if (!on.includes(day.getDay())) continue;
       if (from === undefined || to === undefined) {
-        if (at(0, days).getTime() > now.getTime()) events.push({ title, day: dayText(day), until: dayText(at(0, days)) });
-      } else if (i >= 0) {
+        events.push({ title, day: dayText(day), until: dayText(at(0, days)) });
+      } else {
         events.push({ title, start: at(from).getTime() / 1000, end: at(to).getTime() / 1000, ...(place ? { place } : {}) });
       }
     }
