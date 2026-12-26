@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
 import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
-import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setCalendars, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
@@ -128,7 +128,7 @@ describe('the Online widgets', () => {
       const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
       assert.ok(added.ok, p.id);
       const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
-      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : widget.kind === 'feed' ? ['Feed: choose one.'] : [], p.id);
+      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : widget.kind === 'feed' ? ['Feed: choose one.'] : widget.kind === 'calendar' ? ['Calendar: choose one.'] : [], p.id);
       assert.equal(widgetGroup(widget), p.group);
       assert.notEqual(areaOf(p.group), 'other');
     }
@@ -136,6 +136,8 @@ describe('the Online widgets', () => {
     assert.deepEqual(searchPresets(all, 'air quality').map(p => p.id), ['online.air']);
     assert.deepEqual(searchPresets(all, 'rss').map(p => p.id), ['online.feed']);
     assert.deepEqual(searchPresets(all, 'news').map(p => p.id), ['online.feed']);
+    assert.deepEqual(searchPresets(all, 'calendar').map(p => p.id), ['online.calendar']);
+    assert.deepEqual(searchPresets(all, 'google').map(p => p.id), ['online.calendar']);
     assert.deepEqual(searchPresets(all, 'currency').map(p => p.id), ['online.currency', 'online.crypto']);
   });
 
@@ -182,6 +184,19 @@ describe('the Online widgets', () => {
     const shown = (w: typeof one) => findWidgetKind('feed')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
     assert.deepEqual(shown(one), ['accent', 'opens', 'source', 'age']);
     assert.deepEqual(shown(all), ['accent', 'rotate', 'opens', 'source', 'age']);
+  });
+
+  it('a calendar widget takes up to five calendars, keeps them when it is reset, and is its own kind only', () => {
+    const keys = Array.from({ length: 6 }, (_, i) => `calendar.00000000000${i}.events`);
+    const all = setCalendars({ id: 'c', ...ONLINE_PRESETS.find(p => p.id === 'online.calendar')!.widget }, keys);
+    assert.deepEqual(all.bind, { value: keys[0], calendar2: keys[1], calendar3: keys[2], calendar4: keys[3], calendar5: keys[4] });
+    assert.deepEqual(widgetProblems(all), []);
+    assert.equal(widgetGroup(all), 'Calendar');
+    assert.deepEqual(kindChoices(all, () => undefined).map(k => k.kind), ['calendar']);
+    assert.deepEqual(resetWidget(setOption(all, 'where', false), startOf(ONLINE_PRESETS, all)), all);
+    assert.deepEqual(setCalendars(all, [keys[2]]).bind, { value: keys[2] });
+    assert.deepEqual(widgetProblems(setCalendars(all, [])), ['Calendar: choose one.']);
+    assert.deepEqual(findWidgetKind('calendar')!.options.filter(o => optionShown(o, all, undefined)).map(o => o.name), ['accent', 'format', 'where']);
   });
 
   it('the panel shows every option of the weather but the name, which comes with the city', () => {

@@ -31,6 +31,8 @@ const PATHS: Record<Area, string> = {
   rates: 'M3 3v18h18 M6.5 15.5l3.5-4l3 2.5l3-4 M18.5 4a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5',
   // A newspaper, folded, with its lines.
   news: 'M4 5h13v14H6a2 2 0 0 1-2-2z M17 9h3v8a2 2 0 0 1-2 2h-1 M7.5 9h6 M7.5 12.5h6 M7.5 16h3.5',
+  // A page of a calendar with its rings and a day marked.
+  calendar: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 5 5z M3.5 9.5h17 M8 3v4 M16 3v4 M13.5 13.5h3v3h-3z',
   // "Cl" on a tile: our own mark for the service, not its logo.
   claude: 'M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5z M12.3 9.6A3.4 4 0 1 0 12.3 14.4 M16.6 7.5v9',
   // "Cx", drawn the same way.

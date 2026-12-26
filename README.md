@@ -40,7 +40,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
   <img src=".github/readme/desk.jpg" width="760" alt="A phone in a stand on a desk, turned sideways, shows a DeskDash dashboard: a clock with the weather, CPU usage, the limits of Claude, a pomodoro, the sound output, a reminder to drink water, the volume and the music that plays">
 </p>
 
-> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, clocks, timers and reminders, the weather and air quality, exchange rates and crypto prices, news, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
+> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, clocks, timers and reminders, the weather and air quality, exchange rates and crypto prices, news, your calendar, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
 
 ## Features
 
@@ -56,6 +56,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **Air quality** | How clean the air is in any city, by the European index, from good to extremely poor, with fine and coarser dust (PM2.5 and PM10) and the next 24 hours. It needs an internet connection on the PC. |
 | **Exchange rates and crypto** | What a currency or a cryptocurrency costs in another currency, a chart from a week (24 hours for crypto) up to a year, and how much it changed in that time or since the day before. Choose from 30 currencies and the 250 biggest cryptocurrencies. It needs an internet connection on the PC. |
 | **News** | The newest headlines of a news site, a blog or any other RSS or Atom feed, also of a YouTube channel or a Mastodon profile. Type the address of the site and DeskDash finds its feed, if it has one. A tap opens the article on the device or, if you choose so, on the PC. One widget can hold up to five feeds, changed by a tap or by themselves. It needs an internet connection on the PC. |
+| **Calendar** | What is planned today and in the next month, from Google, Outlook, iCloud or any other calendar with an iCal (ICS) address: the next event on a small card, a list by days on a bigger one. Up to five calendars in one list, each in its color. Only to look at: events are added and changed in the calendar itself. It needs an internet connection on the PC. |
 | **Claude, Codex and OpenCode limits** | How much of the limits of your plan is used (5 hours and 7 days; 30 days on the free Codex plan; 5 hours, 7 days and a month on OpenCode Go) and when each starts again, as bars or rings, with a message and a sound at the level you choose if you like. Claude needs [Claude Code](https://code.claude.com/docs/en/overview) on the PC, signed in to a plan; Codex needs the [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT; OpenCode needs [OpenCode](https://opencode.ai/) 2.2 or newer, signed in to OpenCode Go. |
 | **Get warned** | Set a warning and a critical level, for example 80 °C and 95 °C: the widget changes colour, can blink, and can play a sound. |
 | **Connect your way** | Pair once by scanning a QR code, over an encrypted connection. Use Wi-Fi, or a USB cable with Wi-Fi off. |
@@ -156,11 +157,12 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 ## Your data and security
 
-Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the addresses of your news feeds, the connection's certificate and logs (kept for 7 days). DeskDash has no account and no tracking, and it contacts the internet only for eight widgets, only while a device or the editor shows them (the weather, the air quality, the rates, the news and the limits also while another page of their dashboard is open, so they are there at once):
+Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the addresses of your news feeds and calendars, the connection's certificate and logs (kept for 7 days). DeskDash has no account and no tracking, and it contacts the internet only for nine widgets, only while a device or the editor shows them (the weather, the air quality, the rates, the news, the calendars and the limits also while another page of their dashboard is open, so they are there at once):
 
 - **Weather** and **air quality** come from [Open-Meteo](https://open-meteo.com/). Your PC sends it the coordinates of the city, rounded to about a kilometre, every 15 minutes for the weather and every 30 minutes for the air, and the name you type when you look for a city in the editor.
 - **Exchange rates** are those of the European Central Bank, from [Frankfurter](https://frankfurter.dev/), and **crypto prices** come from [CoinGecko](https://www.coingecko.com/). Your PC sends them only which currencies and cryptocurrencies you chose: every hour for currencies, every 5 minutes for crypto prices, and every 6 hours for a crypto chart longer than a week. The editor gets the list of cryptocurrencies from CoinGecko once a day; what you type to search it stays on your PC.
 - **News** comes from the sites whose feeds you added: your PC reads each one every 15 minutes and sends the site nothing but the request. Devices get the headlines and the links to the articles, never the address of the feed, which can hold a password. An article you tap is opened by the browser of the device, from its site; or by the browser of the PC, when you set the widget so. A device can open on the PC only the articles your feeds have at that moment, no other page.
+- **Calendars** come from the sites that publish them (Google, Microsoft, Apple or another): your PC reads each one every 15 minutes and sends the site nothing but the request. Whoever has the private address of a calendar can read all of it, so your PC keeps it encrypted for your Windows user, and shows it neither to devices nor in the panel. Devices get the titles, the times and the places of the events, never their descriptions or guests; turn the place off with **Look → Place** if a screen others see should not show it.
 - **Claude limits** come from Claude Code on your PC: DeskDash starts it in the background every 5 minutes and asks it for the plan's usage, and Claude Code asks Anthropic with its own sign-in. DeskDash never reads that sign-in, and no message is sent to Claude, so it uses up nothing of the limits.
 - **Codex limits** come from the Codex CLI on your PC in the same way: every 5 minutes, and Codex asks OpenAI with its own sign-in, which DeskDash never reads.
 - **OpenCode limits** come from OpenCode on your PC, also every 5 minutes: OpenCode asks its own service with its own sign-in, which DeskDash never reads, and no model is called.
@@ -179,7 +181,7 @@ They see your internet address, as any website does. And on your own network:
 
 DeskDash gets new widgets and features with every release. Planned, roughly in this order:
 
-- **More online data:** your calendar and YouTube channel stats, next to your PC's readings.
+- **More online data:** YouTube channel stats, next to your PC's readings.
 - **Buttons and actions:** launching apps and links, keyboard shortcuts, cut, copy and paste, and OBS (scenes, recording, streaming).
 - **Your own widgets** in HTML.
 - **DeskDash on Google Play**, and a code-signed Windows program.

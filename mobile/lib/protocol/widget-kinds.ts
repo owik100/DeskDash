@@ -706,6 +706,34 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'calendar',
+    name: 'Calendar',
+    forKeys: ['calendar.*.events'],
+    description:
+      'What is planned in your calendar (Google, Outlook, iCloud or any other with an iCal address), from the internet. A small card shows the next event, a bigger one a list by days. Up to five calendars in one widget, each in its color.',
+    binds: [
+      { name: 'value', label: 'Calendar', target: 'key', types: ['object'], required: true, unlisted: true },
+      // More calendars in the same list (lib/calendars/agenda.ts CALENDAR_SLOTS).
+      ...[2, 3, 4, 5].map((n): BindSlot => ({ name: `calendar${n}`, label: `Calendar ${n}`, target: 'key', types: ['object'], required: false, unlisted: true })),
+    ],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 4, rows: 3 },
+    options: [
+      { ...deviceColor, help: 'With several calendars it is the color of the first; the others get colors that differ from it.' },
+      {
+        type: 'choice',
+        name: 'format',
+        label: 'Time format',
+        default: '24h',
+        choices: [
+          { value: '24h', label: '24-hour (14:30)' },
+          { value: '12h', label: '12-hour (2:30 PM)' },
+        ],
+      },
+      { type: 'boolean', name: 'where', label: 'Place', help: 'Where the event is, when the calendar says it and the card has room.', default: true },
+    ],
+  },
+  {
     kind: 'rate',
     name: 'Rate',
     forKeys: ['currency.*.rate', 'crypto.*.rate'],
@@ -1031,6 +1059,11 @@ export function isRateKey(key: string | undefined): boolean {
 /** Whether the data is the headlines of a news feed. */
 export function isFeedKey(key: string | undefined): boolean {
   return key !== undefined && isMadeFor(byKind.get('feed')!, key);
+}
+
+/** Whether the data is the events of a calendar. */
+export function isCalendarKey(key: string | undefined): boolean {
+  return key !== undefined && isMadeFor(byKind.get('calendar')!, key);
 }
 
 export function findWidgetKind(kind: string): WidgetKind | undefined {

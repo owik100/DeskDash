@@ -7,6 +7,7 @@
  */
 import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
+import { CALENDAR_SLOTS } from '../../../../mobile/lib/calendars/agenda.ts';
 import { FEED_SLOTS, feedKeysOf } from '../../../../mobile/lib/feeds/feed.ts';
 import { AreaAccents } from '../../../../mobile/constants/theme.ts';
 import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
@@ -446,6 +447,11 @@ export function setPlace(widget: DashboardWidget, place: { name: string; key: st
 /** The widget with these news feeds, in this order; more than it can have are left out. */
 export function setFeeds(widget: DashboardWidget, keys: readonly string[]): DashboardWidget {
   return FEED_SLOTS.reduce((next, slot, i) => setBind(next, slot, keys[i]), widget);
+}
+
+/** The widget with these calendars, in this order; more than it can have are left out. */
+export function setCalendars(widget: DashboardWidget, keys: readonly string[]): DashboardWidget {
+  return CALENDAR_SLOTS.reduce((next, slot, i) => setBind(next, slot, keys[i]), widget);
 }
 
 /** A city and the data key of its weather. */

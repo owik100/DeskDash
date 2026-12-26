@@ -269,6 +269,18 @@ export interface FeedChoice {
   key: string;
 }
 
+/** One of GET /api/admin/calendars, and the answer of POST: a calendar added on this PC. Its address is never given back. */
+export interface CalendarChoice {
+  id: string;
+  /** What the calendar calls itself. */
+  name: string;
+  /** The site it is on. */
+  host: string;
+  key: string;
+  /** Its address was saved on another PC or by another user: it has to be added again. */
+  lost: boolean;
+}
+
 /** GET /api/admin/logs?after=<id>. */
 export interface AdminLogs {
   /** Oldest first. */

@@ -208,6 +208,16 @@ export const DEMO_DASHBOARD: Dashboard = {
       ],
     },
     {
+      id: 'calendar',
+      name: 'Calendar',
+      widgets: [
+        { id: 'plans', kind: 'calendar', bind: { value: 'calendar.00000000c001.events', calendar2: 'calendar.00000000c002.events', calendar3: 'calendar.00000000c003.events' }, position: { row: 0, column: 0, rowSpan: 4, columnSpan: 4 } },
+        { id: 'plans-work', kind: 'calendar', title: 'Work', bind: { value: 'calendar.00000000c002.events' }, position: { row: 4, column: 0, rowSpan: 3, columnSpan: 2 }, config: { accent: 'rose' } },
+        { id: 'plans-home', kind: 'calendar', title: 'Home', bind: { value: 'calendar.00000000c001.events' }, position: { row: 4, column: 2, rowSpan: 3, columnSpan: 2 } },
+        { id: 'plans-next', kind: 'calendar', bind: { value: 'calendar.00000000c001.events', calendar2: 'calendar.00000000c002.events' }, position: { row: 7, column: 0, rowSpan: 1, columnSpan: 4 } },
+      ],
+    },
+    {
       id: 'net',
       name: 'Network',
       widgets: [

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import { ButtonsWidget } from '@/widgets/buttons-widget';
+import { CalendarWidget } from '@/widgets/calendar-widget';
 import { ChartWidget } from '@/widgets/chart-widget';
 import { ClockWidget } from '@/widgets/clock-widget';
 import { FeedWidget } from '@/widgets/feed-widget';
@@ -37,6 +38,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   air: AirWidget,
   rate: RateWidget,
   feed: FeedWidget,
+  calendar: CalendarWidget,
   claude: PlanLimitsWidget,
   codex: PlanLimitsWidget,
   opencode: PlanLimitsWidget,

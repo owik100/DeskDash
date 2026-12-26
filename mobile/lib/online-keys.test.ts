@@ -30,6 +30,10 @@ test('the data from the internet is found on every page of a dashboard, each onc
   assert.equal(onlineKeysOf({ pages: [feeds(20), cities(1)] }).length, 22);
   assert.deepEqual(onlineKeysOf({ pages: [feeds(21), cities(1)] }), ['claude.limits', 'weather.n10-00_e10-00.report']);
 
+  const calendars = (count: number) => page('k', ...Array.from({ length: count }, (_, i) => ({ value: `calendar.${String(i).padStart(12, '0')}.events` })));
+  assert.equal(onlineKeysOf({ pages: [calendars(20), feeds(20)] }).length, 40, 'calendars have a limit of their own');
+  assert.equal(onlineKeysOf({ pages: [calendars(21), feeds(20)] }).length, 20);
+
   const [euro, bitcoin] = ['currency.eur_pln.rate', 'crypto.bitcoin_pln.rate'];
   assert.deepEqual(onlineKeysOf({ pages: [page('r', { value: euro }, { value: bitcoin }, { value: euro })] }), [euro, bitcoin]);
   const year = { ...page('y', { value: bitcoin }).widgets[0], kind: 'rate', config: { span: '1y' } };
