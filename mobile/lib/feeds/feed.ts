@@ -138,7 +138,8 @@ const MAX_ONE = 22;
 /** From this width on the ages have a column of their own, and two lines are enough for a headline. */
 const WIDE = 200;
 
-const fontOf = (width: number) => between(12, width * 0.043, 15);
+/** The font size of the titles in a list. */
+export const fontOf = (width: number) => between(12, width * 0.043, 15);
 /** The font size of the line at the top and of the ages. */
 export const smallOf = (width: number) => Math.max(MIN_FONT, fontOf(width) - 2);
 

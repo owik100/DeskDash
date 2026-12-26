@@ -6,7 +6,7 @@
  */
 import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
-import { findWidgetKind, isFeedKey, isRateKey } from '../../../../mobile/lib/protocol/widget-kinds.ts';
+import { findWidgetKind, isCalendarKey, isFeedKey, isRateKey } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 import { PlanServices, planServiceOf } from '../../../../mobile/lib/plan-limits/services.ts';
 import type { NewWidget } from './model.ts';
 
@@ -31,7 +31,7 @@ export interface Preset {
 }
 
 /**
- * The ready-made widgets of data from the internet whose keys are not in the catalog: the city, the pair or the feed is chosen in
+ * The ready-made widgets of data from the internet whose keys are not in the catalog: the city, the pair, the feed or the calendar is chosen in
  * the widget.
  * The limits of the AI plans are in the catalog, so they come from presetsFrom.
  */
@@ -80,6 +80,15 @@ export const ONLINE_PRESETS: readonly Preset[] = [
     description: findWidgetKind('feed')?.description,
     state: 'available',
     widget: { kind: 'feed', bind: {} },
+  },
+  {
+    id: 'online.calendar',
+    source: 'Online',
+    group: 'Calendar',
+    label: 'Calendar',
+    description: findWidgetKind('calendar')?.description,
+    state: 'available',
+    widget: { kind: 'calendar', bind: {} },
   },
 ];
 
@@ -350,12 +359,13 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('weather.') || key.startsWith('air.')) return 'Weather';
   if (isRateKey(key)) return 'Rates';
   if (isFeedKey(key)) return 'News';
+  if (isCalendarKey(key)) return 'Calendar';
   const service = planServiceOf(key);
   return service ? PlanServices[service].name : 'Other';
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -371,6 +381,7 @@ export function areaOf(group: string): Area {
   if (group === 'Weather') return 'weather';
   if (group === 'Rates') return 'rates';
   if (group === 'News') return 'news';
+  if (group === 'Calendar') return 'calendar';
   if (group === 'Claude') return 'claude';
   if (group === 'Codex') return 'codex';
   if (group === 'OpenCode') return 'opencode';

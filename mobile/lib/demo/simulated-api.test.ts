@@ -125,6 +125,18 @@ describe('simulatedAnswer', () => {
     assert.match(none.notice ?? '', /London, New York, Tokyo/);
   });
 
+  test('the calendars to choose from, each with plans and without an address', () => {
+    const calendars = ask(fresh(), 'GET', '/api/admin/calendars').body as { id: string; key: string; lost: boolean }[];
+    assert.ok(calendars.length > 0);
+    assert.deepEqual(Object.keys(calendars[0]), ['id', 'name', 'host', 'key', 'lost']);
+    const body = ask(fresh(), 'GET', `/api/data?keys=${calendars.map(c => c.key).join(',')}`).body as { values: Record<string, unknown> };
+    assert.deepEqual(Object.keys(body.values), calendars.map(c => c.key));
+    const added = ask(fresh(), 'POST', '/api/admin/calendars', { url: 'example.com' });
+    assert.equal(added.status, 502);
+    assert.match((added.body as { error: string }).error, /made-up/);
+    assert.equal(ask(fresh(), 'DELETE', `/api/admin/calendars/${calendars[0].id}`).status, 409);
+  });
+
   test('the feeds to choose from, each with news, and a word on why no other can be added', () => {
     const feeds = ask(fresh(), 'GET', '/api/admin/feeds').body as { id: string; key: string }[];
     assert.ok(feeds.length > 0);
