@@ -96,6 +96,17 @@ public sealed record FeedDto(string Id, string Name, string Url, string Key);
 /// <summary>Body of POST /api/admin/feeds.</summary>
 public sealed record AddFeedDto(string? Url);
 
+/// <summary>A calendar added: { "id": "1f0a22b3c4d5", "name": "Home", "host": "calendar.google.com", "key": "calendar.1f0a22b3c4d5.events", "lost": false }.</summary>
+/// <param name="Lost">Its address can't be decrypted on this PC: it has to be added again.</param>
+public sealed record CalendarDto(string Id, string Name, string Host, string Key, bool Lost);
+
+/// <summary>Body of POST /api/admin/calendars.</summary>
+public sealed record AddCalendarDto(string? Url)
+{
+    // Not in a log by accident: whoever has the address can read the calendar.
+    public override string ToString() => nameof(AddCalendarDto);
+}
+
 /// <summary>Response of PUT /api/admin/dashboards/{id}.</summary>
 public sealed record DashboardSavedDto(string Id, string File, bool Created);
 

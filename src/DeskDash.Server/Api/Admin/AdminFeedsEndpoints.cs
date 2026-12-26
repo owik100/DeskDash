@@ -7,7 +7,6 @@ namespace DeskDash.Server.Api.Admin;
 public static class AdminFeedsEndpoints
 {
     private const int MaxBodyBytes = 8 * 1024;
-    private const int MaxUrlLength = 2000;
 
     public static void MapFeeds(this IEndpointRouteBuilder group)
     {
@@ -41,7 +40,7 @@ public static class AdminFeedsEndpoints
             return refusal;
         }
 
-        if (Address(body!.Url) is not { } address)
+        if (WebAddress.Parse(body!.Url) is not { } address)
         {
             return Results.BadRequest(new ErrorDto("This is not the address of a web page or a feed."));
         }
@@ -73,27 +72,6 @@ public static class AdminFeedsEndpoints
         {
             return Results.Conflict(new ErrorDto(ex.Message));
         }
-    }
-
-    /// <summary>What the user typed as a web address: "example.com" gets its https; null for anything else.</summary>
-    private static Uri? Address(string? text)
-    {
-        var url = text?.Trim() ?? "";
-        // The links on some pages.
-        if (url.StartsWith("feed:", StringComparison.OrdinalIgnoreCase))
-        {
-            url = url["feed:".Length..].TrimStart('/');
-        }
-
-        if (url.Length is 0 or > MaxUrlLength || url.Any(char.IsWhiteSpace))
-        {
-            return null;
-        }
-
-        return Uri.TryCreate(url.Contains("://") ? url : $"https://{url}", UriKind.Absolute, out var address) &&
-            (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps) && (address.Host.Contains('.') || address.IsLoopback)
-                ? address
-                : null;
     }
 
     private static FeedDto Dto(Feed feed) => new(feed.Id, feed.Name, feed.Url, feed.Key);

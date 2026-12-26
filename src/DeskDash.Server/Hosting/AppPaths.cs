@@ -2,7 +2,7 @@ using DeskDash.Core.Runtime;
 
 namespace DeskDash.Server.Hosting;
 
-/// <summary>Where the server keeps the user's files: settings.json, devices.json, feeds.json and the dashboards folder.</summary>
+/// <summary>Where the server keeps the user's files: settings.json, devices.json, feeds.json, calendars.json and the dashboards folder.</summary>
 public sealed record AppPaths(string DataDirectory)
 {
     public string SettingsFile => DataFolder.Settings(DataDirectory);
@@ -14,6 +14,9 @@ public sealed record AppPaths(string DataDirectory)
 
     /// <summary>The news feeds added in the editor, with their addresses.</summary>
     public string FeedsFile => Path.Combine(DataDirectory, "feeds.json");
+
+    /// <summary>The calendars added in the editor, with their addresses encrypted.</summary>
+    public string CalendarsFile => Path.Combine(DataDirectory, "calendars.json");
 
     /// <summary>The server's log files, one a day (see Logs.FileLoggerProvider).</summary>
     public string LogsDirectory => DataFolder.Logs(DataDirectory);

@@ -197,7 +197,7 @@ Your data in `%APPDATA%\DeskDash` stays; add `-RemoveData` after `-Uninstall` to
 
 ## License
 
-[MIT](LICENSE). The Windows package also includes other people's libraries under their own licenses: LibreHardwareMonitorLib (MPL-2.0, [source](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)), and Avalonia, SkiaSharp, HarfBuzzSharp, NAudio and .NET (MIT).
+[MIT](LICENSE). The Windows package also includes other people's libraries under their own licenses: LibreHardwareMonitorLib (MPL-2.0, [source](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)), NodaTime (Apache-2.0), and Avalonia, SkiaSharp, HarfBuzzSharp, NAudio, Ical.Net and .NET (MIT).
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rounded for display. Its air quality is based on information of the [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/), and its city search uses [GeoNames](https://www.geonames.org/).
 
