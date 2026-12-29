@@ -106,7 +106,7 @@ export interface SessionRow {
   name: string;
   /** In a line under the name; empty: no such line. */
   under: string;
-  /** At the right of the name; empty: nothing. */
+  /** At the right of the name; empty: nothing. ANSWER where its question can be answered here. */
   right: string;
 }
 
@@ -129,15 +129,20 @@ const LIST_FROM = 110;
 const TIME_FROM = 150;
 const STATE_FROM = 240;
 
+/** What a tap on a session does whose question this device may answer. */
+export const ANSWER = 'Answer';
+const NONE: ReadonlySet<string> = new Set();
+
 const between = (min: number, n: number, max: number) => Math.floor(Math.min(max, Math.max(min, n)));
 const smallOf = (font: number) => Math.max(MIN_SMALL, font - 2);
 const fits = (height: number, row: number) => Math.max(0, Math.floor((height + ROW_GAP) / (row + ROW_GAP)));
 
 /**
  * What a card of this size shows of the sessions (at least one): a list, each with its state in words when all fit so, else
- * a line for each; on a small card only how many there are. A bigger card never shows fewer (tested).
+ * a line for each; on a small card only how many there are. A bigger card never shows fewer (tested). `asked`: the ids of
+ * those whose question can be answered from here.
  */
-export function sessionsCard({ width, height }: Room, sessions: readonly AiSession[], folderOnly: boolean, now: number): SessionsCard {
+export function sessionsCard({ width, height }: Room, sessions: readonly AiSession[], folderOnly: boolean, now: number, asked: ReadonlySet<string> = NONE): SessionsCard {
   const count = sessions.length;
   const lines = fits(height, lineOf(MIN_FONT));
   const top = between(MIN_FONT, width * 0.043, MAX_FONT);
@@ -147,9 +152,9 @@ export function sessionsCard({ width, height }: Room, sessions: readonly AiSessi
       const rows = sessions.map(session => {
         const name = sessionName(session, folderOnly);
         const folder = session.folder !== null && session.folder !== name ? session.folder : '';
-        return { session, name, under: [stateText(session), timeOf(session, now), folder].filter(Boolean).join(' · '), right: '' };
+        return { session, name, under: [stateText(session), timeOf(session, now), folder].filter(Boolean).join(' · '), right: asked.has(session.id) ? ANSWER : '' };
       });
-      return { look: 'list', font, small: smallOf(font), rows, rightWidth: 0, more: 0 };
+      return { look: 'list', font, small: smallOf(font), rows, rightWidth: rightOf(rows, smallOf(font)), more: 0 };
     }
     let font = top;
     while (font > MIN_FONT && fits(height, lineOf(font)) < Math.min(lines, count)) font--;
@@ -157,10 +162,10 @@ export function sessionsCard({ width, height }: Room, sessions: readonly AiSessi
     const shown = count <= lines ? count : lines - 1;
     const rows = sessions.slice(0, shown).map(session => {
       const time = timeOf(session, now);
-      const right = width >= STATE_FROM ? [SHORT[session.state], time].filter(Boolean).join(' · ') : width >= TIME_FROM ? time : '';
+      const right = width >= STATE_FROM ? [asked.has(session.id) ? ANSWER : SHORT[session.state], time].filter(Boolean).join(' · ') : width >= TIME_FROM ? time : '';
       return { session, name: sessionName(session, folderOnly), under: '', right };
     });
-    return { look: 'list', font, small, rows, rightWidth: Math.ceil(Math.max(...rows.map(row => widthOf(row.right, small)))), more: count - shown };
+    return { look: 'list', font, small, rows, rightWidth: rightOf(rows, small), more: count - shown };
   }
 
   const [main, ...others] = countStates(sessions);
@@ -169,6 +174,9 @@ export function sessionsCard({ width, height }: Room, sessions: readonly AiSessi
   const left = Math.floor((height - lineOf(font) - lineOf(small)) / lineOf(MIN_SMALL));
   return { look: 'count', font, small, main, others: others.slice(0, Math.max(0, left)) };
 }
+
+/** The width of the widest text at the right. */
+const rightOf = (rows: readonly SessionRow[], font: number) => Math.ceil(Math.max(...rows.map(row => widthOf(row.right, font))));
 
 /** Whether its time runs by the second: while it works or waits, not when idle. */
 export const timeRuns = (session: Pick<AiSession, 'state' | 'since'>) => session.state !== 'idle' && session.since !== null;

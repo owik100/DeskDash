@@ -888,7 +888,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'choice',
         name: 'alert',
         label: 'Message',
-        help: 'Comes up on whatever screen is open. Only while DeskDash is on screen, for every page of the open dashboard.',
+        help: 'A note with OK, on whatever screen is open. Only while DeskDash is on screen, for every page of the open dashboard. A question you can answer on the device comes up instead of it.',
         default: 'none',
         choices: [
           { value: 'none', label: 'Off' },
@@ -897,6 +897,18 @@ export const WidgetKinds: readonly WidgetKind[] = [
         ],
       },
       { type: 'boolean', name: 'alertSound', label: 'Sound with the message', help: 'A short one, as for a reminder.', default: true },
+      {
+        type: 'choice',
+        name: 'questions',
+        label: 'Questions to answer',
+        help: 'How a question of Claude Code comes up on a device that may answer it, on every page of the dashboard.',
+        default: 'large',
+        choices: [
+          { value: 'large', label: 'Large card' },
+          { value: 'popup', label: 'Small popup' },
+        ],
+      },
+      { type: 'boolean', name: 'questionSound', label: 'Sound with a question', help: 'A short one, when it comes up.', default: true },
     ],
   },
   {

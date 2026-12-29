@@ -1,9 +1,10 @@
-import { memo, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { memo, useMemo, useSyncExternalStore } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
-import { DOT, DOT_GAP, PROBLEMS, RIGHT_GAP, ROW_GAP, readSessions, sessionsCard, stateText, timeRuns, type SessionRow, type SessionState, type SessionsCard } from '@/lib/ai-sessions/sessions';
+import { shownAsks } from '@/lib/ai-sessions/asks';
+import { ANSWER, DOT, DOT_GAP, PROBLEMS, RIGHT_GAP, ROW_GAP, readSessions, sessionsCard, stateText, timeRuns, type SessionRow, type SessionState, type SessionsCard } from '@/lib/ai-sessions/sessions';
 import { WAITING_FOR_PC, useDeskClient, useWaitingFor } from '@/lib/desk-provider';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { lineOf } from '@/lib/rates/rate-card';
@@ -16,7 +17,8 @@ const OLD_OPACITY = 0.45;
 
 /**
  * kind "sessions": the open sessions of Claude Code on the PC (ai.sessions): which wait for the user, which work and which
- * are idle, and for how long. The ones that wait come first, in the warning color. Only to look at. Options:
+ * are idle, and for how long. The ones that wait come first, in the warning color. A tap brings back the question of one that
+ * this device may answer (components/agent-asks.tsx); else it is only to look at. Options:
  * lib/protocol/widget-kinds.ts; what fits: lib/ai-sessions/sessions.ts; the messages: widgets/session-watch.tsx.
  */
 export const SessionsWidget = memo(function SessionsWidget({ widget, width, height }: WidgetProps) {
@@ -33,14 +35,22 @@ export const SessionsWidget = memo(function SessionsWidget({ widget, width, heig
   const sessions = useMemo(() => read?.sessions.filter(session => withIdle || session.state !== 'idle') ?? [], [read, withIdle]);
   // By the second only while a time runs; on the PC's clock, as the times of the sessions are.
   const now = useNow(sessions.some(timeRuns) ? 'second' : 'minute').getTime() - (client?.clockShift() ?? 0);
-  const card = sessions.length > 0 ? sessionsCard({ width: inner.width, height: inner.height }, sessions, folderOnly, now) : undefined;
+  const asked = useSyncExternalStore(shownAsks.subscribe, shownAsks.sessions, shownAsks.sessions);
+  const card = sessions.length > 0 ? sessionsCard({ width: inner.width, height: inner.height }, sessions, folderOnly, now, asked) : undefined;
+  const first = sessions.find(session => asked.has(session.id))?.id;
   const colors = { waiting: theme.warning, working: accent, idle: theme.muted };
   const old = waitingFor === 'pc' || value?.stale === true;
 
   const nothing = !read ? (waitingFor === 'pc' ? WAITING_FOR_PC : 'Loading…') : read.problem ? PROBLEMS[read.problem] : read.sessions.length > 0 ? 'All idle' : 'No open sessions';
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
-      <View style={[styles.body, old && styles.old]}>
+      <Pressable
+        onPress={first === undefined ? undefined : () => shownAsks.open(first)}
+        disabled={first === undefined}
+        accessible={first !== undefined && card?.look === 'count'}
+        accessibilityRole={first === undefined ? undefined : 'button'}
+        accessibilityHint={first === undefined ? undefined : 'Opens the question'}
+        style={({ pressed }) => [styles.body, old && styles.old, pressed && styles.pressed]}>
         {!card ? (
           <Text style={[styles.centered, { color: theme.muted, fontSize: 12, lineHeight: lineOf(12) }]} numberOfLines={3} allowFontScaling={false}>
             {nothing}
@@ -48,9 +58,9 @@ export const SessionsWidget = memo(function SessionsWidget({ widget, width, heig
         ) : card.look === 'count' ? (
           <Count card={card} colors={colors} />
         ) : (
-          <List card={card} colors={colors} />
+          <List card={card} colors={colors} asked={asked} />
         )}
-      </View>
+      </Pressable>
     </WidgetCard>
   );
 });
@@ -76,12 +86,12 @@ function Count({ card, colors }: { card: Extract<SessionsCard, { look: 'count' }
   );
 }
 
-function List({ card, colors }: { card: Extract<SessionsCard, { look: 'list' }>; colors: Colors }) {
+function List({ card, colors, asked }: { card: Extract<SessionsCard, { look: 'list' }>; colors: Colors; asked: ReadonlySet<string> }) {
   const theme = useTheme();
   return (
     <View style={styles.list}>
       {card.rows.map(row => (
-        <Row key={row.session.id} row={row} card={card} color={colors[row.session.state]} />
+        <Row key={row.session.id} row={row} card={card} color={colors[row.session.state]} onAnswer={asked.has(row.session.id) ? () => shownAsks.open(row.session.id) : undefined} />
       ))}
       {card.more > 0 && (
         <Text style={[styles.more, { color: theme.muted, fontSize: card.small, lineHeight: lineOf(card.font) }]} numberOfLines={1} allowFontScaling={false}>
@@ -92,13 +102,21 @@ function List({ card, colors }: { card: Extract<SessionsCard, { look: 'list' }>;
   );
 }
 
-function Row({ row, card, color }: { row: SessionRow; card: Extract<SessionsCard, { look: 'list' }>; color: string }) {
+/** `onAnswer`: its question can be answered here; a tap opens it. */
+function Row({ row, card, color, onAnswer }: { row: SessionRow; card: Extract<SessionsCard, { look: 'list' }>; color: string; onAnswer?: () => void }) {
   const theme = useTheme();
   const { state } = row.session;
   const waits = state === 'waiting';
   const said = waits ? color : theme.muted;
   return (
-    <View accessible accessibilityLabel={[row.name, row.under || stateText(row.session), row.right].filter(Boolean).join(', ')}>
+    <Pressable
+      accessible
+      onPress={onAnswer}
+      disabled={!onAnswer}
+      hitSlop={ROW_GAP / 2}
+      accessibilityRole={onAnswer && 'button'}
+      accessibilityLabel={[row.name, row.under || stateText(row.session), row.right].filter(Boolean).join(', ')}
+      style={({ pressed }) => pressed && styles.pressed}>
       <View style={styles.line}>
         {/* A ring when idle, filled else. Its color changes, so it stays a view of its own on Android. */}
         <View collapsable={false} style={[styles.dot, { borderColor: color, backgroundColor: state === 'idle' ? 'transparent' : color }]} />
@@ -109,7 +127,7 @@ function Row({ row, card, color }: { row: SessionRow; card: Extract<SessionsCard
           {row.name}
         </Text>
         {row.right !== '' && (
-          <Text style={[styles.right, { color: said, width: card.rightWidth, fontSize: card.small, lineHeight: lineOf(card.font) }]} numberOfLines={1} allowFontScaling={false}>
+          <Text style={[styles.right, row.right.startsWith(ANSWER) && styles.strong, { color: said, width: card.rightWidth, fontSize: card.small, lineHeight: lineOf(card.font) }]} numberOfLines={1} allowFontScaling={false}>
             {row.right}
           </Text>
         )}
@@ -119,13 +137,14 @@ function Row({ row, card, color }: { row: SessionRow; card: Extract<SessionsCard
           {row.under}
         </Text>
       )}
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   body: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   old: { opacity: OLD_OPACITY },
+  pressed: { opacity: 0.6 },
   centered: { textAlign: 'center' },
   count: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   strong: { fontWeight: '700' },

@@ -1077,6 +1077,21 @@ button:disabled {
   width: 210px;
 }
 
+/* What a device may do: under its row, across it. */
+.device-permissions {
+  flex: 1 0 100%;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+
+.device-permissions > * + * {
+  border-top: 1px solid var(--line-soft);
+}
+
+.device-permissions .setting-control {
+  gap: 12px;
+}
+
 /* A name that reads as text and is edited in place: a border only on hover and while typing. */
 .name-input {
   font: inherit;

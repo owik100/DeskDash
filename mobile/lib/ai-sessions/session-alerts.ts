@@ -40,6 +40,8 @@ export interface SessionAlertStore {
   subscribe(listener: () => void): () => void;
   /** The sessions now, as the widget that tells sees them. */
   check(dashboardId: string, widget: DashboardWidget, sessions: readonly AiSession[], now: number): void;
+  /** The sessions whose questions this device shows with their answers: nothing more is said about that wait of theirs. */
+  asked(sessions: ReadonlySet<string>): void;
   dismiss(key: string): void;
   /** Nobody watches any more. */
   clear(): void;
@@ -48,6 +50,9 @@ export interface SessionAlertStore {
 export function createSessionAlerts(): SessionAlertStore {
   let alerts: SessionAlerts = new Map();
   let before: ReadonlyMap<string, SessionState> | undefined;
+  let asking: ReadonlySet<string> = new Set();
+  /** Also those answered a moment ago: the PC says a little later that they do not wait any more. */
+  const askedOf = new Set<string>();
   const listeners = new Set<() => void>();
   const show = (next: SessionAlerts) => {
     alerts = next;
@@ -73,7 +78,7 @@ export function createSessionAlerts(): SessionAlertStore {
       }
       for (const session of known ? sessions : []) {
         const was = known!.get(session.id);
-        const waits = session.state === 'waiting' && was !== 'waiting';
+        const waits = session.state === 'waiting' && was !== 'waiting' && !askedOf.has(session.id);
         const done = session.state === 'idle' && was === 'working' && optionString(widget, 'alert') === 'done' && (session.since === null || now - session.since < LATE_MS);
         if (!waits && !done) continue;
         const app = appName(session);
@@ -86,7 +91,14 @@ export function createSessionAlerts(): SessionAlertStore {
           ringUntil: optionBoolean(widget, 'alertSound') !== false ? now + NUDGE_MS : undefined,
         });
       }
+      for (const id of askedOf) if (!asking.has(id) && before.get(id) !== 'waiting') askedOf.delete(id);
       if (next.size !== alerts.size || [...next].some(([key, alert]) => alerts.get(key) !== alert)) show(next);
+    },
+    asked(sessions) {
+      asking = new Set(sessions);
+      sessions.forEach(id => askedOf.add(id));
+      const next = new Map([...alerts].filter(([key, { state }]) => state !== 'waiting' || !asking.has(key)));
+      if (next.size !== alerts.size) show(next);
     },
     dismiss(key) {
       if (!alerts.has(key)) return;
@@ -96,6 +108,7 @@ export function createSessionAlerts(): SessionAlertStore {
     },
     clear() {
       before = undefined;
+      askedOf.clear();
       if (alerts.size > 0) show(new Map());
     },
   };

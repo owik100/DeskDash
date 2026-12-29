@@ -40,6 +40,36 @@ describe('the messages about sessions', () => {
     assert.equal(store.alerts().size, 0, 'done is not asked for');
   });
 
+  test('leave a question shown with its answers to its card, also just after the answer', () => {
+    const store = createSessionAlerts();
+    const w = widget({ alert: 'done' });
+    const waits = [session('waiting', { need: 'answer' }), session('waiting', { id: 'b' })];
+    store.check('d', w, [session('working'), session('working', { id: 'b' })], NOW);
+    store.asked(new Set(['a']));
+    store.check('d', w, waits, NOW);
+    assert.deepEqual([...store.alerts().keys()], ['b']);
+    store.asked(new Set());
+    store.check('d', w, waits, NOW);
+    assert.deepEqual([...store.alerts().keys()], ['b'], 'answered here, the PC still says it waits');
+
+    store.check('d', w, [session('working')], NOW);
+    store.check('d', w, [session('waiting', { need: 'permission' })], NOW);
+    assert.equal(store.alerts().get('a')?.detail, 'Claude Code needs your permission', 'the next wait is said');
+    store.asked(new Set(['a']));
+    assert.equal(store.alerts().size, 0, 'said before its question came');
+    store.asked(new Set());
+    store.check('d', w, [session('working')], NOW);
+    store.check('d', w, [session('idle')], NOW);
+    assert.equal(store.alerts().get('a')?.state, 'done');
+
+    // Answered before the sessions were looked at even once.
+    store.check('d', w, [session('working')], NOW);
+    store.asked(new Set(['a']));
+    store.asked(new Set());
+    store.check('d', w, [session('waiting', { need: 'answer' })], NOW);
+    assert.equal(store.alerts().size, 0);
+  });
+
   test('say that one is done, for a minute, when asked for it', () => {
     const store = createSessionAlerts();
     const w = widget({ alert: 'done', alertSound: false, label: 'folder' });

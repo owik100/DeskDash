@@ -99,6 +99,8 @@ export interface AdminDevice {
   kind?: 'app' | 'browser';
   /** Whether it may open apps and control OBS on this PC: at first yes for an app, no for a browser. */
   strongActions: boolean;
+  /** Whether it may answer the questions of Claude Code on this PC: no until turned on. */
+  answersAgents: boolean;
 }
 
 export interface AdminDevices {
@@ -291,6 +293,13 @@ export interface ObsSettings {
   state: 'ready' | 'off' | 'setup';
   /** Why it isn't ready. */
   message?: string;
+}
+
+/** GET and PUT /api/admin/claude: whether questions of Claude Code can be answered from devices. */
+export interface ClaudeSettings {
+  state: 'off' | 'on' | 'outdated' | 'blocked' | 'notInstalled';
+  /** Claude Code's settings, where DeskDash adds its entry. */
+  file: string;
 }
 
 /** One of GET /api/admin/apps, and the answer of POST and PUT: an app or a web page that devices may open on this PC. */

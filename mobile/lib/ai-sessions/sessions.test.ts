@@ -60,6 +60,10 @@ describe('the card', () => {
     const low = sessionsCard({ width: 332, height: 60 }, several(6), false, NOW);
     assert.ok(low.look === 'list' && low.more === 4 && low.rows.length === 2);
     assert.equal(low.rows[1].right, 'Working · 5:00');
+    const asked = new Set(['0']);
+    const answer = [150, 60].map(height => sessionsCard({ width: 332, height }, several(6).slice(0, height === 150 ? 3 : 6), false, NOW, asked));
+    assert.deepEqual(answer.map(card => card.look === 'list' && card.rows.map(row => row.right)), [['Answer', '', ''], ['Answer · 5:00', 'Working · 5:00']]);
+    assert.ok(answer.every(card => card.look === 'list' && card.rightWidth > 30));
     const folders = sessionsCard({ width: 332, height: 150 }, several(3), true, NOW);
     assert.ok(folders.look === 'list' && folders.rows.every(row => row.name === 'webshop' && !row.under.includes('webshop') && !row.under.includes('Session')));
   });

@@ -5,6 +5,7 @@ import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { DataSourceFields, Setting } from '../data-source-fields';
 import { DATA_SOURCES, sourceErrors } from '../data-sources';
+import { ClaudeFields } from '../claude-fields';
 import { ObsFields } from '../obs-fields';
 import { SETTINGS_ADDRESS, settingsTabOf, type SettingsTab } from '../sections';
 import { setLeaveGuard } from '../leave-guard';
@@ -312,6 +313,13 @@ export function SettingsPage() {
           <h2>OBS Studio</h2>
           <p className="muted small-text">OBS 28 or newer on this PC, through the WebSocket server built into it.</p>
           <ObsFields />
+        </section>
+      )}
+      {form && current && tab === 'sources' && (
+        <section className="settings-extra">
+          <h2>Claude Code</h2>
+          <p className="muted small-text">When Claude Code asks you to choose an answer, you can also choose it on your phone.</p>
+          <ClaudeFields />
         </section>
       )}
     </>

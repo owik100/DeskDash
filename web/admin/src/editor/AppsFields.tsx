@@ -179,7 +179,7 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
         )}
         {full && <span className="muted small">{MAX_WIDGET_APPS} apps are the most one widget can have.</span>}
         {ids.length > 1 && <span className="muted small">A card too small for all of them shows the first ones.</span>}
-        {noneAllowed && <span className="warning-text small">None of your devices may open apps: turn on Apps and OBS under Devices.</span>}
+        {noneAllowed && <span className="warning-text small">None of your devices may open apps: turn on Apps and OBS in Devices → Permissions.</span>}
       </Field>
       {listError && <p className="field-error">{listError}</p>}
       <Field label="Add by file or address" group>

@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace DeskDash.Core.Platform;
 
 /// <summary>What the open sessions of an AI coding program (Claude Code) on this computer are doing.</summary>
@@ -56,7 +59,11 @@ public enum AgentProblem
 /// <param name="Folder">The last part of the folder it works in, never the whole path.</param>
 /// <param name="Need">Of a waiting one, when known.</param>
 /// <param name="Since">When it came to this state; null when not known.</param>
-public sealed record AgentSession(string Id, string? Name, string? Folder, AgentState State, AgentNeed? Need, DateTimeOffset? Since);
+public sealed record AgentSession(string Id, string? Name, string? Folder, AgentState State, AgentNeed? Need, DateTimeOffset? Since)
+{
+    /// <summary>The <see cref="Id"/> of the session its program knows as <paramref name="own"/>.</summary>
+    public static string IdOf(string app, string own) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{app} {own}")))[..12];
+}
 
 public sealed record AgentSessions(IReadOnlyList<AgentSession> Sessions, AgentProblem? Problem = null)
 {

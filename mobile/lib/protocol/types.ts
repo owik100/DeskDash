@@ -210,4 +210,6 @@ export interface DeviceInfo {
   name: string;
   /** The dashboard set in the admin panel; left out when the device chooses. */
   dashboardId?: string;
+  /** Whether it may answer the questions of Claude Code on the PC; left out by an older server. */
+  answersAgents?: boolean;
 }

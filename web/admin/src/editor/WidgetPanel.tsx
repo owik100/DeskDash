@@ -37,6 +37,7 @@ import { CalendarFields } from './CalendarFields';
 import { FeedFields } from './FeedFields';
 import { RateFields } from './RateFields';
 import { groupedKeys, startLevels, type KeyGroup } from './presets';
+import { ClaudeNote } from '../claude-fields';
 import { ObsNote } from '../obs-fields';
 import { SourceTab, type SourceSettings } from './SourceTab';
 import { sourcesOf } from '../data-sources';
@@ -245,6 +246,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, cities, style, s
             )}
             {widget.kind === 'apps' && <AppsFields key={widget.id} widget={widget} onChange={onChange} />}
             {widget.kind === 'obs' && <ObsNote />}
+            {widget.kind === 'sessions' && <ClaudeNote />}
             {widget.kind === 'feed' && <FeedFields key={widget.id} widget={widget} onChange={onChange} />}
             {widget.kind === 'calendar' && <CalendarFields key={widget.id} widget={widget} onChange={onChange} />}
             {rows(dataOptions)}

@@ -58,9 +58,9 @@ const EDGES = { left: 14, right: 10 };
  * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringUntil), and the
  * reminders go on where they stood: their time runs only with the app on screen. In the same place it says when a limit
  * of an AI plan has reached a level (lib/plan-limits/limit-alerts.ts), and when a session of an AI program waits or is
- * done (lib/ai-sessions/session-alerts.ts).
+ * done (lib/ai-sessions/session-alerts.ts). `first`: above them all, a question to answer (components/agent-asks.tsx).
  */
-export function TimerAlerts() {
+export function TimerAlerts({ first }: { first?: ReactNode }) {
   const entries = useTimerEntries();
   const here = useOnScreen();
   const reachable = useOnDashboard();
@@ -101,7 +101,7 @@ export function TimerAlerts() {
     ...[...limits].map(([key, alert]) => limitAlertOf(key, alert, now, theme)),
     ...[...sessions].filter(([, { until }]) => until === undefined || until > now).map(([key, alert]) => sessionAlertOf(key, alert, theme)),
   ];
-  if (alerts.length === 0) return null;
+  if (alerts.length === 0 && !first) return null;
   const said = (key: string) => {
     const entry = entries.get(key);
     return entry !== undefined && saidByWidget(key, entry, here);
@@ -111,6 +111,7 @@ export function TimerAlerts() {
 
   return (
     <SafeAreaView pointerEvents="box-none" style={styles.layer} edges={['top', 'left', 'right']}>
+      {first}
       {alerts.map(alert => (
         // One not shown still rings.
         <AlertCard

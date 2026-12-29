@@ -120,7 +120,7 @@ public sealed class DeviceAccessFilter : IEndpointFilter
     public static string? ActionRefusal(ActionAccess access) => access switch
     {
         ActionAccess.Allowed => null,
-        ActionAccess.TurnedOff => "Go to Devices in DeskDash on your PC and turn on Apps and OBS.",
+        ActionAccess.TurnedOff => "Go to Devices in DeskDash on your PC and turn on Apps and OBS under Permissions.",
         _ => ReadOnly,
     };
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 
+import { askLook, askLookOf, shownAsks } from '@/lib/ai-sessions/asks';
 import { createSessionAlerts, tellingWidget } from '@/lib/ai-sessions/session-alerts';
 import { readSessions } from '@/lib/ai-sessions/sessions';
 import { useDashboardId } from '@/lib/dashboard-context';
@@ -19,6 +20,8 @@ const SETTLE_MS = 2000;
  */
 export function SessionWatch({ dashboard }: { dashboard: Dashboard }) {
   const widget = useMemo(() => tellingWidget(dashboard), [dashboard]);
+  // How the questions come up over every screen (components/agent-asks.tsx).
+  useEffect(() => askLook.set(askLookOf(dashboard)), [dashboard]);
   return widget ? <Watch widget={widget} /> : null;
 }
 
@@ -32,6 +35,14 @@ function Watch({ widget }: { widget: DashboardWidget }) {
     const timer = setTimeout(() => sessionAlerts.check(dashboardId, widget, read.sessions, Date.now()), SETTLE_MS);
     return () => clearTimeout(timer);
   }, [dashboardId, client, widget, value]);
-  useEffect(() => () => sessionAlerts.clear(), []);
+  useEffect(() => {
+    const asked = () => sessionAlerts.asked(shownAsks.sessions());
+    asked();
+    const stop = shownAsks.subscribe(asked);
+    return () => {
+      stop();
+      sessionAlerts.clear();
+    };
+  }, []);
   return null;
 }
