@@ -19,6 +19,7 @@ const MAPPING = {
   keyboard: 'keyboard',
   desktopcomputer: 'computer',
   'play.circle': 'play-circle-outline',
+  'chevron.left': 'chevron-left',
   'chevron.right': 'chevron-right',
   'square.and.arrow.up': 'share',
   'arrow.up.right.square': 'open-in-new',

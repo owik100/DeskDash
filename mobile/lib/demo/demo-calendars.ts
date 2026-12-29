@@ -22,7 +22,6 @@ interface DemoPlan {
 }
 
 const WORKDAYS = [1, 2, 3, 4, 5];
-const DAYS = 31;
 
 const calendar = (id: string, name: string, host: string, plans: readonly DemoPlan[]): DemoCalendar => ({ id, name, host, key: `calendar.${id}.events`, plans });
 
@@ -55,18 +54,20 @@ export function demoCalendar(key: string, t: number): JsonValue | undefined {
   if (!found) return undefined;
   const now = new Date(t * 1000);
   const events: { [name: string]: JsonValue }[] = [];
-  // From the first of the month, as the server does; a day earlier, for a weekend that goes on into it.
-  for (let i = -now.getDate(); i < DAYS; i++) {
-    const at = (hours: number, later = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i + later, Math.floor(hours), (hours % 1) * 60);
+  // From last month to the third after this one, as the server does; a day earlier, for a weekend that goes on into it.
+  const [from, until] = [new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth() + 4, 1)];
+  for (let i = 0; ; i++) {
+    const at = (hours: number, later = 0) => new Date(from.getFullYear(), from.getMonth(), i + later, Math.floor(hours), (hours % 1) * 60);
     const day = at(0);
-    for (const { title, on, from, to, days = 1, place } of found.plans) {
+    if (day >= until) break;
+    for (const { title, on, from: start, to: end, days = 1, place } of found.plans) {
       if (!on.includes(day.getDay())) continue;
-      if (from === undefined || to === undefined) {
+      if (start === undefined || end === undefined) {
         events.push({ title, day: dayText(day), until: dayText(at(0, days)) });
       } else {
-        events.push({ title, start: at(from).getTime() / 1000, end: at(to).getTime() / 1000, ...(place ? { place } : {}) });
+        events.push({ title, start: at(start).getTime() / 1000, end: at(end).getTime() / 1000, ...(place ? { place } : {}) });
       }
     }
   }
-  return { at: Math.floor(t / 900) * 900, title: found.name, events };
+  return { at: Math.floor(t / 900) * 900, title: found.name, from: dayText(from), until: dayText(until), events };
 }

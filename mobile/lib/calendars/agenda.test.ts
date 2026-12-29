@@ -5,7 +5,7 @@ import { AreaAccents, PaletteOrder } from '../../constants/theme.ts';
 import { ROW_GAP } from '../feeds/feed.ts';
 import type { JsonValue } from '../protocol/types';
 import { lineOf } from '../rates/rate-card.ts';
-import { DAY_GAP, DOTS_ABOVE, DOT_GAP, NAME_GAP, PART_GAP, agendaCard, calendarColors, calendarKeysOf, canPick, dayCard, dayOf, dayOnPage, dayText, pageCard, nextOf, planned, plansOf, readCalendar, todayCard, weekOf, weeksOf, whenTexts, withPast, type AgendaCard, type Calendar, type CalendarEvent } from './agenda.ts';
+import { DAY_GAP, DOTS_ABOVE, DOT_GAP, NAME_GAP, PART_GAP, agendaCard, calendarColors, calendarKeysOf, canPick, dayCard, dayOf, dayOnPage, dayText, knownDays, pageAt, pageDay, pageCard, nextOf, planned, plansOf, readCalendar, todayCard, weekOf, weeksOf, whenTexts, withPast, type AgendaCard, type Calendar, type CalendarEvent } from './agenda.ts';
 
 /** Local times, so the tests say the same in every time zone. Thursday 24 December 2026, 10:00. */
 const at = (day: number, hours = 0, minutes = 0) => new Date(2026, 11, day, hours, minutes).getTime();
@@ -343,5 +343,53 @@ describe('the plans of a day', () => {
     assert.ok(canPick({ cell: { width: 22, height: 18 } }));
     assert.ok(!canPick({ cell: { width: 21, height: 30 } }) && !canPick({ cell: { width: 40, height: 17 } }));
     assert.equal(dayOf(at(24, 13)), at(24));
+  });
+});
+
+describe('another page', () => {
+  const calendars = [of(timed('Dentist', at(28, 9), at(28, 10), 'Main St 1'), timed('Review', at(35, 11), at(35, 12)), whole('Trip', 30, 34), timed('Last month', at(-10, 9), at(-10, 10)))];
+  const all = withPast(calendars);
+  const month = { ...options, span: 'month', weekStart: 'monday', marks: true } as const;
+  const base = (width: number, height: number, span: 'month' | 'week' = 'month', now = NOW) => pageCard({ width, height }, all, planned(calendars, now), { ...month, span }, now)!;
+
+  test('is named by the first of its month, also from the 31st, or by its week', () => {
+    assert.deepEqual([1, 2, -1].map(page => new Date(pageDay('month', page, at(31, 12))).toDateString()), ['Fri Jan 01 2027', 'Mon Feb 01 2027', 'Sun Nov 01 2026']);
+    assert.equal(pageDay('week', 1, NOW), at(31));
+    const card = base(334, 330);
+    assert.deepEqual([card.name, pageAt(card, 1, all, month, NOW).name, pageAt(card, -12, all, month, NOW).name], ['December 2026', 'January 2027', 'December 2025']);
+    assert.equal(pageAt(base(334, 80, 'week'), 1, all, month, NOW).name, 'Dec 2026 – Jan 2027');
+  });
+
+  test('has the plans of its days in place of what comes next, one that began before under the first', () => {
+    const rows = (page: number, width = 334, height = 340) => pageAt(base(width, height), page, all, month, NOW).list?.days.map(d => [d.name, ...d.rows.map(r => `${r.time} ${r.event.title} ${r.under}`)]);
+    assert.deepEqual(rows(1), [['Fri 1 Jan', 'All day Trip until Sat 2 Jan'], ['Mon 4 Jan', '11:00 Review ']]);
+    assert.deepEqual(rows(-1), [['Fri 20 Nov', '09:00 Last month ']]);
+    assert.deepEqual(rows(3), []);
+    assert.equal(rows(1, 160, 140), undefined, 'a small card has only the days');
+  });
+
+  test('leaves everything in its place at any size, with four to six weeks', () => {
+    // From August 2026 (six weeks) to a February of four.
+    for (const now of [NOW, new Date(2026, 7, 5, 9).getTime(), new Date(2027, 1, 10, 9).getTime()]) {
+      for (let width = 126; width <= 820; width += 31) {
+        for (let height = 116; height <= 500; height += 23) {
+          const card = pageCard({ width, height }, all, planned(calendars, now), month, now);
+          if (!card) continue;
+          for (let page = -7; page <= 7; page++) {
+            const other = pageAt(card, page, all, month, now);
+            assert.ok(other.cell.height * other.weeks.length <= card.high && other.cell.height >= 14, `${width}x${height} page ${page}: ${other.cell.height}`);
+            assert.ok(other.disc > 0 && other.disc + DOTS_ABOVE + other.dot <= other.cell.height);
+            assert.deepEqual([other.at, other.room, other.head, other.arrow, other.high, other.list === undefined], [card.at, card.room, card.head, card.arrow, card.high, card.list === undefined]);
+          }
+        }
+      }
+    }
+  });
+
+  test('says which days all the calendars know', () => {
+    const [a, b] = [{ ...of(), from: at(1), until: at(60) }, { ...of(), from: at(-29), until: at(40) }];
+    assert.deepEqual(knownDays([a, null, b]), { from: at(1), until: at(40) });
+    assert.deepEqual(knownDays([of()]), { from: -Infinity, until: Infinity });
+    assert.deepEqual(readCalendar({ title: 'x', from: '2026-12-01', until: '2027-01-01', events: [] }), { ...of(), from: at(1), until: at(32) });
   });
 });

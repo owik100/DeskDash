@@ -22,6 +22,9 @@ export interface Calendar {
   /** What the calendar calls itself. */
   title: string;
   events: CalendarEvent[];
+  /** The midnights of the first day all its events are known of, and of the day after the last one. */
+  from?: number;
+  until?: number;
 }
 
 /** An event with the number of its calendar in the widget, from 0. */
@@ -58,7 +61,9 @@ function midnightOf(day: JsonValue | undefined): number | undefined {
 /** The calendar from a data value; null when there is none or the value is not one. */
 export function readCalendar(value: JsonValue | undefined): Calendar | null {
   if (!isObject(value) || !Array.isArray(value.events)) return null;
+  const [from, until] = [midnightOf(value.from), midnightOf(value.until)];
   return {
+    ...(from !== undefined && until !== undefined ? { from, until } : {}),
     title: typeof value.title === 'string' ? value.title : '',
     events: value.events.flatMap((event): CalendarEvent[] => {
       if (!isObject(event) || typeof event.title !== 'string' || event.title === '') return [];
@@ -85,6 +90,17 @@ const lastDayOf = (event: CalendarEvent) => dayOf(Math.max(event.start, event.en
 export const listedOn = (event: CalendarEvent, now: number) => Math.max(dayOf(event.start), dayOf(now));
 
 const isOn = (event: CalendarEvent, now: number) => event.start <= now;
+
+/** Whether an event is on one of the days from the midnight `from` to the midnight `until`. */
+const isIn = (event: CalendarEvent, from: number, until: number) => event.start < until && Math.max(event.start, event.end - 1) >= from;
+
+/** The days every one of the calendars knows its events of. */
+export function knownDays(calendars: readonly (Calendar | null)[]): { from: number; until: number } {
+  return {
+    from: Math.max(-Infinity, ...calendars.map(calendar => calendar?.from ?? -Infinity)),
+    until: Math.min(Infinity, ...calendars.map(calendar => calendar?.until ?? Infinity)),
+  };
+}
 
 /** The events of all the calendars that are not over, by day, those of whole days first. */
 export function planned(calendars: readonly (Calendar | null)[], now: number): PlannedEvent[] {
@@ -240,21 +256,27 @@ export function agendaCard(room: Room, events: readonly PlannedEvent[], options:
   return oneCard(room, next, options, now);
 }
 
-function listCard({ width, height }: Room, events: readonly PlannedEvent[], { place, format, note }: AgendaOptions, now: number, font = fontOf(width)): AgendaCard & { look: 'list' } {
+function listCard({ width, height }: Room, events: readonly PlannedEvent[], { place, format, note }: AgendaOptions, now: number, font = fontOf(width), from = now, most = 2): AgendaCard & { look: 'list' } {
   const small = Math.max(MIN_FONT, font - 2);
   const wide = width >= WIDE;
-  const timeOf = (event: PlannedEvent) => (event.wholeDay ? 'All day' : isOn(event, now) ? 'Now' : timeText(event.start, format));
+  const timeOf = (event: PlannedEvent) =>
+    event.wholeDay ? 'All day' : from !== now ? timesOn(event, listedOn(event, from), now, format).time || 'All day' : isOn(event, now) ? 'Now' : timeText(event.start, format);
+  const untilOf = (event: PlannedEvent) => {
+    if (from === now) return untilText(event, now, format);
+    const day = listedOn(event, from);
+    return lastDayOf(event) > day || dayOf(event.start) < day ? timesOn(event, day, now, format).until : '';
+  };
   const timeWidth = wide ? Math.ceil(Math.max(...events.map(event => widthOf(timeOf(event), small)))) : 0;
   const textWidth = width - MARK - MARK_GAP - (wide ? timeWidth + TIME_GAP : 0);
 
   let left = height - (note ? lineOf(small) + ROW_GAP : 0);
   const days: AgendaDay[] = [];
   for (const event of events) {
-    const day = listedOn(event, now);
+    const day = listedOn(event, from);
     const isNew = days.at(-1)?.day !== day;
     const time = timeOf(event);
-    const under = [wide || event.wholeDay ? '' : time, untilText(event, now, format), place ? (event.place ?? '') : ''].filter(Boolean).join(' · ');
-    const lines = Math.min(2, linesOf(event.title, font, textWidth));
+    const under = [wide || event.wholeDay ? '' : time, untilOf(event), place ? (event.place ?? '') : ''].filter(Boolean).join(' · ');
+    const lines = Math.min(most, linesOf(event.title, font, textWidth));
     const above = isNew ? (days.length > 0 ? DAY_GAP : 0) + lineOf(small) + NAME_GAP : ROW_GAP;
     left -= above + lines * lineOf(font) + (under ? lineOf(small) : 0);
     if (left < 0) break;
@@ -292,9 +314,10 @@ export interface MonthDay {
   calendars: number[];
 }
 
-/** A page of a calendar: the month, or only this week. */
+/** A page of a calendar: a month, or only a week. */
 export interface MonthCard {
   look: 'month';
+  span: PageSpan;
   /** The font size of the letters of the weekdays. */
   small: number;
   /** Of the name of the month, 0 where there is no room for it; and how far it is from the edge: over the first letter. */
@@ -307,6 +330,10 @@ export interface MonthCard {
   /** Null: a day of another month. A week has them all. */
   weeks: (MonthDay | null)[][];
   cell: Room;
+  /** Of all the weeks: the same on every page, so nothing moves from under a finger. */
+  high: number;
+  /** The width of each of the two arrows after the name; 0 where there is no name. */
+  arrow: number;
   /** The font size of the numbers. */
   font: number;
   /** The width of the circle around today's number. */
@@ -334,6 +361,9 @@ export interface PageOptions extends AgendaOptions {
   marks: boolean;
 }
 
+const MIN_ARROW = 26;
+const MAX_ARROW = 40;
+
 /** Between the month and the list, with a line in the middle. */
 export const PART_GAP = { beside: 28, under: 21 };
 export const DOT_GAP = 2;
@@ -355,7 +385,8 @@ export function withPast(calendars: readonly (Calendar | null)[]): PlannedEvent[
 }
 
 function dayWith(events: readonly PlannedEvent[], day: number): MonthDay {
-  const on = events.filter(event => dayOf(event.start) <= day && lastDayOf(event) >= day).map(event => event.calendar);
+  const next = dayOf(day, 1);
+  const on = events.filter(event => isIn(event, day, next)).map(event => event.calendar);
   return { day, number: new Date(day).getDate(), calendars: [...new Set(on)].sort((a, b) => a - b) };
 }
 
@@ -424,23 +455,29 @@ export function pageCard(room: Room, all: readonly PlannedEvent[], next: readonl
     const heads = headsOf(wide * 7);
     const highOf = (head: Head) => Math.min(highest, Math.floor((space.height - head.height) / weeks.length));
     const size = marks ? 'marked' : 'plain';
-    const head = heads.find(h => highOf(h) >= GOOD_CELL[size]) ?? heads.find(h => h.head <= h.small && highOf(h) >= MIN_CELL[size]);
+    // A February of four weeks leaves room for the six another page can have (pageAt), as much as five do.
+    const least = Math.max(MIN_CELL[size], span === 'week' ? 0 : Math.ceil((MIN_CELL[size] * 5) / weeks.length));
+    const head = heads.find(h => highOf(h) >= GOOD_CELL[size]) ?? heads.find(h => h.head <= h.small && highOf(h) >= least);
     // Without the name only when it does not fit at all: it says more than bigger days.
-    const named = head?.head === 0 ? (heads.find(h => h.head > 0 && h.head <= h.small && highOf(h) >= MIN_CELL[size]) ?? head) : head;
+    const named = head?.head === 0 ? (heads.find(h => h.head > 0 && h.head <= h.small && highOf(h) >= least) ?? head) : head;
     return named && { cell: { width: wide, height: highOf(named) }, head: named };
   };
   const made = ({ cell, head }: { cell: Room; head: Head }, at: 'beside' | 'under', rest: Room, list: MonthCard['list']): MonthCard => {
     const inset = Math.max(0, Math.floor((cell.width - widthOf('M', head.small)) / 2));
+    const arrow = head.head === 0 ? 0 : Math.max(MIN_ARROW, Math.min(MAX_ARROW, cell.width));
     const names = WEEKDAYS.map(day => (span === 'week' && cell.width >= 34 ? day : day[0]));
     return {
       look: 'month',
+      span,
       small: head.small,
       head: head.head,
       inset,
-      name: head.head === 0 ? '' : (monthNames(weeks, now).find(name => widthOf(name, head.head) <= cell.width * 7 - inset) ?? ''),
+      name: head.head === 0 ? '' : nameOf(weeks, now, head.head, cell.width * 7 - inset - 2 * arrow),
       weekdays: weekStart === 'monday' ? [...names.slice(1), names[0]] : names,
       weeks,
       cell,
+      high: cell.height * weeks.length,
+      arrow,
       ...numbersIn(cell, marks, span),
       note: options.note === true,
       list,
@@ -471,6 +508,51 @@ export function pageCard(room: Room, all: readonly PlannedEvent[], next: readonl
   return alone && made(alone, 'under', { width: 0, height: 0 }, undefined);
 }
 
+/** The midnight a page so many months or weeks after this one is named by: the first of the month, or the same day of the week. */
+export function pageDay(span: PageSpan, page: number, now: number): number {
+  const date = new Date(now);
+  return span === 'week' ? dayOf(now, page * 7) : new Date(date.getFullYear(), date.getMonth() + page, 1).getTime();
+}
+
+/**
+ * Another page in the place of `base`, the page of today: everything stays where it is, only the days are a little higher
+ * or lower where the month has another number of weeks. In place of what comes next are the plans of its days.
+ */
+export function pageAt(base: MonthCard, page: number, all: readonly PlannedEvent[], options: Omit<PageOptions, 'span'>, now: number): MonthCard {
+  const { weekStart, marks } = options;
+  const at = pageDay(base.span, page, now);
+  const weeks = base.span === 'week' ? [weekOf(all, at, weekStart)] : weeksOf(all, at, weekStart);
+  const cell = { width: base.cell.width, height: Math.min(MAX_CELL[base.span].height, Math.floor(base.high / weeks.length)) };
+  const days = weeks.flat().flatMap(day => day?.day ?? []);
+  return {
+    ...base,
+    weeks,
+    cell,
+    ...numbersIn(cell, marks, base.span),
+    name: base.head === 0 ? '' : nameOf(weeks, at, base.head, cell.width * 7 - base.inset - 2 * base.arrow),
+    list: base.list && pageList(base.room, all, days[0], dayOf(days[days.length - 1], 1), options, now),
+  };
+}
+
+/** The plans of the days from `from` to before `until`, as many as fit. */
+function pageList(room: Room, all: readonly PlannedEvent[], from: number, until: number, options: AgendaOptions, now: number): AgendaCard & { look: 'list' } {
+  const first = (event: PlannedEvent) => listedOn(event, from);
+  const events = all
+    .filter(event => isIn(event, from, until))
+    .sort((a, b) => first(a) - first(b) || Number(b.wholeDay) - Number(a.wholeDay) || a.start - b.start || a.calendar - b.calendar || (a.title < b.title ? -1 : 1));
+  const made = (place: boolean, font: number, lines: number) => listCard(room, events, { ...options, place, note: false }, now, font, from, lines);
+  const usual = fontOf(room.width);
+  const lists = [made(options.place, usual, 2), made(false, usual, 2), made(false, MIN_LIST, 1)];
+  const list = lists.find(l => l.days.length > 0) ?? lists[2];
+  return { ...list, more: events.length - list.days.reduce((sum, day) => sum + day.rows.length, 0) };
+}
+
+/** The longest of the names that fits. */
+function nameOf(weeks: (MonthDay | null)[][], at: number, font: number, width: number): string {
+  const names = monthNames(weeks, at);
+  return names.find(name => widthOf(name, font) <= width) ?? names[names.length - 1];
+}
+
 /** The month of the days, the longest first: "December 2026", and of a week in two months "Dec 2026 – Jan 2027". */
 function monthNames(weeks: (MonthDay | null)[][], now: number): string[] {
   const days = weeks.flat().flatMap(day => day?.day ?? []);
@@ -493,7 +575,7 @@ export const canPick = ({ cell }: Pick<MonthCard, 'cell'>) => cell.width >= TAP.
 /** The plans of a day, those of whole days first; of today the ones that are over too, as its dots count them. */
 export function plansOf(all: readonly PlannedEvent[], day: number): PlannedEvent[] {
   return all
-    .filter(event => dayOf(event.start) <= day && lastDayOf(event) >= day)
+    .filter(event => isIn(event, day, dayOf(day, 1)))
     .sort((a, b) => Number(b.wholeDay) - Number(a.wholeDay) || a.start - b.start || a.calendar - b.calendar || (a.title < b.title ? -1 : 1));
 }
 

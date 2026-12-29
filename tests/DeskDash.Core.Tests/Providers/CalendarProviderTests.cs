@@ -57,14 +57,14 @@ namespace DeskDash.Core.Tests.Providers
             [
                 new("Christmas", _time.Now, _time.Now, null, day, day.AddDays(3)),
                 new("Dentist", _time.Now.AddHours(1), _time.Now.AddHours(2), "Main St 1"),
-            ]);
+            ], new DateOnly(2026, 11, 1), new DateOnly(2027, 4, 1));
             _demand.Subscribe("phone", [calendar.Key]);
 
             await Refresh();
 
             var at = _time.Now.ToUnixTimeSeconds();
             var expected = JsonNode.Parse($$"""
-                { "at": {{at}}, "title": "Home", "events": [
+                { "at": {{at}}, "title": "Home", "from": "2026-11-01", "until": "2027-04-01", "events": [
                   { "title": "Christmas", "day": "2026-12-24", "until": "2026-12-27" },
                   { "title": "Dentist", "start": {{at + 3600}}, "end": {{at + 7200}}, "place": "Main St 1" } ] }
                 """);
