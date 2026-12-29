@@ -22,8 +22,8 @@ public sealed class ObsProvider(IObsController obs, AppList apps) : IDataProvide
         new(
             Key,
             DataValueType.Object,
-            "OBS Studio: { state, message, stream: { active, reconnecting, seconds }, record: { active, paused, seconds }, scene, scenes }; "
-                + "state is ready, off (OBS doesn't run) or setup (message says what to do), and only ready has the rest; scenes are the names obs.setScene takes; "
+            "OBS Studio: { state, message, stream: { active, reconnecting, seconds }, record: { active, paused, seconds }, scene, scenes, sounds: [{ name, muted, mic }] }; "
+                + "state is ready, off (OBS doesn't run) or setup (message says what to do), and only ready has the rest; scenes are the names obs.setScene takes, sounds the sources obs.setMute mutes; "
                 + "off has app, the id apps.open starts OBS with, when the user added it to the apps",
             Cost: DataCost.OnDemand,
             // Of use only to the widget made for it, which goes by the action being there.
@@ -71,6 +71,7 @@ public sealed class ObsProvider(IObsController obs, AppList apps) : IDataProvide
             ["record"] = new JsonObject { ["active"] = status.Record.Active, ["paused"] = status.Record.Halted, ["seconds"] = status.Record.Seconds },
             ["scene"] = status.Scene,
             ["scenes"] = new JsonArray([.. status.Scenes.Select(s => (JsonNode)s)]),
+            ["sounds"] = new JsonArray([.. status.Sounds.Select(s => new JsonObject { ["name"] = s.Name, ["muted"] = s.Muted, ["mic"] = s.Microphone })]),
         };
     }
 }
@@ -100,6 +101,38 @@ public sealed class ObsRecordAction(IObsController obs) : IActionHandler
     public async ValueTask<ActionOutcome> ExecuteAsync(JsonElement value, CancellationToken cancellationToken)
     {
         await obs.SetRecordingAsync(value.GetBoolean(), cancellationToken);
+        return ActionOutcome.Success;
+    }
+}
+
+/// <summary>obs.setPause { "value": true }.</summary>
+public sealed class ObsPauseAction(IObsController obs) : IActionHandler
+{
+    public ActionInfo Info { get; } = new(
+        "obs.setPause", "Pause (true) the recording in OBS or go on with it (false)", new ActionValue(DataValueType.Bool), Class: ActionClass.Strong);
+
+    public async ValueTask<ActionOutcome> ExecuteAsync(JsonElement value, CancellationToken cancellationToken)
+    {
+        await obs.SetRecordingPausedAsync(value.GetBoolean(), cancellationToken);
+        return ActionOutcome.Success;
+    }
+}
+
+/// <summary>obs.setMute { "value": { "name": "Mic/Aux", "muted": true } }.</summary>
+public sealed class ObsMuteAction(IObsController obs) : IActionHandler
+{
+    public ActionInfo Info { get; } = new(
+        "obs.setMute", "Mute a source of sound in OBS or let it be heard: { name, muted }, a name of obs.now's sounds", new ActionValue(DataValueType.Object), Class: ActionClass.Strong);
+
+    public async ValueTask<ActionOutcome> ExecuteAsync(JsonElement value, CancellationToken cancellationToken)
+    {
+        if (!value.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String
+            || !value.TryGetProperty("muted", out var muted) || muted.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            return ActionOutcome.Fail(ActionErrorCode.InvalidArguments, "\"value\" of obs.setMute must be { \"name\": \"...\", \"muted\": true }");
+        }
+
+        await obs.SetMutedAsync(name.GetString()!, muted.GetBoolean(), cancellationToken);
         return ActionOutcome.Success;
     }
 }

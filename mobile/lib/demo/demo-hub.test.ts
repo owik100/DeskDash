@@ -127,12 +127,17 @@ describe('DemoHub', () => {
     const obs = () => {
       const state = readObs(seen.get('obs.now')?.v);
       assert.ok(state?.state === 'ready');
-      return [state.record.active, state.stream.active, state.scene];
+      return [state.record.active, state.stream.active, state.scene, state.record.halted, state.sounds.filter(sound => sound.muted).map(sound => sound.name).join()];
     };
-    assert.deepEqual(obs(), [true, false, 'Game']);
+    assert.deepEqual(obs(), [true, false, 'Game', false, 'Music']);
+    for (const [id, value] of [['obs.setPause', true], ['obs.setMute', { name: 'Mic/Aux', muted: true }], ['obs.setMute', { name: 'Music', muted: false }]] as const) assert.deepEqual(await client.action(id, value), { ok: true });
+    await settle();
+    assert.deepEqual(obs(), [true, false, 'Game', true, 'Mic/Aux']);
     for (const [id, value] of [['obs.setRecord', false], ['obs.setStream', true], ['obs.setScene', 'Camera']] as const) assert.deepEqual(await client.action(id, value), { ok: true });
     await settle();
-    assert.deepEqual(obs(), [false, true, 'Camera']);
+    assert.deepEqual(obs(), [false, true, 'Camera', false, 'Mic/Aux']);
+    assert.equal((await client.action('obs.setPause', true)).ok, false, 'nothing is recorded');
+    assert.equal((await client.action('obs.setMute', { name: 'nope', muted: true })).ok, false);
     assert.equal((await client.action('obs.setScene', 'nope')).ok, false);
     assert.equal((await client.action('obs.setStream', 'yes')).ok, false);
   });

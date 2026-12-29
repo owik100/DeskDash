@@ -4,7 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useTheme } from '@/hooks/use-theme-preference';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
-import { OBS_GAP, buttonLook, obsCard, obsTime, outputLabel, readObs, scenePage, type ObsOutput, type ObsState, type OutputName } from '@/lib/obs/obs';
+import { OBS_GAP, buttonLook, obsCard, obsTime, outputLabel, pageOf, readObs, withPause, type ObsCells, type ObsOutput, type ObsSound, type ObsState, type OutputName } from '@/lib/obs/obs';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import type { ActionResult } from '@/lib/protocol/types';
 import { lineOf, type Room } from '@/lib/rates/rate-card';
@@ -22,13 +22,15 @@ const HINT_MS = 1500;
 const FAILED_MS = 5000;
 /** OBS says yes before the stream really starts: this long the button says "Starting…". */
 const OUTPUT_MS = 12_000;
-const SCENE_MS = 3000;
+/** The rest happens at once. */
+const QUICK_MS = 3000;
 /** A program takes its time to start. */
 const START_MS = 30_000;
-/** After looking at other scenes, back to the page with the one on air. */
+/** After looking at other scenes or sounds, back to the first ones. */
 const PAGE_MS = 15_000;
 const MESSAGE_FONT = 12;
 const SCENE_FONT = 12;
+const SOUND_FONT = 11;
 
 interface Message {
   text: string;
@@ -37,7 +39,7 @@ interface Message {
 
 /**
  * kind "obs": OBS Studio on the PC (obs.now): the stream and the recording with their times, each a button that starts and
- * stops it, and the scenes to put on air. The stream is started and stopped only by holding. When OBS does not run the card
+ * stops it, one more to pause the recording, the scenes to put on air and the sounds to mute. The stream is started and stopped only by holding. When OBS does not run the card
  * offers to open it, if it is among the apps of the PC. Options: lib/protocol/widget-kinds.ts; what fits: lib/obs/obs.ts.
  */
 export const ObsWidget = memo(function ObsWidget({ widget, width, height }: WidgetProps) {
@@ -62,6 +64,7 @@ export const ObsWidget = memo(function ObsWidget({ widget, width, height }: Widg
             accent={accent}
             shows={optionString(widget, 'shows') ?? 'both'}
             withScenes={optionBoolean(widget, 'scenes') !== false}
+            withSounds={optionBoolean(widget, 'sounds') !== false}
             holdRecord={optionBoolean(widget, 'holdRecord') === true}
             say={say}
           />
@@ -135,6 +138,7 @@ function Ready({
   accent,
   shows,
   withScenes,
+  withSounds,
   holdRecord,
   say,
 }: {
@@ -143,20 +147,72 @@ function Ready({
   accent: string;
   shows: string;
   withScenes: boolean;
+  withSounds: boolean;
   holdRecord: boolean;
   say: (text: string, failed?: boolean) => void;
 }) {
-  const names: OutputName[] = shows === 'record' ? ['record'] : shows === 'stream' ? ['stream'] : ['record', 'stream'];
-  const card = obsCard(room, names.length, withScenes ? obs.scenes.length : 0);
+  const names: OutputName[] = shows === 'none' ? [] : shows === 'record' ? ['record'] : shows === 'stream' ? ['stream'] : ['record', 'stream'];
+  const card = obsCard(room, names.length, withScenes ? obs.scenes.length : 0, withSounds ? obs.sounds.length : 0);
+  if (card.outputs === 0 && card.scenesAt === 'none' && !card.sounds) return <Words room={room}>Nothing to show</Words>;
   return (
-    <View style={[styles.parts, card.scenesAt === 'beside' && styles.row]}>
-      <View style={[styles.parts, card.outputsIn === 'row' && styles.row]}>
-        {names.slice(0, card.outputs).map(name => (
-          <OutputButton key={name} name={name} output={obs[name]} size={card.button} accent={accent} hold={name === 'stream' || holdRecord} say={say} />
-        ))}
-      </View>
-      {card.scenesAt !== 'none' && <Scenes scenes={obs.scenes} current={obs.scene} columns={card.columns} rows={card.rows} size={card.scene} accent={accent} say={say} />}
+    <View style={styles.parts}>
+      {(card.outputs > 0 || card.scenesAt !== 'none') && (
+        <View style={[styles.parts, card.scenesAt === 'beside' && styles.row]}>
+          {card.outputs > 0 && (
+            <View style={[styles.parts, card.outputsIn === 'row' && styles.row]}>
+              {names.slice(0, card.outputs).map(name =>
+                name === 'record' ? (
+                  <Recording key={name} output={obs.record} size={card.button} accent={accent} hold={holdRecord} say={say} />
+                ) : (
+                  <OutputButton key={name} name={name} output={obs.stream} size={card.button} accent={accent} hold say={say} />
+                ),
+              )}
+            </View>
+          )}
+          {card.scenesAt !== 'none' && <Scenes scenes={obs.scenes} current={obs.scene} cells={{ columns: card.columns, rows: card.rows, size: card.scene }} accent={accent} say={say} />}
+        </View>
+      )}
+      {card.sounds && <Sounds sounds={obs.sounds} cells={card.sounds} say={say} />}
     </View>
+  );
+}
+
+/** The recording, with a button to pause it beside while it runs. */
+function Recording({ output, size, accent, hold, say }: { output: ObsOutput; size: Room; accent: string; hold: boolean; say: (text: string, failed?: boolean) => void }) {
+  const split = output.active ? withPause(size) : null;
+  // The same tree with and without the pause, so the first button keeps what it waits for.
+  return (
+    <View style={[styles.parts, split?.in === 'row' && styles.row]}>
+      <OutputButton name="record" output={output} size={split?.main ?? size} accent={accent} hold={hold} say={say} />
+      {split && <PauseButton paused={output.halted} size={split.pause} hold={hold} say={say} />}
+    </View>
+  );
+}
+
+function PauseButton({ paused, size, hold, say }: { paused: boolean; size: Room; hold: boolean; say: (text: string, failed?: boolean) => void }) {
+  const theme = useTheme();
+  const act = useAction('obs.setPause');
+  const { wanted, ask } = useWanted<boolean>(paused, QUICK_MS, say, on => `The recording did not ${on ? 'pause' : 'go on'}: look at OBS on the PC`);
+  const busy = wanted !== null;
+  const flip = () => {
+    if (!busy) void ask(!paused, () => act(!paused));
+  };
+  return (
+    <Pressable
+      onPress={hold ? () => say(`Hold to ${paused ? 'go on' : 'pause'}`) : flip}
+      onLongPress={hold ? flip : undefined}
+      delayLongPress={HOLD_MS}
+      accessibilityRole="button"
+      accessibilityLabel={`${paused ? 'Go on with' : 'Pause'} the recording${hold ? '; hold' : ''}`}
+      accessibilityState={{ busy }}
+      accessibilityActions={hold ? [{ name: 'activate' }] : undefined}
+      onAccessibilityAction={hold ? flip : undefined}
+      style={({ pressed }) => [styles.button, { width: size.width, height: size.height }, (pressed || busy) && styles.pressed]}>
+      <Plate color={theme.track} faint={false} />
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Path d={paused ? 'M8 5.5l10 6.5l-10 6.5z' : 'M8.5 6v12 M15.5 6v12'} stroke={theme.text} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill={paused ? theme.text : 'none'} />
+      </Svg>
+    </Pressable>
   );
 }
 
@@ -211,80 +267,127 @@ function OutputButton({ name, output, size, accent, hold, say }: { name: OutputN
   );
 }
 
-function Scenes({
-  scenes,
-  current,
-  columns,
-  rows,
-  size,
-  accent,
-  say,
-}: {
-  scenes: readonly string[];
-  current: string | null;
-  columns: number;
-  rows: number;
-  size: Room;
-  accent: string;
-  say: (text: string, failed?: boolean) => void;
-}) {
-  const theme = useTheme();
-  const act = useAction('obs.setScene');
-  const { wanted, ask } = useWanted<string>(current, SCENE_MS, say);
+/** The page the user turned to, for a while; undefined: none. */
+function useTurned(): [number | undefined, (page: number | undefined) => void] {
   const [turned, setTurned] = useState<number | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const shown = scenePage(scenes, columns * rows, current, turned);
-  const look = (page: number | undefined) => {
+  const turn = useCallback((page: number | undefined) => {
     clearTimeout(timer.current);
     setTurned(page);
     if (page !== undefined) timer.current = setTimeout(() => setTurned(undefined), PAGE_MS);
-  };
+  }, []);
+  return [turned, turn];
+}
 
-  const cells = [
-    ...shown.scenes.map(name => {
-      const on = name === (wanted ?? current);
-      return (
-        <Pressable
-          key={`scene ${name}`}
-          onPress={() => {
-            if (name === current) return;
-            look(shown.more ? shown.page : undefined);
-            void ask(name, () => act(name));
-          }}
-          hitSlop={OBS_GAP / 2}
-          accessibilityRole="button"
-          accessibilityLabel={`Scene ${name}`}
-          accessibilityState={{ selected: name === current, busy: name === wanted }}
-          style={({ pressed }) => [styles.button, { width: size.width, height: size.height }, (pressed || name === wanted) && styles.pressed]}>
-          <Plate color={on ? accent : theme.track} faint={on} framed={on} />
-          <Text
-            style={[styles.scene, { color: on ? theme.text : theme.muted, fontSize: SCENE_FONT, lineHeight: lineOf(SCENE_FONT) }]}
-            numberOfLines={size.height >= 2 * lineOf(SCENE_FONT) + 8 ? 2 : 1}
-            allowFontScaling={false}>
-            {name}
-          </Text>
-        </Pressable>
-      );
-    }),
-    ...(shown.more
-      ? [
+const gridWidth = ({ columns, size }: ObsCells) => columns * size.width + OBS_GAP * (columns - 1);
+
+function MoreButton({ label, size, onPress }: { label: string; size: Room; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} hitSlop={OBS_GAP / 2} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.button, { width: size.width, height: size.height }, pressed && styles.pressed]}>
+      <Svg width={18} height={18} viewBox="0 0 24 24">
+        <Path d="M9 5l7 7l-7 7" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+    </Pressable>
+  );
+}
+
+function Scenes({ scenes, current, cells, accent, say }: { scenes: readonly string[]; current: string | null; cells: ObsCells; accent: string; say: (text: string, failed?: boolean) => void }) {
+  const theme = useTheme();
+  const act = useAction('obs.setScene');
+  const { wanted, ask } = useWanted<string>(current, QUICK_MS, say);
+  const [turned, turn] = useTurned();
+  const { size } = cells;
+  const shown = pageOf(scenes, cells.columns * cells.rows, current, turned);
+  return (
+    <View style={[styles.cells, { width: gridWidth(cells) }]}>
+      {shown.names.map(name => {
+        const on = name === (wanted ?? current);
+        return (
           <Pressable
-            key="more"
-            onPress={() => look(shown.page + 1)}
+            key={`scene ${name}`}
+            onPress={() => {
+              if (name === current) return;
+              turn(shown.more ? shown.page : undefined);
+              void ask(name, () => act(name));
+            }}
             hitSlop={OBS_GAP / 2}
             accessibilityRole="button"
-            accessibilityLabel="More scenes"
-            style={({ pressed }) => [styles.button, { width: size.width, height: size.height }, pressed && styles.pressed]}>
-            <Svg width={18} height={18} viewBox="0 0 24 24">
-              <Path d="M9 5l7 7l-7 7" stroke={theme.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-            </Svg>
-          </Pressable>,
-        ]
-      : []),
-  ];
+            accessibilityLabel={`Scene ${name}`}
+            accessibilityState={{ selected: name === current, busy: name === wanted }}
+            style={({ pressed }) => [styles.button, { width: size.width, height: size.height }, (pressed || name === wanted) && styles.pressed]}>
+            <Plate color={on ? accent : theme.track} faint={on} framed={on} />
+            <Text
+              style={[styles.scene, { color: on ? theme.text : theme.muted, fontSize: SCENE_FONT, lineHeight: lineOf(SCENE_FONT) }]}
+              numberOfLines={size.height >= 2 * lineOf(SCENE_FONT) + 8 ? 2 : 1}
+              allowFontScaling={false}>
+              {name}
+            </Text>
+          </Pressable>
+        );
+      })}
+      {shown.more && <MoreButton label="More scenes" size={size} onPress={() => turn(shown.page + 1)} />}
+    </View>
+  );
+}
+
+/** The sources with sound, microphones first: a tap mutes one or lets it be heard. */
+function Sounds({ sounds, cells, say }: { sounds: readonly ObsSound[]; cells: ObsCells; say: (text: string, failed?: boolean) => void }) {
+  const [turned, turn] = useTurned();
+  const shown = pageOf(
+    sounds.map(sound => sound.name),
+    cells.columns * cells.rows,
+    null,
+    turned,
+  );
   return (
-    <View style={[styles.scenes, { width: columns * size.width + OBS_GAP * (columns - 1) }]}>{cells}</View>
+    <View style={[styles.cells, { width: gridWidth(cells) }]}>
+      {shown.names.map(name => (
+        <SoundButton key={name} sound={sounds.find(sound => sound.name === name)!} size={cells.size} say={say} onUse={() => turn(shown.more ? shown.page : undefined)} />
+      ))}
+      {shown.more && <MoreButton label="More sounds" size={cells.size} onPress={() => turn(shown.page + 1)} />}
+    </View>
+  );
+}
+
+function SoundButton({ sound, size, say, onUse }: { sound: ObsSound; size: Room; say: (text: string, failed?: boolean) => void; onUse: () => void }) {
+  const theme = useTheme();
+  const act = useAction('obs.setMute');
+  const { wanted, ask } = useWanted<boolean>(sound.muted, QUICK_MS, say);
+  const busy = wanted !== null;
+  const muted = wanted ?? sound.muted;
+  const over = size.height >= 48 && size.width < 110;
+  const color = muted ? theme.muted : theme.text;
+  return (
+    <Pressable
+      onPress={() => {
+        if (busy) return;
+        onUse();
+        void ask(!sound.muted, () => act({ name: sound.name, muted: !sound.muted }));
+      }}
+      hitSlop={OBS_GAP / 2}
+      accessibilityRole="switch"
+      accessibilityLabel={sound.name}
+      accessibilityState={{ checked: !sound.muted, busy }}
+      style={({ pressed }) => [styles.button, !over && styles.sound, { width: size.width, height: size.height }, (pressed || busy) && styles.pressed]}>
+      <Plate color={theme.track} faint={muted} />
+      <SoundSign mic={sound.mic} muted={muted} size={over ? 22 : 17} color={color} off={theme.critical} />
+      <Text style={[styles.scene, !over && styles.soundName, { color, fontSize: SOUND_FONT, lineHeight: lineOf(SOUND_FONT) }]} numberOfLines={1} allowFontScaling={false}>
+        {sound.name}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A microphone or a speaker, crossed out when muted. */
+function SoundSign({ mic, muted, size, color, off }: { mic: boolean; muted: boolean; size: number; color: string; off: string }) {
+  const line = { stroke: color, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={mic ? 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M6 11a6 6 0 0 0 12 0 M12 17v4' : 'M4 9.5v5h3.5l5 4v-13l-5 4z M16 9a4.5 4.5 0 0 1 0 6 M18.8 6.5a8.5 8.5 0 0 1 0 11'} {...line} />
+      {muted && <Path d="M4 4l16 16" {...line} stroke={off} />}
+    </Svg>
   );
 }
 
@@ -364,7 +467,9 @@ const styles = StyleSheet.create({
   under: { opacity: UNDER_MESSAGE_OPACITY },
   parts: { gap: OBS_GAP, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row' },
-  scenes: { flexDirection: 'row', flexWrap: 'wrap', gap: OBS_GAP },
+  cells: { flexDirection: 'row', flexWrap: 'wrap', gap: OBS_GAP },
+  sound: { flexDirection: 'row', gap: 4 },
+  soundName: { flexShrink: 1 },
   button: { alignItems: 'center', justifyContent: 'center', padding: 4 },
   beside: { flexDirection: 'row', gap: 8 },
   pressed: { opacity: 0.55 },

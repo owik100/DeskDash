@@ -1,6 +1,6 @@
 /**
  * OBS on the PC (DeskDash.Core ObsProvider, the data key obs.now), checked, and how a card of any size shows it: the stream
- * and the recording as two buttons, the scenes as more of them. No React here: tested under Node (obs.test.ts).
+ * and the recording as two buttons, the scenes and the sounds to mute as more of them. No React here: tested under Node (obs.test.ts).
  */
 import type { JsonValue } from '../protocol/types';
 import { lineOf, type Room } from '../rates/rate-card.ts';
@@ -17,8 +17,16 @@ export interface ObsOutput {
   seconds: number;
 }
 
+/** A source with sound. */
+export interface ObsSound {
+  name: string;
+  muted: boolean;
+  /** A microphone, rather than something that plays. */
+  mic: boolean;
+}
+
 export type ObsState =
-  | { state: 'ready'; record: ObsOutput; stream: ObsOutput; scene: string | null; scenes: string[] }
+  | { state: 'ready'; record: ObsOutput; stream: ObsOutput; scene: string | null; scenes: string[]; sounds: ObsSound[] }
   /** OBS does not run; app: the id that apps.open starts it with, when it is among the apps of the PC. */
   | { state: 'off'; app: string | null }
   /** Something to do on the PC first; the message says what. */
@@ -43,6 +51,10 @@ export function readObs(value: JsonValue | undefined): ObsState | null {
     stream: output(value.stream, 'reconnecting'),
     scene: typeof value.scene === 'string' ? value.scene : null,
     scenes: Array.isArray(value.scenes) ? value.scenes.filter(name => typeof name === 'string') : [],
+    // Left out by a server older than the app.
+    sounds: Array.isArray(value.sounds)
+      ? value.sounds.flatMap(sound => (isObject(sound) && typeof sound.name === 'string' ? [{ name: sound.name, muted: sound.muted === true, mic: sound.mic === true }] : []))
+      : [],
   };
 }
 
@@ -75,6 +87,15 @@ const BESIDE = { least: 100, most: 190 } as const;
 const GOOD_SCENE_WIDTH = 130;
 const GOOD_SCENE_HEIGHT = 44;
 
+/** So many scenes come before the sounds; fewer when there are no more. */
+const SCENES_FIRST = 8;
+
+export interface ObsCells {
+  columns: number;
+  rows: number;
+  size: Room;
+}
+
 export interface ObsCard {
   /** How many of the buttons fit: with one, the first. */
   outputs: number;
@@ -86,6 +107,8 @@ export interface ObsCard {
   columns: number;
   rows: number;
   scene: Room;
+  /** The sounds, in rows of their own under all the rest; undefined: no room, or none wanted. */
+  sounds: ObsCells | undefined;
 }
 
 const fits = (size: number, least: number) => Math.max(0, Math.floor((size + OBS_GAP) / (least + OBS_GAP)));
@@ -93,10 +116,45 @@ const part = (size: number, count: number) => Math.floor((size - OBS_GAP * (coun
 const between = (least: number, n: number, most: number) => Math.floor(Math.min(most, Math.max(least, n)));
 
 /**
- * How the buttons and `scenes` scenes fill a card: as many scenes as fit, under the buttons or beside them. When not all
- * fit, one place is for the button to the next ones (scenePage). A bigger card never shows fewer (tested).
+ * How the buttons (none to two), `scenes` scenes and `sounds` sounds fill a card. The sounds come last: only where the
+ * buttons and the scenes, or many of them, have their room without theirs. A bigger card never shows less (tested).
  */
-export function obsCard({ width, height }: Room, outputs: number, scenes: number): ObsCard {
+export function obsCard(room: Room, outputs: number, scenes: number, sounds = 0): ObsCard {
+  if (outputs + scenes === 0) {
+    const places = Math.min(sounds, fits(room.width, MIN_SCENE.width) * fits(room.height, MIN_SCENE.height));
+    const cells = gridOf(room, places);
+    const alone = { outputs: 0, outputsIn: 'row', button: NOTHING, scenesAt: 'none', columns: 0, rows: 0, scene: NOTHING } as const;
+    return { ...alone, sounds: cells && cellsOf(cells) };
+  }
+  const all = mainCard(room, outputs, scenes);
+  const columns = Math.min(sounds, fits(room.width, MIN_SCENE.width));
+  // One place of several sounds would only be the button to the next ones.
+  if (columns < Math.min(2, sounds) || columns === 0) return all;
+  for (let rows = Math.ceil(sounds / columns); rows > 0; rows--) {
+    for (const cell of [GOOD_SCENE_HEIGHT, MIN_SCENE.height]) {
+      const rest = { width: room.width, height: room.height - rows * (cell + OBS_GAP) };
+      if (rest.height < (outputs > 0 ? MIN_BUTTON : MIN_SCENE.height)) continue;
+      const card = mainCard(rest, outputs, scenes);
+      if (card.outputs < all.outputs || card.columns * card.rows < Math.min(scenes, SCENES_FIRST)) continue;
+      return { ...card, sounds: { columns, rows, size: { width: part(room.width, columns), height: cell } } };
+    }
+  }
+  return all;
+}
+
+const NOTHING: Room = { width: 0, height: 0 };
+const cellsOf = (grid: Grid): ObsCells => ({ columns: grid.columns, rows: grid.rows, size: { width: grid.width, height: Math.min(grid.height, MAX_SCENE_HEIGHT) } });
+
+/**
+ * The buttons and the scenes: as many scenes as fit, under the buttons or beside them. When not all fit, one place is for
+ * the button to the next ones (pageOf).
+ */
+function mainCard({ width, height }: Room, outputs: number, scenes: number): ObsCard {
+  if (outputs === 0) {
+    const grid = gridOf({ width, height }, Math.min(scenes, fits(width, MIN_SCENE.width) * fits(height, MIN_SCENE.height)));
+    const cells = grid ? cellsOf(grid) : { columns: 0, rows: 0, size: NOTHING };
+    return { outputs: 0, outputsIn: 'row', button: NOTHING, scenesAt: grid ? 'under' : 'none', columns: cells.columns, rows: cells.rows, scene: cells.size, sounds: undefined };
+  }
   const beside = width >= outputs * MIN_BUTTON + OBS_GAP * (outputs - 1);
   const above = height >= outputs * MIN_BUTTON + OBS_GAP * (outputs - 1);
   const shown = beside || above ? outputs : 1;
@@ -107,7 +165,8 @@ export function obsCard({ width, height }: Room, outputs: number, scenes: number
     scenesAt: 'none',
     columns: 0,
     rows: 0,
-    scene: { width: 0, height: 0 },
+    scene: NOTHING,
+    sounds: undefined,
   };
   alone.button = alone.outputsIn === 'row' ? { width: part(width, shown), height } : { width, height: part(height, shown) };
   if (scenes === 0) return alone;
@@ -132,7 +191,7 @@ export function obsCard({ width, height }: Room, outputs: number, scenes: number
   }
 
   const ways = options.map(option => {
-    const grid = gridOf(option.room, option.places);
+    const grid = gridOf(option.room, option.places)!;
     return { ...option, grid, looks: looksOf(grid) };
   });
   const best = ways.reduce<(typeof ways)[number] | undefined>((a, b) => (!a || b.places > a.places || (b.places === a.places && b.looks > a.looks) ? b : a), undefined);
@@ -155,7 +214,7 @@ interface Grid extends Room {
 }
 
 /** `places` in the columns that make them the easiest to read. */
-function gridOf(room: Room, places: number): Grid {
+function gridOf(room: Room, places: number): Grid | undefined {
   const rowsMost = fits(room.height, MIN_SCENE.height);
   let best: Grid | undefined;
   for (let columns = 1; columns <= Math.min(places, fits(room.width, MIN_SCENE.width)); columns++) {
@@ -164,22 +223,33 @@ function gridOf(room: Room, places: number): Grid {
     const grid = { columns, rows, empty: columns * rows - places, width: part(room.width, columns), height: part(room.height, rows) };
     if (!best || looksOf(grid) > looksOf(best)) best = grid;
   }
-  return best!;
+  return best;
 }
 
 const looksOf = (grid: Grid) => Math.min(grid.width / GOOD_SCENE_WIDTH, 1) + Math.min(grid.height / GOOD_SCENE_HEIGHT, 1) - 0.15 * grid.empty;
 
 /**
- * The scenes on one page of a card with `places`; more: whether a button to the next ones takes the last place. Page
- * undefined: the one with the scene on air. Past the last page it starts again.
+ * The names on one page of `places`; more: whether a button to the next ones takes the last place. Page undefined: the one
+ * with `first` (the scene on air), else the first. Past the last page it starts again. A single place has only that one name.
  */
-export function scenePage(scenes: readonly string[], places: number, current: string | null, page?: number): { scenes: string[]; page: number; more: boolean } {
-  if (places <= 0) return { scenes: [], page: 0, more: false };
-  if (scenes.length <= places) return { scenes: [...scenes], page: 0, more: false };
-  const size = Math.max(1, places - 1);
-  const pages = Math.ceil(scenes.length / size);
-  const shown = (page ?? Math.floor(Math.max(0, current === null ? 0 : scenes.indexOf(current)) / size)) % pages;
-  return { scenes: scenes.slice(shown * size, (shown + 1) * size), page: shown, more: true };
+export function pageOf(names: readonly string[], places: number, first: string | null, page?: number): { names: string[]; page: number; more: boolean } {
+  if (places <= 0) return { names: [], page: 0, more: false };
+  if (names.length <= places) return { names: [...names], page: 0, more: false };
+  const at = Math.max(0, first === null ? 0 : names.indexOf(first));
+  if (places === 1) return { names: [names[at]], page: 0, more: false };
+  const size = places - 1;
+  const shown = (page ?? Math.floor(at / size)) % Math.ceil(names.length / size);
+  return { names: names.slice(shown * size, (shown + 1) * size), page: shown, more: true };
+}
+
+/** The button of a running recording made two, with one that pauses it; null: no room for both. */
+export function withPause({ width, height }: Room): { in: 'row' | 'column'; main: Room; pause: Room } | null {
+  if (width >= 96 + OBS_GAP + MIN_BUTTON) {
+    const pause = between(MIN_BUTTON, width * 0.25, 60);
+    return { in: 'row', main: { width: width - OBS_GAP - pause, height }, pause: { width: pause, height } };
+  }
+  if (height >= 60 + OBS_GAP + MIN_BUTTON) return { in: 'column', main: { width, height: height - OBS_GAP - MIN_BUTTON }, pause: { width, height: MIN_BUTTON } };
+  return null;
 }
 
 export interface ButtonLook {

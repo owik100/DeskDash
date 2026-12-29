@@ -48,6 +48,21 @@ namespace DeskDash.Server.Tests.Integration
                 && o["stream"]!["active"]!.GetValue<bool>() && !o["record"]!["active"]!.GetValue<bool>() && o["scene"]!.GetValue<string>() == "Camera");
         }
 
+        [Fact]
+        public async Task ADevice_PausesTheRecording_AndMutesTheMicrophone()
+        {
+            using var phone = _server.CreateDeviceClient();
+            (await phone.PostAsJsonAsync("/api/actions/obs.setPause", new { value = true }, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await phone.PostAsJsonAsync("/api/actions/obs.setMute", new { value = new { name = "Mic/Aux", muted = true } }, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            await _server.WaitForDataAsync("obs.now", v => v["obs.now"]?["v"]?["record"]?["paused"]?.GetValue<bool>() == true
+                && v["obs.now"]!["v"]!["sounds"]![0]!.ToJsonString() == """{"name":"Mic/Aux","muted":true,"mic":true}""");
+
+            foreach (var wrong in new object[] { new { name = "Mic/Aux" }, new { muted = true }, new { name = 1, muted = true } })
+            {
+                (await phone.PostAsJsonAsync("/api/actions/obs.setMute", new { value = wrong }, Ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            }
+        }
+
         [Theory]
         [InlineData(ObsProblem.NotRunning, "off")]
         [InlineData(ObsProblem.WrongPassword, "setup")]
@@ -78,7 +93,7 @@ namespace DeskDash.Server.Tests.Integration
             var devices = _server.Services.GetRequiredService<DeviceRegistry>();
             devices.Update(devices.All().Single().Id, "phone", null, strongActions: false);
 
-            foreach (var (action, value) in new (string, object)[] { ("obs.setStream", true), ("obs.setRecord", false), ("obs.setScene", "Camera") })
+            foreach (var (action, value) in new (string, object)[] { ("obs.setStream", true), ("obs.setRecord", false), ("obs.setScene", "Camera"), ("obs.setPause", true), ("obs.setMute", new { name = "Mic/Aux", muted = true }) })
             {
                 (await phone.PostAsJsonAsync($"/api/actions/{action}", new { value }, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
             }
@@ -87,6 +102,8 @@ namespace DeskDash.Server.Tests.Integration
             status.Stream.Active.Should().BeFalse();
             status.Record.Active.Should().BeTrue();
             status.Scene.Should().Be("Game");
+            status.Record.Halted.Should().BeFalse();
+            status.Sounds[0].Muted.Should().BeFalse();
         }
 
         [Fact]

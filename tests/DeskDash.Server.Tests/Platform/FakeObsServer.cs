@@ -61,7 +61,7 @@ namespace DeskDash.Server.Tests.Platform
         /// <summary>The requests that came, "SetCurrentProgramScene {...}".</summary>
         public ConcurrentQueue<string> Asked { get; } = new();
 
-        /// <summary>Answers by request type; a number refuses with that code.</summary>
+        /// <summary>Answers by request type, or by type and input name ("GetInputMute Mic"); a number refuses with that code.</summary>
         public ConcurrentDictionary<string, object> Answers { get; } = new(new Dictionary<string, object>
         {
             ["GetStreamStatus"] = """{ "outputActive": false, "outputReconnecting": false, "outputDuration": 0 }""",
@@ -121,7 +121,7 @@ namespace DeskDash.Server.Tests.Platform
                 var request = message["d"]!;
                 var type = request["requestType"]!.GetValue<string>();
                 Asked.Enqueue(request["requestData"] is { } data ? $"{type} {data.ToJsonString()}" : type);
-                var answer = Answers.GetValueOrDefault(type);
+                var answer = Answers.GetValueOrDefault($"{type} {request["requestData"]?["inputName"]}") ?? Answers.GetValueOrDefault(type);
                 var response = new JsonObject
                 {
                     ["requestType"] = type,

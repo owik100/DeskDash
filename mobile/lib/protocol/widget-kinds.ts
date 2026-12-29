@@ -693,7 +693,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'OBS',
     forKeys: [OBS_KEY],
     description:
-      'OBS Studio on the PC: whether it records and streams and for how long, buttons to start and stop both, and the scenes to put on air. The stream starts and stops only when you hold its button. The smallest card has one of the two buttons, a bigger one the scenes too.',
+      'OBS Studio on the PC: whether it records and streams and for how long, buttons to start and stop both and to pause the recording, the scenes to put on air, and the microphones and other sounds to mute. The stream starts and stops only when you hold its button. The smallest card has one button, a bigger one the scenes and the sounds too.',
     binds: [{ name: 'value', label: 'OBS', target: 'key', types: ['object'], required: true, unlisted: true }],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 4, rows: 2 },
@@ -709,10 +709,12 @@ export const WidgetKinds: readonly WidgetKind[] = [
           { value: 'both', label: 'Recording and stream' },
           { value: 'record', label: 'Recording' },
           { value: 'stream', label: 'Stream' },
+          { value: 'none', label: 'None' },
         ],
       },
       { type: 'boolean', name: 'scenes', label: 'Scenes', help: 'When the card has room.', default: true },
-      { type: 'boolean', name: 'holdRecord', label: 'Hold to record', help: 'A short tap neither starts nor stops the recording. The stream always has to be held.', default: false },
+      { type: 'boolean', name: 'sounds', label: 'Sounds to mute', help: 'Microphones first, when the card has room. Alone, without buttons and scenes, they fit on the smallest card too.', default: true },
+      { type: 'boolean', name: 'holdRecord', label: 'Hold to record', help: 'A short tap neither starts, stops nor pauses the recording. The stream always has to be held.', default: false },
     ],
   },
   {
