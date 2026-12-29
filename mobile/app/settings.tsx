@@ -411,13 +411,19 @@ function DashboardChooser() {
 
   if (list.items.length < 2) return null;
   const selected = list.items.some(d => d.id === dashboardId) ? dashboardId : list.items[0].id;
+  // Straight to it, also with a tap on the one already chosen.
+  const show = (id: string) => {
+    setDashboardId(id);
+    if (router.canGoBack()) router.dismissTo('/');
+    else router.replace('/');
+  };
   return (
     <>
       <ThemedText type="defaultSemiBold" style={styles.label}>Dashboard</ThemedText>
       <Segments
         choices={list.items.map(d => ({ value: d.id, label: d.name }))}
         selected={selected}
-        onSelect={setDashboardId}
+        onSelect={show}
         wrap
       />
     </>
