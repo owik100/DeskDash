@@ -97,6 +97,8 @@ export interface AdminDevice {
   protocol?: number;
   /** "browser" for a browser session; absent (or "app") for a native app. */
   kind?: 'app' | 'browser';
+  /** Whether it may open apps on this PC; never for a browser. */
+  strongActions: boolean;
 }
 
 export interface AdminDevices {
@@ -279,6 +281,28 @@ export interface CalendarChoice {
   key: string;
   /** Its address was saved on another PC or by another user: it has to be added again. */
   lost: boolean;
+}
+
+/** One of GET /api/admin/apps, and the answer of POST and PUT: an app or a web page that devices may open on this PC. */
+export interface AdminApp {
+  id: string;
+  name: string;
+  kind: 'startMenu' | 'file' | 'web';
+  /** What is opened: an app of the Start menu, a path or an address. */
+  target: string;
+  arguments?: string | null;
+  /** Only a program added by its .exe file does. */
+  takesArguments: boolean;
+  /** The id of its icon for /api/apps/icon/{id}; none for a web page. */
+  icon?: string | null;
+  /** The program or its shortcut is gone from this PC. */
+  missing: boolean;
+}
+
+/** One of GET /api/admin/apps/installed: an app of the Start menu. */
+export interface InstalledApp {
+  name: string;
+  target: string;
 }
 
 /** GET /api/admin/logs?after=<id>. */

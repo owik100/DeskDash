@@ -218,6 +218,18 @@ export const DEMO_DASHBOARD: Dashboard = {
       ],
     },
     {
+      id: 'apps',
+      name: 'Apps',
+      widgets: [
+        { id: 'apps-all', kind: 'apps', bind: { value: 'apps.list' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 }, config: { apps: ['demo-1', 'demo-2', 'demo-3', 'demo-4', 'demo-5', 'demo-6', 'demo-7', 'demo-8'] } },
+        { id: 'apps-work', kind: 'apps', title: 'Work', bind: { value: 'apps.list' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 }, config: { apps: ['demo-3', 'demo-1', 'demo-4', 'demo-5'] } },
+        { id: 'apps-photos', kind: 'apps', bind: { value: 'apps.list' }, position: { row: 3, column: 2, rowSpan: 2, columnSpan: 2 }, config: { apps: ['demo-7'] } },
+        { id: 'apps-music', kind: 'apps', bind: { value: 'apps.list' }, position: { row: 5, column: 0, rowSpan: 1, columnSpan: 2 }, config: { apps: ['demo-2'] } },
+        { id: 'apps-page', kind: 'apps', bind: { value: 'apps.list' }, position: { row: 5, column: 2, rowSpan: 1, columnSpan: 1 }, config: { apps: ['demo-8'] } },
+        { id: 'apps-calculator', kind: 'apps', bind: { value: 'apps.list' }, position: { row: 5, column: 3, rowSpan: 1, columnSpan: 1 }, config: { apps: ['demo-6'], names: false } },
+      ],
+    },
+    {
       id: 'net',
       name: 'Network',
       widgets: [
@@ -393,6 +405,7 @@ export const DEMO_CATALOG: Catalog = {
       value: { type: 'number', min: 0, max: 100 },
       state: 'available',
     },
+    { id: 'apps.open', description: 'Open an app or a web page on the PC: the id of one added in the panel; an app that runs already comes to the front', value: { type: 'string' }, state: 'available' },
   ],
 };
 

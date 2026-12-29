@@ -8,6 +8,7 @@
 import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
 import { CALENDAR_SLOTS, calendarKeysOf } from '../../../../mobile/lib/calendars/agenda.ts';
+import { MAX_WIDGET_APPS } from '../../../../mobile/lib/apps/apps.ts';
 import { FEED_SLOTS, feedKeysOf } from '../../../../mobile/lib/feeds/feed.ts';
 import { AreaAccents } from '../../../../mobile/constants/theme.ts';
 import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
@@ -374,9 +375,9 @@ export const LEVEL_OPTIONS: readonly string[] = ['warning', 'critical', 'blink',
 /**
  * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
  * is not needed yet. The phone still reads them from a file, so a hand-set unit keeps working. The name of a weather
- * widget's city goes with the city, so it is not typed.
+ * widget's city goes with the city, so it is not typed. The apps have a field of their own (AppsFields).
  */
-const HIDDEN_OPTIONS = new Set(['unit', 'place']);
+const HIDDEN_OPTIONS = new Set(['unit', 'place', 'apps']);
 
 /**
  * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
@@ -455,6 +456,17 @@ export function setPlace(widget: DashboardWidget, place: { name: string; key: st
 /** The widget with these news feeds, in this order; more than it can have are left out. */
 export function setFeeds(widget: DashboardWidget, keys: readonly string[]): DashboardWidget {
   return FEED_SLOTS.reduce((next, slot, i) => setBind(next, slot, keys[i]), widget);
+}
+
+/** The ids of the apps of an apps widget, in its order. */
+export function appIdsOf(widget: DashboardWidget): string[] {
+  const ids = widget.config?.apps;
+  return Array.isArray(ids) ? [...new Set(ids.filter((id): id is string => typeof id === 'string'))] : [];
+}
+
+/** The widget with these apps, in this order; more than it can have are left out. */
+export function setApps(widget: DashboardWidget, ids: readonly string[]): DashboardWidget {
+  return setOption(widget, 'apps', ids.length > 0 ? [...new Set(ids)].slice(0, MAX_WIDGET_APPS) : undefined);
 }
 
 /** The widget with these calendars, in this order; more than it can have are left out. */

@@ -6,6 +6,8 @@ import { DeskClient } from '../protocol/client.ts';
 import type { DataMessage, DataValue, JsonValue } from '../protocol/types';
 import { layoutGrid } from '../grid-layout.ts';
 import { WidgetKinds, findWidgetKind, widgetProblems } from '../protocol/widget-kinds.ts';
+import { tileColor } from '../apps/apps.ts';
+import { DEMO_APPS, demoApps } from './demo-apps.ts';
 import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValue, demoValues, initialAudio } from './demo-data.ts';
 import { DemoHub } from './demo-hub.ts';
 import { demoRate } from './demo-rates.ts';
@@ -55,7 +57,7 @@ describe('demo data', () => {
         for (const [slot, key] of Object.entries(widget.bind)) {
           const bound = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot);
           if (bound?.target === 'key' && bound.unlisted) {
-            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000), `${key} has no value`);
+            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000) ?? demoApps(key), `${key} has no value`);
           } else if (bound?.target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {
@@ -105,6 +107,25 @@ describe('DemoHub', () => {
     const { seen } = await demoClient(['calendar.00000000c001.events', 'calendar.1f0a22b3c4d5.events']);
     assert.deepEqual(seen.get('calendar.00000000c001.events')?.v, demoCalendar('calendar.00000000c001.events', T0 / 1000));
     assert.equal(seen.get('calendar.1f0a22b3c4d5.events')?.v, null);
+  });
+
+  test('an app of the demo runs once it is opened, a web page does not', async () => {
+    const { client, seen } = await demoClient(['apps.list']);
+    const running = () => (seen.get('apps.list')?.v as { id: string; running: boolean }[]).filter(app => app.running).map(app => app.id);
+    assert.deepEqual(running(), ['demo-1', 'demo-2']);
+    assert.deepEqual(await client.action('apps.open', 'demo-6'), { ok: true });
+    assert.deepEqual(await client.action('apps.open', 'demo-8'), { ok: true });
+    await settle();
+    assert.deepEqual(running(), ['demo-1', 'demo-2', 'demo-6']);
+    assert.equal((await client.action('apps.open', 'nope')).ok, false);
+  });
+
+  test('the apps of the demo dashboard are on its list, each with a letter and a color of its own', () => {
+    const ids: string[] = DEMO_APPS.map(app => app.id);
+    for (const widget of DEMO_DASHBOARD.pages.flatMap(page => page.widgets).filter(w => w.kind === 'apps')) {
+      for (const id of widget.config!.apps as string[]) assert.ok(ids.includes(id), `${widget.id}: ${id}`);
+    }
+    assert.equal(new Set(ids.map(tileColor)).size, ids.length);
   });
 
   test('the client connects to it and gets the values it watches', async () => {

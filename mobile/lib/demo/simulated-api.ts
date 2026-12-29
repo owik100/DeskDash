@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION } from '../protocol/client.ts';
 import type { Dashboard, DashboardSummary, DataValue } from '../protocol/types';
 import { DEMO_CATALOG, demoValues } from './demo-data.ts';
+import { DEMO_APPS, demoApps } from './demo-apps.ts';
 import { DEMO_CALENDARS, demoCalendar } from './demo-calendars.ts';
 import { DEMO_FEEDS, demoFeed } from './demo-feeds.ts';
 import { DEMO_COINS, DEMO_CURRENCIES, demoRate } from './demo-rates.ts';
@@ -38,6 +39,7 @@ const OPEN_NOTICE = 'Opening folders works in DeskDash on your PC. Here, the das
 const CITIES_NOTICE = `DeskDash on your PC finds any city. The simulation knows only ${[...new Set(DEMO_CITIES.map(city => city.name))].join(', ')}, with made-up weather.`;
 const FEEDS_NOTE = 'The simulation reads no sites: it has only its own made-up feeds. DeskDash on your PC takes any address.';
 const CALENDARS_NOTE = 'The simulation reads no calendars: it has only its own made-up ones. DeskDash on your PC takes any iCal address.';
+const APPS_NOTE = 'The simulation opens nothing: it has only its own made-up apps. DeskDash on your PC takes any program or web page.';
 const NOT_FOUND: SimulatedAnswer = { status: 404, body: { error: 'Not part of the simulation.' } };
 const FEATURES = ['cpuUsage', 'cpuTemperature', 'ramUsage', 'gpuUsage', 'gpuTemperature', 'audioVolume', 'audioOutputSwitch', 'network', 'disks', 'gpuMemory', 'gpuPower', 'gpuFan', 'cpuPower', 'cpuFan', 'battery', 'microphone', 'media'];
 let firstCall: number | undefined;
@@ -78,6 +80,7 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
       address: PHONE_ADDRESS,
       app: options.version,
       protocol: PROTOCOL_VERSION,
+      strongActions: true,
     };
     return ok({ devices: [device], file: 'devices.json' });
   }
@@ -93,6 +96,12 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
   if (route === 'GET /api/admin/calendars') return ok(DEMO_CALENDARS.map(({ id, name, host, key }) => ({ id, name, host, key, lost: false })));
   if (route === 'POST /api/admin/calendars') return { status: 502, body: { error: CALENDARS_NOTE } };
   if (method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'calendars') return { status: 409, body: { error: 'The calendars of the simulation stay.' } };
+  if (route === 'GET /api/admin/apps') {
+    return ok(DEMO_APPS.map(({ id, name, kind }) => ({ id, name, kind: kind === 'web' ? 'web' : 'startMenu', target: kind === 'web' ? 'https://example.com/' : name, takesArguments: false, missing: false })));
+  }
+  if (route === 'GET /api/admin/apps/installed') return ok([]);
+  if (route === 'POST /api/admin/apps') return { status: 502, body: { error: APPS_NOTE } };
+  if ((method === 'PUT' || method === 'DELETE') && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'apps') return { status: 409, body: { error: 'The apps of the simulation stay as they are.' } };
   if (route === 'POST /api/admin/viewer-token') return ok({ token: 'demo' });
   // "Open the folder" buttons: nothing to open in a browser.
   if (method === 'POST' && parts[parts.length - 1] === 'open') return { status: 204, notice: OPEN_NOTICE };
@@ -129,7 +138,7 @@ function data(keys: string, now: number, server: SimulatedServer): Record<string
     if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
   }
   for (const key of wanted) {
-    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000));
+    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000)) ?? demoApps(key);
     if (online !== undefined) values[key] = { v: online };
   }
   return values;
