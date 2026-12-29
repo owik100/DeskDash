@@ -16,7 +16,7 @@ export type SessionState = (typeof STATES)[number];
 
 export interface AiSession {
   id: string;
-  /** The program: "claude". */
+  /** The program: "claude" or "codex". */
   app: string;
   /** What it is about; null: the program gave it no name. */
   name: string | null;
@@ -81,9 +81,9 @@ export function stateText(session: Pick<AiSession, 'state' | 'need'>): string {
 }
 
 export const PROBLEMS: Readonly<Record<NonNullable<AiSessions['problem']>, string>> = {
-  notInstalled: "Claude Code isn't on the PC",
+  notInstalled: 'Needs Claude Code or Codex on the PC',
   outdated: 'Update Claude Code on the PC',
-  noAnswer: "Claude Code doesn't answer",
+  noAnswer: 'No answer on the PC yet',
 };
 
 export interface StateCount {
@@ -146,13 +146,15 @@ export function sessionsCard({ width, height }: Room, sessions: readonly AiSessi
   const count = sessions.length;
   const lines = fits(height, lineOf(MIN_FONT));
   const top = between(MIN_FONT, width * 0.043, MAX_FONT);
+  // Which program it is only where there is more than one.
+  const mixed = new Set(sessions.map(({ app }) => app)).size > 1;
   if (width >= LIST_FROM && lines >= Math.min(2, count)) {
     for (let font = top; font >= MIN_FONT; font--) {
       if (fits(height, lineOf(font) + lineOf(smallOf(font))) < count) continue;
       const rows = sessions.map(session => {
         const name = sessionName(session, folderOnly);
         const folder = session.folder !== null && session.folder !== name ? session.folder : '';
-        return { session, name, under: [stateText(session), timeOf(session, now), folder].filter(Boolean).join(' · '), right: asked.has(session.id) ? ANSWER : '' };
+        return { session, name, under: [stateText(session), timeOf(session, now), mixed && appName(session) !== name ? appName(session) : '', folder].filter(Boolean).join(' · '), right: asked.has(session.id) ? ANSWER : '' };
       });
       return { look: 'list', font, small: smallOf(font), rows, rightWidth: rightOf(rows, smallOf(font)), more: 0 };
     }

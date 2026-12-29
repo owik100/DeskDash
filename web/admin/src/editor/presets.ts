@@ -310,7 +310,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     reading(`disk.${letter}.active`, 'Activity', `${letter.toUpperCase()}: activity`, 'value');
   }
 
-  add(SESSIONS_KEY, 'Claude Code sessions', { kind: 'sessions', title: 'AI sessions', bind: { value: SESSIONS_KEY } });
+  add(SESSIONS_KEY, 'Claude Code and Codex sessions', { kind: 'sessions', title: 'AI sessions', bind: { value: SESSIONS_KEY } });
 
   add('claude.limits', 'Limits', { kind: 'claude', title: 'Claude used', bind: { value: 'claude.limits' } });
   reading('claude.5h.used', '5-hour limit used', 'Claude 5h');

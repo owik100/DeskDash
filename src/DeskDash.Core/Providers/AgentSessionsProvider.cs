@@ -7,7 +7,8 @@ namespace DeskDash.Core.Providers;
 
 /// <summary>
 /// ai.sessions: the open sessions of every <see cref="IAgentSessionsSource"/> in one list, the ones that wait for the user
-/// first. On demand only. While a program gives no answer its last sessions stay, marked stale.
+/// first. On demand only. While a program gives no answer its last sessions stay, marked stale; one that had none does not
+/// make those of the others stale.
 /// </summary>
 public sealed class AgentSessionsProvider(IEnumerable<IAgentSessionsSource> sources, ILogger<AgentSessionsProvider> logger) : IDataProvider
 {
@@ -27,8 +28,8 @@ public sealed class AgentSessionsProvider(IEnumerable<IAgentSessionsSource> sour
         new(
             Key,
             DataValueType.Object,
-            "The open sessions of Claude Code on the PC: { sessions: [{ id, app, name, folder, state, need, since }], problem }; "
-                + "state is waiting (for you; need is permission or answer, when known), working or idle, since the Unix seconds of when it became so. Needs Claude Code on the PC",
+            "The open sessions of Claude Code and Codex on the PC: { sessions: [{ id, app, name, folder, state, need, since }], problem }; "
+                + "state is waiting (for you; need is permission or answer, when known), working or idle, since the Unix seconds of when it became so. Needs Claude Code or Codex on the PC",
             Cost: DataCost.OnDemand),
     ];
 
@@ -41,8 +42,8 @@ public sealed class AgentSessionsProvider(IEnumerable<IAgentSessionsSource> sour
             Read(source);
         }
 
-        // A program that is not here is no problem as long as another one is.
-        var problem = _sources.All(s => s.Last.Problem is not null) ? _sources.FirstOrDefault()?.Last.Problem : null;
+        // A program that is not here is no problem as long as another one is; when none tells anything, one that is here says why.
+        var problem = _sources.All(s => s.Last.Problem is not null) ? _sources.Max(s => s.Last.Problem) : null;
         var sessions = _sources
             .SelectMany(s => s.Last.Sessions.Select(session => (s.From.App, Session: session)))
             .OrderByDescending(s => s.Session.State switch { AgentState.Waiting => 2, AgentState.Working => 1, _ => 0 })
@@ -71,7 +72,7 @@ public sealed class AgentSessionsProvider(IEnumerable<IAgentSessionsSource> sour
         };
 
         // Publishing says the value is fresh: not every second in between of saying that it is stale.
-        var failing = _sources.Any(s => s.Failing);
+        var failing = _sources.Any(s => s.Failing && (s.Last.Sessions.Count > 0 || _sources.All(o => o.Failing || o.Last.Problem is not null)));
         if (!failing || !JsonNode.DeepEquals(value, _published))
         {
             _published = value.DeepClone();

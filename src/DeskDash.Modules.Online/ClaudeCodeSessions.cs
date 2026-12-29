@@ -149,7 +149,8 @@ public sealed class ClaudeCodeSessions : IAgentSessionsSource
     /// <summary>"C:\Projects\DeskDash" is "DeskDash": the rest is nobody's business.</summary>
     internal static string? Folder(string? path) => Short(path?.TrimEnd('\\', '/').Split('\\', '/')[^1]);
 
-    private static string? Short(string? words)
+    /// <summary>In one line and not too long; null when there is nothing.</summary>
+    internal static string? Short(string? words)
     {
         var line = string.Join(' ', (words ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return line.Length == 0 ? null : line.Length <= NameLength ? line : string.Concat(line.AsSpan(0, NameLength - 1).TrimEnd(), "…");
