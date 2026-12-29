@@ -8,6 +8,8 @@ import { layoutGrid } from '../grid-layout.ts';
 import { WidgetKinds, findWidgetKind, widgetProblems } from '../protocol/widget-kinds.ts';
 import { tileColor } from '../apps/apps.ts';
 import { DEMO_APPS, demoApps } from './demo-apps.ts';
+import { readObs } from '../obs/obs.ts';
+import { demoObs } from './demo-obs.ts';
 import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValue, demoValues, initialAudio } from './demo-data.ts';
 import { DemoHub } from './demo-hub.ts';
 import { demoRate } from './demo-rates.ts';
@@ -57,7 +59,7 @@ describe('demo data', () => {
         for (const [slot, key] of Object.entries(widget.bind)) {
           const bound = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot);
           if (bound?.target === 'key' && bound.unlisted) {
-            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000) ?? demoApps(key), `${key} has no value`);
+            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000) ?? demoApps(key) ?? demoObs(key, T0 / 1000), `${key} has no value`);
           } else if (bound?.target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {
@@ -118,6 +120,21 @@ describe('DemoHub', () => {
     await settle();
     assert.deepEqual(running(), ['demo-1', 'demo-2', 'demo-6']);
     assert.equal((await client.action('apps.open', 'nope')).ok, false);
+  });
+
+  test('its OBS does what it is told', async () => {
+    const { client, seen } = await demoClient(['obs.now']);
+    const obs = () => {
+      const state = readObs(seen.get('obs.now')?.v);
+      assert.ok(state?.state === 'ready');
+      return [state.record.active, state.stream.active, state.scene];
+    };
+    assert.deepEqual(obs(), [true, false, 'Game']);
+    for (const [id, value] of [['obs.setRecord', false], ['obs.setStream', true], ['obs.setScene', 'Camera']] as const) assert.deepEqual(await client.action(id, value), { ok: true });
+    await settle();
+    assert.deepEqual(obs(), [false, true, 'Camera']);
+    assert.equal((await client.action('obs.setScene', 'nope')).ok, false);
+    assert.equal((await client.action('obs.setStream', 'yes')).ok, false);
   });
 
   test('the apps of the demo dashboard are on its list, each with a letter and a color of its own', () => {

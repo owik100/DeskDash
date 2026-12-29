@@ -3,6 +3,7 @@ import type { ActionResult, DataMessage, DataValue, HistoryMessage, JsonValue, W
 import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_MICROPHONES, DEMO_SERVER, demoDataValue, demoValues, initialAudio, levelsOf, type DemoAudio } from './demo-data.ts';
 import { DEMO_APPS, DEMO_RUNNING, demoApps } from './demo-apps.ts';
 import { demoCalendar } from './demo-calendars.ts';
+import { actOnObs, demoObs, initialObs, type DemoObs } from './demo-obs.ts';
 import { demoFeed } from './demo-feeds.ts';
 import { demoRate } from './demo-rates.ts';
 import { demoAir, demoWeather } from './demo-weather.ts';
@@ -39,6 +40,8 @@ const HISTORY_SECONDS = 60;
 export class DemoHub implements HubLike {
   /** The demo's apps that run, more with every one opened; each hub has its own. */
   private readonly runningApps = new Set(DEMO_RUNNING);
+  /** Its OBS, each hub's own too. */
+  private obs: DemoObs;
   private readonly now: () => number;
   private readonly tickMs: number;
   private readonly handlers = new Map<string, (...args: any[]) => void>();
@@ -60,6 +63,7 @@ export class DemoHub implements HubLike {
     this.server = options.server;
     this.version = options.version ?? DEMO_SERVER;
     this.phoneEvents = options.phoneEvents ?? true;
+    this.obs = initialObs(this.second());
   }
 
   private get audio(): DemoAudio {
@@ -193,8 +197,13 @@ export class DemoHub implements HubLike {
         this.runningApps.add(app.id);
         return { ok: true };
       }
-      default:
-        return { ok: false, code: 'unknownAction', error: `Unknown action: ${id}` };
+      default: {
+        const obs = actOnObs(this.obs, id, value, this.second());
+        if (obs === undefined) return { ok: false, code: 'unknownAction', error: `Unknown action: ${id}` };
+        if (obs === null) return invalid('true or false, or the name of a scene');
+        this.obs = obs;
+        return { ok: true };
+      }
     }
   }
 
@@ -212,7 +221,7 @@ export class DemoHub implements HubLike {
     const values: Record<string, DataValue> = {};
     for (const key of keys) {
       if (!this.subscribed.has(key)) continue;
-      const value = demoDataValue(key, key in now ? now[key] : (demoWeather(key, this.second()) ?? demoAir(key, this.second()) ?? demoRate(key, this.second()) ?? demoFeed(key, this.second()) ?? demoCalendar(key, this.second()) ?? demoApps(key, this.runningApps) ?? null), levels);
+      const value = demoDataValue(key, key in now ? now[key] : (demoWeather(key, this.second()) ?? demoAir(key, this.second()) ?? demoRate(key, this.second()) ?? demoFeed(key, this.second()) ?? demoCalendar(key, this.second()) ?? demoApps(key, this.runningApps) ?? demoObs(key, this.second(), this.obs) ?? null), levels);
       const json = JSON.stringify(value);
       if (!all && this.sent.get(key) === json) continue;
       this.sent.set(key, json);

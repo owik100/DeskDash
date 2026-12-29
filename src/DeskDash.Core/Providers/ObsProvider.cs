@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Actions;
+using DeskDash.Core.Apps;
 using DeskDash.Core.Data;
 using DeskDash.Core.Platform;
 
@@ -10,7 +11,7 @@ namespace DeskDash.Core.Providers;
 /// obs.now from <see cref="IObsController"/>, only while a widget shows it. Read twice a second so a button pressed is
 /// seen at once; the times go in whole seconds, so the value changes once a second at most.
 /// </summary>
-public sealed class ObsProvider(IObsController obs) : IDataProvider
+public sealed class ObsProvider(IObsController obs, AppList apps) : IDataProvider
 {
     public const string Key = "obs.now";
 
@@ -22,7 +23,8 @@ public sealed class ObsProvider(IObsController obs) : IDataProvider
             Key,
             DataValueType.Object,
             "OBS Studio: { state, message, stream: { active, reconnecting, seconds }, record: { active, paused, seconds }, scene, scenes }; "
-                + "state is ready, off (OBS doesn't run) or setup (message says what to do), and only ready has the rest; scenes are the names obs.setScene takes",
+                + "state is ready, off (OBS doesn't run) or setup (message says what to do), and only ready has the rest; scenes are the names obs.setScene takes; "
+                + "off has app, the id apps.open starts OBS with, when the user added it to the apps",
             Cost: DataCost.OnDemand,
             // Of use only to the widget made for it, which goes by the action being there.
             Listed: false),
@@ -35,6 +37,14 @@ public sealed class ObsProvider(IObsController obs) : IDataProvider
     /// <summary>"off" when there is just no OBS to talk to, "setup" when the user has something to do.</summary>
     public static string StateOf(ObsProblem problem) => problem == ObsProblem.NotRunning ? "off" : "setup";
 
+    /// <summary>OBS among the apps a device may open: by its program, or else by the name the user sees.</summary>
+    private string? AppId()
+    {
+        var programs = apps.All().Where(a => a.Kind != AppKind.Web).ToList();
+        return (programs.Find(a => a.Target.EndsWith("obs64.exe", StringComparison.OrdinalIgnoreCase))
+            ?? programs.Find(a => a.Name.Equals("OBS", StringComparison.OrdinalIgnoreCase) || a.Name.StartsWith("OBS ", StringComparison.OrdinalIgnoreCase)))?.Id;
+    }
+
     private JsonObject Read()
     {
         ObsStatus status;
@@ -45,7 +55,13 @@ public sealed class ObsProvider(IObsController obs) : IDataProvider
         }
         catch (ObsException ex)
         {
-            return new JsonObject { ["state"] = StateOf(ex.Problem), ["message"] = ex.Message };
+            var answer = new JsonObject { ["state"] = StateOf(ex.Problem), ["message"] = ex.Message };
+            if (ex.Problem == ObsProblem.NotRunning && AppId() is { } id)
+            {
+                answer["app"] = id;
+            }
+
+            return answer;
         }
 
         return new JsonObject

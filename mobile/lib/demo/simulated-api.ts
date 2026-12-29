@@ -5,6 +5,7 @@ import { DEMO_APPS, demoApps } from './demo-apps.ts';
 import { DEMO_CALENDARS, demoCalendar } from './demo-calendars.ts';
 import { DEMO_FEEDS, demoFeed } from './demo-feeds.ts';
 import { DEMO_COINS, DEMO_CURRENCIES, demoRate } from './demo-rates.ts';
+import { demoObs } from './demo-obs.ts';
 import { DEMO_CITIES, demoAir, demoWeather, findDemoCities } from './demo-weather.ts';
 import type { SimulatedServer } from './simulation.ts';
 
@@ -141,7 +142,7 @@ function data(keys: string, now: number, server: SimulatedServer): Record<string
     if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
   }
   for (const key of wanted) {
-    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000)) ?? demoApps(key);
+    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000)) ?? demoApps(key) ?? demoObs(key, Math.floor(now / 1000));
     if (online !== undefined) values[key] = { v: online };
   }
   return values;

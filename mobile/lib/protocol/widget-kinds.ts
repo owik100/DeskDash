@@ -2,6 +2,7 @@ import { Palette } from '../../constants/theme.ts';
 import { APPS_KEY, MAX_WIDGET_APPS } from '../apps/apps.ts';
 import { ClockFaces } from '../clock-dial.ts';
 import { ClockZones, DEVICE_ZONE, DateFormats } from '../clock-text.ts';
+import { OBS_KEY } from '../obs/obs.ts';
 import { Pictures } from '../timers/pictures.ts';
 import type { CatalogAction, CatalogKey, DashboardWidget, JsonValue } from './types';
 
@@ -685,6 +686,33 @@ export const WidgetKinds: readonly WidgetKind[] = [
       { type: 'items', name: 'apps', label: 'Apps', otherwise: 'None: the card asks for them', most: MAX_WIDGET_APPS },
       { type: 'boolean', name: 'names', label: 'Names', help: 'Under the icons or beside them, when the card has room.', default: true },
       { type: 'boolean', name: 'hold', label: 'Hold to open', help: 'A short tap opens nothing, so a program is not opened by accident.', default: false },
+    ],
+  },
+  {
+    kind: 'obs',
+    name: 'OBS',
+    forKeys: [OBS_KEY],
+    description:
+      'OBS Studio on the PC: whether it records and streams and for how long, buttons to start and stop both, and the scenes to put on air. The stream starts and stops only when you hold its button. The smallest card has one of the two buttons, a bigger one the scenes too.',
+    binds: [{ name: 'value', label: 'OBS', target: 'key', types: ['object'], required: true, unlisted: true }],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 4, rows: 2 },
+    options: [
+      { ...accent, help: 'Of what runs and of the scene on air.', otherwise: 'Red' },
+      {
+        type: 'choice',
+        name: 'shows',
+        label: 'Buttons',
+        help: 'A card with room for one of them has the recording.',
+        default: 'both',
+        choices: [
+          { value: 'both', label: 'Recording and stream' },
+          { value: 'record', label: 'Recording' },
+          { value: 'stream', label: 'Stream' },
+        ],
+      },
+      { type: 'boolean', name: 'scenes', label: 'Scenes', help: 'When the card has room.', default: true },
+      { type: 'boolean', name: 'holdRecord', label: 'Hold to record', help: 'A short tap neither starts nor stops the recording. The stream always has to be held.', default: false },
     ],
   },
   {

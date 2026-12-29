@@ -18,8 +18,8 @@ export const PAIR_ON_OPEN = 'deskdash.devices.pair';
 const REFRESH_MS = 5_000;
 const PAIRING_REFRESH_MS = 1_500;
 
-const BROWSER_APPS_WARNING =
-  "Let this browser open apps on this PC?\n\nA browser is protected less than the DeskDash app: it doesn't check this PC's certificate by itself, and anyone who uses it can open the apps you added.";
+const BROWSER_WARNING =
+  "Let this browser open apps and control OBS on this PC?\n\nA browser is protected less than the DeskDash app: it doesn't check this PC's certificate by itself, and anyone who uses it can open the apps you added and start a stream.";
 
 function asAdminError(failure: unknown): AdminError {
   return failure instanceof AdminError ? failure : new AdminError(String(failure), 0);
@@ -129,15 +129,15 @@ export function DevicesPage() {
                     <span title={new Date(device.pairedAt).toLocaleString()}> · paired {formatAgo(device.pairedAt)}</span>
                   </div>
                 </div>
-                <label className="row-field" title="Whether the Apps widget on this device may open apps on this PC. Only the apps you added in the editor.">
-                  <span className="muted small-text">Open apps</span>
+                <label className="row-field" title="Whether this device may open the apps you added in the editor, and start and stop recording and streaming in OBS.">
+                  <span className="muted small-text">Apps and OBS</span>
                   <input
                     type="checkbox"
                     className="switch"
                     checked={device.strongActions}
                     onChange={event => {
                       const on = event.target.checked;
-                      if (!on || device.kind !== 'browser' || window.confirm(BROWSER_APPS_WARNING)) void change(device, device.name, device.dashboardId, on);
+                      if (!on || device.kind !== 'browser' || window.confirm(BROWSER_WARNING)) void change(device, device.name, device.dashboardId, on);
                     }}
                   />
                 </label>

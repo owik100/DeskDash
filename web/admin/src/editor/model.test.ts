@@ -68,10 +68,11 @@ describe('the Auto color', () => {
   it('is the color the phone uses: the data\'s area, else the style\'s own accent', () => {
     assert.equal(autoAccent('cpu.usage', 'basic'), 'var(--iris)');
     assert.equal(autoAccent('net.down', 'neon'), 'var(--lime)');
+    assert.equal(autoAccent('obs.now', 'basic'), 'var(--rose)');
     // No area: Basic takes the text ink (white on dark), Neon its blue accent.
-    assert.equal(autoAccent('obs.scene', 'basic'), 'var(--ink)');
-    assert.equal(autoAccent('obs.scene', undefined), 'var(--ink)');
-    assert.equal(autoAccent('obs.scene', 'neon'), 'var(--accent)');
+    assert.equal(autoAccent('youtube.subs', 'basic'), 'var(--ink)');
+    assert.equal(autoAccent('youtube.subs', undefined), 'var(--ink)');
+    assert.equal(autoAccent('youtube.subs', 'neon'), 'var(--accent)');
     assert.equal(autoAccent(undefined, 'basic'), 'var(--ink)');
   });
 });

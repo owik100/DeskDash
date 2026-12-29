@@ -59,6 +59,19 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
+        public async Task ObsThatDoesNotRun_ComesWithTheAppThatStartsIt_WhenItIsOnTheList()
+        {
+            using var admin = Admin();
+            Obs.Problem = ObsProblem.NotRunning;
+            var before = await _server.WaitForDataAsync("obs.now", v => v["obs.now"]?["v"]?["state"]?.GetValue<string>() == "off");
+            before["obs.now"]!["v"]!["app"].Should().BeNull();
+
+            await admin.PostAsJsonAsync("/api/admin/apps", new { target = "https://obsproject.com/", name = "OBS page" }, Ct);
+            var added = await Json(await admin.PostAsJsonAsync("/api/admin/apps", new { target = FakeAppLauncher.Obs }, Ct));
+            await _server.WaitForDataAsync("obs.now", v => v["obs.now"]!["v"]!["app"]?.GetValue<string>() == added["id"]!.GetValue<string>());
+        }
+
+        [Fact]
         public async Task ADeviceNotAllowed_ControlsNothing()
         {
             using var phone = _server.CreateDeviceClient();
