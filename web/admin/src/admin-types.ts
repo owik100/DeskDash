@@ -291,11 +291,11 @@ export interface AdminApp {
   /** What is opened: an app of the Start menu, a path or an address. */
   target: string;
   arguments?: string | null;
-  /** Only a program added by its .exe file does. */
+  /** Only a program or a batch file added by its path does. */
   takesArguments: boolean;
   /** The id of its icon for /api/apps/icon/{id}; none for a web page. */
   icon?: string | null;
-  /** The program or its shortcut is gone from this PC. */
+  /** The app or the file is gone from this PC. */
   missing: boolean;
 }
 

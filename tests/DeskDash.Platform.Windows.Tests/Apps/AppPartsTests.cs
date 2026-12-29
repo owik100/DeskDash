@@ -42,6 +42,19 @@ namespace DeskDash.Platform.Windows.Tests.Apps
             AppMatch.Window(new AppIdentity(Chrome, "Chrome"), [Browser], [webApp]).Should().BeNull();
         }
 
+        [Theory]
+        [InlineData(@"C:\Windows\System32\cmd.exe", null)]
+        [InlineData(null, @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\cmd.exe")]
+        public void ACommandPrompt_RunsOnlyWithAWindow_AsOthersStartItInTheBackground(string? path, string? appId)
+        {
+            var app = new AppIdentity(path, appId);
+            var hidden = new RunningProcess(3, @"C:\Windows\System32\cmd.exe", null);
+
+            AppMatch.Runs(app, [hidden], []).Should().BeFalse();
+            AppMatch.Runs(app, [hidden], [new(12, 3, appId)]).Should().BeTrue();
+            AppMatch.Runs(new AppIdentity(Chrome, null), [Browser], []).Should().BeTrue("another program may sit in the tray");
+        }
+
         [Fact]
         public void AnAppOfUnknownPathAndId_IsNothing() =>
             AppMatch.Processes(new AppIdentity(null, null), [Browser, Store]).Should().BeEmpty();
@@ -67,11 +80,11 @@ namespace DeskDash.Platform.Windows.Tests.Apps
         }
 
         [Theory]
-        [InlineData(@"C:\Windows\System32\drivers\etc\hosts")]
         [InlineData("https://example.com/")]
-        [InlineData("notepad")]
-        public void WhatIsNoProgram_IsNeverGivenToTheShell(string target) =>
-            FluentActions.Invoking(() => new WindowsAppLauncher(TimeProvider.System).Start(target, null)).Should().Throw<PlatformException>().WithMessage("Only programs*");
+        [InlineData("no-such-command-of-deskdash")]
+        [InlineData("no-such-scheme-of-deskdash:x")]
+        public void WhatIsNoPath_IsNeverGivenToTheShell(string target) =>
+            FluentActions.Invoking(() => new WindowsAppLauncher(TimeProvider.System).Start(target, null)).Should().Throw<PlatformException>().WithMessage("Only apps, files and folders*");
 
         [Fact]
         public void AProgramThatIsGone_IsSaidToBe() =>

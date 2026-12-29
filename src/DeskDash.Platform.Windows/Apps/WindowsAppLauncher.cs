@@ -38,7 +38,7 @@ public sealed class WindowsAppLauncher(TimeProvider time) : IAppLauncher
 
     public bool Exists(string target) => AppTarget.KindOf(target) switch
     {
-        AppKind.File => File.Exists(target),
+        AppKind.File => Path.Exists(target),
         AppKind.StartMenu => StaThread.Run(() => IdentityOf(target)) is not null,
         _ => false,
     };
@@ -57,7 +57,7 @@ public sealed class WindowsAppLauncher(TimeProvider time) : IAppLauncher
             var windows = RunningApps.Windows();
             foreach (var target in targets)
             {
-                if (IdentityOf(target) is { } app && (AppMatch.Processes(app, processes).Count > 0 || AppMatch.Window(app, processes, windows) is not null))
+                if (IdentityOf(target) is { } app && AppMatch.Runs(app, processes, windows))
                 {
                     running.Add(target);
                 }
@@ -81,10 +81,10 @@ public sealed class WindowsAppLauncher(TimeProvider time) : IAppLauncher
 
     public void Start(string target, string? arguments)
     {
-        // The shell opens whatever it is given: nothing but a program or a shortcut may get to it.
+        // The shell opens whatever it is given, commands and addresses of its own too: only these may get to it.
         if (AppTarget.KindOf(target) is not (AppKind.File or AppKind.StartMenu))
         {
-            throw new PlatformException("Only programs can be started");
+            throw new PlatformException("Only apps, files and folders can be opened");
         }
 
         if (!Exists(target))
@@ -96,8 +96,12 @@ public sealed class WindowsAppLauncher(TimeProvider time) : IAppLauncher
         if (AppTarget.TakesArguments(target))
         {
             start.Arguments = arguments ?? "";
-            // Where a click on the file starts it too: some programs look for their files there (OBS).
-            start.WorkingDirectory = Path.GetDirectoryName(target)!;
+        }
+
+        if (AppTarget.KindOf(target) == AppKind.File && !AppTarget.IsShortcut(target))
+        {
+            // Where a click on the file starts it too: some programs look for their files there (OBS), and most scripts.
+            start.WorkingDirectory = Path.GetDirectoryName(target) ?? "";
         }
 
         try

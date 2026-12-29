@@ -102,7 +102,7 @@ public sealed record AddFeedDto(string? Url);
 /// </summary>
 /// <param name="Kind">startMenu, file or web.</param>
 /// <param name="Arguments">Left out when there are none.</param>
-/// <param name="TakesArguments">Whether it can have arguments: a program added by its file.</param>
+/// <param name="TakesArguments">Whether it can have arguments: a program or a batch file added by its path.</param>
 /// <param name="Icon">The id for /api/apps/icon/{id}; left out when it has none.</param>
 /// <param name="Missing">It is not on this PC any more.</param>
 public sealed record AppDto(

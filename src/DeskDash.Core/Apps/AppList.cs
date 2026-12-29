@@ -8,7 +8,7 @@ namespace DeskDash.Core.Apps;
 
 /// <param name="Id">Made up when it was added; a widget keeps only this.</param>
 /// <param name="Target">What is started (<see cref="AppTarget"/>).</param>
-/// <param name="Arguments">Command line arguments for a program's file; null for none.</param>
+/// <param name="Arguments">Command line arguments for a program or a batch file; null for none.</param>
 public sealed record SavedApp(
     string Id,
     string Name,
@@ -41,7 +41,7 @@ public sealed class AppList(string path, ILogger<AppList> logger) : SavedList<Sa
     {
         if (AppTarget.KindOf(target) is null)
         {
-            throw new ArgumentException("Only programs, shortcuts to them and web pages can be opened.", nameof(target));
+            throw new ArgumentException("Only apps of the Start menu, full paths and web pages can be opened.", nameof(target));
         }
 
         arguments = CleanArguments(target, arguments);
@@ -59,7 +59,7 @@ public sealed class AppList(string path, ILogger<AppList> logger) : SavedList<Sa
     {
         var apps = JsonSerializer.Deserialize<AppsFile>(text, JsonOptions)?.Apps ?? [];
         return apps.Any(a => a is null || string.IsNullOrEmpty(a.Id) || string.IsNullOrEmpty(a.Name) || AppTarget.KindOf(a.Target) is null)
-            ? throw new JsonException("Every app needs an id, a name and a target that is a program, a shortcut or a web page.")
+            ? throw new JsonException("Every app needs an id, a name and a target that is an app of the Start menu, a full path or a web page.")
             : apps;
     }
 
