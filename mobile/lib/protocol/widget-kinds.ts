@@ -2,6 +2,7 @@ import { Palette } from '../../constants/theme.ts';
 import { APPS_KEY, MAX_WIDGET_APPS } from '../apps/apps.ts';
 import { ClockFaces } from '../clock-dial.ts';
 import { ClockZones, DEVICE_ZONE, DateFormats } from '../clock-text.ts';
+import { SESSIONS_KEY } from '../ai-sessions/sessions.ts';
 import { OBS_KEY } from '../obs/obs.ts';
 import { Pictures } from '../timers/pictures.ts';
 import type { CatalogAction, CatalogKey, DashboardWidget, JsonValue } from './types';
@@ -858,6 +859,44 @@ export const WidgetKinds: readonly WidgetKind[] = [
           { value: 'day', label: 'Last day' },
         ],
       },
+    ],
+  },
+  {
+    kind: 'sessions',
+    name: 'AI sessions',
+    forKeys: [SESSIONS_KEY],
+    description:
+      'The open sessions of Claude Code on the PC: which wait for you, which work and which are idle, and for how long. The smallest card says how many, a bigger one lists them, the ones that wait first. Needs Claude Code on the PC.',
+    binds: [{ name: 'value', label: 'Sessions', target: 'key', types: ['object'], required: true }],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 4, rows: 2 },
+    options: [
+      { ...accent, help: 'Of the sessions that work. The ones that wait for you have the warning color.', otherwise: 'Blue' },
+      {
+        type: 'choice',
+        name: 'label',
+        label: 'Called by',
+        help: 'The name of a session says what it is about; the folder says less.',
+        default: 'name',
+        choices: [
+          { value: 'name', label: 'Session name' },
+          { value: 'folder', label: 'Folder only' },
+        ],
+      },
+      { type: 'boolean', name: 'idle', label: 'Idle sessions', help: 'Those that are done or not asked anything yet.', default: true },
+      {
+        type: 'choice',
+        name: 'alert',
+        label: 'Message',
+        help: 'Comes up on whatever screen is open. Only while DeskDash is on screen, for every page of the open dashboard.',
+        default: 'none',
+        choices: [
+          { value: 'none', label: 'Off' },
+          { value: 'waiting', label: 'When one waits for me' },
+          { value: 'done', label: 'When one waits or is done' },
+        ],
+      },
+      { type: 'boolean', name: 'alertSound', label: 'Sound with the message', help: 'A short one, as for a reminder.', default: true },
     ],
   },
   {

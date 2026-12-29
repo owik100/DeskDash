@@ -593,6 +593,19 @@ describe('shortCardName', () => {
   });
 });
 
+describe('the AI sessions', () => {
+  it('are on the PC, on a widget of their own, and ask for the sound only with a message', () => {
+    const presets = presetsFrom({ keys: [key('ai.sessions', 'object'), key('claude.limits', 'object')], actions: [] });
+    const [ready] = presets.filter(p => p.group === 'AI sessions');
+    assert.deepEqual([ready.source, ready.widget.kind, areaOf(ready.group)], ['PC', 'sessions', 'sessions']);
+    assert.deepEqual(widgetProblems({ id: 'w', ...ready.widget }), []);
+    assert.deepEqual(startOf(presets, ready.widget), ready.widget);
+    const sound = findWidgetKind('sessions')!.options.find(o => o.name === 'alertSound')!;
+    const shown = (alert?: string) => optionShown(sound, { id: 'w', ...ready.widget, config: alert ? { alert } : {} }, undefined);
+    assert.deepEqual([shown(), shown('waiting'), shown('done')], [false, true, true]);
+  });
+});
+
 describe('the limits of AI plans', () => {
   const claude = {
     keys: [key('codex.limits', 'object'), key('codex.30d.used', 'number', { unit: '%' }), key('claude.limits', 'object'), key('claude.5h.used', 'number', { unit: '%' }), key('claude.7d.used', 'number', { unit: '%' }), key('cpu.usage', 'number', { unit: '%' })],

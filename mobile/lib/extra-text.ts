@@ -1,3 +1,4 @@
+import { SESSIONS_KEY, countText, readSessions } from './ai-sessions/sessions.ts';
 import { readMediaNow } from './media.ts';
 import { limitTexts, readPlanLimits } from './plan-limits/limits.ts';
 import { PlanServices, isPlanLimitsKey, planServiceOf } from './plan-limits/services.ts';
@@ -23,7 +24,7 @@ export interface ExtraText {
 
 /**
  * The extra data as text: of what plays its title and artist, of the weather the temperature with the picture of the
- * sky, under the city's name; of the limits of an AI plan the percentage of each; anything else as a label and its value
+ * sky, under the city's name; of the limits of an AI plan the percentage of each; of the AI sessions how many wait, work and are idle; anything else as a label and its value
  * (lib/widget-logic.ts detailText).
  */
 export function extraText(
@@ -57,6 +58,11 @@ export function extraText(
       value: degrees(report?.temp ?? null, widget.config?.degrees === 'f' ? 'f' : 'c'),
       ...(report && sky ? { picture: { sky: sky.sky, day: report.day, words: sky.text } } : {}),
     };
+  }
+
+  if (key === SESSIONS_KEY) {
+    const read = readSessions(value?.v);
+    return { label: 'AI SESSIONS', short: 'AI', value: read && !read.problem ? countText(read.sessions) : '—' };
   }
 
   const service = planServiceOf(key);

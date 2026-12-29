@@ -8,6 +8,7 @@ import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
 import { findWidgetKind, isCalendarKey, isFeedKey, isRateKey } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 import { APPS_KEY } from '../../../../mobile/lib/apps/apps.ts';
+import { SESSIONS_KEY } from '../../../../mobile/lib/ai-sessions/sessions.ts';
 import { OBS_KEY } from '../../../../mobile/lib/obs/obs.ts';
 import { PlanServices, planServiceOf } from '../../../../mobile/lib/plan-limits/services.ts';
 import type { NewWidget } from './model.ts';
@@ -309,6 +310,8 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     reading(`disk.${letter}.active`, 'Activity', `${letter.toUpperCase()}: activity`, 'value');
   }
 
+  add(SESSIONS_KEY, 'Claude Code sessions', { kind: 'sessions', title: 'AI sessions', bind: { value: SESSIONS_KEY } });
+
   add('claude.limits', 'Limits', { kind: 'claude', title: 'Claude used', bind: { value: 'claude.limits' } });
   reading('claude.5h.used', '5-hour limit used', 'Claude 5h');
   reading('claude.7d.used', '7-day limit used', 'Claude 7d');
@@ -369,6 +372,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('media.')) return 'Media';
   if (key === APPS_KEY) return 'Apps';
   if (key === OBS_KEY) return 'OBS';
+  if (key === SESSIONS_KEY) return 'AI sessions';
   if (key.startsWith('net.')) return 'Network';
   const disk = /^disk\.([a-z])\./.exec(key);
   if (disk) return `Disk ${disk[1].toUpperCase()}:`;
@@ -383,7 +387,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'obs' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'obs' | 'sessions' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -394,6 +398,7 @@ export function areaOf(group: string): Area {
   if (group === 'Media') return 'media';
   if (group === 'Apps') return 'apps';
   if (group === 'OBS') return 'obs';
+  if (group === 'AI sessions') return 'sessions';
   if (group === 'Network') return 'network';
   if (group.startsWith('Disk ')) return 'disk';
   if (group === 'System') return 'system';
@@ -426,7 +431,7 @@ export interface KeyGroup<K> {
 
 /**
  * Keys under their headings in the order of the ready-made list: CPU, the GPUs by number, Memory, Audio, Microphone, Media, Network, the
- * drives by letter, System, Battery, Claude, Codex, OpenCode, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
+ * drives by letter, System, Battery, AI sessions, Claude, Codex, OpenCode, then any other heading and Other last; within a heading in the catalog's order. With `first` (the main data of a widget, for
  * its extra data) the heading of that key comes first.
  */
 export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
@@ -449,6 +454,7 @@ export function groupedKeys<K extends Pick<CatalogKey, 'key'>>(
     if (disk) return 5 + disk[1].charCodeAt(0) / 1000;
     if (key.startsWith('system.')) return 6;
     if (key.startsWith('battery.')) return 7;
+    if (key === SESSIONS_KEY) return 7.4;
     const service = planServiceOf(key);
     if (service) return 7.5 + Object.keys(PlanServices).indexOf(service) / 100;
     return 8;

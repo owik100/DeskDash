@@ -47,6 +47,14 @@ describe('extra data', () => {
     assert.equal(extraText(widget({ value: 'cpu.usage', detail1: 'opencode.limits' }), 'opencode.limits', 'cpu.usage', { v: three }, undefined).value, '5h 0% · 7d 10% · 30d 20%');
   });
 
+  it('the AI sessions: how many are in each state', () => {
+    const text = (v: JsonValue) => extraText(widget({ value: 'cpu.usage', detail1: 'ai.sessions' }), 'ai.sessions', 'cpu.usage', { v }, undefined);
+    const sessions = ['waiting', 'working', 'working'].map((state, i) => ({ id: String(i), state }));
+    assert.deepEqual(text({ sessions, problem: null }), { label: 'AI SESSIONS', short: 'AI', value: '1 waiting · 2 working' });
+    assert.equal(text({ sessions: [], problem: 'notInstalled' }).value, '—');
+    assert.equal(text(null).value, '—');
+  });
+
   it('the weather: the temperature and the sky under the name of its city, in the units chosen', () => {
     const report = { ...(demoWeather(KRAKOW, 1_800_000_000) as Record<string, JsonValue>), temp: 5.4, code: 2, day: false };
     const bind = { value: 'cpu.usage', detail1: KRAKOW, detail2: LONDON };

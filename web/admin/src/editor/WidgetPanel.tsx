@@ -6,6 +6,7 @@ import { WidgetKinds, detailPlaceOption, findWidgetKind, isRateKey, isWeatherKey
 import { ColorPicker, Field, NumberField, NumbersField } from './fields';
 import { KindPicture, TabIcon } from './icons';
 import { MEDIA_KEY } from '../../../../mobile/lib/extra-text.ts';
+import { SESSIONS_KEY } from '../../../../mobile/lib/ai-sessions/sessions.ts';
 import { PlanServices, isPlanLimitsKey, planServiceOf } from '../../../../mobile/lib/plan-limits/services.ts';
 import { dataRange, toOptions } from '../../../../mobile/lib/widget-logic.ts';
 import { accentOf, useLiveValue } from './live';
@@ -348,8 +349,9 @@ function WeatherSource({ air }: { air?: boolean }) {
   );
 }
 
-/** "Claude limits" for claude.limits; undefined for data shown by its key. */
-function planLimitsLabel(key: string): string | undefined {
+/** "Claude limits" for claude.limits, "AI sessions" for theirs; undefined for data shown by its key. */
+function aiLabel(key: string): string | undefined {
+  if (key === SESSIONS_KEY) return 'AI sessions';
   const service = planServiceOf(key);
   return service && isPlanLimitsKey(key) ? `${PlanServices[service].name} limits` : undefined;
 }
@@ -392,7 +394,7 @@ function DetailField({
         note: STATE_NOTE[k.state] || undefined,
         ...(k.key === MEDIA_KEY
           ? { label: 'Now playing', description: 'The title and the artist of what plays on the PC (media player).' }
-          : { label: planLimitsLabel(k.key), description: k.description }),
+          : { label: aiLabel(k.key), description: k.description }),
       })),
     gpuNames,
     main,
