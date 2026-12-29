@@ -889,7 +889,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         name: 'alert',
         label: 'Message',
         help: 'A note with OK, on whatever screen is open. Only while DeskDash is on screen, for every page of the open dashboard. A question you can answer on the device comes up instead of it.',
-        default: 'none',
+        default: 'done',
         choices: [
           { value: 'none', label: 'Off' },
           { value: 'waiting', label: 'When one waits for me' },

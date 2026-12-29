@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import type { DashboardWidget, JsonValue } from '../protocol/types';
+import { DEMO_DASHBOARD } from '../demo/demo-data.ts';
+import { findWidgetKind } from '../protocol/widget-kinds.ts';
 import { createSessionAlerts, tellingWidget } from './session-alerts.ts';
 import type { AiSession, SessionState } from './sessions.ts';
 
@@ -10,10 +12,24 @@ const widget = (config: Record<string, JsonValue> = {}, id = 'w'): DashboardWidg
 const session = (state: SessionState, more: Partial<AiSession> = {}): AiSession => ({ id: 'a', app: 'claude', name: 'Login', folder: 'web', state, need: null, since: NOW, ...more });
 
 describe('the messages about sessions', () => {
-  test('come from the first widget set so, on any page', () => {
+  test('come from the first widget that has them on, on any page', () => {
     const page = (id: string, ...widgets: DashboardWidget[]) => ({ id, name: id, widgets });
-    assert.equal(tellingWidget({ pages: [page('1', widget()), page('2', widget({ alert: 'waiting' }, 'x'), widget({ alert: 'done' }, 'y'))] })?.id, 'x');
+    assert.equal(tellingWidget({ pages: [page('1', widget({ alert: 'none' })), page('2', widget({ alert: 'waiting' }, 'x'), widget({ alert: 'done' }, 'y'))] })?.id, 'x');
     assert.equal(tellingWidget({ pages: [page('1', widget({ alert: 'none' }))] }), undefined);
+  });
+
+  test('are on when nothing is set, for one that waits and one that is done, as the editor says', () => {
+    assert.equal(findWidgetKind('sessions')?.options.find(o => o.name === 'alert')?.default, 'done');
+    assert.equal(tellingWidget({ pages: [{ id: '1', name: '1', widgets: [widget()] }] })?.id, 'w');
+    const store = createSessionAlerts();
+    for (const [state, said] of [['working', undefined], ['waiting', 'waiting'], ['working', undefined], ['idle', 'done']] as const) {
+      store.check('d', widget(), [session(state)], NOW);
+      assert.equal(store.alerts().get('a')?.state, said);
+    }
+  });
+
+  test('are off in the demo, where a session waits every minute', () => {
+    assert.equal(tellingWidget(DEMO_DASHBOARD), undefined);
   });
 
   test('say once that a session waits, and go when it does not any more', () => {

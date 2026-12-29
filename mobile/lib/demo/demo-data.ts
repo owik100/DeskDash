@@ -245,10 +245,10 @@ export const DEMO_DASHBOARD: Dashboard = {
       id: 'ai',
       name: 'AI sessions',
       widgets: [
-        { id: 'sessions-all', kind: 'sessions', title: 'AI sessions', bind: { value: 'ai.sessions' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 } },
-        { id: 'sessions-square', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 }, config: { label: 'folder' } },
-        { id: 'sessions-line', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 3, column: 2, rowSpan: 1, columnSpan: 2 }, config: { idle: false } },
-        { id: 'sessions-count', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 4, column: 2, rowSpan: 1, columnSpan: 1 } },
+        { id: 'sessions-all', kind: 'sessions', title: 'AI sessions', bind: { value: 'ai.sessions' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 }, config: { alert: 'none' } },
+        { id: 'sessions-square', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 }, config: { label: 'folder', alert: 'none' } },
+        { id: 'sessions-line', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 3, column: 2, rowSpan: 1, columnSpan: 2 }, config: { idle: false, alert: 'none' } },
+        { id: 'sessions-count', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 4, column: 2, rowSpan: 1, columnSpan: 1 }, config: { alert: 'none' } },
       ],
     },
     {

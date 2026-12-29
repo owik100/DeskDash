@@ -1,5 +1,5 @@
 /**
- * The messages about AI sessions on the PC that wait for the user or are done, for the widgets set so. Each is said once,
+ * The messages about AI sessions on the PC that wait for the user or are done, unless the widget has them off. Each is said once,
  * when it happens: what was so already at the first look is only on the widget. No React here: tested in
  * session-alerts.test.ts. Shown by components/timer-alerts.tsx, fed by widgets/session-watch.tsx.
  */
@@ -29,9 +29,12 @@ export interface SessionAlert {
 
 export type SessionAlerts = ReadonlyMap<string, SessionAlert>;
 
-/** The widget that tells, on any page: the first one set so, as two would say the same twice. */
+/** What a widget tells; when nothing is set, both, as the editor shows (protocol/widget-kinds.ts). */
+const tells = (widget: DashboardWidget) => optionString(widget, 'alert') ?? 'done';
+
+/** The widget that tells, on any page: the first one not turned off, as two would say the same twice. */
 export function tellingWidget(dashboard: Pick<Dashboard, 'pages'>): DashboardWidget | undefined {
-  return dashboard.pages.flatMap(page => page.widgets).find(widget => widget.bind.value === SESSIONS_KEY && (optionString(widget, 'alert') ?? 'none') !== 'none');
+  return dashboard.pages.flatMap(page => page.widgets).find(widget => widget.bind.value === SESSIONS_KEY && tells(widget) !== 'none');
 }
 
 export interface SessionAlertStore {
@@ -79,7 +82,7 @@ export function createSessionAlerts(): SessionAlertStore {
       for (const session of known ? sessions : []) {
         const was = known!.get(session.id);
         const waits = session.state === 'waiting' && was !== 'waiting' && !askedOf.has(session.id);
-        const done = session.state === 'idle' && was === 'working' && optionString(widget, 'alert') === 'done' && (session.since === null || now - session.since < LATE_MS);
+        const done = session.state === 'idle' && was === 'working' && tells(widget) === 'done' && (session.since === null || now - session.since < LATE_MS);
         if (!waits && !done) continue;
         const app = appName(session);
         next.set(session.id, {
