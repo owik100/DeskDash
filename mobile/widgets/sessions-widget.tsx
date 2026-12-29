@@ -16,7 +16,7 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 const OLD_OPACITY = 0.45;
 
 /**
- * kind "sessions": the open sessions of Claude Code on the PC (ai.sessions): which wait for the user, which work and which
+ * kind "sessions": the open sessions of Claude Code and Codex on the PC (ai.sessions): which wait for the user, which work and which
  * are idle, and for how long. The ones that wait come first, in the warning color. A tap brings back the question of one that
  * this device may answer (components/agent-asks.tsx); else it is only to look at. Options:
  * lib/protocol/widget-kinds.ts; what fits: lib/ai-sessions/sessions.ts; the messages: widgets/session-watch.tsx.

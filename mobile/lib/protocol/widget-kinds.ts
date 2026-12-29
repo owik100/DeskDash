@@ -866,7 +866,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'AI sessions',
     forKeys: [SESSIONS_KEY],
     description:
-      'The open sessions of Claude Code on the PC: which wait for you, which work and which are idle, and for how long. The smallest card says how many, a bigger one lists them, the ones that wait first. Needs Claude Code on the PC.',
+      'The open sessions of Claude Code and Codex on the PC: which wait for you, which work and which are idle, and for how long. The smallest card says how many, a bigger one lists them, the ones that wait first. Needs Claude Code or Codex on the PC.',
     binds: [{ name: 'value', label: 'Sessions', target: 'key', types: ['object'], required: true }],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 4, rows: 2 },

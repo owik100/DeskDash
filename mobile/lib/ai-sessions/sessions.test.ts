@@ -60,6 +60,10 @@ describe('the card', () => {
     const low = sessionsCard({ width: 332, height: 60 }, several(6), false, NOW);
     assert.ok(low.look === 'list' && low.more === 4 && low.rows.length === 2);
     assert.equal(low.rows[1].right, 'Working · 5:00');
+    const two = sessionsCard({ width: 332, height: 150 }, several(2).map((one, i) => (i === 1 ? { ...one, app: 'codex' } : one)), false, NOW);
+    assert.ok(two.look === 'list' && two.rows[0].under.includes('Claude Code') && two.rows[1].under.includes('Codex'));
+    const one = sessionsCard({ width: 332, height: 150 }, several(2), false, NOW);
+    assert.ok(one.look === 'list' && one.rows.every(row => !row.under.includes('Claude Code')), 'one program is not named');
     const asked = new Set(['0']);
     const answer = [150, 60].map(height => sessionsCard({ width: 332, height }, several(6).slice(0, height === 150 ? 3 : 6), false, NOW, asked));
     assert.deepEqual(answer.map(card => card.look === 'list' && card.rows.map(row => row.right)), [['Answer', '', ''], ['Answer · 5:00', 'Working · 5:00']]);

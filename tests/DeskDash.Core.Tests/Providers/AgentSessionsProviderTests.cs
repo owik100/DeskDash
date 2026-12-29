@@ -56,7 +56,26 @@ namespace DeskDash.Core.Tests.Providers
 
             _other.Answer = () => AgentSessions.Without(AgentProblem.Outdated);
             provider.Collect(_store);
-            Problem().Should().Be("notInstalled");
+            Problem().Should().Be("outdated", "it is here, the other is not");
+        }
+
+        [Fact]
+        public void AProgramWithoutAnAnswer_MakesTheOthersStale_OnlyWhenItHadSessions()
+        {
+            var provider = Provider(_claude, _other);
+            _claude.Answer = () => new([Session("a", AgentState.Working, 0)]);
+            _other.Answer = () => throw new AgentSessionsException("No answer");
+            provider.Collect(_store);
+            Ids().Should().Equal("a");
+            Problem().Should().BeNull();
+            _store.Get("ai.sessions")!.Stale.Should().BeFalse();
+
+            _other.Answer = () => new([Session("b", AgentState.Idle, 0)]);
+            provider.Collect(_store);
+            _other.Answer = () => throw new AgentSessionsException("No answer");
+            provider.Collect(_store);
+            Ids().Should().Equal("a", "b");
+            _store.Get("ai.sessions")!.Stale.Should().BeTrue();
         }
 
         [Fact]
