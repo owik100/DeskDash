@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 
 import { demoSessions } from '../demo/demo-sessions.ts';
 import { lineOf } from '../rates/rate-card.ts';
-import { ROW_GAP, countText, readSessions, sessionName, sessionsCard, stateText, type AiSession } from './sessions.ts';
+import { ROW_GAP, countText, readSessions, sessionName, sessionsCard, stateText, timeOf, type AiSession } from './sessions.ts';
 
 const NOW = 1_800_000_000_000;
 const session = (id: string, more: Partial<AiSession> = {}): AiSession => ({ id, app: 'claude', name: `Session ${id}`, folder: 'webshop', state: 'working', need: null, since: NOW - 5 * 60_000, ...more });
@@ -18,6 +18,7 @@ describe('the sessions', () => {
       ],
       problem: null,
     });
+    assert.equal(readSessions({ sessions: [{ id: 'a', since: 1_800_000_000 }], problem: null }, 2400)?.sessions[0].since, NOW + 2400, "on the device's clock");
     assert.deepEqual(readSessions({ sessions: [], problem: 'outdated' }), { sessions: [], problem: 'outdated' });
     for (const none of [undefined, null, 'x', [], { problem: null }]) assert.equal(readSessions(none), null);
     assert.equal(readSessions(demoSessions(1_800_000_000))?.sessions.length, 3);
@@ -38,6 +39,15 @@ describe('the sessions', () => {
   });
 });
 
+test('the time runs by the second while a session works or waits, and is rough when idle', () => {
+  const after = (state: AiSession['state'], seconds: number) => timeOf({ state, since: NOW }, NOW + seconds * 1000);
+  assert.deepEqual([0, 42, 725, 3729].map(s => after('working', s)), ['0:00', '0:42', '12:05', '1:02:09']);
+  assert.equal(after('waiting', 61), '1:01');
+  assert.equal(after('working', -3), '0:00', 'the clock of the PC is ahead');
+  assert.deepEqual([after('idle', 42), after('idle', 300)], ['now', '5 min']);
+  assert.equal(timeOf({ state: 'working', since: null }, NOW), '');
+});
+
 describe('the card', () => {
   const several = (count: number) => Array.from({ length: count }, (_, i) => session(String(i), { state: i === 0 ? 'waiting' : i % 2 ? 'working' : 'idle' }));
 
@@ -46,10 +56,10 @@ describe('the card', () => {
     assert.ok(small.look === 'count' && small.main.state === 'waiting' && small.main.count === 1);
     const wide = sessionsCard({ width: 332, height: 150 }, several(3), false, NOW);
     assert.ok(wide.look === 'list' && wide.more === 0);
-    assert.equal(wide.rows[0].under, 'Waiting for you · 5 min · webshop');
+    assert.equal(wide.rows[0].under, 'Waiting for you · 5:00 · webshop');
     const low = sessionsCard({ width: 332, height: 60 }, several(6), false, NOW);
     assert.ok(low.look === 'list' && low.more === 4 && low.rows.length === 2);
-    assert.equal(low.rows[1].right, 'Working · 5 min');
+    assert.equal(low.rows[1].right, 'Working · 5:00');
     const folders = sessionsCard({ width: 332, height: 150 }, several(3), true, NOW);
     assert.ok(folders.look === 'list' && folders.rows.every(row => row.name === 'webshop' && !row.under.includes('webshop') && !row.under.includes('Session')));
   });

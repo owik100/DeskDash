@@ -3,6 +3,7 @@
  * checked, their texts, and how a card of any size shows them. No React here: tested under Node (sessions.test.ts).
  */
 import { ageText } from '../feeds/feed.ts';
+import { obsTime } from '../obs/obs.ts';
 import type { JsonValue } from '../protocol/types';
 import { lineOf, widthOf, type Room } from '../rates/rate-card.ts';
 
@@ -38,8 +39,11 @@ type JsonObject = { [key: string]: JsonValue };
 const isObject = (value: JsonValue | undefined): value is JsonObject => value !== null && typeof value === 'object' && !Array.isArray(value);
 const words = (value: JsonValue | undefined) => (typeof value === 'string' && value !== '' ? value : null);
 
-/** The sessions from a data value; null when there is none yet or it is none this app knows. */
-export function readSessions(value: JsonValue | undefined): AiSessions | null {
+/**
+ * The sessions from a data value; null when there is none yet or it is none this app knows. Their times are the PC's,
+ * moved by `shift` ms (client.clockShift) to this device's clock.
+ */
+export function readSessions(value: JsonValue | undefined, shift = 0): AiSessions | null {
   if (!isObject(value) || !Array.isArray(value.sessions)) return null;
   const { problem } = value;
   return {
@@ -54,7 +58,7 @@ export function readSessions(value: JsonValue | undefined): AiSessions | null {
           folder: words(session.folder),
           state: STATES.find(state => state === session.state) ?? 'idle',
           need: need === 'permission' || need === 'answer' ? need : null,
-          since: typeof since === 'number' && Number.isFinite(since) ? since * 1000 : null,
+          since: typeof since === 'number' && Number.isFinite(since) ? since * 1000 + shift : null,
         },
       ];
     }),
@@ -166,5 +170,12 @@ export function sessionsCard({ width, height }: Room, sessions: readonly AiSessi
   return { look: 'count', font, small, main, others: others.slice(0, Math.max(0, left)) };
 }
 
-/** How long it has been so, "now", "5 min"; empty when not known. */
-const timeOf = (session: AiSession, now: number) => ageText(session.since, now);
+/** Whether its time runs by the second: while it works or waits, not when idle. */
+export const timeRuns = (session: Pick<AiSession, 'state' | 'since'>) => session.state !== 'idle' && session.since !== null;
+
+/** How long it has been so: "0:42", "12:05", "1:02:09" while it works or waits, "now", "5 min" when idle; empty when not known. */
+export function timeOf(session: Pick<AiSession, 'state' | 'since'>, now: number): string {
+  if (session.since === null || !timeRuns(session)) return ageText(session.since, now);
+  // The two clocks are never quite the same: not less than none.
+  return obsTime(Math.max(0, Math.floor((now - session.since) / 1000)));
+}
