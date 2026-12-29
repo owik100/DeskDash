@@ -105,6 +105,7 @@ public static class AdminEndpoints
         group.MapFeeds();
         group.MapCalendars();
         group.MapApps();
+        group.MapObs();
         return app;
     }
 

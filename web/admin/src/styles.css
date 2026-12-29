@@ -464,6 +464,11 @@ button:disabled {
   gap: 22px;
 }
 
+/* A section below the form, with a Save of its own. */
+.settings-extra {
+  margin-top: 8px;
+}
+
 /* Settings as rows in one card, like Windows Settings: name and a short description left, the control right. */
 .setting-rows {
   padding: 0;

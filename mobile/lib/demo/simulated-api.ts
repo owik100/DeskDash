@@ -40,6 +40,7 @@ const CITIES_NOTICE = `DeskDash on your PC finds any city. The simulation knows 
 const FEEDS_NOTE = 'The simulation reads no sites: it has only its own made-up feeds. DeskDash on your PC takes any address.';
 const CALENDARS_NOTE = 'The simulation reads no calendars: it has only its own made-up ones. DeskDash on your PC takes any iCal address.';
 const APPS_NOTE = 'The simulation opens nothing: it has only its own made-up apps. DeskDash on your PC takes any program or web page.';
+const OBS_NOTE = 'The simulation has only a made-up OBS. DeskDash on your PC connects to the real one.';
 const NOT_FOUND: SimulatedAnswer = { status: 404, body: { error: 'Not part of the simulation.' } };
 const FEATURES = ['cpuUsage', 'cpuTemperature', 'ramUsage', 'gpuUsage', 'gpuTemperature', 'audioVolume', 'audioOutputSwitch', 'network', 'disks', 'gpuMemory', 'gpuPower', 'gpuFan', 'cpuPower', 'cpuFan', 'battery', 'microphone', 'media'];
 let firstCall: number | undefined;
@@ -101,6 +102,8 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
   }
   if (route === 'GET /api/admin/apps/installed') return ok([]);
   if (route === 'POST /api/admin/apps') return { status: 502, body: { error: APPS_NOTE } };
+  if (route === 'GET /api/admin/obs') return ok({ port: 4455, hasPassword: true, state: 'ready' });
+  if (route === 'PUT /api/admin/obs') return { status: 502, body: { error: OBS_NOTE } };
   if ((method === 'PUT' || method === 'DELETE') && parts.length >= 4 && parts[1] === 'admin' && parts[2] === 'apps') return { status: 409, body: { error: 'The apps of the simulation stay as they are.' } };
   if (route === 'POST /api/admin/viewer-token') return ok({ token: 'demo' });
   // "Open the folder" buttons: nothing to open in a browser.

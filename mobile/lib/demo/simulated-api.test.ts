@@ -126,6 +126,8 @@ describe('simulatedAnswer', () => {
   });
 
   test('the calendars to choose from, each with plans and without an address', () => {
+    assert.deepEqual(ask(fresh(), 'GET', '/api/admin/obs').body, { port: 4455, hasPassword: true, state: 'ready' });
+    assert.equal(ask(fresh(), 'PUT', '/api/admin/obs', { port: 4455 }).status, 502);
     const calendars = ask(fresh(), 'GET', '/api/admin/calendars').body as { id: string; key: string; lost: boolean }[];
     assert.ok(calendars.length > 0);
     assert.deepEqual(Object.keys(calendars[0]), ['id', 'name', 'host', 'key', 'lost']);

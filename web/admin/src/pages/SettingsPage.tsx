@@ -5,6 +5,7 @@ import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { DataSourceFields, Setting } from '../data-source-fields';
 import { DATA_SOURCES, sourceErrors } from '../data-sources';
+import { ObsFields } from '../obs-fields';
 import { SETTINGS_ADDRESS, settingsTabOf, type SettingsTab } from '../sections';
 import { setLeaveGuard } from '../leave-guard';
 import { showSetupAgain } from './StatusPage';
@@ -305,6 +306,14 @@ export function SettingsPage() {
         </form>
       )}
 
+      {/* After the form: it has a Save of its own, which also connects. */}
+      {form && current && tab === 'sources' && (
+        <section className="settings-extra">
+          <h2>OBS Studio</h2>
+          <p className="muted small-text">OBS 28 or newer on this PC, through the WebSocket server built into it.</p>
+          <ObsFields />
+        </section>
+      )}
     </>
   );
 }

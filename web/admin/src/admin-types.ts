@@ -283,6 +283,16 @@ export interface CalendarChoice {
   lost: boolean;
 }
 
+/** GET and PUT /api/admin/obs: how OBS is reached on this PC, and whether it answers. */
+export interface ObsSettings {
+  port: number;
+  /** The password itself is never given back. */
+  hasPassword: boolean;
+  state: 'ready' | 'off' | 'setup';
+  /** Why it isn't ready. */
+  message?: string;
+}
+
 /** One of GET /api/admin/apps, and the answer of POST and PUT: an app or a web page that devices may open on this PC. */
 export interface AdminApp {
   id: string;
