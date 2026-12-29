@@ -107,14 +107,25 @@ public sealed class DeviceAccessFilter : IEndpointFilter
             return Refuse(StatusCodes.Status401Unauthorized, NotPaired, "notPaired");
         }
 
-        return Refuse(StatusCodes.Status403Forbidden, "This connection can only read data, not run actions.", "readOnly");
+        return Refuse(StatusCodes.Status403Forbidden, ReadOnly, "readOnly");
     }
 
     public const string NotPaired =
         "This device is not paired with the server, or was removed. Pair it in the admin panel under Devices.";
 
-    /// <summary>Refusal for an action a browser session may not run.</summary>
-    public const string BrowserActionRefused = "This browser session cannot run this action.";
+    /// <summary>
+    /// Why the client may not run an action, or null when it may. Shown on the device as it is, so it says what to do.
+    /// The same words for every transport.
+    /// </summary>
+    public static string? ActionRefusal(ActionAccess access) => access switch
+    {
+        ActionAccess.Allowed => null,
+        ActionAccess.NeverInBrowser => "This browser session cannot run this action.",
+        ActionAccess.TurnedOff => "This device may not open programs on the PC yet. Allow it in DeskDash on the PC, under Devices.",
+        _ => ReadOnly,
+    };
+
+    private const string ReadOnly = "This connection can only read data, not run actions.";
 
     /// <summary>The token of "Authorization: Bearer &lt;token&gt;", or null.</summary>
     public static string? BearerToken(HttpRequest request)

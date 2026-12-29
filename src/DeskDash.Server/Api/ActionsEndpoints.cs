@@ -23,23 +23,26 @@ public static class ActionsEndpoints
                 "200 { ok: true }; on failure { ok: false, error, code } with 404 (unknownAction), 400 (invalidArguments " +
                 "or malformed JSON), 409 (unavailable on this machine), 422 (failed, e.g. no audio device) or 500 (internal). " +
                 "Paired devices only: 401 { error, code: notPaired } without a device token, 403 (readOnly) with the viewer " +
-                "token, and 403 (notAllowed) when a browser session asks for an action it may not run.")
+                "token, and 403 (notAllowed) for a strong action, such as opening a program, from a browser session or from a " +
+                "device not allowed them in the admin panel.")
             .AddEndpointFilter(DeviceAccessFilter.Acting(app.ServiceProvider))
             .Produces<AccessRefusedDto>(StatusCodes.Status401Unauthorized)
             .Produces<AccessRefusedDto>(StatusCodes.Status403Forbidden);
         return app;
     }
 
-    private static async Task<IResult> ExecuteAsync(string actionId, HttpRequest request, ActionDispatcher dispatcher, CancellationToken cancellationToken)
+    private static async Task<IResult> ExecuteAsync(string actionId, HttpRequest request, ActionDispatcher dispatcher, ClientAccess access, CancellationToken cancellationToken)
     {
         if (request.ContentLength > MaxBodyBytes)
         {
             return Results.Json(new ActionResultDto(false, "Body too large", ApiNames.Of(ActionErrorCode.InvalidArguments)), statusCode: StatusCodes.Status413PayloadTooLarge);
         }
 
-        if (DeviceAccessFilter.IdentityOf(request.HttpContext)?.Device is { Kind: DeviceKind.Browser } && dispatcher.ClassOf(actionId) == ActionClass.Strong)
+        // Without an identity it is the admin panel, on this computer.
+        if (DeviceAccessFilter.IdentityOf(request.HttpContext) is { } identity &&
+            DeviceAccessFilter.ActionRefusal(access.AccessTo(dispatcher.ClassOf(actionId), identity)) is { } refusal)
         {
-            return Results.Json(new AccessRefusedDto(DeviceAccessFilter.BrowserActionRefused, "notAllowed"), statusCode: StatusCodes.Status403Forbidden);
+            return Results.Json(new AccessRefusedDto(refusal, "notAllowed"), statusCode: StatusCodes.Status403Forbidden);
         }
 
         using var reader = new StreamReader(request.Body);

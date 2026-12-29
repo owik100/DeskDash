@@ -12,7 +12,7 @@ namespace DeskDash.Core.Actions;
 /// <param name="Value">The "value" argument, or null when the action takes none (e.g. "audio.toggleMute").</param>
 /// <param name="Confirm">Whether the client must ask for confirmation first (hold the button).</param>
 /// <param name="Feature">Platform feature the action needs; null = always available.</param>
-/// <param name="Class">Light actions are for every paired client; strong actions are withheld from browser sessions.</param>
+/// <param name="Class">Light actions are for every paired client; strong ones only for a device allowed them in the panel.</param>
 public sealed record ActionInfo(
     string Id,
     string Description,
@@ -40,8 +40,9 @@ public enum ActionConfirm
 
 /// <summary>
 /// How much an action can do to the computer. Light actions (audio, microphone, media) are available to every paired
-/// client, including a browser session. Strong actions (programs, scripts, typing, power) can do harm if a session
-/// is taken over, so a browser session may not run them; mark them explicitly with <see cref="Strong"/>.
+/// client, including a browser session. Strong actions (programs, scripts, typing, power) can do harm if a device or a
+/// session is taken over: a device may run them once the user allowed it in the panel, a browser session never
+/// (<see cref="Devices.ClientAccess.AccessTo"/>). Mark them explicitly with <see cref="Strong"/>.
 /// </summary>
 public enum ActionClass
 {

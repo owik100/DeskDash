@@ -1,3 +1,4 @@
+using DeskDash.Core.Actions;
 using DeskDash.Core.Devices;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -34,6 +35,30 @@ namespace DeskDash.Core.Tests.Devices
 
             identity.Should().Be(new ClientIdentity(ClientRole.Device, paired.Device));
             identity!.CanRunActions.Should().BeTrue();
+        }
+
+        [Fact]
+        public void AStrongAction_IsForADeviceAllowedIt_AndForNoBrowser()
+        {
+            var phone = _devices.Add("Pixel 7").Device;
+            var browser = _devices.Add("Safari", DeviceKind.Browser).Device;
+            var asPhone = new ClientIdentity(ClientRole.Device, phone);
+            var asBrowser = new ClientIdentity(ClientRole.Device, browser);
+
+            _access.AccessTo(ActionClass.Light, asPhone).Should().Be(ActionAccess.Allowed);
+            _access.AccessTo(ActionClass.Light, asBrowser).Should().Be(ActionAccess.Allowed);
+            _access.AccessTo(ActionClass.Light, ClientIdentity.Viewer).Should().Be(ActionAccess.ReadOnly);
+            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.TurnedOff);
+
+            _devices.Update(phone.Id, "Pixel 7", null, strongActions: true);
+            _devices.Update(browser.Id, "Safari", null, strongActions: true)!.StrongActions.Should().BeFalse();
+
+            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.Allowed, "it is looked up, not taken from the connection");
+            _access.AccessTo(ActionClass.Strong, asBrowser).Should().Be(ActionAccess.NeverInBrowser);
+            _access.AccessTo(ActionClass.Strong, ClientIdentity.Viewer).Should().Be(ActionAccess.ReadOnly);
+
+            _devices.Remove(phone.Id);
+            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.TurnedOff);
         }
 
         [Fact]

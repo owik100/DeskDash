@@ -96,6 +96,34 @@ public sealed record FeedDto(string Id, string Name, string Url, string Key);
 /// <summary>Body of POST /api/admin/feeds.</summary>
 public sealed record AddFeedDto(string? Url);
 
+/// <summary>
+/// An app or a web page a device may open: { "id": "3f9a1c07b2e4", "name": "OBS Studio", "kind": "startMenu", "target": "...",
+/// "takesArguments": false, "icon": "...", "missing": false }.
+/// </summary>
+/// <param name="Kind">startMenu, file or web.</param>
+/// <param name="Arguments">Left out when there are none.</param>
+/// <param name="TakesArguments">Whether it can have arguments: a program added by its file.</param>
+/// <param name="Icon">The id for /api/apps/icon/{id}; left out when it has none.</param>
+/// <param name="Missing">It is not on this PC any more.</param>
+public sealed record AppDto(
+    string Id,
+    string Name,
+    string Kind,
+    string Target,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Arguments,
+    bool TakesArguments,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon,
+    bool Missing);
+
+/// <summary>An app of the Start menu, to choose from: { "name": "OBS Studio", "target": "shell:AppsFolder\\..." }.</summary>
+public sealed record InstalledAppDto(string Name, string Target);
+
+/// <summary>Body of POST /api/admin/apps; without a name it gets one from the target.</summary>
+public sealed record AddAppDto(string? Target, string? Name, string? Arguments);
+
+/// <summary>Body of PUT /api/admin/apps/{id}; arguments null or "" for none.</summary>
+public sealed record AppChangeDto(string? Name, string? Arguments);
+
 /// <summary>A calendar added: { "id": "1f0a22b3c4d5", "name": "Home", "host": "calendar.google.com", "key": "calendar.1f0a22b3c4d5.events", "lost": false }.</summary>
 /// <param name="Lost">Its address can't be decrypted on this PC: it has to be added again.</param>
 public sealed record CalendarDto(string Id, string Name, string Host, string Key, bool Lost);

@@ -137,6 +137,7 @@ app.UseBrowserApp();
 
 app.MapDataApi();
 app.MapMedia();
+app.MapAppIcons();
 app.MapActions();
 app.MapDashboards();
 app.MapPairing();

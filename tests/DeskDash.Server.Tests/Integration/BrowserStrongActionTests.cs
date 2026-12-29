@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Actions;
+using DeskDash.Core.Devices;
 using DeskDash.Server.Api;
 using DeskDash.Server.Api.Admin;
 using DeskDash.Server.Transports.SignalR;
@@ -19,7 +20,7 @@ namespace DeskDash.Server.Tests.Integration
 {
     /// <summary>
     /// Actions marked Strong are refused for a browser session over HTTP and SignalR, while the phone app with its
-    /// bearer token may run them; other actions still work for the browser.
+    /// bearer token may run them once allowed in the panel; other actions still work for the browser.
     /// </summary>
     public sealed class BrowserStrongActionTests
     {
@@ -102,13 +103,15 @@ namespace DeskDash.Server.Tests.Integration
             (await browser.SendAsync(light, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
             server.Audio.GetVolume()!.IsMuted.Should().Be(!muted);
 
-            // The phone app (bearer token) may run the strong action.
+            // The phone app (bearer token) may run the strong action, once the panel allows it.
             var appCode = await NewCodeAsync(admin);
             using var phone = server.CreateClient();
             phone.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, Lan);
             var appPaired = await phone.PostAsJsonAsync("/api/pair", new { code = appCode, name = "Pixel 7" }, Ct);
             appPaired.StatusCode.Should().Be(HttpStatusCode.OK);
             var appToken = JsonNode.Parse(await appPaired.Content.ReadAsStringAsync(Ct))!["token"]!.GetValue<string>();
+            var devices = server.Services.GetRequiredService<DeviceRegistry>();
+            devices.Update(devices.All().Single(d => d.Kind == DeviceKind.App).Id, "Pixel 7", null, strongActions: true);
             using var appRequest = new HttpRequestMessage(HttpMethod.Post, "/api/actions/test.strong");
             appRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", appToken);
             (await phone.SendAsync(appRequest, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);

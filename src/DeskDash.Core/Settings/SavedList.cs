@@ -10,7 +10,7 @@ public interface ISavedItem
 }
 
 /// <summary>
-/// A short list the user adds to and removes from in the panel (news feeds, calendars), in a JSON file of its own. Read
+/// A short list the user adds to and removes from in the panel (news feeds, calendars, apps), in a JSON file of its own. Read
 /// once, at first use; every change is written at once. A file that can't be read is never overwritten: changes throw
 /// until it is fixed and the server restarted.
 /// </summary>
@@ -86,6 +86,24 @@ public abstract class SavedList<T>(string path, string what, int max, ILogger lo
 
             Save(at < 0 ? [.. items, item] : [.. items[..at], item, .. items[(at + 1)..]]);
             return item;
+        }
+    }
+
+    /// <summary>Changes the item in its place. Null when there is no such item.</summary>
+    protected T? Change(string id, Func<T, T> change)
+    {
+        lock (_gate)
+        {
+            var items = Writable();
+            var at = items.FindIndex(i => i.Id == id);
+            if (at < 0)
+            {
+                return null;
+            }
+
+            var changed = change(items[at]);
+            Save([.. items[..at], changed, .. items[(at + 1)..]]);
+            return changed;
         }
     }
 
