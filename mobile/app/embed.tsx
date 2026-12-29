@@ -81,7 +81,10 @@ function Page({
   const theme = useTheme();
   const page = shown?.dashboard.pages[shown.pageIndex];
   const grid = shown ? dashboardGrid(shown.dashboard) : null;
-  const covered = useMemo(() => (shown && area ? previewCovered(shown.dashboard, area.width, area.height) : undefined), [shown, area]);
+  const covered = useMemo(
+    () => (shown && area ? previewCovered(shown.dashboard, dashboardGrid(shown.dashboard), area.height) : undefined),
+    [shown, area],
+  );
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.bg }]} onLayout={onLayout}>
@@ -128,7 +131,8 @@ function Cells({
                 left: Math.round(box.left),
                 top: Math.round(box.top),
                 width: Math.floor(box.width),
-                height: Math.floor(box.height),
+                // One row, also where a widget would reach the bottom: a wider one over it may end higher.
+                height: Math.floor(cells.rowHeight),
               },
             ]}
           />

@@ -7,11 +7,18 @@ import type { CoveredPlace, Dashboard } from './protocol/types';
 
 export type CoveredOptions = Pick<Dashboard, 'coveredBottom' | 'coveredFrom' | 'coveredTo' | 'coveredAlso'>;
 
-/** The covered part over the grid of a page, in px: how high from the grid's bottom, and the places from its left. */
+/** The covered part of a page's grid: how high from the grid's bottom (px), and which columns it covers. */
 export interface CoveredPart {
   height: number;
-  places: { left: number; right: number }[];
+  columns: boolean[];
 }
+
+/** The screen the columns are looked for on, in points: the one of the editor's preview (preview-geometry.ts). */
+export const SCREEN_WIDTH = { portrait: 393, landscape: 852 } as const;
+const MARGIN = 12;
+const GAP = 8;
+/** A place this little over a column (px) does not cover it. */
+const TOUCH = 1;
 
 /**
  * The most that can be covered, in percent of the screen's height; as the server's DashboardRules.MaxCoveredBottom.
@@ -35,19 +42,22 @@ export function coveredPlaces({ coveredFrom, coveredTo, coveredAlso }: CoveredOp
 }
 
 /**
- * The covered part over a grid this wide that starts `left` px from the left edge of a screen `screenWidth` wide;
- * `height` is what it takes of the grid. Undefined when it takes nothing: a narrow foot at the edge of the screen can be
- * all beside the grid.
+ * The covered part of a grid; `height` is what it takes of it. Undefined when it takes nothing: a narrow foot at the edge
+ * of the screen can be all beside the grid. The columns are looked for on one screen, not on the device's own: a place
+ * that ends at the edge of a column would cover it on one device and not on another, or not in the editor.
  */
 export function coveredPart(
   options: CoveredOptions,
-  screenWidth: number,
-  grid: { left: number; width: number },
+  { columns, landscape }: { columns: number; landscape: boolean },
   height: number,
 ): CoveredPart | undefined {
   if (height <= 0) return undefined;
-  const places = coveredPlaces(options)
-    .map(({ from, to }) => ({ left: (from / 100) * screenWidth - grid.left, right: (to / 100) * screenWidth - grid.left }))
-    .filter(({ left, right }) => right > 0 && left < grid.width);
-  return places.length > 0 ? { height, places } : undefined;
+  const screen = landscape ? SCREEN_WIDTH.landscape : SCREEN_WIDTH.portrait;
+  const cell = (screen - 2 * MARGIN - (columns - 1) * GAP) / columns;
+  const places = coveredPlaces(options);
+  const covered = Array.from({ length: columns }, (_, column) => {
+    const left = MARGIN + column * (cell + GAP);
+    return places.some(({ from, to }) => (to / 100) * screen > left + TOUCH && (from / 100) * screen < left + cell - TOUCH);
+  });
+  return covered.includes(true) ? { height, columns: covered } : undefined;
 }

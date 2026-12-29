@@ -150,8 +150,8 @@ export function pageCells({
     box: (row, column, rowSpan, columnSpan) => {
       const left = column * (cellWidth + gap);
       const across = columnSpan * cellWidth + (columnSpan - 1) * gap;
-      const beside = covered?.places.every(place => place.right <= left || place.left >= left + across);
-      const reach = covered && beside && row + rowSpan === rows ? covered.height : 0;
+      const beside = covered && !covered.columns.slice(column, column + columnSpan).includes(true);
+      const reach = beside && row + rowSpan === rows ? covered.height : 0;
       return { left, top: row * (rowHeight + gap), width: across, height: rowSpan * rowHeight + (rowSpan - 1) * gap + reach };
     },
   };

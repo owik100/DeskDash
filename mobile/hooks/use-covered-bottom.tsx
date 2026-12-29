@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { coveredHeight, coveredPart, type CoveredPart } from '@/lib/covered-bottom';
+import { dashboardGrid } from '@/lib/grid-layout';
 import type { Dashboard } from '@/lib/protocol/types';
 
 const CoveredBottomContext = createContext<{ percent: number; setPercent: (percent: number) => void }>({
@@ -28,14 +29,14 @@ export function useDashboardCoveredBottom(percent: number | undefined): void {
   );
 }
 
-/** The covered part over the grid of this dashboard, which has `margin` px around it inside the safe area. */
-export function useCoveredPart(dashboard: Dashboard, margin: number): CoveredPart | undefined {
+/** The covered part of this dashboard's grid. */
+export function useCoveredPart(dashboard: Dashboard): CoveredPart | undefined {
   const frame = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
-  return useMemo(() => {
-    const grid = { left: insets.left + margin, width: frame.width - insets.left - insets.right - 2 * margin };
-    return coveredPart(dashboard, frame.width, grid, coveredHeight(dashboard.coveredBottom, frame.height) - insets.bottom);
-  }, [dashboard, frame.width, frame.height, insets.left, insets.right, insets.bottom, margin]);
+  return useMemo(
+    () => coveredPart(dashboard, dashboardGrid(dashboard), coveredHeight(dashboard.coveredBottom, frame.height) - insets.bottom),
+    [dashboard, frame.height, insets.bottom],
+  );
 }
 
 /**

@@ -5,7 +5,7 @@
  * cover on top or at the left) as the phone. Plain values with relative imports: node --test reads this file too.
  */
 
-import { coveredHeight, coveredPart, type CoveredOptions, type CoveredPart } from './covered-bottom.ts';
+import { SCREEN_WIDTH, coveredHeight, coveredPart, type CoveredOptions, type CoveredPart } from './covered-bottom.ts';
 import { pageCells } from './grid-layout.ts';
 
 export const PREVIEW_PADDING = 12;
@@ -14,8 +14,8 @@ export const PREVIEW_GAP = 8;
 export const PREVIEW_HEAD = 30 + 10;
 
 export const PREVIEW_SCREEN = {
-  portrait: { width: 393, cellRatio: 91 / 86.25 },
-  landscape: { width: 852, cellRatio: 75.25 / 96.5 },
+  portrait: { width: SCREEN_WIDTH.portrait, cellRatio: 91 / 86.25 },
+  landscape: { width: SCREEN_WIDTH.landscape, cellRatio: 75.25 / 96.5 },
 } as const;
 
 export interface PreviewGrid {
@@ -30,10 +30,9 @@ export interface PreviewGrid {
   covered: CoveredPart | undefined;
 }
 
-/** The covered part over the preview's grid of this size (the editor and, in its frame, the app: app/embed.tsx). */
-export function previewCovered(options: CoveredOptions, width: number, height: number): CoveredPart | undefined {
-  const covered = coveredHeight(options.coveredBottom, PREVIEW_HEAD + height + 2 * PREVIEW_PADDING);
-  return coveredPart(options, width + 2 * PREVIEW_PADDING, { left: PREVIEW_PADDING, width }, covered);
+/** The covered part of the preview's grid of this height (the editor and, in its frame, the app: app/embed.tsx). */
+export function previewCovered(options: CoveredOptions, grid: { columns: number; landscape: boolean }, height: number): CoveredPart | undefined {
+  return coveredPart(options, grid, coveredHeight(options.coveredBottom, PREVIEW_HEAD + height + 2 * PREVIEW_PADDING));
 }
 
 /**
@@ -45,7 +44,7 @@ export function previewGrid(landscape: boolean, columns: number, rows: number, o
   const width = screen.width - 2 * PREVIEW_PADDING;
   const cellWidth = (width - (columns - 1) * PREVIEW_GAP) / columns;
   const height = rows * cellWidth * screen.cellRatio + (rows - 1) * PREVIEW_GAP;
-  const covered = previewCovered(options, width, height);
+  const covered = previewCovered(options, { columns, landscape }, height);
   return {
     screenWidth: screen.width,
     width,

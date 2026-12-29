@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { MAX_COVERED_BOTTOM, coveredHeight, coveredPart, coveredPlaces } from './covered-bottom.ts';
+import { MAX_COVERED_BOTTOM, coveredHeight, coveredPart, coveredPlaces, type CoveredOptions } from './covered-bottom.ts';
 import { pageCells } from './grid-layout.ts';
 import { previewGrid } from './preview-geometry.ts';
 
@@ -26,23 +26,33 @@ describe('from where to where', () => {
     assert.deepEqual(coveredPlaces({ coveredTo: 3, coveredAlso: [{ from: 97, to: 100 }] }), [{ from: 0, to: 3 }, { from: 97, to: 100 }]);
   });
 
-  test('in px of the grid, which starts at the padding', () => {
-    const grid = { left: 12, width: 376 };
-    assert.deepEqual(coveredPart({ coveredFrom: 25, coveredTo: 75 }, 400, grid, 40), { height: 40, places: [{ left: 88, right: 288 }] });
-    assert.equal(coveredPart({ coveredFrom: 25 }, 400, grid, 0), undefined);
+  const upright = { columns: 4, landscape: false };
+  const onSide = { columns: 8, landscape: true };
+  const columnsOf = (options: CoveredOptions, grid = onSide) =>
+    coveredPart(options, grid, 40)?.columns.flatMap((covered, i) => (covered ? [i] : []));
+
+  test('the columns it is over', () => {
+    assert.deepEqual(columnsOf({}, upright), [0, 1, 2, 3]);
+    assert.deepEqual(columnsOf({ coveredFrom: 30, coveredTo: 70 }, upright), [1, 2]);
+    assert.deepEqual(columnsOf({ coveredTo: 27, coveredAlso: [{ from: 68, to: 100 }] }), [0, 1, 2, 5, 6, 7]);
+    assert.equal(coveredPart({ coveredFrom: 30 }, upright, 0), undefined);
+  });
+
+  test('a place up to the edge of a column does not cover the next one', () => {
+    for (const to of [25, 26]) assert.deepEqual(columnsOf({ coveredTo: to }), [0, 1], `to ${to}`);
+    for (const from of [74, 75]) assert.deepEqual(columnsOf({ coveredFrom: from }), [6, 7], `from ${from}`);
   });
 
   test('feet beside the grid take nothing of it; one that reaches it counts alone', () => {
-    const grid = { left: 12, width: 376 };
-    assert.equal(coveredPart({ coveredTo: 3, coveredAlso: [{ from: 97, to: 100 }] }, 400, grid, 40), undefined);
-    assert.deepEqual(coveredPart({ coveredTo: 10, coveredAlso: [{ from: 97, to: 100 }] }, 400, grid, 40)?.places, [{ left: -12, right: 28 }]);
+    assert.equal(columnsOf({ coveredTo: 3, coveredAlso: [{ from: 97, to: 100 }] }, upright), undefined);
+    assert.deepEqual(columnsOf({ coveredTo: 10, coveredAlso: [{ from: 97, to: 100 }] }, upright), [0]);
   });
 });
 
 describe('the cells of a page with a covered part', () => {
   // 4 × 8 cells of 90 × 90 px with nothing covered.
   const page = { width: 384, height: 776, columns: 4, rows: 8, gap: 8 };
-  const covered = { height: 80, places: [{ left: 100, right: 280 }] }; // the two columns in the middle
+  const covered = { height: 80, columns: [false, true, true, false] };
   const cells = pageCells({ ...page, covered });
 
   test('all rows are lower, and the last one ends above the covered part', () => {
@@ -65,7 +75,7 @@ describe('the cells of a page with a covered part', () => {
   });
 
   test('between two feet it reaches the bottom, over either of them not', () => {
-    const feet = pageCells({ ...page, covered: { height: 80, places: [{ left: -12, right: 28 }, { left: 356, right: 396 }] } });
+    const feet = pageCells({ ...page, covered: { height: 80, columns: [true, false, false, true] } });
     const bottom = (column: number, span: number) => {
       const box = feet.box(7, column, 1, span);
       return box.top + box.height;
@@ -74,9 +84,14 @@ describe('the cells of a page with a covered part', () => {
     for (const [column, span] of [[0, 1], [3, 1], [0, 2], [2, 2], [0, 4]]) assert.equal(bottom(column, span), page.height - 80);
   });
 
-  test('a little over a column is enough to cover it', () => {
-    const box = pageCells({ ...page, covered: { height: 80, places: [{ left: 85, right: 280 }] } }).box(7, 0, 1, 1);
-    assert.equal(box.top + box.height, page.height - covered.height);
+  test('the same widgets end above it on every screen, and in the editor', () => {
+    for (const width of [736, 780, 828, 849, 891]) {
+      const options = { coveredBottom: 5, coveredTo: 27, coveredAlso: [{ from: 68, to: 100 }] };
+      const part = coveredPart(options, { columns: 8, landscape: true }, 20);
+      const at = pageCells({ width, height: 325, columns: 8, rows: 4, gap: 8, covered: part });
+      const ends = [0, 1, 2, 3, 4, 5, 6, 7].map(c => Math.round(at.box(3, c, 1, 1).top + at.box(3, c, 1, 1).height));
+      assert.deepEqual(ends, [305, 305, 305, 325, 325, 305, 305, 305], `${width} wide`);
+    }
   });
 });
 

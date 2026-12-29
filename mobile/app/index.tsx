@@ -276,7 +276,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   const page = pages[index];
   const grid = dashboardGrid(dashboard);
   // Nothing is drawn on the part of the screen the dashboard says is covered (the edge of a stand).
-  const covered = useCoveredPart(dashboard, PADDING);
+  const covered = useCoveredPart(dashboard);
 
   const go = useCallback(
     (to: number) => {

@@ -144,9 +144,10 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
           style={{ width: gridWidth, height: gridHeight }}
           // A click on the empty grid clears the selection; clicks on tiles stop here.
           onClick={() => onSelect(undefined)}>
+          {/* One row each, also where a widget would reach the bottom: a wider one over them may end higher. */}
           <div className="phone-cells" aria-hidden>
             {Array.from({ length: grid.rows * grid.columns }, (_, n) => (
-              <span key={n} style={{ ...cells.box(Math.floor(n / grid.columns), n % grid.columns, 1, 1) }} />
+              <span key={n} style={{ ...cells.box(Math.floor(n / grid.columns), n % grid.columns, 1, 1), height: rowHeight }} />
             ))}
           </div>
           {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
