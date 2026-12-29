@@ -1057,6 +1057,13 @@
   padding: 2px 0 6px;
 }
 
+.app-form-icon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  flex: 1 1 100%;
+}
+
 .app-form .input {
   flex: 1 1 130px;
   width: auto;

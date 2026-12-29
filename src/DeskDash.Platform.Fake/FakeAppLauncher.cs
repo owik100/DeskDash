@@ -14,6 +14,8 @@ public sealed class FakeAppLauncher : IAppLauncher
     private readonly ConcurrentQueue<string> _asked = new();
     private readonly ConcurrentDictionary<string, bool> _running = new(StringComparer.Ordinal);
 
+    public const string CalculatorId = AppTarget.StartMenuPrefix + "Fake.Calculator";
+
     public static string Obs => AppTarget.StartMenuPrefix + "Fake.OBS";
 
     /// <summary>What was asked, in order: "start target arguments" or "show target".</summary>
@@ -24,7 +26,7 @@ public sealed class FakeAppLauncher : IAppLauncher
 
     public IReadOnlyList<InstalledApp> Installed() =>
     [
-        new("Calculator", AppTarget.StartMenuPrefix + "Fake.Calculator"),
+        new("Calculator", CalculatorId),
         new("OBS Studio", Obs),
         new("Web Browser", AppTarget.StartMenuPrefix + "Fake.Browser"),
     ];

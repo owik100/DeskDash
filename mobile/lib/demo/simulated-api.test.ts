@@ -147,6 +147,7 @@ describe('simulatedAnswer', () => {
     assert.match((added.body as { error: string }).error, /made-up apps/);
     assert.equal(ask(fresh(), 'PUT', `/api/admin/apps/${apps[0].id}`, { name: 'x' }).status, 409);
     assert.equal(ask(fresh(), 'DELETE', `/api/admin/apps/${apps[0].id}`).status, 409);
+    assert.equal(ask(fresh(), 'PUT', `/api/admin/apps/${apps[0].id}/icon`).status, 409);
   });
 
   test('the feeds to choose from, each with news, and a word on why no other can be added', () => {

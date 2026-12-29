@@ -21,6 +21,9 @@ public sealed record AppPaths(string DataDirectory)
     /// <summary>The apps and web pages a device may open on this computer, added in the panel.</summary>
     public string AppsFile => Path.Combine(DataDirectory, "apps.json");
 
+    /// <summary>The pictures the user gave some of them in place of their icons.</summary>
+    public string AppIconsDirectory => Path.Combine(DataDirectory, "app-icons");
+
     /// <summary>The server's log files, one a day (see Logs.FileLoggerProvider).</summary>
     public string LogsDirectory => DataFolder.Logs(DataDirectory);
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DeskDash.Core.Devices;
 using DeskDash.Platform.Fake;
+using DeskDash.Server.Hosting;
 using DeskDash.Server.Transports.SignalR;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http.Connections;
@@ -185,6 +186,33 @@ namespace DeskDash.Server.Tests.Integration
 
             (await admin.PostAsJsonAsync("/api/admin/apps", new { target, arguments }, Ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await admin.GetStringAsync("/api/admin/apps", Ct)).Should().Be("[]");
+        }
+
+        [Fact]
+        public async Task AnAppsOwnIcon_IsTaken_Served_AndGoesWithTheApp()
+        {
+            using var admin = Admin();
+            var id = await AddObs(admin);
+            byte[] png = [0x89, .. "PNG\r\n"u8, 0x1A, 0x0A, 0, 0, 0, 13, .. "IHDR"u8, 0, 0, 0, 192, 0, 0, 0, 192, 8, 6, 0, 0, 0];
+            Task<HttpResponseMessage> Send(string app, byte[] body) => admin.PutAsync($"/api/admin/apps/{app}/icon", new ByteArrayContent(body), Ct);
+
+            (await Send(id, "not a picture, whatever it says of itself"u8.ToArray())).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Send(id, new byte[600 * 1024])).StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+            (await Send("nope", png)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+            var changed = await Json(await Send(id, png));
+            changed["ownIcon"]!.GetValue<bool>().Should().BeTrue();
+            (await admin.GetByteArrayAsync($"/api/apps/icon/{changed["icon"]!.GetValue<string>()}", Ct)).Should().Equal(png);
+
+            var usual = await Json(await admin.DeleteAsync($"/api/admin/apps/{id}/icon", Ct));
+            usual["ownIcon"]!.GetValue<bool>().Should().BeFalse();
+            usual["icon"]!.GetValue<string>().Should().NotBe(changed["icon"]!.GetValue<string>());
+
+            await Send(id, png);
+            var folder = _server.Services.GetRequiredService<AppPaths>().AppIconsDirectory;
+            Directory.GetFiles(folder).Should().HaveCount(1);
+            await admin.DeleteAsync($"/api/admin/apps/{id}", Ct);
+            Directory.GetFiles(folder).Should().BeEmpty();
         }
 
         [Fact]

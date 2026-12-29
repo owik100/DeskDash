@@ -97,11 +97,11 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
   if (route === 'POST /api/admin/calendars') return { status: 502, body: { error: CALENDARS_NOTE } };
   if (method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'calendars') return { status: 409, body: { error: 'The calendars of the simulation stay.' } };
   if (route === 'GET /api/admin/apps') {
-    return ok(DEMO_APPS.map(({ id, name, kind }) => ({ id, name, kind: kind === 'web' ? 'web' : 'startMenu', target: kind === 'web' ? 'https://example.com/' : name, takesArguments: false, missing: false })));
+    return ok(DEMO_APPS.map(({ id, name, kind }) => ({ id, name, kind: kind === 'web' ? 'web' : 'startMenu', target: kind === 'web' ? 'https://example.com/' : name, takesArguments: false, ownIcon: false, missing: false })));
   }
   if (route === 'GET /api/admin/apps/installed') return ok([]);
   if (route === 'POST /api/admin/apps') return { status: 502, body: { error: APPS_NOTE } };
-  if ((method === 'PUT' || method === 'DELETE') && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'apps') return { status: 409, body: { error: 'The apps of the simulation stay as they are.' } };
+  if ((method === 'PUT' || method === 'DELETE') && parts.length >= 4 && parts[1] === 'admin' && parts[2] === 'apps') return { status: 409, body: { error: 'The apps of the simulation stay as they are.' } };
   if (route === 'POST /api/admin/viewer-token') return ok({ token: 'demo' });
   // "Open the folder" buttons: nothing to open in a browser.
   if (method === 'POST' && parts[parts.length - 1] === 'open') return { status: 204, notice: OPEN_NOTICE };
