@@ -19,12 +19,18 @@ public sealed record PairedDevice(string Id, string Name, string TokenHash, stri
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public DeviceKind Kind { get; init; } = DeviceKind.App;
 
+    /// <summary>What the panel set for <see cref="StrongActions"/>; null when it never did.</summary>
+    [JsonPropertyName("strongActions")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? StrongActionsChoice { get; init; }
+
     /// <summary>
-    /// Whether it may run strong actions (<see cref="Actions.ActionClass.Strong"/>), such as starting programs. Off until
-    /// turned on in the panel, for each device on its own: whoever took over its token could run them too.
+    /// Whether it may run strong actions (<see cref="Actions.ActionClass.Strong"/>), such as starting programs. Until the
+    /// panel says otherwise the app may and a browser may not (user's decision 2026-12-29): a browser does not check this
+    /// computer's certificate, so its session is easier to take over.
     /// </summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool StrongActions { get; init; }
+    [JsonIgnore]
+    public bool StrongActions => StrongActionsChoice ?? Kind == DeviceKind.App;
 }
 
 /// <summary>A device just paired, with its token: the only time the token exists outside the device.</summary>

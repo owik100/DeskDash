@@ -38,7 +38,7 @@ namespace DeskDash.Core.Tests.Devices
         }
 
         [Fact]
-        public void AStrongAction_IsForADeviceAllowedIt_AndForNoBrowser()
+        public void AStrongAction_IsForTheApp_AndForABrowserOnceAllowed_UntilThePanelSaysOtherwise()
         {
             var phone = _devices.Add("Pixel 7").Device;
             var browser = _devices.Add("Safari", DeviceKind.Browser).Device;
@@ -48,17 +48,19 @@ namespace DeskDash.Core.Tests.Devices
             _access.AccessTo(ActionClass.Light, asPhone).Should().Be(ActionAccess.Allowed);
             _access.AccessTo(ActionClass.Light, asBrowser).Should().Be(ActionAccess.Allowed);
             _access.AccessTo(ActionClass.Light, ClientIdentity.Viewer).Should().Be(ActionAccess.ReadOnly);
-            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.TurnedOff);
+            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.Allowed);
+            _access.AccessTo(ActionClass.Strong, asBrowser).Should().Be(ActionAccess.TurnedOff);
 
-            _devices.Update(phone.Id, "Pixel 7", null, strongActions: true);
-            _devices.Update(browser.Id, "Safari", null, strongActions: true)!.StrongActions.Should().BeFalse();
+            _devices.Update(phone.Id, "Pixel 7", null, strongActions: false);
+            _devices.Update(browser.Id, "Safari", null, strongActions: true);
+            _devices.Update(phone.Id, "Renamed", null).Should().Match<PairedDevice>(d => !d.StrongActions, "a new name leaves it");
 
-            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.Allowed, "it is looked up, not taken from the connection");
-            _access.AccessTo(ActionClass.Strong, asBrowser).Should().Be(ActionAccess.NeverInBrowser);
+            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.TurnedOff, "it is looked up, not taken from the connection");
+            _access.AccessTo(ActionClass.Strong, asBrowser).Should().Be(ActionAccess.Allowed);
             _access.AccessTo(ActionClass.Strong, ClientIdentity.Viewer).Should().Be(ActionAccess.ReadOnly);
 
-            _devices.Remove(phone.Id);
-            _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.TurnedOff);
+            _devices.Remove(browser.Id);
+            _access.AccessTo(ActionClass.Strong, asBrowser).Should().Be(ActionAccess.TurnedOff);
         }
 
         [Fact]

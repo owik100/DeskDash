@@ -19,8 +19,8 @@ using Xunit;
 namespace DeskDash.Server.Tests.Integration
 {
     /// <summary>
-    /// Actions marked Strong are refused for a browser session over HTTP and SignalR, while the phone app with its
-    /// bearer token may run them once allowed in the panel; other actions still work for the browser.
+    /// Actions marked Strong are refused for a browser session over HTTP and SignalR until the panel allows them, while the
+    /// phone app with its bearer token may run them at once; other actions work for the browser all the time.
     /// </summary>
     public sealed class BrowserStrongActionTests
     {
@@ -32,7 +32,7 @@ namespace DeskDash.Server.Tests.Integration
         {
             public ActionInfo Info { get; } = new("test.strong", "A strong test action", Class: ActionClass.Strong);
 
-            public bool Ran { get; private set; }
+            public bool Ran { get; set; }
 
             public ValueTask<ActionOutcome> ExecuteAsync(JsonElement value, CancellationToken cancellationToken)
             {
@@ -55,7 +55,7 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task ABrowser_CannotRunAStrongAction_OverHttpOrSignalR_ButAnAppCan()
+        public async Task ABrowser_RunsAStrongAction_OnlyOnceAllowed_AndAnAppAtOnce()
         {
             await using var server = new StrongActionFactory();
             using var admin = server.CreateClient();
@@ -79,7 +79,7 @@ namespace DeskDash.Server.Tests.Integration
             refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
             var refusal = JsonNode.Parse(await refused.Content.ReadAsStringAsync(Ct))!.AsObject();
             refusal["code"]!.GetValue<string>().Should().Be("notAllowed");
-            refusal["error"]!.GetValue<string>().Should().Contain("cannot run this action");
+            refusal["error"]!.GetValue<string>().Should().Contain("Go to Devices");
             server.Services.GetRequiredService<TestStrongAction>().Ran.Should().BeFalse();
 
             await using var hub = new HubConnectionBuilder()
@@ -93,7 +93,7 @@ namespace DeskDash.Server.Tests.Integration
             await hub.StartAsync(Ct);
             await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "Safari" }, Ct);
             var call = () => hub.InvokeAsync<JsonElement>("Action", "test.strong", null, Ct);
-            await call.Should().ThrowAsync<HubException>().WithMessage("*cannot run this action*");
+            await call.Should().ThrowAsync<HubException>().WithMessage("*Go to Devices*");
             server.Services.GetRequiredService<TestStrongAction>().Ran.Should().BeFalse();
 
             // An action the browser may run still works.
@@ -103,19 +103,26 @@ namespace DeskDash.Server.Tests.Integration
             (await browser.SendAsync(light, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
             server.Audio.GetVolume()!.IsMuted.Should().Be(!muted);
 
-            // The phone app (bearer token) may run the strong action, once the panel allows it.
+            // Allowed in the panel, on the same connection.
+            var action = server.Services.GetRequiredService<TestStrongAction>();
+            var session = server.Services.GetRequiredService<DeviceRegistry>().All().Single();
+            session.Kind.Should().Be(DeviceKind.Browser);
+            (await admin.PutAsJsonAsync($"/api/admin/devices/{session.Id}", new { name = "Safari", strongActions = true }, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await call()).GetProperty("ok").GetBoolean().Should().BeTrue();
+            action.Ran.Should().BeTrue();
+            action.Ran = false;
+
+            // The phone app (bearer token) may run it without that.
             var appCode = await NewCodeAsync(admin);
             using var phone = server.CreateClient();
             phone.DefaultRequestHeaders.Add(FakeServerFactory.RemoteAddressHeader, Lan);
             var appPaired = await phone.PostAsJsonAsync("/api/pair", new { code = appCode, name = "Pixel 7" }, Ct);
             appPaired.StatusCode.Should().Be(HttpStatusCode.OK);
             var appToken = JsonNode.Parse(await appPaired.Content.ReadAsStringAsync(Ct))!["token"]!.GetValue<string>();
-            var devices = server.Services.GetRequiredService<DeviceRegistry>();
-            devices.Update(devices.All().Single(d => d.Kind == DeviceKind.App).Id, "Pixel 7", null, strongActions: true);
             using var appRequest = new HttpRequestMessage(HttpMethod.Post, "/api/actions/test.strong");
             appRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", appToken);
             (await phone.SendAsync(appRequest, Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
-            server.Services.GetRequiredService<TestStrongAction>().Ran.Should().BeTrue();
+            action.Ran.Should().BeTrue();
         }
 
         private static async Task<string> NewCodeAsync(HttpClient admin)

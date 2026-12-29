@@ -97,7 +97,7 @@ export interface AdminDevice {
   protocol?: number;
   /** "browser" for a browser session; absent (or "app") for a native app. */
   kind?: 'app' | 'browser';
-  /** Whether it may open apps on this PC; never for a browser. */
+  /** Whether it may open apps on this PC: at first yes for an app, no for a browser. */
   strongActions: boolean;
 }
 

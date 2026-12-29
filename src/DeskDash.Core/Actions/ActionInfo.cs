@@ -41,7 +41,7 @@ public enum ActionConfirm
 /// <summary>
 /// How much an action can do to the computer. Light actions (audio, microphone, media) are available to every paired
 /// client, including a browser session. Strong actions (programs, scripts, typing, power) can do harm if a device or a
-/// session is taken over: a device may run them once the user allowed it in the panel, a browser session never
+/// session is taken over: the panel turns them on and off for each device, and a browser session has them off at first
 /// (<see cref="Devices.ClientAccess.AccessTo"/>). Mark them explicitly with <see cref="Strong"/>.
 /// </summary>
 public enum ActionClass
