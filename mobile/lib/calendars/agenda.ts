@@ -165,6 +165,8 @@ export interface AgendaRow {
   lines: number;
   /** Under the title: the time on a narrow card, how long it goes on, the place. Empty: none. */
   under: string;
+  /** Of today, and over by now: only among the plans of a day. */
+  over?: boolean;
 }
 
 export interface AgendaDay {
@@ -187,6 +189,8 @@ export type AgendaCard = {
       days: AgendaDay[];
       /** Whether the line about calendars that can't be read fits at the bottom. */
       note: boolean;
+      /** Of the plans of a day: how many more there are than fit. */
+      more?: number;
     }
   | {
       look: 'one';
@@ -478,6 +482,78 @@ function monthNames(weeks: (MonthDay | null)[][], now: number): string[] {
   const [a, b] = [MONTHS[first.getMonth()], MONTHS[last.getMonth()]];
   const years = first.getFullYear() === last.getFullYear() ? `${a} – ${b} ${last.getFullYear()}` : `${a} ${first.getFullYear()} – ${b} ${last.getFullYear()}`;
   return [years, `${a} – ${b}`];
+}
+
+/** The least a day takes for a finger to hit it, and not the one next to it. */
+const TAP = { width: 22, height: 18 };
+
+/** Whether a tap can choose a day of this page; on a smaller one the whole card is one button, for today. */
+export const canPick = ({ cell }: Pick<MonthCard, 'cell'>) => cell.width >= TAP.width && cell.height >= TAP.height;
+
+/** The plans of a day, those of whole days first; of today the ones that are over too, as its dots count them. */
+export function plansOf(all: readonly PlannedEvent[], day: number): PlannedEvent[] {
+  return all
+    .filter(event => dayOf(event.start) <= day && lastDayOf(event) >= day)
+    .sort((a, b) => Number(b.wholeDay) - Number(a.wholeDay) || a.start - b.start || a.calendar - b.calendar || (a.title < b.title ? -1 : 1));
+}
+
+/** When an event is on this day: in the column of times, and how long it goes on. */
+function timesOn(event: PlannedEvent, day: number, now: number, format: ClockFormat): { time: string; until: string } {
+  const last = lastDayOf(event);
+  const until = last > day ? `until ${weekday(last)} ${dateText(last)}` : event.wholeDay || event.end <= event.start ? '' : `until ${timeText(event.end, format)}`;
+  if (event.wholeDay) return { time: 'All day', until };
+  if (day === dayOf(now) && isOn(event, now) && event.end > now) return { time: 'Now', until };
+  // One that began before and goes on after has the whole of this day.
+  return { time: dayOf(event.start) === day ? timeText(event.start, format) : last > day ? 'All day' : '', until };
+}
+
+type ListCard = AgendaCard & { look: 'list' };
+
+/**
+ * The plans of one day. Until all of them fit, the places go first, then the size of the texts, then the second lines of
+ * the titles, then all but the times and the titles; if they still don't, as many as can be, and the line with the day
+ * says how many more there are.
+ */
+export function dayCard({ width, height }: Room, all: readonly PlannedEvent[], day: number, { place, format, note }: AgendaOptions, now: number): ListCard {
+  const events = plansOf(all, day);
+  const made = (font: number, shown: { place: boolean; lines: number; short?: boolean }): ListCard => {
+    const small = Math.max(MIN_FONT, font - 2);
+    const wide = width >= WIDE || shown.short === true;
+    const times = events.map(event => {
+      const { time, until } = timesOn(event, day, now, format);
+      // Without the line under the title the end of one from the day before has only this place.
+      return { time: time || (shown.short ? until.replace('until ', '–') : ''), until };
+    });
+    const timeWidth = wide ? Math.ceil(Math.max(0, ...times.map(({ time }) => widthOf(time, small)))) : 0;
+    const textWidth = width - MARK - MARK_GAP - (timeWidth > 0 ? timeWidth + TIME_GAP : 0);
+    const rows = events.map((event, i): AgendaRow => {
+      const { time, until } = times[i];
+      const under = shown.short ? '' : [wide ? '' : time, until, shown.place ? (event.place ?? '') : ''].filter(Boolean).join(' · ');
+      return { event, time: wide ? time : '', lines: Math.min(shown.lines, linesOf(event.title, font, textWidth)), under, over: day === dayOf(now) && event.end <= now && event.start < now };
+    });
+    let left = height - (note ? lineOf(small) + ROW_GAP : 0) - lineOf(small) - NAME_GAP + ROW_GAP;
+    const end = rows.findIndex(row => (left -= ROW_GAP + row.lines * lineOf(font) + (row.under ? lineOf(small) : 0)) < 0);
+    const more = end < 0 ? 0 : rows.length - end;
+    const name = dayText(day, now) + (more > 0 ? ` · ${more} more` : '');
+    return { look: 'list', font, small, timeWidth, days: [{ day, name, rows: end < 0 ? rows : rows.slice(0, end) }], note: note === true, more };
+  };
+
+  const fonts = Array.from({ length: fontOf(width) - MIN_LIST + 1 }, (_, i) => fontOf(width) - i);
+  const looks = [
+    ...(place ? [made(fonts[0], { place: true, lines: 2 })] : []),
+    ...fonts.map(font => made(font, { place: false, lines: 2 })),
+    made(MIN_LIST, { place: false, lines: 1 }),
+    made(MIN_LIST, { place: false, lines: 1, short: true }),
+  ];
+  // The first of those that show the most.
+  return looks.reduce((best, look) => (look.more! < best.more! ? look : best));
+}
+
+/** Where a page shows the plans of a day: in place of what comes next, or of the whole page when there is no such part or more of them fit so. */
+export function dayOnPage(page: MonthCard, room: Room, all: readonly PlannedEvent[], day: number, options: AgendaOptions, now: number): { whole: boolean; card: ListCard } {
+  const whole = dayCard(room, all, day, options, now);
+  const part = page.list && dayCard(page.room, all, day, { ...options, note: false }, now);
+  return part && part.more! <= whole.more! ? { whole: false, card: part } : { whole: true, card: whole };
 }
 
 /** The numbers as big as a day allows, with room around two digits in the circle of today, and the dots under them. */
