@@ -5,7 +5,7 @@ import { AreaAccents, PaletteOrder } from '../../constants/theme.ts';
 import { ROW_GAP } from '../feeds/feed.ts';
 import type { JsonValue } from '../protocol/types';
 import { lineOf } from '../rates/rate-card.ts';
-import { DAY_GAP, DOTS_ABOVE, DOT_GAP, NAME_GAP, PART_GAP, agendaCard, calendarColors, calendarKeysOf, dayText, pageCard, nextOf, planned, readCalendar, todayCard, weekOf, weeksOf, whenTexts, withPast, type AgendaCard, type Calendar, type CalendarEvent } from './agenda.ts';
+import { DAY_GAP, DOTS_ABOVE, DOT_GAP, NAME_GAP, PART_GAP, agendaCard, calendarColors, calendarKeysOf, canPick, dayCard, dayOf, dayOnPage, dayText, pageCard, nextOf, planned, plansOf, readCalendar, todayCard, weekOf, weeksOf, whenTexts, withPast, type AgendaCard, type Calendar, type CalendarEvent } from './agenda.ts';
 
 /** Local times, so the tests say the same in every time zone. Thursday 24 December 2026, 10:00. */
 const at = (day: number, hours = 0, minutes = 0) => new Date(2026, 11, day, hours, minutes).getTime();
@@ -280,5 +280,68 @@ describe('the week', () => {
     assert.deepEqual([low.weeks.length, low.list, low.weekdays.join('')], [1, undefined, 'MTWTFSS']);
     const high = pageCard({ width: 334, height: 240 }, withPast(plan), planned(plan, NOW), week, NOW)!;
     assert.deepEqual([high.at, high.list?.days[0].rows[0].event.title], ['under', 'Dentist']);
+  });
+});
+
+describe('the plans of a day', () => {
+  const calendars = [
+    of(timed('Breakfast', at(24, 8), at(24, 9), 'Kitchen'), timed('Call', at(24, 9, 30), at(24, 11)), timed('Night train', at(24, 22), at(25, 6)), whole('Trip', 23, 26)),
+    of(timed('Dentist', at(28, 9), at(28, 10), 'Main St 1')),
+  ];
+  const all = withPast(calendars);
+  const rowsOf = (day: number, width = 300) => dayCard({ width, height: 300 }, all, at(day), options, NOW).days[0].rows.map(r => [r.event.title, r.time, r.under, r.over === true]);
+
+  test('are all that touch it, whole days first, what is over today too', () => {
+    assert.deepEqual(plansOf(all, at(24)).map(e => e.title), ['Trip', 'Breakfast', 'Call', 'Night train']);
+    assert.deepEqual(rowsOf(24), [
+      ['Trip', 'All day', 'until Fri 25 Dec', false],
+      ['Breakfast', '08:00', 'until 09:00 · Kitchen', true],
+      ['Call', 'Now', 'until 11:00', false],
+      ['Night train', '22:00', 'until Fri 25 Dec', false],
+    ]);
+    assert.deepEqual(rowsOf(25), [['Trip', 'All day', '', false], ['Night train', '', 'until 06:00', false]]);
+    assert.deepEqual(rowsOf(28, 150), [['Dentist', '', '09:00 · until 10:00 · Main St 1', false]]);
+    const free = dayCard({ width: 300, height: 300 }, all, at(30), options, NOW);
+    assert.deepEqual([free.days[0].name, free.days[0].rows, free.more], ['Wed 30 Dec', [], 0]);
+  });
+
+  test('never take more room than there is, and count the ones that do not fit', () => {
+    const many = withPast([of(...Array.from({ length: 9 }, (_, i) => timed(`A long talk about the plan number ${i}`, at(24, 9 + i), at(24, 10 + i), 'Room 5')))]);
+    for (const note of [false, true]) {
+      for (let width = 126; width <= 820; width += 7) {
+        for (let height = note ? 60 : 40; height <= 500; height += 5) {
+          const card = dayCard({ width, height }, many, at(24), { ...options, note }, NOW);
+          const [day] = card.days;
+          const small = lineOf(card.small);
+          const rows = day.rows.map(r => r.lines * lineOf(card.font) + (r.under ? small : 0));
+          const used = small + NAME_GAP + rows.reduce((a, b) => a + b, 0) + ROW_GAP * (rows.length - 1) + (note ? small + ROW_GAP : 0);
+          assert.ok(day.rows.length > 0 && used <= height, `${width}x${height}: ${day.rows.length} rows, ${used}`);
+          assert.equal(day.rows.length + card.more!, 9);
+          assert.equal(day.name, card.more ? `Today · ${card.more} more` : 'Today');
+          assert.ok(day.rows.every(r => /\d:\d\d|Now/.test(r.time + r.under)), `${width}x${height}: the times stay`);
+        }
+      }
+    }
+  });
+
+  test('stand in for what comes next, or for the whole page where that shows more', () => {
+    const week = { ...options, span: 'week', weekStart: 'monday', marks: true } as const;
+    const where = (width: number, height: number, day: number) => {
+      const room = { width, height };
+      const page = pageCard(room, all, planned(calendars, NOW), week, NOW)!;
+      const { whole, card } = dayOnPage(page, room, all, at(day), options, NOW);
+      return [page.list !== undefined, whole, card.more];
+    };
+    assert.deepEqual(where(334, 330, 24), [true, false, 0]);
+    assert.deepEqual(where(334, 80, 24), [false, true, 1]);
+    assert.deepEqual(dayCard({ width: 140, height: 60 }, all, at(25), options, NOW).days[0].rows.map(r => r.time), ['All day', '–06:00']);
+    assert.deepEqual(where(334, 180, 24), [true, true, 0], 'not all four fit under the week');
+    assert.deepEqual(where(334, 180, 27), [true, false, 0]);
+  });
+
+  test('can be chosen where a day is big enough for a finger', () => {
+    assert.ok(canPick({ cell: { width: 22, height: 18 } }));
+    assert.ok(!canPick({ cell: { width: 21, height: 30 } }) && !canPick({ cell: { width: 40, height: 17 } }));
+    assert.equal(dayOf(at(24, 13)), at(24));
   });
 });

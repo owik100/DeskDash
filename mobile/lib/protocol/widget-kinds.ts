@@ -724,7 +724,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'choice',
         name: 'look',
         label: 'Shown as',
-        help: 'Month and Week have a dot on the days that have something, and what comes next where there is room. A card too small for them shows something shorter.',
+        help: 'Month and Week have a dot on the days that have something, and what comes next where there is room; a tap on a day shows its plans. A card too small for them shows something shorter.',
         default: 'list',
         choices: [
           { value: 'list', label: 'List by days' },
