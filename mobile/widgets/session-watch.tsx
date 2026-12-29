@@ -4,6 +4,7 @@ import { createSessionAlerts, tellingWidget } from '@/lib/ai-sessions/session-al
 import { readSessions } from '@/lib/ai-sessions/sessions';
 import { useDashboardId } from '@/lib/dashboard-context';
 import type { Dashboard, DashboardWidget } from '@/lib/protocol/types';
+import { useDeskClient } from '@/lib/desk-provider';
 import { useData } from '@/lib/use-data';
 
 /** The messages about AI sessions, for the whole app (components/timer-alerts.tsx shows them). */
@@ -23,13 +24,14 @@ export function SessionWatch({ dashboard }: { dashboard: Dashboard }) {
 
 function Watch({ widget }: { widget: DashboardWidget }) {
   const dashboardId = useDashboardId() ?? '';
+  const client = useDeskClient();
   const value = useData(widget.bind.value);
   useEffect(() => {
-    const read = value?.stale ? null : readSessions(value?.v);
+    const read = value?.stale ? null : readSessions(value?.v, client?.clockShift());
     if (!read || read.problem) return;
     const timer = setTimeout(() => sessionAlerts.check(dashboardId, widget, read.sessions, Date.now()), SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [dashboardId, widget, value]);
+  }, [dashboardId, client, widget, value]);
   useEffect(() => () => sessionAlerts.clear(), []);
   return null;
 }

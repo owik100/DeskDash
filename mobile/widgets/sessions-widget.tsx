@@ -3,8 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
-import { DOT, DOT_GAP, PROBLEMS, RIGHT_GAP, ROW_GAP, readSessions, sessionsCard, stateText, type SessionRow, type SessionState, type SessionsCard } from '@/lib/ai-sessions/sessions';
-import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
+import { DOT, DOT_GAP, PROBLEMS, RIGHT_GAP, ROW_GAP, readSessions, sessionsCard, stateText, timeRuns, type SessionRow, type SessionState, type SessionsCard } from '@/lib/ai-sessions/sessions';
+import { WAITING_FOR_PC, useDeskClient, useWaitingFor } from '@/lib/desk-provider';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { lineOf } from '@/lib/rates/rate-card';
 import { useData } from '@/lib/use-data';
@@ -21,17 +21,18 @@ const OLD_OPACITY = 0.45;
  */
 export const SessionsWidget = memo(function SessionsWidget({ widget, width, height }: WidgetProps) {
   const theme = useTheme();
+  const client = useDeskClient();
   const waitingFor = useWaitingFor();
   const value = useData(widget.bind.value);
   const read = useMemo(() => readSessions(value?.v), [value?.v]);
-  // By the minute: how long each has been so.
-  const now = useNow('minute').getTime();
   const title = widgetTitle(widget.title);
   const accent = widgetAccent(widget, theme);
   const inner = cardInner(width, height, title !== undefined);
   const withIdle = optionBoolean(widget, 'idle') !== false;
   const folderOnly = optionString(widget, 'label') === 'folder';
   const sessions = useMemo(() => read?.sessions.filter(session => withIdle || session.state !== 'idle') ?? [], [read, withIdle]);
+  // By the second only while a time runs; on the PC's clock, as the times of the sessions are.
+  const now = useNow(sessions.some(timeRuns) ? 'second' : 'minute').getTime() - (client?.clockShift() ?? 0);
   const card = sessions.length > 0 ? sessionsCard({ width: inner.width, height: inner.height }, sessions, folderOnly, now) : undefined;
   const colors = { waiting: theme.warning, working: accent, idle: theme.muted };
   const old = waitingFor === 'pc' || value?.stale === true;

@@ -376,6 +376,17 @@ describe('subscriptions', () => {
 });
 
 describe('data', () => {
+  test("knows how far the device's clock is from the PC's, by the nearest message of the connection", async () => {
+    await connected();
+    client.watch('cpu.usage', () => {});
+    assert.equal(client.clockShift(), 0);
+    const pc = Math.floor(Date.now() / 1000) - 100;
+    hub.send({ ts: pc - 1, values: { 'cpu.usage': { v: 1 } } });
+    hub.send({ ts: pc, values: { 'cpu.usage': { v: 2 } } });
+    hub.send({ ts: pc - 1, values: { 'cpu.usage': { v: 3 } } });
+    assert.ok(client.clockShift() >= 100_000 && client.clockShift() < 102_000, String(client.clockShift()));
+  });
+
   test('a value reaches only the watchers of its key', async () => {
     await connected();
     let cpuCalls = 0;

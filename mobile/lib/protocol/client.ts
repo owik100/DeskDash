@@ -151,6 +151,8 @@ export class DeskClient {
   private syncQueued = false;
   private syncing: Promise<void> = Promise.resolve();
   private sampleTimer: ReturnType<typeof setInterval> | undefined;
+  /** See clockShift; measured anew on every connection, as either clock may be set right meanwhile. */
+  private shift: number | undefined;
 
   constructor(options: DeskClientOptions) {
     this.url = options.url;
@@ -223,6 +225,7 @@ export class DeskClient {
   }
 
   private async connect(): Promise<void> {
+    this.shift = undefined;
     const attempt = ++this.attempt;
     this.clearRetry();
     this.setState({ status: 'connecting', retry: this.failures > 0 });
@@ -362,7 +365,15 @@ export class DeskClient {
    */
   history = (key: string): readonly HistoryPoint[] => this.histories.get(key) ?? NO_HISTORY;
 
+  /**
+   * How far this device's clock is ahead of the PC's, in ms (negative: behind), with the way of a message in it; 0 before
+   * the first one. Added to a time of the PC it gives that moment on this device's clock.
+   */
+  clockShift = (): number => this.shift ?? 0;
+
   private receive(message: DataMessage): void {
+    // The server says whole seconds, so each message is up to a second off: the least of them is the nearest.
+    this.shift = Math.min(this.shift ?? Infinity, Date.now() - message.ts * 1000);
     for (const [key, value] of Object.entries(message.values)) {
       const set = this.watchers.get(key);
       if (!set) continue; // sent before our Unsubscribe reached the server
