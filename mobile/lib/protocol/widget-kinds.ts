@@ -901,7 +901,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'choice',
         name: 'questions',
         label: 'Questions to answer',
-        help: 'How a question of Claude Code comes up on a device that may answer it, on every page of the dashboard.',
+        help: 'How a question of Claude Code or Codex comes up on a device that may answer it, on every page of the dashboard.',
         default: 'large',
         choices: [
           { value: 'large', label: 'Large card' },

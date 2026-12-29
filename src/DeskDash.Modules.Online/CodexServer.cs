@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text.Json;
@@ -7,36 +9,58 @@ using static DeskDash.Modules.Online.JsonParts;
 
 namespace DeskDash.Modules.Online;
 
+/// <summary>One open conversation.</summary>
 /// <param name="Thread">As Codex describes it, without what was said in it.</param>
-/// <param name="Asks">Its last turn ended with a question to the user, which is not answered yet.</param>
-public sealed record CodexThread(JsonElement Thread, bool Asks = false);
+/// <param name="Unanswered">What it asked and goes on without. Of one at work only when questions were asked for.</param>
+/// <param name="Held">The request it stands still for, when that is a question; only when questions were asked for.</param>
+public sealed record CodexThread(JsonElement Thread, IReadOnlyList<CodexAskingMessage> Unanswered, JsonElement? Held = null)
+{
+    /// <summary>One of the user, not a helper of another or a passing one of Codex itself.</summary>
+    public bool IsSession => Text(Thread, "id") is not null && Text(Thread, "parentThreadId") is null
+        && !(Thread.TryGetProperty("ephemeral", out var passing) && passing.ValueKind == JsonValueKind.True)
+        && State is not (null or "notLoaded");
+
+    /// <summary>active, idle and others.</summary>
+    public string? State => Object(Thread, "status") is { } status ? Text(status, "type") : null;
+
+    /// <param name="flag">What an active one waits for: waitingOnApproval or waitingOnUserInput.</param>
+    public bool Waits(string flag) => State == "active" && Object(Thread, "status") is { } status
+        && status.TryGetProperty("activeFlags", out var flags) && flags.ValueKind == JsonValueKind.Array
+        && flags.EnumerateArray().Any(f => f.ValueKind == JsonValueKind.String && f.GetString() == flag);
+}
 
 /// <summary>
 /// The server Codex keeps in the background for its own windows, over the socket in its folder. It is only joined, never
 /// started: when it does not run, no session is open. The connection stays while it is asked every second, and is closed
 /// <see cref="IdleAfter"/> after the last question.
 /// </summary>
-internal sealed class CodexServer : IDisposable
+public sealed class CodexServer : IDisposable
 {
     /// <summary>Enough for the end of a turn: its last messages, and what was done between them.</summary>
-    private const int LastItems = 20;
+    private const int LastItems = 50;
 
     private static readonly TimeSpan IdleAfter = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan AnswerWithin = TimeSpan.FromSeconds(3);
+
+    /// <summary>To take an answer; less than the device waits.</summary>
+    private static readonly TimeSpan TakenWithin = TimeSpan.FromSeconds(6);
 
     private readonly string _socket;
     private readonly Lock _gate = new();
     private readonly Timer _idle;
     private Connection? _connection;
 
-    /// <summary>Of the threads at rest: when each last changed, and whether it asks something. Asked again only after a change.</summary>
-    private Dictionary<string, (double? Changed, bool Asks)> _resting = [];
+    /// <summary>Of the threads at rest: when each last changed, and what it asks. Asked again only after a change.</summary>
+    private readonly Dictionary<string, (double? Changed, IReadOnlyList<CodexAskingMessage> Unanswered)> _resting = [];
 
     public CodexServer(string folder)
     {
+        Folder = folder;
         _socket = Path.Combine(folder, "app-server-control", "app-server-control.sock");
         _idle = new Timer(_ => Close());
     }
+
+    public string Folder { get; }
 
     /// <summary>Codex's own folder: %USERPROFILE%\.codex, unless CODEX_HOME says otherwise.</summary>
     public static string CodexFolder() => Environment.GetEnvironmentVariable("CODEX_HOME") is { Length: > 0 } home
@@ -44,7 +68,78 @@ internal sealed class CodexServer : IDisposable
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
 
     /// <summary>The open threads; null when its server does not run.</summary>
-    public IReadOnlyList<CodexThread>? Threads()
+    /// <param name="withQuestions">Also what those at work ask, and the questions they stand still for.</param>
+    public IReadOnlyList<CodexThread>? Threads(bool withQuestions = false) => Use((connection, ct) => ThreadsAsync(connection, withQuestions, ct), AnswerWithin);
+
+    /// <summary>Sends a message of the user to a thread: into its turn while it works, else as a new one. False when it is not open.</summary>
+    public bool Say(string threadId, string text) => Use(
+        async (connection, ct) =>
+        {
+            if (await connection.AskAsync("thread/read", new { threadId, includeTurns = false }, ct).ConfigureAwait(false) is not { } read
+                || Object(read, "thread") is not { } thread || new CodexThread(thread, []).State is null or "notLoaded")
+            {
+                return (bool?)false;
+            }
+
+            object[] input = [new { type = "text", text }];
+            if (new CodexThread(thread, []).State == "active"
+                && await connection.AskAsync("thread/turns/list", new { threadId, limit = 1, sortDirection = "desc" }, ct).ConfigureAwait(false) is { } turns
+                && turns.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array && data.EnumerateArray().Select(t => Text(t, "id")).FirstOrDefault() is { } turnId
+                && await connection.AskAsync("turn/steer", new { threadId, expectedTurnId = turnId, input }, ct).ConfigureAwait(false) is not null)
+            {
+                return true;
+            }
+
+            // At rest, or the turn has just ended.
+            return await connection.AskAsync("turn/start", new { threadId, input }, ct).ConfigureAwait(false) is not null
+                ? true
+                : throw new AgentSessionsException("Codex did not take the answer.");
+        },
+        TakenWithin) ?? false;
+
+    /// <summary>Answers a request of Codex, as one of its windows. False when it was answered meanwhile.</summary>
+    public bool Respond(string threadId, JsonElement request, object result) => Use(
+        async (connection, ct) => (bool?)await connection.RespondAsync(threadId, request, result, ct).ConfigureAwait(false), TakenWithin) ?? false;
+
+    /// <summary>
+    /// Codex keeps a session for a minute after its terminal was closed. Which one was closed it does not say, but with no
+    /// terminal left it was every one of them; what still works goes on without.
+    /// </summary>
+    internal static IReadOnlyList<CodexThread> WithWindow(IReadOnlyList<CodexThread> threads, Func<bool> hasWindow)
+    {
+        static bool LeftBehind(CodexThread open) => Text(open.Thread, "originator") == "codex-tui" && open.State != "active";
+        return threads.Any(LeftBehind) && !hasWindow() ? [.. threads.Where(t => !LeftBehind(t))] : threads;
+    }
+
+    /// <summary>Whether a codex runs besides its server and what keeps that up to date, both from a folder of their own.</summary>
+    internal static bool HasWindow()
+    {
+        var running = Process.GetProcessesByName("codex");
+        try
+        {
+            return running.Any(p =>
+            {
+                try
+                {
+                    return p.MainModule?.FileName.Contains("app-server-daemon", StringComparison.OrdinalIgnoreCase) != true;
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException)
+                {
+                    // Of another user, or just ended: rather one session too many than one too few.
+                    return true;
+                }
+            });
+        }
+        finally
+        {
+            foreach (var process in running)
+            {
+                process.Dispose();
+            }
+        }
+    }
+
+    private T? Use<T>(Func<Connection, CancellationToken, Task<T>> ask, TimeSpan within)
     {
         lock (_gate)
         {
@@ -52,12 +147,26 @@ internal sealed class CodexServer : IDisposable
             try
             {
                 // One that was fine a second ago may have ended with its server: then once more with a new one.
-                return Ask(renew: _connection is null) ?? Ask(renew: true);
+                if (_connection is { Alive: true })
+                {
+                    try
+                    {
+                        return Within(ct => ask(_connection, ct), within);
+                    }
+                    catch (ConnectionEndedException)
+                    {
+                        // Below.
+                    }
+                }
+
+                Drop();
+                _connection = Within(ct => Connection.OpenAsync(_socket, ct), AnswerWithin);
+                return _connection is null ? default : Within(ct => ask(_connection, ct), within);
             }
             catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or HttpRequestException or JsonException)
             {
                 Drop();
-                throw new AgentSessionsException(ex is OperationCanceledException ? "Codex did not answer in time." : $"Codex did not list its sessions ({ex.Message}).", ex);
+                throw new AgentSessionsException(ex is OperationCanceledException ? "Codex did not answer in time." : $"Codex gave no usable answer ({ex.Message}).", ex);
             }
         }
     }
@@ -68,66 +177,59 @@ internal sealed class CodexServer : IDisposable
         Close();
     }
 
-    private IReadOnlyList<CodexThread>? Ask(bool renew)
+    private async Task<IReadOnlyList<CodexThread>> ThreadsAsync(Connection connection, bool withQuestions, CancellationToken cancellationToken)
     {
-        using var timeout = new CancellationTokenSource(AnswerWithin);
-        if (renew)
-        {
-            Drop();
-            _connection = Wait(Connection.OpenAsync(_socket, timeout.Token));
-        }
-
-        if (_connection is not { Alive: true } connection)
-        {
-            return null;
-        }
-
-        try
-        {
-            return Wait(ThreadsAsync(connection, timeout.Token));
-        }
-        catch (ConnectionEndedException) when (!renew)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Some questions do not hold Codex up: it asks and ends its turn, and says then that it has nothing to do. Those are
-    /// found in the last messages, where they have a field of their own; nothing else of the messages is looked at.
-    /// </summary>
-    private async Task<IReadOnlyList<CodexThread>> ThreadsAsync(Connection connection, CancellationToken cancellationToken)
-    {
-        var resting = new Dictionary<string, (double?, bool)>();
         var threads = new List<CodexThread>();
         foreach (var thread in await connection.ThreadsAsync(cancellationToken).ConfigureAwait(false))
         {
-            var asks = false;
-            if (Text(thread, "id") is { } id && Object(thread, "status") is { } status && Text(status, "type") == "idle")
+            var open = new CodexThread(thread, []);
+            if (open.IsSession && Text(thread, "id") is { } id)
             {
-                var changed = Number(thread, "updatedAt");
-                asks = _resting.TryGetValue(id, out var known) && known.Changed == changed
-                    ? known.Asks
-                    : EndsWithQuestion(await connection.LastItemsAsync(id, LastItems, cancellationToken).ConfigureAwait(false));
-                resting[id] = (changed, asks);
+                if (open.State == "idle")
+                {
+                    var changed = Number(thread, "updatedAt");
+                    if (!_resting.TryGetValue(id, out var known) || known.Changed != changed)
+                    {
+                        known = _resting[id] = (changed, await UnansweredAsync(id).ConfigureAwait(false));
+                    }
+
+                    open = open with { Unanswered = known.Unanswered };
+                }
+                else
+                {
+                    _resting.Remove(id);
+                    if (withQuestions && open.State == "active")
+                    {
+                        open = open with { Unanswered = await UnansweredAsync(id).ConfigureAwait(false) };
+                    }
+                }
+
+                if (withQuestions)
+                {
+                    open = open with { Held = await connection.HeldAsync(id, open.Waits("waitingOnUserInput"), cancellationToken).ConfigureAwait(false) };
+                }
             }
 
-            threads.Add(new CodexThread(thread, asks));
+            threads.Add(open);
         }
 
-        _resting = resting;
+        foreach (var gone in _resting.Keys.Except(threads.Select(t => Text(t.Thread, "id"))).OfType<string>().ToList())
+        {
+            _resting.Remove(gone);
+        }
+
         return threads;
+
+        async Task<IReadOnlyList<CodexAskingMessage>> UnansweredAsync(string id) =>
+            CodexQuestions.Unanswered(await connection.LastItemsAsync(id, LastItems, cancellationToken).ConfigureAwait(false));
     }
 
-    /// <param name="items">The newest first.</param>
-    private static bool EndsWithQuestion(IEnumerable<JsonElement> items) => items
-        .Select(i => Object(i, "item"))
-        .TakeWhile(i => i is not { } item || Text(item, "type") != "userMessage")
-        .Any(i => i is { } item && Text(item, "type") == "agentMessage"
-            && item.TryGetProperty("questions", out var questions) && questions.ValueKind == JsonValueKind.Array && questions.GetArrayLength() > 0);
-
-    /// <summary>The provider's loop is its own thread and waits for the answer anyway.</summary>
-    private static T Wait<T>(Task<T> task) => task.GetAwaiter().GetResult();
+    /// <summary>The caller is a thread of its own and waits for the answer anyway.</summary>
+    private static T Within<T>(Func<CancellationToken, Task<T>> ask, TimeSpan time)
+    {
+        using var timeout = new CancellationTokenSource(time);
+        return Task.Run(() => ask(timeout.Token)).GetAwaiter().GetResult();
+    }
 
     private void Close()
     {
@@ -151,6 +253,9 @@ internal sealed class CodexServer : IDisposable
         private readonly CancellationTokenSource _closed = new();
         private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement?>> _waiting = new();
         private readonly SemaphoreSlim _sending = new(1);
+
+        /// <summary>The threads joined, and the question each stands still for, once Codex has sent it.</summary>
+        private readonly ConcurrentDictionary<string, JsonElement?> _joined = new();
         private int _id;
         private volatile bool _ended;
 
@@ -214,6 +319,38 @@ internal sealed class CodexServer : IDisposable
             return [.. threads.Select(t => t is { } read ? Object(read, "thread") : null).OfType<JsonElement>()];
         }
 
+        /// <summary>
+        /// The question a thread stands still for. Codex sends it only to who has joined the thread, and again to one who
+        /// joins later, so it is there at the next call. Left at once when it <paramref name="waits"/> no more: joined
+        /// threads are kept open, and send all that happens in them.
+        /// </summary>
+        public async Task<JsonElement?> HeldAsync(string threadId, bool waits, CancellationToken cancellationToken)
+        {
+            if (waits && _joined.TryAdd(threadId, null))
+            {
+                await AskAsync("thread/resume", new { threadId, excludeTurns = true }, cancellationToken).ConfigureAwait(false);
+            }
+            else if (!waits && _joined.TryRemove(threadId, out _))
+            {
+                await AskAsync("thread/unsubscribe", new { threadId }, cancellationToken).ConfigureAwait(false);
+            }
+
+            return waits ? _joined.GetValueOrDefault(threadId) : null;
+        }
+
+        public async Task<bool> RespondAsync(string threadId, JsonElement request, object result, CancellationToken cancellationToken)
+        {
+            // Another connection than the one it was sent to, or answered on the PC.
+            if (_joined.GetValueOrDefault(threadId) is not { } held || held.GetProperty("id").GetRawText() != request.GetProperty("id").GetRawText())
+            {
+                return false;
+            }
+
+            await SendAsync(new { id = held.GetProperty("id"), result }, cancellationToken).ConfigureAwait(false);
+            _joined[threadId] = null;
+            return true;
+        }
+
         /// <summary>The newest first; none when Codex does not say, as an older one.</summary>
         public async Task<IReadOnlyList<JsonElement>> LastItemsAsync(string threadId, int limit, CancellationToken cancellationToken)
         {
@@ -229,7 +366,7 @@ internal sealed class CodexServer : IDisposable
         }
 
         /// <summary>The result; null when Codex answers with an error.</summary>
-        private async Task<JsonElement?> AskAsync(string method, object parameters, CancellationToken cancellationToken)
+        public async Task<JsonElement?> AskAsync(string method, object parameters, CancellationToken cancellationToken)
         {
             var id = Interlocked.Increment(ref _id);
             var answer = _waiting[id] = new TaskCompletionSource<JsonElement?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -266,7 +403,7 @@ internal sealed class CodexServer : IDisposable
             }
         }
 
-        /// <summary>Takes everything Codex sends: its answers go to who asked, its notices to nobody.</summary>
+        /// <summary>Takes everything Codex sends: its answers go to who asked, its questions are kept, the rest is for nobody.</summary>
         private async Task ListenAsync()
         {
             var buffer = new byte[16 * 1024];
@@ -290,7 +427,11 @@ internal sealed class CodexServer : IDisposable
                     using var document = JsonDocument.Parse(message.GetBuffer().AsMemory(0, (int)message.Length));
                     message.SetLength(0);
                     var root = document.RootElement;
-                    if (Text(root, "method") is null && Number(root, "id") is { } id && _waiting.TryGetValue((int)id, out var asked))
+                    if (Text(root, "method") is { } method)
+                    {
+                        Hear(method, root);
+                    }
+                    else if (Number(root, "id") is { } id && _waiting.TryGetValue((int)id, out var asked))
                     {
                         asked.TrySetResult(Object(root, "result")?.Clone());
                     }
@@ -305,6 +446,23 @@ internal sealed class CodexServer : IDisposable
             foreach (var asked in _waiting.Values)
             {
                 asked.TrySetException(new ConnectionEndedException());
+            }
+        }
+
+        private void Hear(string method, JsonElement message)
+        {
+            if (Object(message, "params") is not { } about || Text(about, "threadId") is not { } threadId || !_joined.TryGetValue(threadId, out var held))
+            {
+                return;
+            }
+
+            if (method == "item/tool/requestUserInput" && message.TryGetProperty("id", out _))
+            {
+                _joined.TryUpdate(threadId, message.Clone(), held);
+            }
+            else if (method == "serverRequest/resolved" && held is { } waiting && about.TryGetProperty("requestId", out var id) && id.GetRawText() == waiting.GetProperty("id").GetRawText())
+            {
+                _joined.TryUpdate(threadId, null, held);
             }
         }
     }

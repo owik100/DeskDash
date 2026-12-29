@@ -99,7 +99,7 @@ export interface AdminDevice {
   kind?: 'app' | 'browser';
   /** Whether it may open apps and control OBS on this PC: at first yes for an app, no for a browser. */
   strongActions: boolean;
-  /** Whether it may answer the questions of Claude Code on this PC: no until turned on. */
+  /** Whether it may answer the questions of Claude Code and Codex on this PC: no until turned on. */
   answersAgents: boolean;
 }
 

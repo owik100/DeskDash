@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using DeskDash.Core.Agents;
 using DeskDash.Core.Platform;
 using DeskDash.Modules.Online;
 using FluentAssertions;
@@ -20,11 +21,13 @@ public class CodexSessionsTests
     private bool _fails;
     private bool _hasWindow = true;
     private bool _asks;
+    private readonly List<string> _said = [];
+    private volatile bool _holds;
 
     private CodexSessions Codex() => new(_time, () => _installed, () =>
     {
         _asked++;
-        return _fails ? throw new AgentSessionsException("No answer") : _threads?.Select(t => new CodexThread(JsonDocument.Parse(t).RootElement, _asks)).ToList();
+        return _fails ? throw new AgentSessionsException("No answer") : _threads?.Select(t => new CodexThread(JsonDocument.Parse(t).RootElement, _asks ? [new("m", null, [new(0, "Tea?", ["Yes"])])] : [])).ToList();
     }, () => _hasWindow);
 
     private static string Thread(string id, string status, string more = "") =>
@@ -137,7 +140,8 @@ public class CodexSessionsTests
         var folder = Directory.CreateTempSubdirectory("dd-codex-").FullName;
         try
         {
-            using var codex = new CodexSessions(_time, folder);
+            using var joined = new CodexServer(folder);
+            var codex = new CodexSessions(_time, joined);
             codex.Read().Should().BeEquivalentTo(new AgentSessions([]), "nobody listens yet");
             for (var round = 0; round < 2; round++)
             {
@@ -146,8 +150,19 @@ public class CodexSessionsTests
                     AgentState?[] states = [AgentState.Working, AgentState.Waiting, AgentState.Idle];
                     codex.Read().Sessions.Select(s => (AgentState?)s.State).Should().Equal(states);
                     codex.Read().Sessions.Select(s => (AgentState?)s.State).Should().Equal(states, "the same connection answers again");
+                    _holds = true;
+                    var asks = new CodexAsks(_time, joined);
+                    asks.Look().Select(a => a.Questions[0].Question).Should().Equal("Which?", "Tea?");
+                    var held = asks.Look().Single(a => a.Questions[0].Question == "Which?");
+                    asks.Answer(held, [["B"]]).Should().Be(AgentAnswerResult.Taken);
+                    asks.Answer(held, [["B"]]).Should().Be(AgentAnswerResult.Gone);
+                    asks.Answer(asks.Look().Single(), [["Yes"]]).Should().Be(AgentAnswerResult.Taken);
+                    asks.Look().Should().BeEmpty();
+                    _said.Should().Equal("""held {"answers":{"q":{"answers":["B"]}}}""", "turn/start asks");
+                    _said.Clear();
                 }
 
+                _holds = false;
                 codex.Read().Sessions.Should().BeEmpty("Codex was closed");
             }
         }
@@ -158,7 +173,7 @@ public class CodexSessionsTests
     }
 
     /// <summary>Speaks as much of Codex's protocol as is asked, with a notice before each answer; one thread is gone meanwhile.</summary>
-    private static async Task<WebApplication> CodexListens(string folder)
+    private async Task<WebApplication> CodexListens(string folder)
     {
         var path = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "app-server-control")).FullName, "app-server-control.sock");
         File.Delete(path);
@@ -181,16 +196,29 @@ public class CodexSessionsTests
                         continue;
                     }
 
+                    if (message.TryGetProperty("result", out var result))
+                    {
+                        _said.Add($"held {result}");
+                        continue;
+                    }
+
+                    if (message.GetProperty("method").GetString() == "turn/start")
+                    {
+                        _said.Add($"turn/start {Of(message)}");
+                    }
+
                     var answer = message.GetProperty("method").GetString() switch
                     {
                         "initialize" => "\"result\":{}",
                         "thread/loaded/list" => "\"result\":{\"data\":[\"a\",\"asks\",\"answered\",\"gone\"],\"nextCursor\":null}",
-                        "thread/read" when Of(message) == "a" => $"\"result\":{{\"thread\":{Thread("a", Active())}}}",
+                        "thread/read" when Of(message) == "a" => $"\"result\":{{\"thread\":{Thread("a", Active(_holds ? ["waitingOnUserInput"] : []))}}}",
                         "thread/read" when Of(message) is "asks" or "answered" => $"\"result\":{{\"thread\":{Thread(Of(message), "{\"type\":\"idle\"}")}}}",
                         "thread/items/list" => $"\"result\":{{\"data\":[{(Of(message) == "asks" ? "" : User + ",")}{Said},{Asked},{User}]}}",
+                        "thread/resume" or "turn/start" => "\"result\":{}",
                         _ => "\"error\":{\"code\":-32600,\"message\":\"no such thread\"}",
                     };
-                    foreach (var line in new[] { "{\"method\":\"account/updated\",\"params\":{}}", $"{{\"id\":{id},{answer}}}" })
+                    var notice = message.GetProperty("method").GetString() == "thread/resume" ? Holds : "{\"method\":\"account/updated\",\"params\":{}}";
+                    foreach (var line in new[] { notice, $"{{\"id\":{id},{answer}}}" })
                     {
                         await socket.SendAsync(Encoding.UTF8.GetBytes(line), WebSocketMessageType.Text, true, CancellationToken.None);
                     }
@@ -205,6 +233,7 @@ public class CodexSessionsTests
         return app;
     }
 
+    private const string Holds = """{"method":"item/tool/requestUserInput","id":7,"params":{"threadId":"a","itemId":"i","questions":[{"id":"q","header":"","question":"Which?","options":[{"label":"A","description":""},{"label":"B","description":"Better"}]}]}}""";
     private const string User = """{"turnId":"t","item":{"type":"userMessage","id":"1"}}""";
     private const string Said = """{"turnId":"t","item":{"type":"agentMessage","id":"3","text":"Waiting","questions":null}}""";
     private const string Asked = """{"turnId":"t","item":{"type":"agentMessage","id":"2","text":"","questions":[{"title":"Tea?","options":["Yes","No"]}]}}""";

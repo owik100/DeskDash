@@ -74,7 +74,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<ILogger<ObsAccessStore>>()));
         services.AddSingleton<IDataProvider, ObsProvider>();
         services.AddSingleton<IDataProvider, AgentSessionsProvider>();
-        services.AddSingleton(sp => new AgentAsks(sp.GetRequiredService<IDataStore>, sp.GetRequiredService<DemandTracker>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new AgentAsks(sp.GetRequiredService<IDataStore>, sp.GetRequiredService<DemandTracker>(), sp.GetRequiredService<TimeProvider>(), sp.GetServices<IAgentAskSource>()));
         services.AddSingleton<IDataProvider, AgentAsksProvider>();
         services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
         services.AddSingleton<IDataProvider, CodexLimitsProvider>();

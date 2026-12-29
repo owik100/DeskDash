@@ -15,7 +15,7 @@ const STATES: Record<ClaudeSettings['state'], { label: string; badge: string; te
 };
 
 /** On, but no device may answer: the second step, easy to miss. */
-const NO_DEVICE = { label: 'One more step', badge: 'needsSetup', text: 'No device may answer yet. Turn on Claude Code under Permissions of your phone in' };
+const NO_DEVICE = { label: 'One more step', badge: 'needsSetup', text: 'No device may answer yet. Turn on AI questions under Permissions of your phone in' };
 
 /** Whether questions of Claude Code can be answered from devices: a button that adds DeskDash to its settings, or takes it out. */
 export function ClaudeFields() {
@@ -67,26 +67,30 @@ export function ClaudeFields() {
   );
 }
 
-/** In the editor, under an AI sessions widget: whether its questions can be answered from a device, and where to turn on what is missing. */
-export function ClaudeNote() {
+/** In the editor, under an AI sessions widget: which devices can answer questions, and where to turn on what is missing. */
+export function AnswerNote() {
   const { data } = useAdmin<ClaudeSettings>('/api/admin/claude');
   const devices = useAdmin<AdminDevices>('/api/admin/devices').data?.devices;
-  if (!data || !devices || data.state === 'notInstalled') return null;
-  if (data.state !== 'on') {
+  if (!data || !devices) return null;
+  const allowed = devices.filter(d => d.answersAgents).map(d => d.name);
+  if (allowed.length === 0) {
     return (
       <p className="option-note warning-text">
-        Answering Claude Code from a device is off. <a href={SETTINGS_ADDRESS.sources}>Turn it on in Settings</a>
+        Answering questions is off for all your devices. <a href="#/devices">Turn it on in Devices → Permissions</a>
       </p>
     );
   }
-  const allowed = devices.filter(d => d.answersAgents).map(d => d.name);
-  return allowed.length === 0 ? (
-    <p className="option-note warning-text">
-      Answering Claude Code is off for all your devices. <a href="#/devices">Turn it on in Devices → Permissions</a>
-    </p>
-  ) : (
-    <p className="option-note">
-      Can answer Claude Code: {allowed.join(', ')}. <a href="#/devices">Devices</a>
-    </p>
+  const claudeOff = data.state !== 'on' && data.state !== 'notInstalled';
+  return (
+    <>
+      <p className="option-note">
+        Can answer {claudeOff ? 'Codex' : 'questions'}: {allowed.join(', ')}. <a href="#/devices">Devices</a>
+      </p>
+      {claudeOff && (
+        <p className="option-note warning-text">
+          Answering Claude Code is off. <a href={SETTINGS_ADDRESS.sources}>Turn it on in Settings</a>
+        </p>
+      )}
+    </>
   );
 }

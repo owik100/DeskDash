@@ -33,8 +33,8 @@ interface Form {
 
 /**
  * What comes up over every screen (mounted once in app/_layout.tsx): the messages (components/timer-alerts.tsx), and the
- * questions of Claude Code on the PC, when the panel lets this device answer them. Claude Code asks on the PC at the same
- * time and takes the first answer; the question goes from here when it was answered there. "On the PC" only puts it away on
+ * questions of Claude Code and Codex on the PC, when the panel lets this device answer them. They ask on the PC at the same
+ * time and take the first answer; the question goes from here when it was answered there. "On the PC" only puts it away on
  * this device, until its session is tapped in the widget. Large or a popup above the messages, as the AI sessions widget says (lib/ai-sessions/asks.ts).
  */
 export function AgentAsks() {

@@ -1,5 +1,5 @@
 /**
- * The questions Claude Code on the PC waits with, for a device allowed to answer them (GET /api/ai/asks): checked, and
+ * The questions Claude Code and Codex on the PC wait with, for a device allowed to answer them (GET /api/ai/asks): checked, and
  * what is chosen. No React here: tested under Node (asks.test.ts). Shown by components/agent-asks.tsx.
  */
 import type { Dashboard, JsonValue } from '../protocol/types';

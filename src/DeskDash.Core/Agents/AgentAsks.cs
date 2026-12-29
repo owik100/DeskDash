@@ -34,10 +34,11 @@ public enum AgentAnswerResult
 /// <summary>
 /// The questions AI programs on this computer wait with, for the devices allowed to answer them. The program asks on the
 /// computer at the same time and the first answer counts. It does not say when it was answered there, so while a question
-/// is held the sessions are watched: one that waited and does not any more has its answer. Kept in memory only.
+/// is held the sessions are watched: one that waited and does not any more has its answer. Kept in memory only. The
+/// questions of a program that does not bring them are looked for (<see cref="IAgentAskSource"/>).
 /// </summary>
 /// <param name="store">Asked for only when a question waits: the store is made of every provider's keys, this one's too.</param>
-public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, TimeProvider time)
+public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, TimeProvider time, IEnumerable<IAgentAskSource> sources)
 {
     /// <summary>More than anyone has open at once; the oldest is let go.</summary>
     public const int Most = 10;
@@ -46,16 +47,20 @@ public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, Time
 
     private readonly Lock _gate = new();
     private readonly List<Held> _held = [];
+    private readonly IAgentAskSource[] _sources = [.. sources];
 
     /// <summary>The questions that wait now, the oldest first.</summary>
     public IReadOnlyList<AgentAsk> Pending
     {
         get
         {
+            AgentAsk[] held;
             lock (_gate)
             {
-                return [.. _held.Select(h => h.Ask)];
+                held = [.. _held.Select(h => h.Ask)];
             }
+
+            return [.. held.Concat(_sources.SelectMany(s => s.Look())).OrderBy(a => a.At)];
         }
     }
 
@@ -113,25 +118,36 @@ public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, Time
     }
 
     /// <param name="answers">For each question the labels chosen: one, or more where that is allowed.</param>
+    /// <exception cref="AgentSessionsException">The program did not take the answer.</exception>
     public AgentAnswerResult Answer(string id, IReadOnlyList<IReadOnlyList<string>?>? answers)
     {
         lock (_gate)
         {
-            if (_held.Find(h => h.Ask.Id == id) is not { } held)
+            if (_held.Find(h => h.Ask.Id == id) is { } held)
             {
-                return AgentAnswerResult.Gone;
-            }
+                if (!Fit(held.Ask, answers))
+                {
+                    return AgentAnswerResult.Wrong;
+                }
 
-            var questions = held.Ask.Questions;
-            if (answers is null || answers.Count != questions.Count || !questions.Zip(answers).All(pair => Fits(pair.First, pair.Second)))
-            {
-                return AgentAnswerResult.Wrong;
+                _held.Remove(held);
+                return held.Answer.TrySetResult([.. answers!.Select(a => a!)]) ? AgentAnswerResult.Taken : AgentAnswerResult.Gone;
             }
-
-            _held.Remove(held);
-            return held.Answer.TrySetResult([.. answers.Select(a => a!)]) ? AgentAnswerResult.Taken : AgentAnswerResult.Gone;
         }
+
+        foreach (var source in _sources)
+        {
+            if (source.Look().FirstOrDefault(a => a.Id == id) is { } ask)
+            {
+                return Fit(ask, answers) ? source.Answer(ask, [.. answers!.Select(a => a!)]) : AgentAnswerResult.Wrong;
+            }
+        }
+
+        return AgentAnswerResult.Gone;
     }
+
+    private static bool Fit(AgentAsk ask, IReadOnlyList<IReadOnlyList<string>?>? answers) =>
+        answers is not null && answers.Count == ask.Questions.Count && ask.Questions.Zip(answers).All(pair => Fits(pair.First, pair.Second));
 
     private static bool Fits(AgentAskQuestion question, IReadOnlyList<string>? chosen) =>
         chosen is { Count: > 0 }
