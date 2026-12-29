@@ -227,7 +227,7 @@ public sealed record AdminDevicesDto(
 /// <param name="App">Its app's version while connected, when the app gives it.</param>
 /// <param name="Protocol">The protocol version of its connection, while connected.</param>
 /// <param name="StrongActions">Whether it may open programs on this PC: yes for an app and no for a browser until changed.</param>
-/// <param name="AnswersAgents">Whether it may answer the questions of Claude Code and Codex on this PC: no until changed.</param>
+/// <param name="AnswersAgents">Whether it may answer the questions of the AI programs on this PC: no until changed.</param>
 public sealed record AdminDeviceDto(
     string Id,
     string Name,

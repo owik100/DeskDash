@@ -50,12 +50,16 @@ public sealed class CodexServer : IDisposable
     private readonly Timer _idle;
     private Connection? _connection;
 
+    private readonly TimeSpan _answerWithin;
+
     /// <summary>Of the threads at rest: when each last changed, and what it asks. Asked again only after a change.</summary>
     private readonly Dictionary<string, (double? Changed, IReadOnlyList<CodexAskingMessage> Unanswered)> _resting = [];
 
-    public CodexServer(string folder)
+    /// <param name="answerWithin">How long it may take to answer; a test on a busy computer gives it more.</param>
+    public CodexServer(string folder, TimeSpan? answerWithin = null)
     {
         Folder = folder;
+        _answerWithin = answerWithin ?? AnswerWithin;
         _socket = Path.Combine(folder, "app-server-control", "app-server-control.sock");
         _idle = new Timer(_ => Close());
     }
@@ -69,7 +73,7 @@ public sealed class CodexServer : IDisposable
 
     /// <summary>The open threads; null when its server does not run.</summary>
     /// <param name="withQuestions">Also what those at work ask, and the questions they stand still for.</param>
-    public IReadOnlyList<CodexThread>? Threads(bool withQuestions = false) => Use((connection, ct) => ThreadsAsync(connection, withQuestions, ct), AnswerWithin);
+    public IReadOnlyList<CodexThread>? Threads(bool withQuestions = false) => Use((connection, ct) => ThreadsAsync(connection, withQuestions, ct), _answerWithin);
 
     /// <summary>Sends a message of the user to a thread: into its turn while it works, else as a new one. False when it is not open.</summary>
     public bool Say(string threadId, string text) => Use(
@@ -160,7 +164,7 @@ public sealed class CodexServer : IDisposable
                 }
 
                 Drop();
-                _connection = Within(ct => Connection.OpenAsync(_socket, ct), AnswerWithin);
+                _connection = Within(ct => Connection.OpenAsync(_socket, ct), _answerWithin);
                 return _connection is null ? default : Within(ct => ask(_connection, ct), within);
             }
             catch (Exception ex) when (ex is OperationCanceledException or WebSocketException or IOException or HttpRequestException or JsonException)

@@ -28,8 +28,8 @@ public sealed class AgentSessionsProvider(IEnumerable<IAgentSessionsSource> sour
         new(
             Key,
             DataValueType.Object,
-            "The open sessions of Claude Code and Codex on the PC: { sessions: [{ id, app, name, folder, state, need, since }], problem }; "
-                + "state is waiting (for you; need is permission or answer, when known), working or idle, since the Unix seconds of when it became so. Needs Claude Code or Codex on the PC",
+            "The open sessions of Claude Code, Codex and OpenCode on the PC: { sessions: [{ id, app, name, folder, state, need, since }], problem }; "
+                + "state is waiting (for you; need is permission or answer, when known), working or idle, since the Unix seconds of when it became so. Needs one of them on the PC",
             Cost: DataCost.OnDemand),
     ];
 

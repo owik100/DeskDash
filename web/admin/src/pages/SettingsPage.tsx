@@ -318,7 +318,7 @@ export function SettingsPage() {
       {form && current && tab === 'sources' && (
         <section className="settings-extra">
           <h2>Claude Code</h2>
-          <p className="muted small-text">When Claude Code asks you to choose an answer, you can also choose it on your phone. For Codex there is nothing to turn on here.</p>
+          <p className="muted small-text">When Claude Code asks you to choose an answer, you can also choose it on your phone. For Codex and OpenCode there is nothing to turn on here.</p>
           <ClaudeFields />
         </section>
       )}

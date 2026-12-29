@@ -7,8 +7,8 @@ using DeskDash.Server.Api.Admin;
 namespace DeskDash.Server.Api;
 
 /// <summary>
-/// The questions of Claude Code and Codex on this computer: /api/hooks/claude takes them from Claude Code itself and holds
-/// each until it is answered; /api/ai/asks gives those of both to the devices allowed to answer, and takes the answer.
+/// The questions of Claude Code, Codex and OpenCode on this computer: /api/hooks/claude takes them from Claude Code itself and holds
+/// each until it is answered; /api/ai/asks gives those of all to the devices allowed to answer, and takes the answer.
 /// </summary>
 public static class AgentAsksEndpoints
 {

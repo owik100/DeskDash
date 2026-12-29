@@ -84,7 +84,7 @@ export function AnswerNote() {
   return (
     <>
       <p className="option-note">
-        Can answer {claudeOff ? 'Codex' : 'questions'}: {allowed.join(', ')}. <a href="#/devices">Devices</a>
+        Can answer {claudeOff ? 'Codex and OpenCode' : 'questions'}: {allowed.join(', ')}. <a href="#/devices">Devices</a>
       </p>
       {claudeOff && (
         <p className="option-note warning-text">

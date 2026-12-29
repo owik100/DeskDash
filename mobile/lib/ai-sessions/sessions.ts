@@ -16,7 +16,7 @@ export type SessionState = (typeof STATES)[number];
 
 export interface AiSession {
   id: string;
-  /** The program: "claude" or "codex". */
+  /** The program: "claude", "codex" or "opencode". */
   app: string;
   /** What it is about; null: the program gave it no name. */
   name: string | null;
@@ -81,7 +81,7 @@ export function stateText(session: Pick<AiSession, 'state' | 'need'>): string {
 }
 
 export const PROBLEMS: Readonly<Record<NonNullable<AiSessions['problem']>, string>> = {
-  notInstalled: 'Needs Claude Code or Codex on the PC',
+  notInstalled: 'Needs Claude Code, Codex or OpenCode on the PC',
   outdated: 'Update Claude Code on the PC',
   noAnswer: 'No answer on the PC yet',
 };
