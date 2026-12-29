@@ -98,12 +98,13 @@ public sealed record AddFeedDto(string? Url);
 
 /// <summary>
 /// An app or a web page a device may open: { "id": "3f9a1c07b2e4", "name": "OBS Studio", "kind": "startMenu", "target": "...",
-/// "takesArguments": false, "icon": "...", "missing": false }.
+/// "takesArguments": false, "icon": "...", "ownIcon": false, "missing": false }.
 /// </summary>
 /// <param name="Kind">startMenu, file or web.</param>
 /// <param name="Arguments">Left out when there are none.</param>
 /// <param name="TakesArguments">Whether it can have arguments: a program or a batch file added by its path.</param>
 /// <param name="Icon">The id for /api/apps/icon/{id}; left out when it has none.</param>
+/// <param name="OwnIcon">The icon is a picture the user gave it.</param>
 /// <param name="Missing">It is not on this PC any more.</param>
 public sealed record AppDto(
     string Id,
@@ -113,6 +114,7 @@ public sealed record AppDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Arguments,
     bool TakesArguments,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon,
+    bool OwnIcon,
     bool Missing);
 
 /// <summary>An app of the Start menu, to choose from: { "name": "OBS Studio", "target": "shell:AppsFolder\\..." }.</summary>

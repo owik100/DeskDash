@@ -42,6 +42,23 @@ public static class AdminAppsEndpoints
             .Produces<ErrorDto>(StatusCodes.Status404NotFound)
             .Produces<ErrorDto>(StatusCodes.Status409Conflict);
 
+        group.MapPut("/apps/{id}/icon", SetIconAsync)
+            .WithName("SetAppIcon")
+            .WithSummary("Give an app a picture of your own in place of its icon")
+            .WithDescription($"The body is a PNG of at most {AppIcons.MaxSide} × {AppIcons.MaxSide} px. It works for a web page too.")
+            .Produces<AppDto>()
+            .Produces<ErrorDto>(StatusCodes.Status400BadRequest)
+            .Produces<ErrorDto>(StatusCodes.Status404NotFound)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict)
+            .Produces<ErrorDto>(StatusCodes.Status413PayloadTooLarge);
+
+        group.MapDelete("/apps/{id}/icon", ClearIcon)
+            .WithName("ClearAppIcon")
+            .WithSummary("Give an app its usual icon back")
+            .Produces<AppDto>()
+            .Produces<ErrorDto>(StatusCodes.Status404NotFound)
+            .Produces<ErrorDto>(StatusCodes.Status409Conflict);
+
         group.MapDelete("/apps/{id}", Remove)
             .WithName("RemoveApp")
             .WithSummary("Take an app off the list: no device can open it from then on")
@@ -132,11 +149,58 @@ public static class AdminAppsEndpoints
         }
     }
 
-    private static IResult Remove(string id, AppList apps)
+    private static async Task<IResult> SetIconAsync(string id, HttpRequest request, AppList apps, AppIcons icons, IAppLauncher launcher, CancellationToken cancellationToken)
+    {
+        if (apps.Find(id) is not { } app)
+        {
+            return NotFound(id);
+        }
+
+        if (await RequestBody.ReadAsync(request, AppIcons.MaxBytes, cancellationToken) is not { } png)
+        {
+            return RequestBody.TooLarge(AppIcons.MaxBytes);
+        }
+
+        return AppIcons.IsIcon(png)
+            ? ChangeIcon(app, icons, launcher, () => icons.SetOwn(id, png))
+            : Results.BadRequest(new ErrorDto($"The icon has to be a PNG of at most {AppIcons.MaxSide} × {AppIcons.MaxSide} px."));
+    }
+
+    private static IResult ClearIcon(string id, AppList apps, AppIcons icons, IAppLauncher launcher) =>
+        apps.Find(id) is { } app ? ChangeIcon(app, icons, launcher, () => icons.ClearOwn(id)) : NotFound(id);
+
+    private static IResult ChangeIcon(SavedApp app, AppIcons icons, IAppLauncher launcher, Action change)
     {
         try
         {
-            return apps.Remove(id) ? Results.NoContent() : NotFound(id);
+            change();
+            return Results.Ok(Dto(app, icons, launcher));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return Results.Conflict(new ErrorDto(ex.Message));
+        }
+    }
+
+    private static IResult Remove(string id, AppList apps, AppIcons icons)
+    {
+        try
+        {
+            if (!apps.Remove(id))
+            {
+                return NotFound(id);
+            }
+
+            try
+            {
+                icons.ClearOwn(id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The app is gone; no other gets its id, so a picture left behind shows nowhere.
+            }
+
+            return Results.NoContent();
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -189,6 +253,7 @@ public static class AdminAppsEndpoints
         app.Arguments,
         AppTarget.TakesArguments(app.Target),
         icons.IdOf(app),
+        icons.HasOwn(app.Id),
         app.Kind != AppKind.Web && !launcher.Exists(app.Target));
 
     private static IResult NotFound(string id) => Results.NotFound(new ErrorDto($"No app with id '{id}'."));

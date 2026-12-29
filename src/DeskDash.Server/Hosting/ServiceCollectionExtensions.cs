@@ -63,7 +63,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MediaSelection>();
         services.AddSingleton<IDataProvider, MediaProvider>();
         services.AddSingleton(sp => new AppList(sp.GetRequiredService<AppPaths>().AppsFile, sp.GetRequiredService<ILogger<AppList>>()));
-        services.AddSingleton<AppIcons>();
+        services.AddSingleton(sp => new AppIcons(sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<AppPaths>().AppIconsDirectory));
         services.AddSingleton<IDataProvider, AppsProvider>();
         services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
         services.AddSingleton<IDataProvider, CodexLimitsProvider>();

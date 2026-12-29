@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import type { DashboardWidget } from '@protocol/types';
 
 import { MAX_WIDGET_APPS, letterOf, tileColor } from '../../../../mobile/lib/apps/apps.ts';
 import type { AdminApp, AdminDevices, InstalledApp } from '../admin-types';
 import { adminFetch } from '../api';
+import { iconFrom } from './app-icon';
 import { DataPicker, type DataChoice } from './DataPicker';
 import { Field } from './fields';
 import { appIdsOf, setApps } from './model';
@@ -31,6 +32,8 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
   const [target, setTarget] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  /** Why the app being changed was not. */
+  const [formError, setFormError] = useState<string>();
   const full = ids.length >= MAX_WIDGET_APPS;
 
   useEffect(() => {
@@ -63,13 +66,13 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
     return list.filter(g => g.keys.length > 0);
   }, [apps, installed, shown]);
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, say = setError) {
     setBusy(true);
-    setError(undefined);
+    say(undefined);
     try {
       await work();
     } catch (failure) {
-      setError(textOf(failure));
+      say(textOf(failure));
     } finally {
       setBusy(false);
     }
@@ -96,12 +99,20 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
     if (target.trim() !== '' && !busy && !full) void add({ target: target.trim() });
   }
 
+  const replace = (changed: AdminApp) => setSaved(list => list?.map(a => (a.id === changed.id ? changed : a)));
+
   const change = (app: AdminApp, name: string, args: string) =>
     run(async () => {
-      const changed = await adminFetch<AdminApp>(`${API}/${encodeURIComponent(app.id)}`, { method: 'PUT', json: { name, arguments: args } });
-      setSaved(list => list?.map(a => (a.id === changed.id ? changed : a)));
+      replace(await adminFetch<AdminApp>(`${API}/${encodeURIComponent(app.id)}`, { method: 'PUT', json: { name, arguments: args } }));
       setEditing(undefined);
-    });
+    }, setFormError);
+
+  /** A picture in place of the app's icon; none: its usual one again. */
+  const changeIcon = (app: AdminApp, picture: File | undefined) =>
+    run(async () => {
+      const init = picture ? { method: 'PUT', body: await iconFrom(picture) } : { method: 'DELETE' };
+      replace(await adminFetch<AdminApp>(`${API}/${encodeURIComponent(app.id)}/icon`, init));
+    }, setFormError);
 
   function forget(app: AdminApp) {
     if (!window.confirm(`Remove "${app.name}" from your apps? No device can open it any more, and it disappears from every widget.`)) return;
@@ -143,9 +154,12 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
                   {app && (
                     <IconButton
                       label={`Change ${name}`}
-                      title={app.takesArguments ? 'Name and arguments' : 'Name'}
+                      title={app.takesArguments ? 'Name, icon and arguments' : 'Name and icon'}
                       path="M4 20h4L19 9l-4-4L4 16z M13 7l4 4"
-                      onClick={() => setEditing(editing === id ? undefined : id)}
+                      onClick={() => {
+                        setFormError(undefined);
+                        setEditing(editing === id ? undefined : id);
+                      }}
                     />
                   )}
                   <IconButton
@@ -155,7 +169,9 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
                     danger
                     onClick={() => onChange(setApps(widget, ids.filter(other => other !== id)))}
                   />
-                  {app && editing === id && <AppForm app={app} busy={busy} onSave={(next, args) => void change(app, next, args)} />}
+                  {app && editing === id && (
+                    <AppForm app={app} busy={busy} error={formError} onSave={(next, args) => void change(app, next, args)} onIcon={picture => void changeIcon(app, picture)} />
+                  )}
                 </li>
               );
             })}
@@ -192,10 +208,7 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
             {error}
           </span>
         )}
-        <div className="muted small source-text">
-          For what is not in the Start menu: the full path of a program, a shortcut, a script or any other file or folder on this PC (in Explorer: right click, Copy as path), or the address of a web page. It
-          opens as with a double click. A program or a batch file added by its path can start with arguments: the pencil next to it. Devices can open only what is on this list.
-        </div>
+        <div className="muted small source-text">The full path of any app or file, or a web address. The pencil next to an app sets its arguments.</div>
         {apps && apps.length > 0 && (
           <details className="source-list source-manage">
             <summary className="muted small">Your apps ({apps.length})</summary>
@@ -239,8 +252,22 @@ function IconButton({ label, title, path, danger, onClick }: { label: string; ti
   );
 }
 
-/** The name of an app, the same in every widget, and the arguments of a program added by its file. */
-function AppForm({ app, busy, onSave }: { app: AdminApp; busy: boolean; onSave: (name: string, args: string) => void }) {
+/** The name and the icon of an app, the same in every widget, and the arguments of a program added by its file. */
+function AppForm({
+  app,
+  busy,
+  error,
+  onSave,
+  onIcon,
+}: {
+  app: AdminApp;
+  busy: boolean;
+  error: string | undefined;
+  onSave: (name: string, args: string) => void;
+  /** Saved at once; undefined: the usual icon. */
+  onIcon: (picture: File | undefined) => void;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(app.name);
   const [args, setArgs] = useState(app.arguments ?? '');
   return (
@@ -268,6 +295,34 @@ function AppForm({ app, busy, onSave }: { app: AdminApp; busy: boolean; onSave: 
       <button type="submit" className="ghost" disabled={busy || name.trim() === ''}>
         Save
       </button>
+      <div className="app-form-icon small">
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*,.ico"
+          hidden
+          onChange={event => {
+            const picture = event.target.files?.[0];
+            // The same file can be chosen again.
+            event.target.value = '';
+            if (picture) onIcon(picture);
+          }}
+        />
+        <button type="button" className="link" disabled={busy} onClick={() => picker.current?.click()}>
+          {app.ownIcon ? 'Another icon…' : 'Your own icon…'}
+        </button>
+        {app.ownIcon && (
+          <button type="button" className="link" disabled={busy} onClick={() => onIcon(undefined)}>
+            Back to the usual one
+          </button>
+        )}
+        <span className="muted">A square picture looks best: PNG, JPG, SVG or ICO.</span>
+      </div>
+      {error && (
+        <span className="field-error" role="status">
+          {error}
+        </span>
+      )}
     </form>
   );
 }

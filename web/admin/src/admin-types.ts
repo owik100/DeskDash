@@ -293,8 +293,10 @@ export interface AdminApp {
   arguments?: string | null;
   /** Only a program or a batch file added by its path does. */
   takesArguments: boolean;
-  /** The id of its icon for /api/apps/icon/{id}; none for a web page. */
+  /** The id of its icon for /api/apps/icon/{id}; none for a web page without a picture of its own. */
   icon?: string | null;
+  /** The icon is a picture the user gave it. */
+  ownIcon: boolean;
   /** The app or the file is gone from this PC. */
   missing: boolean;
 }

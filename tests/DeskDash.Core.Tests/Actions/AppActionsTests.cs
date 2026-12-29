@@ -29,7 +29,7 @@ namespace DeskDash.Core.Tests.Actions
         public AppActionsTests()
         {
             _apps = new AppList(Path.Combine(_folder, "apps.json"), NullLogger<AppList>.Instance);
-            _icons = new AppIcons(_launcher);
+            _icons = new AppIcons(_launcher, Path.Combine(_folder, "app-icons"));
             _provider = new AppsProvider(_apps, _launcher, _icons);
             _store.Register(_provider.Keys);
             _dispatcher = new ActionDispatcher([new OpenAppAction(_apps, _launcher, _links)], new FakePlatformCapabilities());
@@ -130,6 +130,45 @@ namespace DeskDash.Core.Tests.Actions
             _icons.Get(list[0]!["icon"]!.GetValue<string>())!.ContentType.Should().Be("image/png");
             list[1]!["icon"].Should().BeNull();
             list.ToJsonString().Should().NotContain("AppsFolder").And.NotContain("secret");
+        }
+
+        /// <summary>The start of a PNG of this size: what is checked of it.</summary>
+        private static byte[] Png(byte width = 192, byte height = 192) =>
+            [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R', 0, 0, 0, width, 0, 0, 0, height, 8, 6, 0, 0, 0];
+
+        [Theory]
+        [InlineData(FakeAppLauncher.CalculatorId)]
+        [InlineData("https://example.com/")]
+        public void APictureOfTheUser_StandsForTheIcon_UntilItIsCleared(string target)
+        {
+            var app = _apps.Add("App", target)!;
+            var usual = _icons.IdOf(app);
+
+            _icons.SetOwn(app.Id, Png());
+
+            var own = _icons.IdOf(app)!;
+            own.Should().NotBe(usual);
+            _icons.HasOwn(app.Id).Should().BeTrue();
+            _icons.Get(own)!.Bytes.Should().Equal(Png());
+            new AppIcons(_launcher, Path.Combine(_folder, "app-icons")).Get(own).Should().BeNull("another server has other ids");
+            new AppIcons(_launcher, Path.Combine(_folder, "app-icons")).HasOwn(app.Id).Should().BeTrue("it is there after a restart");
+
+            _icons.ClearOwn(app.Id);
+            _icons.IdOf(app).Should().Be(usual);
+            _icons.HasOwn(app.Id).Should().BeFalse();
+        }
+
+        [Fact]
+        public void OnlyASmallPng_IsAnIcon_AndOnlyForAnIdThatNamesNoOtherFile()
+        {
+            AppIcons.IsIcon(Png()).Should().BeTrue();
+            AppIcons.IsIcon(Png(width: 0)).Should().BeFalse();
+            AppIcons.IsIcon([.. Png()[..18], 9, 0, .. Png()[20..]]).Should().BeFalse("2304 px wide");
+            AppIcons.IsIcon("<svg></svg> and more than twenty four bytes"u8).Should().BeFalse();
+            AppIcons.IsIcon([]).Should().BeFalse();
+
+            FluentActions.Invoking(() => _icons.SetOwn(@"..\settings", Png())).Should().Throw<ArgumentException>();
+            _icons.HasOwn(@"..\settings").Should().BeFalse();
         }
 
         [Fact]
