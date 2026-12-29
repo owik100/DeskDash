@@ -11,12 +11,14 @@ import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
 import { AddWidgetPanel } from '../editor/AddWidgetPanel';
+import { CoveredPanel } from '../editor/CoveredPanel';
 import { Field } from '../editor/fields';
 import { HeadWidgetPanel } from '../editor/HeadWidgetPanel';
 import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useCatalog, useGpuNames } from '../editor/live';
 import {
   citiesOf,
+  COVERED_SELECTION,
   MAX_PAGES,
   PROFILES,
   addPage,
@@ -24,6 +26,7 @@ import {
   changeData,
   changeKind,
   changeProfile,
+  coveredText,
   editorProblems,
   addHeadWidget,
   headIndexOf,
@@ -186,6 +189,7 @@ export function EditorPage() {
   const selectedWidget = page?.widgets.find(w => w.id === selected);
   const selectedId = selectedWidget?.id;
   const headIndex = headIndexOf(selected);
+  const covered = selected === COVERED_SELECTION;
 
   // Delete removes the selected widget, as its Remove button does; not while typing in a field.
   useEffect(() => {
@@ -375,6 +379,17 @@ export function EditorPage() {
                 ))}
               </select>
             </Field>
+            {/* Opens beside the phone, where a widget's options do. */}
+            <Field label="Covered by a stand" group>
+              <button
+                type="button"
+                className="input covered-open"
+                aria-expanded={covered}
+                title="The part of the screen a stand hides at the bottom"
+                onClick={() => setSelected(covered ? undefined : COVERED_SELECTION)}>
+                {coveredText(draft)}
+              </button>
+            </Field>
           </>
         )}
         <button type="button" className="ghost" onClick={() => setCreating(true)}>
@@ -521,7 +536,7 @@ export function EditorPage() {
           </div>
 
           <aside className="editor-side">
-            {(selectedWidget || headIndex !== undefined) && (
+            {(selectedWidget || headIndex !== undefined || covered) && (
               <button type="button" className="ghost back" onClick={() => setSelected(undefined)}>
                 ← Add a widget
               </button>
@@ -551,6 +566,8 @@ export function EditorPage() {
 
             {headIndex !== undefined ? (
               <HeadWidgetPanel dashboard={draft} index={headIndex} onChange={changeHead} />
+            ) : covered ? (
+              <CoveredPanel dashboard={draft} onEdit={edit} />
             ) : selectedWidget ? (
               <>
                 <WidgetPanel

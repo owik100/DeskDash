@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TimerAlerts } from '@/components/timer-alerts';
 import { useDemo } from '@/hooks/use-app-start';
+import { useCoveredBottom } from '@/hooks/use-covered-bottom';
 import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
@@ -17,6 +18,8 @@ import { startRinging, stopRinging } from '@/widgets/ringer';
 
 const TIMEOUT_MS = 8000;
 const MAX_WIDTH = 560;
+/** Around the large card. */
+const PADDING = 12;
 /** One sound twice, as for a reminder. */
 const NUDGE_MS = 4000;
 /** The most of the screen's height the question and its answers take in a popup. */
@@ -55,6 +58,7 @@ export function AgentAsks() {
   const [front, setFront] = useState<string>();
   const [form, setForm] = useState<Form>();
   const rung = useRef(new Set<string>());
+  const covered = useCoveredBottom();
 
   useEffect(() => {
     if (ids === '') return;
@@ -112,7 +116,7 @@ export function AgentAsks() {
   );
   return (
     <>
-      {card && !popup && <SafeAreaView style={styles.layer}>{card}</SafeAreaView>}
+      {card && !popup && <SafeAreaView style={[styles.layer, { paddingBottom: PADDING + covered.beyond }]}>{card}</SafeAreaView>}
       <TimerAlerts first={popup ? card : undefined} />
     </>
   );
@@ -317,7 +321,7 @@ async function answer(url: string, headers: Record<string, string>, answers: rea
 }
 
 const styles = StyleSheet.create({
-  layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: 12, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
+  layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: PADDING, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
   card: { width: '100%', maxWidth: MAX_WIDTH, maxHeight: '100%', borderWidth: 2, borderRadius: 16, padding: 16 },
   /** As wide as the messages under it. */
   popup: { maxWidth: 480, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10 },

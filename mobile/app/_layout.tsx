@@ -13,6 +13,7 @@ import { Themes } from '@/constants/theme';
 import { AppStartProvider, useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { ConnectionAlertProvider } from '@/hooks/use-connection-alert';
+import { CoveredBottomProvider } from '@/hooks/use-covered-bottom';
 import { ScreenSettingsProvider } from '@/hooks/use-screen-settings';
 import { ServerUrlProvider } from '@/hooks/use-server-url';
 import { ThemePreferenceProvider } from '@/hooks/use-theme-preference';
@@ -47,7 +48,9 @@ export default function RootLayout() {
                 <DashboardChoiceProvider>
                   <DeskProvider>
                     <CatalogProvider>
-                      <Shell />
+                      <CoveredBottomProvider>
+                        <Shell />
+                      </CoveredBottomProvider>
                     </CatalogProvider>
                   </DeskProvider>
                 </DashboardChoiceProvider>

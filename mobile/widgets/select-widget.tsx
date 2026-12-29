@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useCoveredBottom } from '@/hooks/use-covered-bottom';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useData } from '@/lib/use-data';
 import { DETAILS_FROM, DETAILS_HEIGHT, toOption, toOptions, widgetDetails, widgetName, widgetTitle, type Option } from '@/lib/widget-logic';
@@ -128,6 +129,7 @@ export function OptionSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const covered = useCoveredBottom();
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -135,7 +137,7 @@ export function OptionSheet({
       <View
         style={[
           styles.sheet,
-          { backgroundColor: theme.card, borderColor: theme.line, paddingBottom: insets.bottom + 12 },
+          { backgroundColor: theme.card, borderColor: theme.line, paddingBottom: insets.bottom + covered.beyond + 12 },
         ]}>
         <Text style={[styles.sheetTitle, { color: theme.muted }]}>{title.toUpperCase()}</Text>
         <ScrollView style={styles.list}>

@@ -31,6 +31,7 @@ import { BROWSER_CLIENT } from '@/constants/browser-client';
 import { SIMULATION } from '@/constants/simulation';
 import { useAppStart } from '@/hooks/use-app-start';
 import { useConnectionAlert } from '@/hooks/use-connection-alert';
+import { useCoveredBottom, useCoveredPart, useDashboardCoveredBottom } from '@/hooks/use-covered-bottom';
 import { useScreenSettings } from '@/hooks/use-screen-settings';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
@@ -82,6 +83,8 @@ function DashboardContent() {
   useDashboardOrientation(
     state.status === 'ready' && !needsPairing && !refusal && dashboardGrid(state.dashboard).landscape,
   );
+  useDashboardCoveredBottom(state.status === 'ready' && !needsPairing && !refusal ? state.dashboard.coveredBottom : undefined);
+  const covered = useCoveredBottom();
   useScreenStaysOn(state.status === 'ready' && !needsPairing);
   useDashboardFullScreen(state.status === 'ready' && !needsPairing && !refusal);
 
@@ -140,7 +143,7 @@ function DashboardContent() {
         )}
       </ScrollView>
       {alertFrame && (
-        <View pointerEvents="none" style={[styles.layer, styles.alertFrame, { borderColor: theme.critical }]} />
+        <View pointerEvents="none" style={[styles.layer, styles.alertFrame, { borderColor: theme.critical, bottom: covered.height }]} />
       )}
     </SafeAreaView>
   );
@@ -272,6 +275,8 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   const index = Math.max(0, pages.findIndex(p => p.id === pageId));
   const page = pages[index];
   const grid = dashboardGrid(dashboard);
+  // Nothing is drawn on the part of the screen the dashboard says is covered (the edge of a stand).
+  const covered = useCoveredPart(dashboard, PADDING);
 
   const go = useCallback(
     (to: number) => {
@@ -349,7 +354,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
               {page.widgets.length === 0 ? (
                 <Message text="This page has no widgets yet." />
               ) : (
-                <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} />
+                <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} covered={covered} />
               )}
             </Animated.View>
           )}

@@ -18,6 +18,12 @@ public static partial class DashboardRules
     public const int MaxNameLength = 100;
     public const int MaxBindSlots = 20;
     public const int MaxHeadWidgets = 4;
+
+    /// <summary>In percent of the screen's height: with more, the widgets one row high have no room for their content.</summary>
+    public const int MaxCoveredBottom = 20;
+
+    /// <summary>Covered places beside the first one.</summary>
+    public const int MaxCoveredAlso = 3;
     public const string DefaultProfile = "phone-portrait";
     public const string DefaultStyle = "basic";
 
@@ -45,6 +51,33 @@ public static partial class DashboardRules
         if (!IsValidId(dashboard.Style))
         {
             errors.Add($"style: '{dashboard.Style}' is not a valid style name (lowercase letters, digits, '-').");
+        }
+
+        if (dashboard.CoveredBottom is < 0 or > MaxCoveredBottom)
+        {
+            errors.Add($"coveredBottom: {dashboard.CoveredBottom} is out of range 0–{MaxCoveredBottom} (percent of the screen's height).");
+        }
+
+        CheckCoveredPlace(errors, "coveredFrom, coveredTo", dashboard.CoveredFrom ?? 0, dashboard.CoveredTo ?? 100);
+        if (dashboard.CoveredAlso is { } also)
+        {
+            if (also.Count > MaxCoveredAlso)
+            {
+                errors.Add($"coveredAlso: {also.Count} places; at most {MaxCoveredAlso} are allowed.");
+            }
+
+            for (var c = 0; c < also.Count; c++)
+            {
+                if (also[c] is null)
+                {
+                    // JSON null in a list: the serializer checks nullability of properties, not of list items.
+                    errors.Add($"coveredAlso[{c}]: is null.");
+                }
+                else
+                {
+                    CheckCoveredPlace(errors, $"coveredAlso[{c}]", also[c].From, also[c].To);
+                }
+            }
         }
 
         if (dashboard.Head is { } head)
@@ -274,6 +307,14 @@ public static partial class DashboardRules
         foreach (var widget in unplaced.Skip(free))
         {
             errors.Add($"{pagePath}: widget '{widget.Id}' has no position and no free cell is left on the page ({columns} × {rows}); place it, or move it to another page.");
+        }
+    }
+
+    private static void CheckCoveredPlace(List<string> errors, string path, int from, int to)
+    {
+        if (from < 0 || to > 100 || from >= to)
+        {
+            errors.Add($"{path}: {from}–{to} is not a part of the screen's width (percent, 0–100, from below to).");
         }
     }
 

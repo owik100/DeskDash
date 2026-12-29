@@ -1,7 +1,8 @@
 import { memo, useMemo } from 'react';
 import { View } from 'react-native';
 
-import { layoutGrid } from '@/lib/grid-layout';
+import type { CoveredPart } from '@/lib/covered-bottom';
+import { layoutGrid, pageCells } from '@/lib/grid-layout';
 import type { DashboardPage } from '@/lib/protocol/types';
 import { widgetComponent } from '@/widgets/registry';
 
@@ -18,34 +19,37 @@ export const PageGrid = memo(function PageGrid({
   rows,
   width,
   height,
+  covered,
 }: {
   page: DashboardPage;
   columns: number;
   rows: number;
   width: number;
   height: number;
+  /** The part at the bottom where nothing is drawn. */
+  covered?: CoveredPart;
 }) {
   const layout = useMemo(() => layoutGrid(page.widgets, columns, rows), [page.widgets, columns, rows]);
 
-  const cellWidth = (width - (columns - 1) * GAP) / columns;
-  const cellHeight = (height - (rows - 1) * GAP) / rows;
+  const cells = pageCells({ width, height, columns, rows, gap: GAP, covered });
 
   return (
     <View style={{ width, height }}>
       {layout.placed.map(({ widget, row, column, rowSpan, columnSpan }) => {
         const Widget = widgetComponent(widget.kind);
+        const box = cells.box(row, column, rowSpan, columnSpan);
         return (
           <View
             key={widget.id}
             style={{
               position: 'absolute',
-              left: Math.round(column * (cellWidth + GAP)),
-              top: Math.round(row * (cellHeight + GAP)),
+              left: Math.round(box.left),
+              top: Math.round(box.top),
             }}>
             <Widget
               widget={widget}
-              width={Math.floor(columnSpan * cellWidth + (columnSpan - 1) * GAP)}
-              height={Math.floor(rowSpan * cellHeight + (rowSpan - 1) * GAP)}
+              width={Math.floor(box.width)}
+              height={Math.floor(box.height)}
             />
           </View>
         );

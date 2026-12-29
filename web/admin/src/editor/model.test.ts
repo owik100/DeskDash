@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it, test } from 'node:test';
 
 import type { CatalogKey, Dashboard, DashboardWidget } from '@protocol/types';
+import { coveredPlaces } from '../../../../mobile/lib/covered-bottom.ts';
 import { WidgetKinds, findWidgetKind } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 import {
@@ -21,6 +22,13 @@ import {
   movePage,
   moveHeadWidget,
   moveWidgets,
+  COVERED_SELECTION,
+  addCovered,
+  coverBottom,
+  coverFrom,
+  coverTo,
+  coveredText,
+  removeCovered,
   newDashboard,
   nextHeadKind,
   LEVEL_OPTIONS,
@@ -533,6 +541,7 @@ test('selectionAfter keeps a widget that is still on some page', () => {
   assert.equal(selectionAfter(withWidget, 'cpu'), 'cpu');
   assert.equal(selectionAfter(withWidget, 'gone'), undefined);
   assert.equal(selectionAfter(withWidget, undefined), undefined);
+  assert.equal(selectionAfter(withWidget, COVERED_SELECTION), COVERED_SELECTION);
 });
 
 describe('the weather as extra data', () => {
@@ -596,6 +605,46 @@ describe('the weather as extra data', () => {
     const onlyAir = add(dashboard([]), 'air', { place: 'London' }, 'air.n51-51_w0-13.report');
     assert.deepEqual(add(onlyAir.dashboard, 'weather').shows, [LONDON, 'London']);
     assert.deepEqual(add(onlyAir.dashboard, 'gauge', undefined, 'cpu.usage').shows, ['cpu.usage', undefined]);
+  });
+});
+
+describe('the covered bottom', () => {
+  const d = coverBottom(newDashboard('D', 'phone-portrait', new Set()), 10);
+  const placesOf = (dashboard: Dashboard) => coveredPlaces(dashboard).map(p => [p.from, p.to]);
+
+  test('the sides of a place never cross, and what is the default is left out', () => {
+    const part = coverTo(coverFrom(d, 0, 30), 0, 70);
+    assert.deepEqual([part.coveredBottom, part.coveredFrom, part.coveredTo, part.coveredAlso], [10, 30, 70, undefined]);
+    assert.equal(coverFrom(part, 0, 90).coveredFrom, 69);
+    assert.equal(coverTo(part, 0, 0).coveredTo, 31);
+    assert.equal(JSON.stringify(coverTo(coverFrom(part, 0, 0), 0, 100)), JSON.stringify(d));
+    assert.equal(JSON.stringify(coverBottom(d, 0)).includes('covered'), false);
+  });
+
+  test('the whole width turns into two feet, each as narrow as one likes', () => {
+    const feet = addCovered(d);
+    assert.deepEqual(placesOf(feet), [[0, 10], [90, 100]]);
+    assert.deepEqual(placesOf(coverFrom(coverTo(feet, 0, 3), 1, 97)), [[0, 3], [97, 100]]);
+  });
+
+  test('in short, for the bar', () => {
+    assert.equal(coveredText(coverBottom(d, 0)), 'Nothing');
+    assert.equal(coveredText(d), '10% high');
+    assert.equal(coveredText(coverFrom(d, 0, 30)), '10% high, 30–100%');
+    assert.equal(coveredText(addCovered(d)), '10% high, 2 places');
+  });
+
+  test('a new place goes to the widest room, up to four of them, and comes out again', () => {
+    const middle = coverTo(coverFrom(d, 0, 45), 0, 55);
+    const two = addCovered(middle);
+    assert.deepEqual(placesOf(two), [[0, 10], [45, 55]]);
+    const three = addCovered(two);
+    assert.deepEqual(placesOf(three), [[0, 10], [45, 55], [90, 100]]);
+    const four = addCovered(three);
+    assert.deepEqual(placesOf(four)[1], [22, 32]);
+    assert.equal(addCovered(four), four);
+    assert.deepEqual(placesOf(removeCovered(two, 1)), [[0, 10]]);
+    assert.equal(removeCovered(middle, 0), middle);
   });
 });
 

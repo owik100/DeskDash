@@ -36,6 +36,31 @@ public sealed record Dashboard
     public string Style { get; init; } = DashboardRules.DefaultStyle;
 
     /// <summary>
+    /// How much of the screen's height something covers at the bottom, in percent (0–<see cref="DashboardRules.MaxCoveredBottom"/>),
+    /// e.g. the edge of a stand the phone is on: the client draws nothing there and fits the pages above it. Left out: 0.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CoveredBottom { get; init; }
+
+    /// <summary>
+    /// Where the covered part starts, in percent of the screen's width from the left; widgets beside it reach the bottom.
+    /// Left out: 0, the left edge.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CoveredFrom { get; init; }
+
+    /// <summary>Where the covered part ends, as <see cref="CoveredFrom"/>. Left out: 100, the right edge.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CoveredTo { get; init; }
+
+    /// <summary>
+    /// More covered places beside the one from <see cref="CoveredFrom"/> to <see cref="CoveredTo"/>, as high as it, e.g. the
+    /// other foot of a stand; at most <see cref="DashboardRules.MaxCoveredAlso"/>. Left out when there are none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CoveredPlace>? CoveredAlso { get; init; }
+
+    /// <summary>
     /// Mini widgets at the right edge of the top bar, in order, at most <see cref="DashboardRules.MaxHeadWidgets"/>.
     /// Left out when there are none.
     /// </summary>
@@ -43,6 +68,14 @@ public sealed record Dashboard
     public IReadOnlyList<HeadWidget>? Head { get; init; }
 
     public required IReadOnlyList<DashboardPage> Pages { get; init; }
+}
+
+/// <summary>A covered place at the bottom of the screen, in percent of its width from the left.</summary>
+public sealed record CoveredPlace
+{
+    public required int From { get; init; }
+
+    public required int To { get; init; }
 }
 
 /// <summary>

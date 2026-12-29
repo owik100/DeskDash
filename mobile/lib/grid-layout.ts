@@ -1,4 +1,5 @@
 import type { Dashboard, DashboardWidget } from './protocol/types';
+import type { CoveredPart } from './covered-bottom';
 
 // No React here: tested under Node (grid-layout.test.ts).
 
@@ -106,4 +107,52 @@ export function layoutGrid(widgets: readonly DashboardWidget[], columns: number,
   }
 
   return { placed: widgets.flatMap(widget => placed.get(widget) ?? []), hidden };
+}
+
+export interface CellBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface PageCells {
+  cellWidth: number;
+  rowHeight: number;
+  /** Where the cells from this one, so many rows high and columns wide, are on the page (px, not rounded). */
+  box: (row: number, column: number, rowSpan: number, columnSpan: number) => CellBox;
+}
+
+/**
+ * The cells of a page of this size. With a covered part at the bottom all the rows get lower, so the grid ends above it
+ * and the widgets stay in line; what stands in the last row beside the covered places reaches down to the bottom.
+ */
+export function pageCells({
+  width,
+  height,
+  columns,
+  rows,
+  gap,
+  covered,
+}: {
+  width: number;
+  height: number;
+  columns: number;
+  rows: number;
+  gap: number;
+  covered?: CoveredPart;
+}): PageCells {
+  const cellWidth = (width - (columns - 1) * gap) / columns;
+  const rowHeight = (height - (covered?.height ?? 0) - (rows - 1) * gap) / rows;
+  return {
+    cellWidth,
+    rowHeight,
+    box: (row, column, rowSpan, columnSpan) => {
+      const left = column * (cellWidth + gap);
+      const across = columnSpan * cellWidth + (columnSpan - 1) * gap;
+      const beside = covered?.places.every(place => place.right <= left || place.left >= left + across);
+      const reach = covered && beside && row + rowSpan === rows ? covered.height : 0;
+      return { left, top: row * (rowHeight + gap), width: across, height: rowSpan * rowHeight + (rowSpan - 1) * gap + reach };
+    },
+  };
 }

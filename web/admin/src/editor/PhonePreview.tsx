@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import ReactGridLayout, { noCompactor, type Compactor, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 
@@ -11,17 +11,18 @@ import { edition } from '@edition';
 import { useScheme } from '../theme';
 import { SAMPLE_BATTERY, batteryBadge } from '../../../../mobile/lib/battery-badge.ts';
 import { clockFormatOf, clockText, msToNextMinute } from '../../../../mobile/lib/clock-text.ts';
+import { coveredHeight, coveredPlaces } from '../../../../mobile/lib/covered-bottom.ts';
+import { pageCells } from '../../../../mobile/lib/grid-layout.ts';
 import { pageBarMode, pageIndicator } from '../../../../mobile/lib/page-indicator.ts';
 import {
   PREVIEW_GAP as GAP,
+  PREVIEW_HEAD as HEAD_HEIGHT,
   PREVIEW_PADDING as PADDING,
   previewGrid,
 } from '../../../../mobile/lib/preview-geometry.ts';
 import { AreaIcon } from './icons';
 import { gridOf, headSelection, nextHeadKind, previewMode } from './model';
 import { widgetGroup } from './presets';
-/** Above the grid: the bar with the pages and the mini widgets (its min-height and its margin in the CSS). */
-const HEAD_HEIGHT = 30 + 10;
 
 /** Widgets stay where they are put; moving onto another one is refused (no pushing), as the phone has no scrolling. */
 const COMPACTOR: Compactor = { ...noCompactor, preventCollision: true };
@@ -50,12 +51,18 @@ interface Props {
  */
 export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout }: Props) {
   const grid = gridOf(dashboard);
-  const metrics = previewGrid(grid.landscape, grid.columns, grid.rows);
+  const metrics = previewGrid(grid.landscape, grid.columns, grid.rows, dashboard);
   const screen = { width: metrics.screenWidth };
   const gridWidth = metrics.width;
-  const cellWidth = metrics.cellWidth;
   const rowHeight = metrics.rowHeight;
   const gridHeight = metrics.height;
+  const covered = metrics.covered;
+  // Drawn as it is, also where it takes nothing of the grid (a narrow foot at the edge).
+  const hidden = coveredHeight(dashboard.coveredBottom, HEAD_HEIGHT + gridHeight + 2 * PADDING);
+  const cells = pageCells({ width: gridWidth, height: gridHeight, columns: grid.columns, rows: grid.rows, gap: GAP, covered });
+  /** How far the widget goes under the last row, beside the covered part, where the grid library knows no row. */
+  const reachOf = ({ position: p }: DashboardWidget) =>
+    p ? cells.box(p.row, p.column, p.rowSpan, p.columnSpan).height - (p.rowSpan * (rowHeight + GAP) - GAP) : 0;
   const page = dashboard.pages[pageIndex];
   const head = dashboard.head ?? [];
   const mode = previewMode(previewBuilt, simple);
@@ -102,6 +109,13 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
   return (
     <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
       <div className="phone-screen" style={{ padding: PADDING }}>
+        {hidden > 0 && (
+          <div className="phone-covered" aria-hidden>
+            {coveredPlaces(dashboard).map(({ from, to }, i) => (
+              <span key={i} style={{ height: hidden, left: `${from}%`, width: `${to - from}%` }} />
+            ))}
+          </div>
+        )}
         <div className="phone-head">
           {/* As on the phone: the gear to the settings and the connection dot, then the pages (their names, or the open one's name with dots when they don't fit), and the mini widgets at the right edge; no dashboard name. */}
           <span className="phone-gear" aria-hidden>
@@ -132,15 +146,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
           onClick={() => onSelect(undefined)}>
           <div className="phone-cells" aria-hidden>
             {Array.from({ length: grid.rows * grid.columns }, (_, n) => (
-              <span
-                key={n}
-                style={{
-                  left: (n % grid.columns) * (cellWidth + GAP),
-                  top: Math.floor(n / grid.columns) * (rowHeight + GAP),
-                  width: cellWidth,
-                  height: rowHeight,
-                }}
-              />
+              <span key={n} style={{ ...cells.box(Math.floor(n / grid.columns), n % grid.columns, 1, 1) }} />
             ))}
           </div>
           {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
@@ -150,7 +156,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
             layout={layout}
             width={gridWidth}
             autoSize={false}
-            style={{ height: gridHeight }}
+            style={{ height: gridHeight - (covered?.height ?? 0) }}
             gridConfig={{ cols: grid.columns, rowHeight, margin: [GAP, GAP], containerPadding: [0, 0], maxRows: grid.rows }}
             dragConfig={{ bounded: true, threshold: 4 }}
             resizeConfig={{ handles: ['se'] }}
@@ -160,6 +166,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
               <div
                 key={w.id}
                 className={`tile-slot${w.id === selectedId ? ' selected' : ''}`}
+                style={{ '--reach': `${reachOf(w)}px` } as CSSProperties}
                 onClick={event => {
                   event.stopPropagation();
                   onSelect(w.id);

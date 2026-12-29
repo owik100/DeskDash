@@ -149,11 +149,30 @@ export interface Dashboard {
    */
   style?: string;
   /**
+   * How much of the screen's height something covers at the bottom, in percent, 0–20 (lib/covered-bottom.ts), e.g. the
+   * edge of a stand: nothing is drawn there. Left out: 0.
+   */
+  coveredBottom?: number;
+  /**
+   * Where the covered part starts and ends, in percent of the screen's width from the left; widgets beside it reach the
+   * bottom. Left out: 0 and 100, the whole width.
+   */
+  coveredFrom?: number;
+  coveredTo?: number;
+  /** More covered places, as high as that one, e.g. the other foot of a stand; at most 3. */
+  coveredAlso?: CoveredPlace[];
+  /**
    * Mini widgets at the right edge of the top bar, at most 4, in order (kinds: "clock", "battery"). The app hides a
    * kind it does not know. Left out or empty = none.
    */
   head?: HeadWidget[];
   pages: DashboardPage[];
+}
+
+/** A covered place at the bottom of the screen, in percent of its width from the left. */
+export interface CoveredPlace {
+  from: number;
+  to: number;
 }
 
 export interface HeadWidget {

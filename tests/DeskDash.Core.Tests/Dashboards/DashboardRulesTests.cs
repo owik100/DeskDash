@@ -192,6 +192,68 @@ namespace DeskDash.Core.Tests.Dashboards
             Read("""{ "id": "d", "name": "D", "style": "paper", "pages": [ { "id": "p", "name": "P" } ] }""").Dashboard!.Style.Should().Be("paper");
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(20)]
+        public void CoveredBottom_IsKept_AndWrittenOnlyWhenSet(int percent)
+        {
+            var result = Read($$"""{ "id": "d", "name": "D", "coveredBottom": {{percent}}, "pages": [ { "id": "p", "name": "P" } ] }""");
+
+            result.Errors.Should().BeEmpty();
+            result.Dashboard!.CoveredBottom.Should().Be(percent);
+            System.Text.Json.JsonSerializer.Serialize(result.Dashboard, DashboardJson.Options).Contains("coveredBottom").Should().Be(percent > 0);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(21)]
+        public void CoveredBottom_OutOfRange_IsAnError(int percent)
+        {
+            Read($$"""{ "id": "d", "name": "D", "coveredBottom": {{percent}}, "pages": [ { "id": "p", "name": "P" } ] }""")
+                .Errors.Should().ContainSingle().Which.Should().Be($"coveredBottom: {percent} is out of range 0–20 (percent of the screen's height).");
+        }
+
+        [Fact]
+        public void CoveredSides_AreKept_AndLeftOutWhenNotGiven()
+        {
+            var part = Read("""{ "id": "d", "name": "D", "coveredBottom": 10, "coveredFrom": 30, "coveredTo": 70, "pages": [ { "id": "p", "name": "P" } ] }""");
+            var whole = Read("""{ "id": "d", "name": "D", "coveredBottom": 10, "pages": [ { "id": "p", "name": "P" } ] }""");
+
+            part.Errors.Should().BeEmpty();
+            (part.Dashboard!.CoveredFrom, part.Dashboard.CoveredTo).Should().Be((30, 70));
+            System.Text.Json.JsonSerializer.Serialize(whole.Dashboard, DashboardJson.Options).Should().NotContain("coveredFrom").And.NotContain("coveredTo").And.NotContain("coveredAlso");
+        }
+
+        [Theory]
+        [InlineData("\"coveredFrom\": -1")]
+        [InlineData("\"coveredTo\": 101")]
+        [InlineData("\"coveredFrom\": 100")]
+        [InlineData("\"coveredFrom\": 60, \"coveredTo\": 60")]
+        public void CoveredSides_OutOfRangeOrOrder_AreAnError(string sides)
+        {
+            Read($$"""{ "id": "d", "name": "D", "coveredBottom": 10, {{sides}}, "pages": [ { "id": "p", "name": "P" } ] }""")
+                .Errors.Should().ContainSingle().Which.Should().StartWith("coveredFrom, coveredTo: ");
+        }
+
+        [Fact]
+        public void CoveredAlso_IsKept()
+        {
+            var result = Read("""{ "id": "d", "name": "D", "coveredBottom": 3, "coveredTo": 3, "coveredAlso": [ { "from": 97, "to": 100 } ], "pages": [ { "id": "p", "name": "P" } ] }""");
+
+            result.Errors.Should().BeEmpty();
+            result.Dashboard!.CoveredAlso.Should().Equal(new CoveredPlace { From = 97, To = 100 });
+        }
+
+        [Theory]
+        [InlineData("""{ "from": 50, "to": 40 }""", "coveredAlso[0]: 50–40 is not a part of the screen's width (percent, 0–100, from below to).")]
+        [InlineData("null", "coveredAlso[0]: is null.")]
+        [InlineData("""{ "from": 1, "to": 2 }, { "from": 3, "to": 4 }, { "from": 5, "to": 6 }, { "from": 7, "to": 8 }""", "coveredAlso: 4 places; at most 3 are allowed.")]
+        public void CoveredAlso_ThatIsWrong_IsAnError(string places, string error)
+        {
+            Read("""{ "id": "d", "name": "D", "coveredBottom": 3, "coveredAlso": [ PLACES ], "pages": [ { "id": "p", "name": "P" } ] }""".Replace("PLACES", places))
+                .Errors.Should().ContainSingle().Which.Should().Be(error);
+        }
+
         [Fact]
         public void Head_IsKept_WithConfig_AndKindsTheServerDoesNotKnow()
         {

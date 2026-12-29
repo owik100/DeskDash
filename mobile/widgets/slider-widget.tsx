@@ -72,11 +72,13 @@ function Slider({ widget, width, height, valueKey, setId }: WidgetProps & { valu
   const details = widgetDetails(widget);
   const showDetails =
     details.length > 0 && inner.width >= DETAILS_FROM && inner.height - TOUCH_HEIGHT - DETAILS_HEIGHT - 8 >= MIN_NUMBER;
+  // Lower than a finger's touch, the track is in the middle of the card and its touch reaches over the edges.
+  const low = inner.height < TOUCH_HEIGHT;
   const numberSize = Math.min(MAX_NUMBER, inner.height - TOUCH_HEIGHT - 4 - (showDetails ? DETAILS_HEIGHT + 4 : 0));
 
   return (
     <WidgetCard title={title} accent={accent} width={width} height={height}>
-      <View style={styles.body}>
+      <View style={[styles.body, low && styles.low]}>
         <View>
           {numberSize >= MIN_NUMBER && (
             <View style={styles.reading}>
@@ -222,6 +224,7 @@ export function SliderTrack(props: SliderTrackProps) {
 
 const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'space-between' },
+  low: { justifyContent: 'center' },
   reading: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
   number: { fontWeight: '700', fontVariant: ['tabular-nums'], letterSpacing: -1 },
   unit: { fontSize: 16, fontWeight: '600' },

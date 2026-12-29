@@ -6,7 +6,9 @@ import { ThemePreferenceContext } from '@/hooks/theme-preference-context';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardLook } from '@/hooks/use-widget-style';
 import { DashboardIdContext, PreviewContext } from '@/lib/dashboard-context';
-import { dashboardGrid } from '@/lib/grid-layout';
+import type { CoveredPart } from '@/lib/covered-bottom';
+import { dashboardGrid, pageCells } from '@/lib/grid-layout';
+import { previewCovered } from '@/lib/preview-geometry';
 import type { Dashboard } from '@/lib/protocol/types';
 
 /** What the editor sends: the dashboard as it is being edited (not saved yet), the open page and the panel's scheme. */
@@ -79,6 +81,7 @@ function Page({
   const theme = useTheme();
   const page = shown?.dashboard.pages[shown.pageIndex];
   const grid = shown ? dashboardGrid(shown.dashboard) : null;
+  const covered = useMemo(() => (shown && area ? previewCovered(shown.dashboard, area.width, area.height) : undefined), [shown, area]);
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.bg }]} onLayout={onLayout}>
@@ -86,8 +89,8 @@ function Page({
         // Widgets find their status from the server under the dashboard's id (as saved: levels not saved yet show
         // after saving).
         <DashboardIdContext.Provider value={shown.dashboard.id}>
-          <Cells columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} color={theme.line} />
-          <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} />
+          <Cells columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} covered={covered} color={theme.line} />
+          <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} covered={covered} />
         </DashboardIdContext.Provider>
       )}
     </View>
@@ -95,26 +98,42 @@ function Page({
 }
 
 /** The cells of the grid as dashed outlines, like the editor's (.phone-cells in web/admin/src/editor/editor.css). */
-function Cells({ columns, rows, width, height, color }: { columns: number; rows: number; width: number; height: number; color: string }) {
-  const cellWidth = (width - (columns - 1) * GAP) / columns;
-  const cellHeight = (height - (rows - 1) * GAP) / rows;
+function Cells({
+  columns,
+  rows,
+  width,
+  height,
+  covered,
+  color,
+}: {
+  columns: number;
+  rows: number;
+  width: number;
+  height: number;
+  covered: CoveredPart | undefined;
+  color: string;
+}) {
+  const cells = pageCells({ width, height, columns, rows, gap: GAP, covered });
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {Array.from({ length: columns * rows }, (_, n) => (
-        <View
-          key={n}
-          style={[
-            styles.cell,
-            {
-              borderColor: color,
-              left: Math.round((n % columns) * (cellWidth + GAP)),
-              top: Math.round(Math.floor(n / columns) * (cellHeight + GAP)),
-              width: Math.floor(cellWidth),
-              height: Math.floor(cellHeight),
-            },
-          ]}
-        />
-      ))}
+      {Array.from({ length: columns * rows }, (_, n) => {
+        const box = cells.box(Math.floor(n / columns), n % columns, 1, 1);
+        return (
+          <View
+            key={n}
+            style={[
+              styles.cell,
+              {
+                borderColor: color,
+                left: Math.round(box.left),
+                top: Math.round(box.top),
+                width: Math.floor(box.width),
+                height: Math.floor(box.height),
+              },
+            ]}
+          />
+        );
+      })}
     </View>
   );
 }

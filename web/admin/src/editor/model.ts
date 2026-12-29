@@ -5,7 +5,7 @@
  * Runtime imports from the phone app use relative paths, not the @protocol alias: node --test does not know the
  * aliases of Vite and TypeScript. The files are the same ones.
  */
-import type { CatalogKey, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
+import type { CatalogKey, CoveredPlace, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
 
 import { CALENDAR_SLOTS, calendarKeysOf } from '../../../../mobile/lib/calendars/agenda.ts';
 import { MAX_WIDGET_APPS } from '../../../../mobile/lib/apps/apps.ts';
@@ -13,6 +13,7 @@ import { FEED_SLOTS, feedKeysOf } from '../../../../mobile/lib/feeds/feed.ts';
 import { AreaAccents } from '../../../../mobile/constants/theme.ts';
 import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
 import { widgetStyle } from '../../../../mobile/constants/widget-styles.ts';
+import { MAX_COVERED_PLACES, coveredPlaces } from '../../../../mobile/lib/covered-bottom.ts';
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
 import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/head-kinds.ts';
 import { rateKeyOf, ratePairOf, usualSpan } from '../../../../mobile/lib/rates/span.ts';
@@ -111,10 +112,83 @@ export function newDashboard(name: string, profile: string, takenIds: ReadonlySe
   };
 }
 
+/** The narrowest covered place the editor sets, and the width of a new one, in percent of the screen's width. */
+const MIN_COVERED = 1;
+const NEW_COVERED = 10;
+
+/** The bottom of the screen covered this high (percent); 0 leaves it out, and its places stay for the next time. */
+export function coverBottom(dashboard: Dashboard, percent: number): Dashboard {
+  return { ...dashboard, coveredBottom: percent || undefined };
+}
+
+/** The first place in fields of its own, the others in a list; what is the default is left out. */
+function withCovered(dashboard: Dashboard, [first, ...also]: CoveredPlace[]): Dashboard {
+  return {
+    ...dashboard,
+    coveredFrom: first.from || undefined,
+    coveredTo: first.to === 100 ? undefined : first.to,
+    coveredAlso: also.length > 0 ? also : undefined,
+  };
+}
+
+/** A covered place from here (percent of the width), at most up to where it ends. */
+export function coverFrom(dashboard: Dashboard, index: number, percent: number): Dashboard {
+  return withCovered(
+    dashboard,
+    coveredPlaces(dashboard).map((p, i) => (i === index ? { ...p, from: Math.max(0, Math.min(percent, p.to - MIN_COVERED)) } : p)),
+  );
+}
+
+/** A covered place up to here, at least from where it starts. */
+export function coverTo(dashboard: Dashboard, index: number, percent: number): Dashboard {
+  return withCovered(
+    dashboard,
+    coveredPlaces(dashboard).map((p, i) => (i === index ? { ...p, to: Math.min(100, Math.max(percent, p.from + MIN_COVERED)) } : p)),
+  );
+}
+
+/**
+ * One more covered place, in the widest room between the others, at the edge of the screen when the room ends there. The
+ * whole width covered has no room for one: it turns into two feet at the edges.
+ */
+export function addCovered(dashboard: Dashboard): Dashboard {
+  const places = coveredPlaces(dashboard);
+  if (places.length >= MAX_COVERED_PLACES) return dashboard;
+  let end = 0;
+  let room = { from: 0, to: 0 };
+  for (const p of [...places, { from: 100, to: 100 }].sort((a, b) => a.from - b.from)) {
+    if (p.from - end > room.to - room.from) room = { from: end, to: p.from };
+    end = Math.max(end, p.to);
+  }
+  const free = room.to - room.from;
+  if (free < MIN_COVERED) return withCovered(dashboard, [{ from: 0, to: NEW_COVERED }, { from: 100 - NEW_COVERED, to: 100 }]);
+  const width = Math.min(NEW_COVERED, free);
+  const from = room.to === 100 ? 100 - width : room.from === 0 ? 0 : room.from + Math.floor((free - width) / 2);
+  return withCovered(dashboard, [...places, { from, to: from + width }].sort((a, b) => a.from - b.from));
+}
+
+/** The covered bottom in short, for the editor's bar. */
+export function coveredText(dashboard: Dashboard): string {
+  if (!dashboard.coveredBottom) return 'Nothing';
+  const places = coveredPlaces(dashboard);
+  const [{ from, to }] = places;
+  const where = places.length > 1 ? `, ${places.length} places` : to - from < 100 ? `, ${from}–${to}%` : '';
+  return `${dashboard.coveredBottom}% high${where}`;
+}
+
+/** Without this covered place; the last one stays. */
+export function removeCovered(dashboard: Dashboard, index: number): Dashboard {
+  const places = coveredPlaces(dashboard);
+  return places.length > 1 ? withCovered(dashboard, places.filter((_, i) => i !== index)) : dashboard;
+}
+
 /** Selection id of the mini widget at this index of `head` ('@' cannot start a widget id, so it never clashes with one). */
 export function headSelection(index: number): string {
   return '@head:' + index;
 }
+
+/** Selection id of what covers the bottom of the screen (CoveredPanel); as above, no widget has it. */
+export const COVERED_SELECTION = '@covered';
 
 /** The index in `head` that a selection id points at, or undefined for anything else (a widget id, none). */
 export function headIndexOf(selected: string | undefined): number | undefined {
@@ -160,9 +234,9 @@ export function moveHeadWidget(dashboard: Dashboard, index: number, delta: -1 | 
   return withHead(dashboard, head);
 }
 
-/** The selection that still makes sense for this dashboard: a widget on some page, or a mini widget that exists. */
+/** The selection that still makes sense for this dashboard: a widget on some page, a mini widget that exists, or the covered bottom. */
 export function selectionAfter(dashboard: Dashboard, selected: string | undefined): string | undefined {
-  if (selected === undefined) return undefined;
+  if (selected === undefined || selected === COVERED_SELECTION) return selected;
   const head = headIndexOf(selected);
   if (head !== undefined) return head < (dashboard.head?.length ?? 0) ? selected : undefined;
   return dashboard.pages.some(p => p.widgets.some(w => w.id === selected)) ? selected : undefined;

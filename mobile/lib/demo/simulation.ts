@@ -1,3 +1,4 @@
+import { MAX_COVERED_BOTTOM, MAX_COVERED_PLACES } from '../covered-bottom.ts';
 import type { Dashboard } from '../protocol/types';
 import { DEMO_DASHBOARD, DEMO_DEVICES, DEMO_MICROPHONES, initialAudio, type DemoAudio, type DemoMicrophone } from './demo-data.ts';
 import { copyMedia, isDemoMedia } from './demo-media.ts';
@@ -245,6 +246,17 @@ export function checkDashboard(value: unknown): string[] {
   if (typeof dashboard.profile !== 'string' || !PROFILES.includes(dashboard.profile)) {
     errors.push(`profile: '${String(dashboard.profile)}' is not one of ${PROFILES.join(', ')}.`);
   }
+  const covered = dashboard.coveredBottom ?? 0;
+  if (!Number.isInteger(covered) || covered < 0 || covered > MAX_COVERED_BOTTOM) {
+    errors.push(`coveredBottom: ${covered} is out of range 0–${MAX_COVERED_BOTTOM} (percent of the screen's height).`);
+  }
+  const also = dashboard.coveredAlso ?? [];
+  if (also.length >= MAX_COVERED_PLACES) errors.push(`coveredAlso: ${also.length} places; at most ${MAX_COVERED_PLACES - 1} are allowed.`);
+  [{ from: dashboard.coveredFrom ?? 0, to: dashboard.coveredTo ?? 100 }, ...also].forEach(({ from, to }, i) => {
+    if (from >= 0 && to <= 100 && from < to) return;
+    const path = i === 0 ? 'coveredFrom, coveredTo' : `coveredAlso[${i - 1}]`;
+    errors.push(`${path}: ${from}–${to} is not a part of the screen's width (percent, 0–100, from below to).`);
+  });
   const columns = dashboard.columns;
   const rows = dashboard.rows;
   if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns! < 1 || rows! < 1) {

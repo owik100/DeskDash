@@ -261,6 +261,13 @@ describe('the simulation start dashboard', () => {
     const columns = DEMO_DASHBOARD.columns;
 
     assert.ok(Array.from({ length: rows - 1 }, (_, r) => r).some(r => Array.from({ length: columns - 1 }, (_, c) => c).some(c => fits(r, c))));
-    assert.deepEqual(checkDashboard(new SimulatedServer({ store: memoryStore() }).dashboards()[0]), []);
+    const dashboard = new SimulatedServer({ store: memoryStore() }).dashboards()[0];
+    assert.deepEqual(checkDashboard(dashboard), []);
+    assert.deepEqual(checkDashboard({ ...dashboard, coveredBottom: 20 }), []);
+    assert.equal(checkDashboard({ ...dashboard, coveredBottom: 21 }).length, 1);
+    assert.deepEqual(checkDashboard({ ...dashboard, coveredFrom: 30, coveredTo: 70 }), []);
+    assert.equal(checkDashboard({ ...dashboard, coveredFrom: 70, coveredTo: 30 }).length, 1);
+    assert.deepEqual(checkDashboard({ ...dashboard, coveredTo: 3, coveredAlso: [{ from: 97, to: 100 }] }), []);
+    assert.equal(checkDashboard({ ...dashboard, coveredTo: 3, coveredAlso: [{ from: 97, to: 101 }] }).length, 1);
   });
 });
