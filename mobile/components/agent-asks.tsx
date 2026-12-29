@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TimerAlerts } from '@/components/timer-alerts';
@@ -7,7 +7,7 @@ import { useDemo } from '@/hooks/use-app-start';
 import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
-import { ASKS_KEY, askLook, choose, nothingChosen, readAsks, shownAsks, type AgentAsk, type AskOption, type Chosen } from '@/lib/ai-sessions/asks';
+import { ALLOW, ASKS_KEY, DENY, askLook, choose, nothingChosen, readAsks, shownAsks, type AgentAsk, type AskOption, type Chosen } from '@/lib/ai-sessions/asks';
 import { appName } from '@/lib/ai-sessions/sessions';
 import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
 import type { ErrorBody, JsonValue } from '@/lib/protocol/types';
@@ -21,6 +21,8 @@ const MAX_WIDTH = 560;
 const NUDGE_MS = 4000;
 /** The most of the screen's height the question and its answers take in a popup. */
 const POPUP_PART = 0.35;
+/** Allow comes up under a finger that was on its way to something else: it takes a tap only after this. */
+const ARMED_AFTER_MS = 800;
 
 /** What is chosen so far; of another question than the one that waits, it is nothing. */
 interface Form {
@@ -33,13 +35,14 @@ interface Form {
 
 /**
  * What comes up over every screen (mounted once in app/_layout.tsx): the messages (components/timer-alerts.tsx), and the
- * questions of Claude Code, Codex and OpenCode on the PC, when the panel lets this device answer them. They ask on the PC at the same
+ * questions of Claude Code, Codex and OpenCode on the PC and what they ask to be allowed, when the panel lets this device answer. They ask on the PC at the same
  * time and take the first answer; the question goes from here when it was answered there. "On the PC" only puts it away on
  * this device, until its session is tapped in the widget. Large or a popup above the messages, as the AI sessions widget says (lib/ai-sessions/asks.ts).
  */
 export function AgentAsks() {
   const demo = useDemo();
-  const allowed = useMayAnswer() && !demo;
+  const may = useMayAnswer();
+  const allowed = may !== '' && !demo;
   const { serverUrl } = useServerUrl();
   const authHeaders = useAuthHeaders();
   const look = useSyncExternalStore(askLook.subscribe, askLook.get, askLook.get);
@@ -60,7 +63,7 @@ export function AgentAsks() {
       .then(answer => setAsks(readAsks(answer)))
       .catch(() => {});
     return () => controller.abort();
-  }, [ids, serverUrl, authHeaders]);
+  }, [ids, may, serverUrl, authHeaders]);
 
   const waiting = asks.filter(({ id }) => ids.split(' ').includes(id));
   // One put away here too: its message would only say again what was just put away.
@@ -115,20 +118,21 @@ export function AgentAsks() {
   );
 }
 
-/** Whether the panel lets this device answer; asked again when it connects and when the panel changes something. */
-function useMayAnswer(): boolean {
+/** What the panel lets this device answer, empty: nothing; asked again when it connects and when the panel changes something. */
+function useMayAnswer(): '' | 'questions' | 'permissions' | 'both' {
   const { serverUrl } = useServerUrl();
   const paired = usePairing().pairing !== null;
   const authHeaders = useAuthHeaders();
   const client = useDeskClient();
   const connected = useConnection().status === 'connected';
-  const [allowed, setAllowed] = useState(false);
+  const [allowed, setAllowed] = useState<ReturnType<typeof useMayAnswer>>('');
   useEffect(() => {
     if (!serverUrl || !paired || !connected) return;
     const controller = new AbortController();
     const ask = async () => {
       const me = await ownDevice(serverUrl, authHeaders(), controller.signal);
-      if (!controller.signal.aborted) setAllowed(me?.answersAgents === true);
+      const [questions, permissions] = [me?.answersAgents === true, me?.approvesAgents === true];
+      if (!controller.signal.aborted) setAllowed(questions && permissions ? 'both' : questions ? 'questions' : permissions ? 'permissions' : '');
     };
     void ask();
     const stop = client?.onDashboardsChanged(() => void ask());
@@ -137,7 +141,7 @@ function useMayAnswer(): boolean {
       stop?.();
     };
   }, [serverUrl, paired, connected, authHeaders, client]);
-  return allowed && paired;
+  return paired ? allowed : '';
 }
 
 /** The ids of ai.asks in one text, so nothing is read again while they are the same. */
@@ -161,14 +165,21 @@ function Question({ ask, form: { chosen, index }, popup, url, onChange, onAway }
   const { height } = useWindowDimensions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const { permission } = ask;
+  const [armed, setArmed] = useState(permission === null);
+  useEffect(() => {
+    if (armed) return;
+    const timer = setTimeout(() => setArmed(true), ARMED_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [armed]);
   const question = ask.questions[index];
   const last = index === ask.questions.length - 1;
   const ready = chosen[index].length > 0 && !busy;
 
-  async function send() {
+  async function send(answers: Chosen) {
     setBusy(true);
     setError(undefined);
-    const problem = await answer(url, authHeaders(), chosen);
+    const problem = await answer(url, authHeaders(), answers);
     setBusy(false);
     if (problem) setError(problem);
     else onAway();
@@ -184,7 +195,7 @@ function Question({ ask, form: { chosen, index }, popup, url, onChange, onAway }
       <View style={styles.head}>
         <View style={styles.texts}>
           <Text style={[styles.title, { color: theme.warning }]} numberOfLines={1}>
-            {appName(ask)} has a question
+            {appName(ask)} {permission ? 'needs permission' : 'has a question'}
           </Text>
           <Text style={[styles.small, { color: theme.muted }]} numberOfLines={1}>
             {about}
@@ -196,12 +207,20 @@ function Question({ ask, form: { chosen, index }, popup, url, onChange, onAway }
           </Pressable>
         )}
       </View>
-      <ScrollView style={[styles.scroll, popup && { maxHeight: height * POPUP_PART }]} contentContainerStyle={popup ? styles.chips : styles.options}>
+      <ScrollView style={[styles.scroll, popup && { maxHeight: height * POPUP_PART }]} contentContainerStyle={popup && !permission ? styles.chips : styles.options}>
         <Text style={[styles.question, popup && styles.short, { color: theme.text }]} numberOfLines={popup ? 3 : undefined}>
           {question.question}
         </Text>
         {question.multiple && <Text style={[styles.small, popup && styles.whole, { color: theme.muted }]}>You can choose more than one.</Text>}
-        {question.options.map(option => {
+        {permission && (
+          <>
+            <Text style={[styles.what, { color: theme.text, backgroundColor: theme.track }]} selectable>
+              {permission.what}
+            </Text>
+            {permission.why !== null && <Text style={[styles.small, { color: theme.muted }]}>{permission.why}</Text>}
+          </>
+        )}
+        {!permission && question.options.map(option => {
           const props = { option, multiple: question.multiple, on: chosen[index].includes(option.label), onPress: () => pick(option.label) };
           return popup ? <Chip key={option.label} {...props} /> : <Option key={option.label} {...props} />;
         })}
@@ -209,7 +228,14 @@ function Question({ ask, form: { chosen, index }, popup, url, onChange, onAway }
       {error !== undefined && <Text style={[styles.small, { color: theme.critical }]}>{error}</Text>}
       <View style={styles.buttons}>
         <Button text={index > 0 ? 'Back' : 'On the PC'} disabled={busy} onPress={index > 0 ? () => onChange({ index: index - 1 }) : onAway} />
-        <Button text={!last ? 'Next' : busy ? 'Sending…' : 'Answer'} main disabled={!ready} onPress={last ? () => void send() : () => onChange({ index: index + 1 })} />
+        {permission ? (
+          <>
+            <Button text={DENY} disabled={busy || !armed} onPress={() => void send([[DENY]])} />
+            <Button text={busy ? 'Sending…' : ALLOW} main disabled={busy || !armed} onPress={() => void send([[ALLOW]])} />
+          </>
+        ) : (
+          <Button text={!last ? 'Next' : busy ? 'Sending…' : 'Answer'} main disabled={!ready} onPress={last ? () => void send(chosen) : () => onChange({ index: index + 1 })} />
+        )}
       </View>
     </View>
   );
@@ -306,6 +332,8 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 15, fontWeight: '600' },
   whole: { width: '100%' },
   question: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
+  /** A command, or a change of files: all of it, so it scrolls. */
+  what: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }), fontSize: 13, lineHeight: 19, borderRadius: 8, padding: 10 },
   short: { width: '100%', fontSize: 15, lineHeight: 20 },
   option: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
   mark: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },

@@ -15,8 +15,12 @@ namespace DeskDash.Modules.Online;
 /// <param name="Info">As OpenCode describes it, without what was said in it.</param>
 /// <param name="Working">Its agent, or a helper of it, runs now; also while it waits for the user.</param>
 /// <param name="Forms">The questions it waits with, also those of its helpers.</param>
-/// <param name="NeedsPermission">It waits to be allowed something.</param>
-public sealed record OpenCodeSession(JsonElement Info, bool Working, IReadOnlyList<JsonElement> Forms, bool NeedsPermission);
+/// <param name="Permissions">What it, or a helper of it, waits to be allowed.</param>
+public sealed record OpenCodeSession(JsonElement Info, bool Working, IReadOnlyList<JsonElement> Forms, IReadOnlyList<OpenCodePermission> Permissions);
+
+/// <param name="Request">As OpenCode describes it; of a command only its parts, without what joins them.</param>
+/// <param name="Tool">The tool that needs it, with all it was given; null when OpenCode does not say.</param>
+public sealed record OpenCodePermission(JsonElement Request, JsonElement? Tool);
 
 /// <summary>
 /// The server OpenCode keeps in the background for its own windows. It is only asked, never started. Where it listens, and
@@ -44,6 +48,9 @@ public sealed class OpenCodeServer : IDisposable
     private IReadOnlyList<OpenCodeSession>? _last;
     private AgentSessionsException? _failure;
     private DateTimeOffset? _askedAt;
+
+    /// <summary>By the ids of the permissions: they do not change while they wait.</summary>
+    private Dictionary<string, OpenCodePermission> _permissions = [];
 
     public OpenCodeServer(TimeProvider time)
         : this(time, StateFolder(), IsOpenCode)
@@ -90,7 +97,15 @@ public sealed class OpenCodeServer : IDisposable
 
     /// <param name="answer">By the keys of the form's fields.</param>
     /// <exception cref="AgentSessionsException">It did not take the answer.</exception>
-    public AgentAnswerResult Reply(string sessionId, string formId, IReadOnlyDictionary<string, object> answer)
+    public AgentAnswerResult Reply(string sessionId, string formId, IReadOnlyDictionary<string, object> answer) =>
+        Send($"api/session/{Uri.EscapeDataString(sessionId)}/form/{Uri.EscapeDataString(formId)}/reply", new { answer });
+
+    /// <summary>Allows it this once, or says no as its own window does.</summary>
+    /// <exception cref="AgentSessionsException">It did not take the answer.</exception>
+    public AgentAnswerResult Decide(string sessionId, string permissionId, bool allow) =>
+        Send($"api/session/{Uri.EscapeDataString(sessionId)}/permission/{Uri.EscapeDataString(permissionId)}/reply", new { decision = allow ? "once" : "reject" });
+
+    private AgentAnswerResult Send(string path, object body)
     {
         try
         {
@@ -101,8 +116,8 @@ public sealed class OpenCodeServer : IDisposable
 
             var status = Task.Run(async () =>
             {
-                using var request = Request(server, HttpMethod.Post, $"api/session/{Uri.EscapeDataString(sessionId)}/form/{Uri.EscapeDataString(formId)}/reply");
-                request.Content = JsonContent.Create(new { answer });
+                using var request = Request(server, HttpMethod.Post, path);
+                request.Content = JsonContent.Create(body);
                 using var response = await _http.SendAsync(request).ConfigureAwait(false);
                 return response.StatusCode;
             }).GetAwaiter().GetResult();
@@ -152,7 +167,8 @@ public sealed class OpenCodeServer : IDisposable
         var order = sessions.Keys.ToList();
         var working = new HashSet<string>();
         var forms = new Dictionary<string, List<JsonElement>>();
-        var permissions = new HashSet<string>();
+        var permissions = new Dictionary<string, List<OpenCodePermission>>();
+        var asking = new Dictionary<string, OpenCodePermission>();
         foreach (var id in active)
         {
             if (await RootOfAsync(server, id, sessions).ConfigureAwait(false) is not { } root)
@@ -173,13 +189,39 @@ public sealed class OpenCodeServer : IDisposable
             }
 
             asked.AddRange(Data(await GetAsync(server, $"{own}/form").ConfigureAwait(false)));
-            if (Data(await GetAsync(server, $"{own}/permission").ConfigureAwait(false)).Any())
+            foreach (var request in Data(await GetAsync(server, $"{own}/permission").ConfigureAwait(false)))
             {
-                permissions.Add(root);
+                var key = Text(request, "id") ?? "";
+                if (!_permissions.TryGetValue(key, out var permission))
+                {
+                    permission = new OpenCodePermission(request, await ToolOfAsync(server, own, request).ConfigureAwait(false));
+                }
+
+                asking[key] = permission;
+                if (!permissions.TryGetValue(root, out var needed))
+                {
+                    permissions[root] = needed = [];
+                }
+
+                needed.Add(permission);
             }
         }
 
-        return [.. order.Select(id => new OpenCodeSession(sessions[id], working.Contains(id), forms.GetValueOrDefault(id) ?? [], permissions.Contains(id)))];
+        _permissions = asking;
+
+        return [.. order.Select(id => new OpenCodeSession(sessions[id], working.Contains(id), forms.GetValueOrDefault(id) ?? [], permissions.GetValueOrDefault(id) ?? []))];
+    }
+
+    private async Task<JsonElement?> ToolOfAsync(Registration server, string session, JsonElement request)
+    {
+        if (Object(request, "source") is not { } source || Text(source, "messageID") is not { } message || Text(source, "id") is not { } id
+            || Object(await GetAsync(server, $"{session}/message/{Uri.EscapeDataString(message)}").ConfigureAwait(false) ?? default, "data") is not { } said
+            || !said.TryGetProperty("content", out var parts) || parts.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        return parts.EnumerateArray().Where(p => Text(p, "type") == "tool" && Text(p, "id") == id).Select(p => (JsonElement?)p).FirstOrDefault();
     }
 
     /// <summary>The session of the user a helper works for; itself when it is one. Null when it is gone meanwhile.</summary>

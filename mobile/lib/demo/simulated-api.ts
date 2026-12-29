@@ -85,6 +85,7 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
       protocol: PROTOCOL_VERSION,
       strongActions: true,
       answersAgents: false,
+      approvesAgents: false,
     };
     return ok({ devices: [device], file: 'devices.json' });
   }

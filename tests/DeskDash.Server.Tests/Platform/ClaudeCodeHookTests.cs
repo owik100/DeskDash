@@ -28,7 +28,7 @@ namespace DeskDash.Server.Tests.Platform
             _hook.TurnOn(5267);
             _hook.State(5267).Should().Be(AgentHookState.On);
             var entry = Settings["hooks"]!["PermissionRequest"]![0]!;
-            entry["matcher"]!.GetValue<string>().Should().Be("AskUserQuestion");
+            entry["matcher"]!.GetValue<string>().Should().Be("*");
             entry["hooks"]![0]!["args"]![3]!.GetValue<string>().Should().Contain("http://127.0.0.1:5267/api/hooks/claude").And.EndWith("exit /b 0").And.NotContain("\"");
 
             _hook.TurnOff();
@@ -73,6 +73,13 @@ namespace DeskDash.Server.Tests.Platform
             _hook.State(5300).Should().Be(AgentHookState.On);
 
             var settings = Settings;
+            settings["hooks"]!["PermissionRequest"]![0]!["matcher"] = "AskUserQuestion";
+            File.WriteAllText(_hook.Path, settings.ToJsonString());
+            _hook.State(5300).Should().Be(AgentHookState.Outdated, "it brings only the questions");
+            _hook.TurnOn(5300);
+            Settings["hooks"]!["PermissionRequest"]!.AsArray().Should().ContainSingle();
+
+            settings = Settings;
             settings["disableAllHooks"] = true;
             File.WriteAllText(_hook.Path, settings.ToJsonString());
             _hook.State(5300).Should().Be(AgentHookState.Blocked);

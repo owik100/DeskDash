@@ -22,7 +22,10 @@ public class OpenCodeTests
           {"key":"q1","title":"Extras","description":"With what?","type":"multiselect","options":[{"value":"m","label":"Milk"},{"value":"s","label":"Sugar"}]}]}
         """;
 
+    private const string Permission = """{"id":"per1","sessionID":"helper","action":"shell","resources":["echo a","b"],"source":{"type":"tool","messageID":"m1","id":"c1"}}""";
+
     private readonly Clock _time = new();
+    private bool _decided;
     private readonly List<string> _said = [];
     private List<OpenCodeSession>? _sessions = [];
     private bool _hasWindow = true;
@@ -33,7 +36,7 @@ public class OpenCodeTests
     private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement;
 
     private static OpenCodeSession Session(string id, bool working = false, string? form = null, bool permission = false, long busy = Now - 9000, long? idle = null) => new(
-        Json(Info(id, busy, idle)), working, form is null ? [] : [Json(form)], permission);
+        Json(Info(id, busy, idle)), working, form is null ? [] : [Json(form)], permission ? [new(Json("""{"id":"per","sessionID":"a","action":"shell","resources":["ls"]}"""), null)] : []);
 
     private static string Info(string id, long busy = Now - 9000, long? idle = null) => JsonSerializer.Serialize(new
     {
@@ -98,7 +101,34 @@ public class OpenCodeTests
     {
         _sessions = [Session("a", true, $$"""{"id":"f","sessionID":"a","fields":[{"key":"b","description":"Tea?","type":"string","options":[{"value":"y","label":"Yes"}]},{{field}}]}""")];
 
-        new OpenCodeAsks(_time, () => _sessions, (_, _, _) => AgentAnswerResult.Taken).Look().Should().BeEmpty();
+        new OpenCodeAsks(_time, () => _sessions, (_, _, _) => AgentAnswerResult.Taken, (_, _, _) => AgentAnswerResult.Taken).Look().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("""{"action":"shell","resources":["echo a","b"]}""", """{"command":"echo a && b","description":"Both","workdir":"D:\\x"}""", "Run this command?", "echo a && b\nworkdir: D:\\x", "Both")]
+    [InlineData("""{"action":"shell","resources":["echo a","b"]}""", null, null, null, null)]
+    [InlineData("""{"action":"edit","resources":["a.txt"],"metadata":{"files":[{"file":"a.txt","patch":"+hello"},{"file":"b.txt","patch":"-bye"}]}}""", null, "Change these files?", "+hello\n-bye", null)]
+    [InlineData("""{"action":"edit","resources":["a.txt"],"metadata":{"files":[{"file":"a.txt"}]}}""", null, null, null, null)]
+    [InlineData("""{"action":"external_directory","resources":["D:\\x\\*"],"message":"Outside"}""", """{"path":"D:\\x\\a"}""", "Allow external_directory?", "D:\\x\\*\npath: D:\\x\\a", "Outside")]
+    public void WhatItWantsToDo_IsShownWhole_OrLeftToThePc(string request, string? input, string? title, string? what, string? why)
+    {
+        var said = "";
+        var tool = input is null ? (JsonElement?)null : Json($$"""{"type":"tool","state":{"input":{{input}} } }""");
+        _sessions = [Session("a", true) with { Permissions = [new(Json($$"""{"id":"p","sessionID":"helper",{{request[1..]}}"""), tool)] }];
+        var asks = new OpenCodeAsks(_time, () => _sessions, (_, _, _) => AgentAnswerResult.Gone, (session, permission, allow) =>
+        {
+            said += $"{session} {permission} {allow};";
+            return AgentAnswerResult.Taken;
+        });
+
+        var ask = asks.Look().SingleOrDefault();
+        (ask?.Questions[0].Question, ask?.Permission?.What, ask?.Permission?.Why).Should().Be((title, what, why));
+        if (ask is not null)
+        {
+            asks.Answer(ask, [["Allow"]]).Should().Be(AgentAnswerResult.Taken);
+            asks.Answer(ask, [["Deny"]]).Should().Be(AgentAnswerResult.Taken);
+            said.Should().Be("helper p True;helper p False;");
+        }
     }
 
     [Fact]
@@ -116,11 +146,17 @@ public class OpenCodeTests
             _time.Advance(1);
             Registered(app.Urls.Single());
             var sessions = server.Sessions()!;
-            sessions.Select(s => (s.Info.GetProperty("id").GetString(), s.Working, s.Forms.Count, s.NeedsPermission)).Should().Equal(("rests", false, 0, false), ("root", true, 1, true));
+            sessions.Select(s => (s.Info.GetProperty("id").GetString(), s.Working, s.Forms.Count, s.Permissions.Count)).Should().Equal(("rests", false, 0, 0), ("root", true, 1, 1));
             server.Sessions().Should().BeSameAs(sessions, "once a second is enough");
 
             var asks = new OpenCodeAsks(_time, server);
-            var ask = asks.Look().Should().ContainSingle().Subject;
+            asks.Look().Should().HaveCount(2);
+            var wanted = asks.Look().Single(a => a.Permission is not null);
+            wanted.Permission!.What.Should().Be("echo a && b");
+            asks.Answer(wanted, [["Deny"]]).Should().Be(AgentAnswerResult.Taken);
+            _said.Should().Equal("""helper per1 {"decision":"reject"}""");
+            _said.Clear();
+            var ask = asks.Look().Single(a => a.Permission is null);
             ask.Session.Should().Be(AgentSession.IdOf("opencode", "root"), "the user knows nothing of its helper");
             ask.Questions.Should().BeEquivalentTo(
             [
@@ -169,7 +205,8 @@ public class OpenCodeTests
                 "/api/session/helper" => """{"data":{"id":"helper","parentID":"root"}}""",
                 "/api/session/root" => $$"""{"data":{{Info("root")}} }""",
                 "/api/session/helper/form" => $$"""{"data":[{{(_said.Count == 0 ? Question : "")}}]}""",
-                "/api/session/helper/permission" => """{"data":[{"id":"per1"}]}""",
+                "/api/session/helper/permission" => $$"""{"data":[{{(_decided ? "" : Permission)}}]}""",
+                "/api/session/helper/message/m1" => """{"data":{"content":[{"type":"text"},{"type":"tool","id":"other"},{"type":"tool","id":"c1","state":{"input":{"command":"echo a && b"}}}]}}""",
                 _ => null,
             };
             if (context.Request.Method == "POST")
@@ -180,6 +217,7 @@ public class OpenCodeTests
                     using var body = new StreamReader(context.Request.Body);
                     var path = context.Request.Path.Value!.Split('/');
                     _said.Add($"{path[3]} {path[5]} {await body.ReadToEndAsync()}");
+                    _decided |= path[4] == "permission";
                 }
 
                 return;

@@ -212,4 +212,6 @@ export interface DeviceInfo {
   dashboardId?: string;
   /** Whether it may answer the questions of the AI programs on the PC; left out by an older server. */
   answersAgents?: boolean;
+  /** Whether it may allow what those programs want to do, such as a command; left out by an older server. */
+  approvesAgents?: boolean;
 }

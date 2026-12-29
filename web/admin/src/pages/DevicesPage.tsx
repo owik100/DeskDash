@@ -26,6 +26,9 @@ const BROWSER_WARNING =
 const CLAUDE_WARNING =
   "Let this browser answer Claude Code, Codex and OpenCode on this PC?\n\nIt sees their questions, which say what you work on, and they go on with its answers. A browser is protected less than the DeskDash app.";
 
+const APPROVE_WARNING =
+  "Let this browser allow what Claude Code, Codex and OpenCode want to do on this PC?\n\nAnyone who uses it can then have them run a command or change files here. A browser is protected less than the DeskDash app.";
+
 function asAdminError(failure: unknown): AdminError {
   return failure instanceof AdminError ? failure : new AdminError(String(failure), 0);
 }
@@ -169,7 +172,7 @@ export function DevicesPage() {
   );
 }
 
-type Allowed = Partial<Pick<AdminDevice, 'strongActions' | 'answersAgents'>>;
+type Allowed = Partial<Pick<AdminDevice, 'strongActions' | 'answersAgents' | 'approvesAgents'>>;
 
 /** What the device may do on this PC besides showing data, sound and media: a switch for each, under its row. */
 function Permissions({ device, onChange }: { device: AdminDevice; onChange: (allowed: Allowed) => void }) {
@@ -202,6 +205,15 @@ function Permissions({ device, onChange }: { device: AdminDevice; onChange: (all
           className="switch"
           checked={device.answersAgents}
           onChange={event => turn({ answersAgents: event.target.checked }, CLAUDE_WARNING)}
+        />
+      </Setting>
+      <Setting id={`${device.id}-approve`} label="AI permissions" description="See what they want to do, such as run a command or change files, and allow or deny it.">
+        <input
+          id={`${device.id}-approve`}
+          type="checkbox"
+          className="switch"
+          checked={device.approvesAgents}
+          onChange={event => turn({ approvesAgents: event.target.checked }, APPROVE_WARNING)}
         />
       </Setting>
     </div>

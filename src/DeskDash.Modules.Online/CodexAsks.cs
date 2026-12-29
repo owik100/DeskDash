@@ -6,9 +6,10 @@ using static DeskDash.Modules.Online.JsonParts;
 namespace DeskDash.Modules.Online;
 
 /// <summary>
-/// The questions of Codex, from its server (<see cref="CodexServer"/>), and their answers. Two kinds: those it goes on
+/// The questions of Codex and what it asks to be allowed, from its server (<see cref="CodexServer"/>), and their answers. Two kinds: those it goes on
 /// without (<see cref="CodexQuestions"/>), answered with a message, and those it stands still for, answered as one of its own
-/// windows would. Nothing is written to Codex's settings. A question to answer in words, or with a secret, is left to the PC.
+/// windows would. Nothing is written to Codex's settings. A question to answer in words, or with a secret, is left to the PC,
+/// and so is a permission that does not say all it is for.
 /// </summary>
 public sealed class CodexAsks(TimeProvider time, Func<IReadOnlyList<CodexThread>?> threads, Func<string, string, bool> say, Func<string, JsonElement, object, bool> respond, Func<bool> hasWindow)
     : IAgentAskSource
@@ -71,13 +72,7 @@ public sealed class CodexAsks(TimeProvider time, Func<IReadOnlyList<CodexThread>
                 return AgentAnswerResult.Gone;
             }
 
-            var taken = asked.Message is { } message
-                ? say(asked.ThreadId, CodexQuestions.Reply(message.ItemId, message.Questions.Zip(answers, (q, a) => (q, a[0]))))
-                : respond(asked.ThreadId, asked.Held!.Value, new
-                {
-                    answers = asked.QuestionIds!.Zip(answers).ToDictionary(p => p.First, p => new { answers = p.Second }),
-                });
-            if (!taken)
+            if (!asked.Send(answers))
             {
                 return AgentAnswerResult.Gone;
             }
@@ -87,11 +82,11 @@ public sealed class CodexAsks(TimeProvider time, Func<IReadOnlyList<CodexThread>
         }
     }
 
-    private static IEnumerable<Asked> AsksOf(CodexThread open, DateTimeOffset now)
+    private IEnumerable<Asked> AsksOf(CodexThread open, DateTimeOffset now)
     {
         var own = Text(open.Thread, "id")!;
-        AgentAsk Ask(string what, DateTimeOffset at, IReadOnlyList<AgentAskQuestion> questions) => new(
-            AgentSession.IdOf(App, $"{own} {what}"), App, AgentSession.IdOf(App, own), ClaudeCodeSessions.Folder(Text(open.Thread, "cwd")), at, questions);
+        AgentAsk Ask(string what, DateTimeOffset at, IReadOnlyList<AgentAskQuestion> questions, AgentAskPermission? permission = null) => new(
+            AgentSession.IdOf(App, $"{own} {what}"), App, AgentSession.IdOf(App, own), ClaudeCodeSessions.Folder(Text(open.Thread, "cwd")), at, questions, permission);
 
         foreach (var message in open.Unanswered.Where(m => m.Questions.All(q => q.Options is { Count: > 0 })))
         {
@@ -99,13 +94,102 @@ public sealed class CodexAsks(TimeProvider time, Func<IReadOnlyList<CodexThread>
             yield return new Asked(
                 Ask($"{message.ItemId} {left}", message.AtMs is { } at ? DateTimeOffset.FromUnixTimeMilliseconds(at) : now,
                     [.. message.Questions.Select(q => new AgentAskQuestion(q.Title, null, false, [.. q.Options!.Distinct().Select(o => new AgentAskOption(o, null))]))]),
-                own, message, null, null);
+                answers => say(own, CodexQuestions.Reply(message.ItemId, message.Questions.Zip(answers, (q, a) => (q, a[0])))));
         }
 
-        if (open.Held is { } held && Object(held, "params") is { } asked && HeldQuestions(asked) is { } questions)
+        foreach (var held in open.Held ?? [])
         {
-            yield return new Asked(Ask(Text(asked, "itemId") ?? "", now, [.. questions.Select(q => q.Question)]), own, null, held, [.. questions.Select(q => q.Id)]);
+            if (Object(held.Message, "params") is not { } asked)
+            {
+                continue;
+            }
+
+            var item = Text(asked, "itemId") ?? "";
+            if (Text(held.Message, "method") == CodexServer.QuestionRequest)
+            {
+                if (HeldQuestions(asked) is { } questions)
+                {
+                    yield return new Asked(Ask(item, now, [.. questions.Select(q => q.Question)]), answers => respond(own, held.Message, new
+                    {
+                        answers = questions.Zip(answers).ToDictionary(p => p.First.Id, p => new { answers = p.Second }),
+                    }));
+                }
+            }
+            else if (Wanted(held, asked, Text(open.Thread, "cwd")) is var (title, permission))
+            {
+                var at = Number(asked, "startedAtMs") is { } ms and > 0 and < 253402300800000 ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : now;
+                yield return new Asked(
+                    Ask($"{item} {Text(asked, "approvalId")} {held.Message.GetProperty("id").GetRawText()}", at, AgentAskPermission.Question(title), permission),
+                    // "cancel" is the No of its own window: Codex stops and waits. A plain "decline" it does not always take.
+                    answers => respond(own, held.Message, new { decision = AgentAskPermission.IsAllowed(answers) ? "accept" : "cancel" }));
+            }
         }
+    }
+
+    /// <summary>Null when it can't be told whole, or a plain yes and no are not what Codex takes.</summary>
+    private static (string Title, AgentAskPermission Permission)? Wanted(CodexRequest held, JsonElement asked, string? folder)
+    {
+        string title;
+        string? what;
+        if (Text(held.Message, "method") == CodexServer.FilesRequest)
+        {
+            if (held.Item is not { } item || !item.TryGetProperty("changes", out var changes) || changes.ValueKind != JsonValueKind.Array
+                || changes.EnumerateArray().Any(c => Text(c, "path") is null || Text(c, "diff") is null))
+            {
+                return null;
+            }
+
+            title = changes.GetArrayLength() == 1 ? "Change this file?" : "Change these files?";
+            what = PermissionText.Lines(
+            [
+                .. changes.EnumerateArray().Select(c => PermissionText.Lines(
+                    $"{(Object(c, "kind") is { } kind ? Text(kind, "type") : null) ?? "change"} {Text(c, "path")}{(Object(c, "kind") is { } moved && Text(moved, "move_path") is { } to ? $" → {to}" : "")}",
+                    Text(c, "diff"))),
+                Text(asked, "grantRoot") is { } root ? $"And whatever else it writes in {root}" : null,
+            ]);
+        }
+        else
+        {
+            // Another kind types into a command that runs already, or needs more than a device can tell.
+            if (Text(asked, "kind") is not (null or "command") || (asked.TryGetProperty("availableDecisions", out var offered) && offered.ValueKind == JsonValueKind.Array
+                && !(Offers(offered, "accept") && Offers(offered, "cancel"))))
+            {
+                return null;
+            }
+
+            var network = Object(asked, "networkApprovalContext");
+            if (Text(asked, "command") is not { } command && network is null)
+            {
+                return null;
+            }
+
+            title = network is null ? "Run this command?" : "Let it connect?";
+            what = PermissionText.Lines(
+                network is { } to ? $"{Text(to, "protocol")} {Text(to, "host")}" : null,
+                Text(asked, "command") is { } run ? Plain(run, asked) : null,
+                Text(asked, "cwd") is { } cwd && cwd != folder ? $"in {cwd}" : null,
+                Object(asked, "additionalPermissions") is { } more ? $"with {more.GetRawText()}" : null);
+        }
+
+        return AgentAskPermission.Of(what, Text(asked, "reason")) is { } permission ? (title, permission) : null;
+
+        static bool Offers(JsonElement offered, string decision) => offered.EnumerateArray().Any(o => o.ValueKind == JsonValueKind.String && o.GetString() == decision);
+    }
+
+    /// <summary>The command without the PowerShell it is run with, when that is all there is around it.</summary>
+    private static string Plain(string command, JsonElement asked)
+    {
+        if (asked.TryGetProperty("commandActions", out var actions) && actions.ValueKind == JsonValueKind.Array && actions.GetArrayLength() == 1 && Text(actions[0], "command") is { } inner
+            && command.EndsWith($" -Command '{inner}'", StringComparison.Ordinal))
+        {
+            var shell = command[..^$" -Command '{inner}'".Length].Trim('"');
+            if (!shell.Contains('"') && Path.GetFileName(shell).ToLowerInvariant() is "powershell.exe" or "pwsh.exe")
+            {
+                return inner;
+            }
+        }
+
+        return command;
     }
 
     private static List<(string Id, AgentAskQuestion Question)>? HeldQuestions(JsonElement asked)
@@ -139,6 +223,6 @@ public sealed class CodexAsks(TimeProvider time, Func<IReadOnlyList<CodexThread>
         return questions;
     }
 
-    /// <param name="Message">Of a question Codex goes on without; else <paramref name="Held"/>, the request it waits with.</param>
-    private sealed record Asked(AgentAsk Ask, string ThreadId, CodexAskingMessage? Message, JsonElement? Held, IReadOnlyList<string>? QuestionIds);
+    /// <param name="Send">Gives Codex the answers; false when it does not wait for them any more.</param>
+    private sealed record Asked(AgentAsk Ask, Func<IReadOnlyList<IReadOnlyList<string>>, bool> Send);
 }

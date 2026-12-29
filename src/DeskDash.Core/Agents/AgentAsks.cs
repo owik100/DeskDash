@@ -15,10 +15,12 @@ public sealed record AgentAskQuestion(string Question, string? Header, bool Mult
 
 /// <summary>What a session of an AI program asks the user, one or more questions at once.</summary>
 /// <param name="Id">Random, given here.</param>
-/// <param name="App">The program: "claude".</param>
+/// <param name="App">The program: "claude", "codex" or "opencode".</param>
 /// <param name="Session">The session's id in ai.sessions.</param>
 /// <param name="Folder">The last part of the folder it works in.</param>
-public sealed record AgentAsk(string Id, string App, string Session, string? Folder, DateTimeOffset At, IReadOnlyList<AgentAskQuestion> Questions);
+/// <param name="Permission">Set when it asks to be allowed something: then for the devices that may allow it.</param>
+public sealed record AgentAsk(
+    string Id, string App, string Session, string? Folder, DateTimeOffset At, IReadOnlyList<AgentAskQuestion> Questions, AgentAskPermission? Permission = null);
 
 public enum AgentAnswerResult
 {
@@ -34,7 +36,8 @@ public enum AgentAnswerResult
 /// <summary>
 /// The questions AI programs on this computer wait with, for the devices allowed to answer them. The program asks on the
 /// computer at the same time and the first answer counts. It does not say when it was answered there, so while a question
-/// is held the sessions are watched: one that waited and does not any more has its answer. Kept in memory only. The
+/// is held the sessions are watched: one that waited and does not any more has its answer, and so has one never seen
+/// waiting for <see cref="SeenWithin"/>, answered before that was noticed. Kept in memory only. The
 /// questions of a program that does not bring them are looked for (<see cref="IAgentAskSource"/>).
 /// </summary>
 /// <param name="store">Asked for only when a question waits: the store is made of every provider's keys, this one's too.</param>
@@ -42,6 +45,9 @@ public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, Time
 {
     /// <summary>More than anyone has open at once; the oldest is let go.</summary>
     public const int Most = 10;
+
+    /// <summary>A program says that it waits a few seconds late.</summary>
+    public static readonly TimeSpan SeenWithin = TimeSpan.FromSeconds(10);
 
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
 
@@ -69,9 +75,9 @@ public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, Time
     /// computer or the same session asks something newer; cancelled with <paramref name="cancellationToken"/>.
     /// </summary>
     public async Task<IReadOnlyList<IReadOnlyList<string>>?> AskAsync(
-        string app, string session, string? folder, IReadOnlyList<AgentAskQuestion> questions, CancellationToken cancellationToken)
+        string app, string session, string? folder, IReadOnlyList<AgentAskQuestion> questions, CancellationToken cancellationToken, AgentAskPermission? permission = null)
     {
-        var held = new Held(new AgentAsk(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)), app, session, folder, time.GetUtcNow(), questions));
+        var held = new Held(new AgentAsk(Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8)), app, session, folder, time.GetUtcNow(), questions, permission));
         lock (_gate)
         {
             // A session asks one thing at a time.
@@ -97,13 +103,13 @@ public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, Time
                 }
                 catch (TimeoutException)
                 {
-                    var waits = Waits(session);
-                    if (waited && waits == false)
+                    var state = StateOf(session);
+                    if (waited ? state is not (null or "waiting") : state is not (null or "" or "waiting") && time.GetUtcNow() - held.Ask.At > SeenWithin)
                     {
                         return null;
                     }
 
-                    waited |= waits == true;
+                    waited |= state == "waiting";
                 }
             }
         }
@@ -155,15 +161,15 @@ public sealed class AgentAsks(Func<IDataStore> store, DemandTracker demand, Time
         && chosen.Distinct(StringComparer.Ordinal).Count() == chosen.Count
         && chosen.All(label => question.Options.Any(o => o.Label == label));
 
-    /// <summary>Whether the session waits for the user; null while that is not known.</summary>
-    private bool? Waits(string session)
+    /// <summary>What the session does; empty when it is not listed, null while that is not known.</summary>
+    private string? StateOf(string session)
     {
         if (store().Get(AgentSessionsProvider.Key) is not { Stale: false, Value: JsonObject value } || value["sessions"] is not JsonArray sessions || value["problem"] is not null)
         {
             return null;
         }
 
-        return sessions.OfType<JsonObject>().Any(s => (string?)s["id"] == session && (string?)s["state"] == "waiting");
+        return (string?)sessions.OfType<JsonObject>().FirstOrDefault(s => (string?)s["id"] == session)?["state"] ?? "";
     }
 
     private sealed class Held(AgentAsk ask)

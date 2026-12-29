@@ -6,7 +6,7 @@ public enum AgentHookState
 
     On,
 
-    /// <summary>It is there, but not as this DeskDash needs it (another port): turning it on again puts it right.</summary>
+    /// <summary>It is there, but not as this DeskDash needs it (another port, or from an older one): turning it on again puts it right.</summary>
     Outdated,
 
     /// <summary>It is there, but the program's own setting turns all hooks off.</summary>

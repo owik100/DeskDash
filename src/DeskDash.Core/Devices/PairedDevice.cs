@@ -38,6 +38,13 @@ public sealed record PairedDevice(string Id, string Name, string TokenHash, stri
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AnswersAgents { get; init; }
+
+    /// <summary>
+    /// Whether it sees what AI programs on this computer want to do, such as a command to run, and may allow it. Apart from
+    /// <see cref="AnswersAgents"/> and off until the panel turns it on: with it a device can have commands run here.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ApprovesAgents { get; init; }
 }
 
 /// <summary>A device just paired, with its token: the only time the token exists outside the device.</summary>

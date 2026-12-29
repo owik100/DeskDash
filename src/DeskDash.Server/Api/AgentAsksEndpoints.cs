@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using DeskDash.Core.Agents;
 using DeskDash.Core.Devices;
 using DeskDash.Core.Platform;
@@ -7,8 +8,9 @@ using DeskDash.Server.Api.Admin;
 namespace DeskDash.Server.Api;
 
 /// <summary>
-/// The questions of Claude Code, Codex and OpenCode on this computer: /api/hooks/claude takes them from Claude Code itself and holds
-/// each until it is answered; /api/ai/asks gives those of all to the devices allowed to answer, and takes the answer.
+/// What Claude Code, Codex and OpenCode on this computer ask the user, and ask to be allowed: /api/hooks/claude takes it from
+/// Claude Code itself and holds each until it is answered; /api/ai/asks gives that of all to the devices allowed to answer,
+/// each what it may, and takes the answer.
 /// </summary>
 public static class AgentAsksEndpoints
 {
@@ -23,10 +25,11 @@ public static class AgentAsksEndpoints
             .WithSummary("For the hook of Claude Code on this computer: holds its question until a device answers; 204 when none does");
 
         app.MapGet("/api/ai/asks", (HttpContext context, AgentAsks asks, DeviceRegistry devices) =>
-                Refusal(context, devices) ?? Results.Ok(asks.Pending.Select(AgentAskDto.From)))
+                Refusal(context, devices, out var device) ?? Results.Ok(asks.Pending.Where(a => May(device!, a)).Select(AgentAskDto.From)))
             .WithTags("AI")
             .WithName("GetAgentAsks")
             .WithSummary("The questions of AI programs on the PC that wait for an answer, for a device allowed to answer them; the data key ai.asks says when they change")
+            .WithDescription("One with permission asks to be allowed something: permission.what is all of it, and the answer is Allow or Deny. Each device gets only what it may answer.")
             .AddEndpointFilter(DeviceAccessFilter.Reading(app.ServiceProvider))
             .Produces<IEnumerable<AgentAskDto>>()
             .Produces<AccessRefusedDto>(StatusCodes.Status403Forbidden);
@@ -60,19 +63,20 @@ public static class AgentAsksEndpoints
             return Results.NoContent();
         }
 
-        if (!devices.All().Any(d => d.AnswersAgents))
+        var (what, name) = question.Permission is null ? ("something", "AI questions") : ("for a permission", "AI permissions");
+        if (!devices.All().Any(d => question.Permission is null ? d.AnswersAgents : d.ApprovesAgents))
         {
-            logger.LogInformation("Claude Code asks something, but no device may answer: turn on AI questions for one in Devices, under Permissions");
+            logger.LogInformation("Claude Code asks {What}, but no device may answer: turn on {Name} for one in Devices, under Permissions", what, name);
             return Results.NoContent();
         }
 
-        logger.LogInformation("Claude Code asks something in {Folder}", question.Folder);
+        logger.LogInformation("Claude Code asks {What} in {Folder}", what, question.Folder);
         // A held question must not keep the server from stopping.
         using var ends = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.ApplicationStopping);
         try
         {
-            var answers = await asks.AskAsync("claude", question.Session, question.Folder, question.Questions, ends.Token);
-            logger.LogInformation("The question of Claude Code was answered {Where}", answers is null ? "on the computer" : "from a device");
+            var answers = await asks.AskAsync("claude", question.Session, question.Folder, question.Questions, ends.Token, question.Permission);
+            logger.LogInformation("Claude Code has its answer {Where}", answers is null ? "on the computer" : "from a device");
             return answers is null ? Results.NoContent() : Results.Json(question.Answered(answers));
         }
         catch (OperationCanceledException)
@@ -83,9 +87,15 @@ public static class AgentAsksEndpoints
 
     private static async Task<IResult> AnswerAsync(string id, HttpContext context, AgentAsks asks, DeviceRegistry devices, ILogger<AgentAsks> logger, CancellationToken cancellationToken)
     {
-        if (Refusal(context, devices) is { } refused)
+        if (Refusal(context, devices, out var device) is { } refused)
         {
             return refused;
+        }
+
+        var ask = await Task.Run(() => asks.Pending.FirstOrDefault(a => a.Id == id), CancellationToken.None);
+        if (ask is not null && !May(device!, ask))
+        {
+            return NotAllowed(ask.Permission is null ? "AI questions" : "AI permissions");
         }
 
         var (body, refusal) = await RequestBody.ReadJsonAsync<AgentAnswerDto>(context.Request, MaxAnswerBytes, "{ \"answers\": [[\"React\"]] }", cancellationToken);
@@ -105,6 +115,11 @@ public static class AgentAsksEndpoints
             return Results.Json(new ErrorDto("It didn't take the answer. Answer on the PC."), statusCode: StatusCodes.Status502BadGateway);
         }
 
+        if (result == AgentAnswerResult.Taken && ask is { Permission: not null })
+        {
+            logger.LogInformation("{Device} answered {Answer} to {App} in {Folder}", device!.Name, body!.Answers![0]![0], ask.App, ask.Folder);
+        }
+
         return result switch
         {
             AgentAnswerResult.Taken => Results.NoContent(),
@@ -114,18 +129,32 @@ public static class AgentAsksEndpoints
     }
 
     /// <summary>Looked up now, as the panel may have changed it since the device connected.</summary>
-    private static IResult? Refusal(HttpContext context, DeviceRegistry devices) =>
-        DeviceAccessFilter.IdentityOf(context)?.Device is { } device && devices.Find(device.Id) is { AnswersAgents: true }
-            ? null
-            : Results.Json(new AccessRefusedDto("Go to Devices in DeskDash on your PC and turn on AI questions under Permissions.", "notAllowed"), statusCode: StatusCodes.Status403Forbidden);
+    private static IResult? Refusal(HttpContext context, DeviceRegistry devices, out PairedDevice? device)
+    {
+        device = DeviceAccessFilter.IdentityOf(context)?.Device is { } known ? devices.Find(known.Id) : null;
+        return device is { AnswersAgents: true } or { ApprovesAgents: true } ? null : NotAllowed("AI questions");
+    }
+
+    private static bool May(PairedDevice device, AgentAsk ask) => ask.Permission is null ? device.AnswersAgents : device.ApprovesAgents;
+
+    private static IResult NotAllowed(string name) =>
+        Results.Json(new AccessRefusedDto($"Go to Devices in DeskDash on your PC and turn on {name} under Permissions.", "notAllowed"), statusCode: StatusCodes.Status403Forbidden);
 }
 
 /// <summary>One of GET /api/ai/asks.</summary>
 /// <param name="Session">The session's id in ai.sessions.</param>
 /// <param name="Folder">The name of the folder it works in, without the path.</param>
-public sealed record AgentAskDto(string Id, string App, string Session, string? Folder, long At, IReadOnlyList<AgentAskQuestion> Questions)
+/// <param name="Permission">What it wants to do, when it asks to be allowed; left out for a question.</param>
+public sealed record AgentAskDto(
+    string Id,
+    string App,
+    string Session,
+    string? Folder,
+    long At,
+    IReadOnlyList<AgentAskQuestion> Questions,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AgentAskPermission? Permission)
 {
-    public static AgentAskDto From(AgentAsk ask) => new(ask.Id, ask.App, ask.Session, ask.Folder, ask.At.ToUnixTimeSeconds(), ask.Questions);
+    public static AgentAskDto From(AgentAsk ask) => new(ask.Id, ask.App, ask.Session, ask.Folder, ask.At.ToUnixTimeSeconds(), ask.Questions, ask.Permission);
 }
 
 /// <summary>Body of POST /api/ai/asks/{id}.</summary>

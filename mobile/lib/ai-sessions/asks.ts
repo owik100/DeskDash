@@ -30,7 +30,18 @@ export interface AgentAsk {
   session: string;
   folder: string | null;
   questions: AskQuestion[];
+  /** What it wants to do, when it asks to be allowed: its one question takes ALLOW or DENY. */
+  permission: AskPermission | null;
 }
+
+export interface AskPermission {
+  /** All of it, such as the whole command. */
+  what: string;
+  why: string | null;
+}
+
+export const ALLOW = 'Allow';
+export const DENY = 'Deny';
 
 type JsonObject = { [key: string]: JsonValue };
 const isObject = (value: JsonValue | undefined): value is JsonObject => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -49,7 +60,12 @@ export function readAsks(value: JsonValue | undefined): AgentAsk[] {
       return options.length === 0 ? [] : [{ question: String(one.question), header: words(one.header), multiple: one.multiple === true, options }];
     });
     if (questions.length === 0 || questions.length !== list(ask.questions).length) return [];
-    return [{ id: String(ask.id), app: words(ask.app) ?? '', session: words(ask.session) ?? '', folder: words(ask.folder), questions }];
+    const wanted = isObject(ask.permission) ? ask.permission : null;
+    const permission = wanted && words(wanted.what) ? { what: String(wanted.what), why: words(wanted.why) } : null;
+    // Never a yes to something not shown.
+    if (!permission && ask.permission !== undefined && ask.permission !== null) return [];
+    if (permission && (questions.length > 1 || ![ALLOW, DENY].every(label => questions[0].options.some(option => option.label === label)))) return [];
+    return [{ id: String(ask.id), app: words(ask.app) ?? '', session: words(ask.session) ?? '', folder: words(ask.folder), questions, permission }];
   });
 }
 

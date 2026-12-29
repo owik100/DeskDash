@@ -101,6 +101,8 @@ export interface AdminDevice {
   strongActions: boolean;
   /** Whether it may answer the questions of the AI programs on this PC: no until turned on. */
   answersAgents: boolean;
+  /** Whether it may allow what those programs want to do, such as a command: no until turned on. */
+  approvesAgents: boolean;
 }
 
 export interface AdminDevices {

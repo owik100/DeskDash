@@ -33,12 +33,15 @@ namespace DeskDash.Server.Tests.Integration
 
         public ValueTask DisposeAsync() => _server.DisposeAsync();
 
-        private HttpClient Phone(bool allowed)
+        private static string Wants(string tool, string input) =>
+            $$"""{ "session_id": "s1", "cwd": "C:\\Projects\\web-shop", "hook_event_name": "PermissionRequest", "tool_name": "{{tool}}", "tool_input": {{input}} }""";
+
+        private HttpClient Phone(bool allowed, bool approves = false)
         {
             var phone = _server.CreateDeviceClient();
             var devices = _server.Services.GetRequiredService<DeviceRegistry>();
             var device = devices.All()[^1];
-            devices.Update(device.Id, device.Name, null, answersAgents: allowed);
+            devices.Update(device.Id, device.Name, null, answersAgents: allowed, approvesAgents: approves);
             return phone;
         }
 
@@ -101,6 +104,44 @@ namespace DeskDash.Server.Tests.Integration
             input["questions"]!.AsArray().Should().HaveCount(2);
 
             (await phone.PostAsJsonAsync($"/api/ai/asks/{id}", answer, Ct)).StatusCode.Should().Be(HttpStatusCode.Gone);
+        }
+
+        [Theory]
+        [InlineData("Allow", """{"behavior":"allow"}""")]
+        [InlineData("Deny", """{"behavior":"deny","message":"The user denied this.","interrupt":true}""")]
+        public async Task APermission_IsForTheDevicesThatMayAllowIt(string answer, string decision)
+        {
+            using var phone = Phone(allowed: false, approves: true);
+            using var other = Phone(allowed: true);
+            var claude = Ask(Wants("Bash", """{ "command": "npm test && rm -r out", "description": "Run the tests", "timeout": 5, "dangerouslyDisableSandbox": true }"""));
+            var ask = await WaitForAsk(phone);
+            var id = ask["id"]!.GetValue<string>();
+            ask["permission"]!.ToJsonString().Should().Be(new JsonObject { ["what"] = "npm test && rm -r out\ndangerouslyDisableSandbox: true", ["why"] = "Run the tests" }.ToJsonString());
+            ask["questions"]![0]!["question"]!.GetValue<string>().Should().Be("Run this command?");
+            ask["questions"]![0]!["options"]!.AsArray().Select(o => o!["label"]!.GetValue<string>()).Should().Equal("Allow", "Deny");
+
+            JsonNode.Parse(await other.GetStringAsync("/api/ai/asks", Ct))!.AsArray().Should().BeEmpty("it may only answer questions");
+            (await other.PostAsJsonAsync($"/api/ai/asks/{id}", new { answers = new[] { new[] { answer } } }, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await phone.PostAsJsonAsync($"/api/ai/asks/{id}", new { answers = new[] { new[] { "Yes" } } }, Ct)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await phone.PostAsJsonAsync($"/api/ai/asks/{id}", new { answers = new[] { new[] { answer } } }, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            JsonNode.Parse(await (await claude).Content.ReadAsStringAsync(Ct))!["hookSpecificOutput"]!["decision"]!.ToJsonString().Should().Be(decision);
+        }
+
+        [Theory]
+        [InlineData("Edit", """{ "file_path": "C:\\a.txt", "old_string": "one\ntwo", "new_string": "three", "replace_all": false }""", "Change this file?", "C:\\a.txt\nold_string:\none\ntwo\nnew_string: three\nreplace_all: false")]
+        [InlineData("WebFetch", """{ "url": "https://example.com", "prompt": "Read" }""", "Open this page?", "url: https://example.com\nprompt: Read")]
+        [InlineData("mcp__mail__send_now", """{ "to": ["a","b"] }""", "Use send_now of mail?", "to: [\"a\",\"b\"]")]
+        [InlineData("Odd", "{}", "Use Odd?", "Odd")]
+        public async Task EachTool_SaysAllItWasGiven(string tool, string input, string title, string what)
+        {
+            using var phone = Phone(allowed: false, approves: true);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            var claude = Ask(Wants(tool, input), cancellation: stop.Token);
+            var ask = await WaitForAsk(phone);
+            ask["questions"]![0]!["question"]!.GetValue<string>().Should().Be(title);
+            ask["permission"]!["what"]!.GetValue<string>().Should().Be(what);
+            await stop.CancelAsync();
+            await claude.Awaiting(c => c).Should().ThrowAsync<OperationCanceledException>();
         }
 
         [Fact]
@@ -167,7 +208,10 @@ namespace DeskDash.Server.Tests.Integration
         {
             (await Ask()).StatusCode.Should().Be(HttpStatusCode.NoContent, "no device may answer");
             using var phone = Phone(allowed: true);
-            foreach (var other in new[] { "", "{}", "not json", Asked.Replace("AskUserQuestion", "Bash"), Asked.Replace("\"label\": \"Tea\"", "\"label\": 5") })
+            (await Ask(Wants("Bash", """{ "command": "ls" }"""))).StatusCode.Should().Be(HttpStatusCode.NoContent, "no device may allow it");
+            using var approver = Phone(allowed: true, approves: true);
+            var tooLong = Wants("Bash", $$"""{ "command": "{{new string('a', AgentAskPermission.Longest + 1)}}" }""");
+            foreach (var other in new[] { "", "{}", "not json", Asked.Replace("AskUserQuestion", "Bash"), Wants("Bash", "{}"), Wants("ExitPlanMode", """{ "plan": "Go" }"""), tooLong, Asked.Replace("\"label\": \"Tea\"", "\"label\": 5") })
             {
                 (await Ask(other)).StatusCode.Should().Be(HttpStatusCode.NoContent);
             }
@@ -192,10 +236,13 @@ namespace DeskDash.Server.Tests.Integration
             (await Json(await admin.PutAsJsonAsync("/api/admin/claude", new { on = false }, Ct)))["state"]!.GetValue<string>().Should().Be("off");
 
             (await Json(await phone.GetAsync("/api/devices/me", Ct)))["answersAgents"]!.GetValue<bool>().Should().BeFalse("off until the panel says so");
+            (await Json(await phone.GetAsync("/api/devices/me", Ct)))["approvesAgents"]!.GetValue<bool>().Should().BeFalse("off until the panel says so");
             var device = _server.Services.GetRequiredService<DeviceRegistry>().All().Single();
             (await Json(await admin.PutAsJsonAsync($"/api/admin/devices/{device.Id}", new { name = device.Name, answersAgents = true }, Ct)))["answersAgents"]!.GetValue<bool>().Should().BeTrue();
             (await Json(await admin.PutAsJsonAsync($"/api/admin/devices/{device.Id}", new { name = "New name" }, Ct)))["answersAgents"]!.GetValue<bool>().Should().BeTrue("left out, it stays");
-            (await Json(await phone.GetAsync("/api/devices/me", Ct)))["answersAgents"]!.GetValue<bool>().Should().BeTrue();
+            var me = await Json(await phone.GetAsync("/api/devices/me", Ct));
+            (me["answersAgents"]!.GetValue<bool>(), me["approvesAgents"]!.GetValue<bool>()).Should().Be((true, false), "one does not bring the other");
+            (await Json(await admin.PutAsJsonAsync($"/api/admin/devices/{device.Id}", new { name = "New name", approvesAgents = true }, Ct)))["approvesAgents"]!.GetValue<bool>().Should().BeTrue();
         }
     }
 }
