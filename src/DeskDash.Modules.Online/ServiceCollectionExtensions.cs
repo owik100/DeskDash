@@ -16,6 +16,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IClaudeLimitsSource, ClaudeCodeLimits>();
         services.AddSingleton<ICodexLimitsSource, CodexLimits>();
         services.AddSingleton<IOpenCodeLimitsSource, OpenCodeLimits>();
+        services.AddSingleton<IAgentSessionsSource>(sp => new ClaudeCodeSessions(sp.GetRequiredService<TimeProvider>()));
         return services;
     }
 }

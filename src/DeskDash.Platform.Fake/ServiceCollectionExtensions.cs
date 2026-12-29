@@ -27,6 +27,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICalendarSource>(sp => sp.GetRequiredService<FakeCalendarSource>());
         services.AddSingleton<FakeFeedSource>(sp => new FakeFeedSource(TimeProvider.System));
         services.AddSingleton<IFeedSource>(sp => sp.GetRequiredService<FakeFeedSource>());
+        services.AddSingleton<FakeAgentSessionsSource>(sp => new FakeAgentSessionsSource(TimeProvider.System));
+        services.AddSingleton<IAgentSessionsSource>(sp => sp.GetRequiredService<FakeAgentSessionsSource>());
         services.AddSingleton<FakeClaudeLimitsSource>(sp => new FakeClaudeLimitsSource(TimeProvider.System));
         services.AddSingleton<IClaudeLimitsSource>(sp => sp.GetRequiredService<FakeClaudeLimitsSource>());
         services.AddSingleton<FakeCodexLimitsSource>(sp => new FakeCodexLimitsSource(TimeProvider.System));

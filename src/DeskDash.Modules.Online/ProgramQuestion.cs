@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using DeskDash.Core.Platform;
 
 namespace DeskDash.Modules.Online;
@@ -15,9 +14,6 @@ internal sealed class ProgramQuestion
 {
     /// <summary>It answers within a second or two; longer when the computer or the network is busy.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
-
-    /// <summary>For closing by itself once its input ends.</summary>
-    private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>Its name, for the log.</summary>
     public required string Program { get; init; }
@@ -49,7 +45,7 @@ internal sealed class ProgramQuestion
         using var process = Start(path);
         using var timeout = new CancellationTokenSource(Timeout);
         // Stopping it also ends a read that waits for its words.
-        await using var stop = timeout.Token.Register(() => Stop(process));
+        await using var stop = timeout.Token.Register(() => ProgramProcess.Stop(process));
         // Read all the time, so that a full pipe does not hold it up.
         var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
@@ -91,7 +87,7 @@ internal sealed class ProgramQuestion
         }
         finally
         {
-            await CloseAsync(process);
+            await ProgramProcess.CloseAsync(process);
             // Its end ends this reading too; a failure of it matters to nobody.
             _ = errors.ContinueWith(static read => _ = read.Exception, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
@@ -99,40 +95,13 @@ internal sealed class ProgramQuestion
 
     private Process Start(string path)
     {
-        var start = new ProcessStartInfo(path)
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardInputEncoding = new UTF8Encoding(false),
-            StandardOutputEncoding = Encoding.UTF8,
-            // Not a project of the user: whatever the program reads from the folder it is started in is not there.
-            WorkingDirectory = Path.GetTempPath(),
-        };
-        foreach (var argument in Arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        foreach (var name in LeftOut)
-        {
-            start.Environment.Remove(name);
-        }
-
-        foreach (var (name, value) in Settings)
-        {
-            start.Environment[name] = value;
-        }
-
         try
         {
-            return Process.Start(start) ?? throw new PlanLimitsException($"{path} could not be started.");
+            return ProgramProcess.Start(path, Arguments, LeftOut, Settings);
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        catch (IOException ex)
         {
-            throw new PlanLimitsException($"{path} could not be started ({ex.Message}).", ex);
+            throw new PlanLimitsException(ex.Message, ex);
         }
     }
 
@@ -140,40 +109,5 @@ internal sealed class ProgramQuestion
     {
         await process.StandardInput.WriteAsync($"{lines}\n".AsMemory(), cancel);
         await process.StandardInput.FlushAsync(cancel);
-    }
-
-    /// <summary>The end of its input ends it; if not, it is stopped, only the one started here.</summary>
-    private static async Task CloseAsync(Process process)
-    {
-        try
-        {
-            process.StandardInput.Close();
-        }
-        catch (IOException)
-        {
-            // Gone already.
-        }
-
-        using var timeout = new CancellationTokenSource(CloseTimeout);
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            Stop(process);
-        }
-    }
-
-    private static void Stop(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
-        {
-            // It ended meanwhile.
-        }
     }
 }
