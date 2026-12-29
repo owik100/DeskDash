@@ -28,9 +28,13 @@ namespace DeskDash.Core.Tests.Apps
         [InlineData(Exe, AppKind.File)]
         [InlineData(@"D:\Games\Game.URL", AppKind.File)]
         [InlineData(@"C:\Users\me\Desktop\OBS.lnk", AppKind.File)]
+        [InlineData(@"C:\scripts\clean.bat", AppKind.File)]
+        [InlineData(@"C:\scripts\clean.ps1", AppKind.File)]
+        [InlineData(@"C:\notes.txt", AppKind.File)]
+        [InlineData(@"C:\Tools", AppKind.File)]
         [InlineData(@"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", AppKind.StartMenu)]
         [InlineData("https://example.com/a?b=c", AppKind.Web)]
-        public void AProgram_AShortcutAndAPage_MayBeOpened(string target, AppKind kind) => AppTarget.KindOf(target).Should().Be(kind);
+        public void AnyFullPath_AnAppOfTheStartMenuAndAPage_MayBeOpened(string target, AppKind kind) => AppTarget.KindOf(target).Should().Be(kind);
 
         [Theory]
         [InlineData(null)]
@@ -38,9 +42,7 @@ namespace DeskDash.Core.Tests.Apps
         [InlineData("calc.exe")]
         [InlineData(@"..\obs64.exe")]
         [InlineData(@"C:obs64.exe")]
-        [InlineData(@"C:\scripts\clean.bat")]
-        [InlineData(@"C:\scripts\clean.ps1")]
-        [InlineData(@"C:\notes.txt")]
+        [InlineData("cmd")]
         [InlineData(@"C:\a.exe"" /x ""b.exe")]
         [InlineData("C:\\a\n.exe")]
         [InlineData(@"shell:AppsFolder\")]
@@ -88,19 +90,21 @@ namespace DeskDash.Core.Tests.Apps
         }
 
         [Fact]
-        public void OnlyAProgramsFile_TakesArguments()
+        public void OnlyAProgramOrABatchFile_TakesArguments()
         {
             var list = List();
 
+            list.Add("Batch", @"C:\clean.CMD", "--x")!.Arguments.Should().Be("--x");
+            list.Add("Notes", @"C:\notes.txt", "--x")!.Arguments.Should().BeNull();
             list.Add("Page", "https://example.com/", "--x")!.Arguments.Should().BeNull();
             list.Add("Shortcut", @"C:\OBS.lnk", "--x")!.Arguments.Should().BeNull();
         }
 
         [Fact]
-        public void AFileWithAScriptInIt_IsNotRead()
+        public void AFileWithACommandInIt_IsNotRead()
         {
             Directory.CreateDirectory(_folder);
-            System.IO.File.WriteAllText(File, """{ "apps": [ { "id": "a", "name": "x", "target": "C:\\x.bat" } ] }""");
+            System.IO.File.WriteAllText(File, """{ "apps": [ { "id": "a", "name": "x", "target": "cmd /c calc" } ] }""");
 
             List().All().Should().BeEmpty();
             FluentActions.Invoking(() => List().Add("OBS", Exe)).Should().Throw<InvalidDataException>("the file is left as it is");

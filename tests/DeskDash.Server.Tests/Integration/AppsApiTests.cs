@@ -144,6 +144,21 @@ namespace DeskDash.Server.Tests.Integration
             (await admin.GetStringAsync("/api/admin/apps", Ct)).Should().Be("[]");
         }
 
+        [Theory]
+        [InlineData(@"C:\Scripts\clean.bat", "clean", true)]
+        [InlineData(@"C:\Scripts\clean.ps1", "clean", false)]
+        [InlineData(@"C:\notes.txt", "notes", false)]
+        [InlineData(@"C:\Tools\", "Tools", false)]
+        [InlineData(@"C:\", @"C:\", false)]
+        public async Task AnyFileOrFolder_IsAddedByItsPath(string target, string name, bool takesArguments)
+        {
+            using var admin = Admin();
+
+            var added = await Json(await admin.PostAsJsonAsync("/api/admin/apps", new { target }, Ct));
+
+            (added["name"]!.GetValue<string>(), added["target"]!.GetValue<string>(), added["takesArguments"]!.GetValue<bool>()).Should().Be((name, target, takesArguments));
+        }
+
         [Fact]
         public async Task APage_GetsItsHttps_AndTheNameOfItsSite()
         {
@@ -156,9 +171,10 @@ namespace DeskDash.Server.Tests.Integration
 
         [Theory]
         [InlineData(null, null)]
-        [InlineData(@"C:\notes.txt", null)]
-        [InlineData(@"C:\clean.bat", null)]
+        [InlineData(@"C:\missing.bat", null)]
+        [InlineData(@"..\notes.txt", null)]
         [InlineData("calc", null)]
+        [InlineData(@"C:\notes.txt", "--one")]
         [InlineData(@"C:\missing.exe", null)]
         [InlineData(@"shell:AppsFolder\Not.Installed", null)]
         [InlineData("https://example.com/", "--one")]

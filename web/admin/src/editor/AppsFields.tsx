@@ -171,8 +171,8 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
           <input
             className="input"
             value={target}
-            placeholder="C:\…\app.exe or a web page"
-            aria-label="Path of a program or a shortcut on this PC, or the address of a web page"
+            placeholder="C:\…\app.exe, a file or a web page"
+            aria-label="Full path of a program, a file or a folder on this PC, or the address of a web page"
             maxLength={2000}
             autoCapitalize="off"
             autoComplete="off"
@@ -193,8 +193,8 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
           </span>
         )}
         <div className="muted small source-text">
-          For what is not in the Start menu: the full path of a program (.exe) or a shortcut on this PC (in Explorer: right click, Copy as path), or the address of a web page. A program added by its .exe
-          file can start with arguments: the pencil next to it. Devices can open only what is on this list.
+          For what is not in the Start menu: the full path of a program, a shortcut, a script or any other file or folder on this PC (in Explorer: right click, Copy as path), or the address of a web page. It
+          opens as with a double click. A program or a batch file added by its path can start with arguments: the pencil next to it. Devices can open only what is on this list.
         </div>
         {apps && apps.length > 0 && (
           <details className="source-list source-manage">

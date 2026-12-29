@@ -28,8 +28,8 @@ public static class AdminAppsEndpoints
         group.MapPost("/apps", AddAsync)
             .WithName("AddApp")
             .WithSummary("Let devices open an app or a web page")
-            .WithDescription("{ \"target\": \"...\", \"name\": \"OBS\", \"arguments\": \"--startrecording\" }: the target of an app of the Start menu, the full path of a program (.exe) " +
-                "or a shortcut on this PC, or the address of a web page. Arguments only for a program's file.")
+            .WithDescription("{ \"target\": \"...\", \"name\": \"OBS\", \"arguments\": \"--startrecording\" }: the target of an app of the Start menu, the full path of a program, " +
+                "a shortcut, a script or any other file or folder on this PC, or the address of a web page. Arguments only for a program or a batch file (.exe, .com, .bat, .cmd).")
             .Produces<AppDto>()
             .Produces<ErrorDto>(StatusCodes.Status400BadRequest)
             .Produces<ErrorDto>(StatusCodes.Status409Conflict);
@@ -72,7 +72,7 @@ public static class AdminAppsEndpoints
 
         if (TargetOf(body!.Target) is not { } target)
         {
-            return Results.BadRequest(new ErrorDto("This is not a program (.exe), a shortcut or the address of a web page."));
+            return Results.BadRequest(new ErrorDto("This is not a full path (like C:\\Windows\\System32\\cmd.exe) or the address of a web page."));
         }
 
         var kind = AppTarget.KindOf(target);
@@ -153,7 +153,7 @@ public static class AdminAppsEndpoints
             return target;
         }
 
-        // A path of something else is not to be taken for an address: "C:\notes.txt".
+        // A path that is not a full one is not to be taken for an address: "..\notes.txt".
         var address = target is null || target.Contains('\\') ? null : WebAddress.Parse(target)?.AbsoluteUri;
         return AppTarget.KindOf(address) == AppKind.Web ? address : null;
     }
@@ -165,7 +165,7 @@ public static class AdminAppsEndpoints
             return null;
         }
 
-        return !AppTarget.TakesArguments(target) ? Results.BadRequest(new ErrorDto("Only a program added by its .exe file can have arguments."))
+        return !AppTarget.TakesArguments(target) ? Results.BadRequest(new ErrorDto("Only a program or a batch file added by its path (.exe, .com, .bat, .cmd) can have arguments."))
             : arguments.Length > AppList.MaxArgumentsLength ? Results.BadRequest(new ErrorDto($"The arguments are longer than {AppList.MaxArgumentsLength} characters."))
             : null;
     }
@@ -174,8 +174,12 @@ public static class AdminAppsEndpoints
     {
         AppKind.Web => new Uri(target).Host,
         AppKind.StartMenu => launcher.Installed().FirstOrDefault(a => a.Target.Equals(target, StringComparison.OrdinalIgnoreCase))?.Name ?? "App",
-        _ => Path.GetFileNameWithoutExtension(target),
+        _ => FileNameOf(Path.TrimEndingDirectorySeparator(target)),
     };
+
+    /// <summary>Without the extension; ".gitignore" and "C:\" as they are.</summary>
+    private static string FileNameOf(string path) =>
+        Path.GetFileNameWithoutExtension(path) is { Length: > 0 } name ? name : Path.GetFileName(path) is { Length: > 0 } file ? file : path;
 
     private static AppDto Dto(SavedApp app, AppIcons icons, IAppLauncher launcher) => new(
         app.Id,
