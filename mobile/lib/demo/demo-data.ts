@@ -1,6 +1,7 @@
 import type { PlanService } from '../plan-limits/services.ts';
 import type { Catalog, CatalogKey, Dashboard, DashboardSummary, DataValue, JsonValue, WidgetStatus } from '../protocol/types';
 import { demoMediaNow, initialMedia, type DemoMedia } from './demo-media.ts';
+import { demoSessions } from './demo-sessions.ts';
 
 /**
  * The demo: a dashboard on made-up readings, without a computer, to see the app before installing anything (and
@@ -241,6 +242,16 @@ export const DEMO_DASHBOARD: Dashboard = {
       ],
     },
     {
+      id: 'ai',
+      name: 'AI sessions',
+      widgets: [
+        { id: 'sessions-all', kind: 'sessions', title: 'AI sessions', bind: { value: 'ai.sessions' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 } },
+        { id: 'sessions-square', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 }, config: { label: 'folder' } },
+        { id: 'sessions-line', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 3, column: 2, rowSpan: 1, columnSpan: 2 }, config: { idle: false } },
+        { id: 'sessions-count', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 4, column: 2, rowSpan: 1, columnSpan: 1 } },
+      ],
+    },
+    {
       id: 'net',
       name: 'Network',
       widgets: [
@@ -314,6 +325,13 @@ export const DEMO_CATALOG: Catalog = {
     reading('disk.c.read', 'Read speed of C: (Windows)', 'B/s'),
     reading('disk.c.write', 'Write speed of C: (Windows)', 'B/s'),
     reading('disk.c.active', 'Active time of C: (Windows): how much of the time it is busy, as in Task Manager', '%'),
+    {
+      key: 'ai.sessions',
+      type: 'object',
+      description: 'The open sessions of Claude Code on the PC: which wait for you, which work and which are idle. Needs Claude Code on the PC',
+      cost: 'onDemand',
+      state: 'available',
+    },
     {
       key: 'claude.limits',
       type: 'object',
@@ -560,6 +578,7 @@ export function demoValues(t: number, audio: DemoAudio): Record<string, JsonValu
     ...demoPing(t),
     ...demoDisk(t),
     ...demoSystem(t),
+    'ai.sessions': demoSessions(t),
     ...demoLimits('claude', t),
     ...demoLimits('codex', t, 50 * 3600),
     ...demoLimits('opencode', t, 101 * 3600, true),

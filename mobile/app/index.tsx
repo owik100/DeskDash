@@ -50,6 +50,7 @@ import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/con
 import { CriticalSounds } from '@/widgets/critical-sounds';
 import { LimitWatch } from '@/widgets/limit-watch';
 import { OnlineWatch } from '@/widgets/online-watch';
+import { SessionWatch } from '@/widgets/session-watch';
 
 const PADDING = 12;
 /** A horizontal drag this long (px) turns the page. */
@@ -337,6 +338,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
       <CriticalSounds dashboard={dashboard} />
       <OnlineWatch dashboard={dashboard} />
       <LimitWatch dashboard={dashboard} />
+      <SessionWatch dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
         <TopBar head={dashboard.head} onOpenWidget={openWidget}>
           <PageTitle pages={pages} index={index} onSelect={go} />

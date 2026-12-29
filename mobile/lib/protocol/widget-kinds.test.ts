@@ -136,6 +136,7 @@ test('a kind made for certain data takes only it, a * standing for any part of t
   assert.ok(made('feed', 'feed.1f0a22b3c4d5.items') && !made('feed', 'feed.items') && !made('rate', 'feed.1f0a22b3c4d5.items'));
   assert.ok(made('calendar', 'calendar.1f0a22b3c4d5.events') && !made('calendar', 'calendar.events') && !made('feed', 'calendar.1f0a22b3c4d5.events'));
   assert.ok(made('apps', 'apps.list') && !made('apps', 'media.now') && !made('select', 'apps.list'));
+  assert.ok(made('sessions', 'ai.sessions') && !made('sessions', 'claude.limits') && !made('claude', 'ai.sessions') && !made('value', 'ai.sessions'));
   assert.ok(made('obs', 'obs.now') && !made('obs', 'media.now') && !made('value', 'obs.now'));
   assert.ok(!made('value', 'media.now'));
 });

@@ -12,6 +12,7 @@ import { ObsWidget } from '@/widgets/obs-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { PlanLimitsWidget } from '@/widgets/plan-limits-widget';
 import { SelectWidget } from '@/widgets/select-widget';
+import { SessionsWidget } from '@/widgets/sessions-widget';
 import { SliderWidget } from '@/widgets/slider-widget';
 import { PomodoroWidget } from '@/widgets/pomodoro-widget';
 import { AirWidget } from '@/widgets/air-widget';
@@ -38,6 +39,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   media: MediaWidget,
   apps: AppsWidget,
   obs: ObsWidget,
+  sessions: SessionsWidget,
   weather: WeatherWidget,
   air: AirWidget,
   rate: RateWidget,

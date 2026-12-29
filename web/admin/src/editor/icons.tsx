@@ -21,6 +21,8 @@ const PATHS: Record<Area, string> = {
   apps: 'M10 5H4v15h15v-6 M4 9h5 M14 4h6v6 M20 4l-9 9',
   // A dot in a ring with waves at both sides: recording and on air.
   obs: 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5 M7.8 7.8a6 6 0 0 0 0 8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M4.6 4.6a10.5 10.5 0 0 0 0 14.8 M19.4 4.6a10.5 10.5 0 0 1 0 14.8',
+  // A window of a terminal with its prompt.
+  sessions: 'M5 4.5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z M7.5 9l3.5 3l-3.5 3 M13 15.5h4',
   // Download and upload: an arrow down beside an arrow up, as the speeds are shown (↓ ↑).
   network: 'M8 4v15 M4 15l4 4l4-4 M16 20V5 M12 9l4-4l4 4',
   // A drive: its case seen from the front, with the activity light and a slot.
@@ -194,6 +196,15 @@ function picture(kind: string) {
           <circle className="kind-solid" cx={24} cy={16} r={6.5} />
           <path className="kind-knob" d="M22.2 12.8v6.4l5-3.2z" />
           <path className="kind-muted" d="M36 12.5v7M30 12.5l4.5 3.5l-4.5 3.5z" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    case 'sessions':
+      return (
+        <>
+          <path className="kind-track" d="M15 7H41M15 16H35M15 25H38" strokeWidth={4} strokeLinecap="round" />
+          <circle className="kind-solid" cx={7} cy={7} r={3} />
+          <circle className="kind-solid" cx={7} cy={16} r={3} />
+          <circle className="kind-track" cx={7} cy={25} r={2.2} strokeWidth={1.6} />
         </>
       );
     case 'claude':

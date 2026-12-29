@@ -9,6 +9,7 @@ import { Tomato } from '@/components/tomato';
 import type { ThemeTokens } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
+import type { SessionAlert } from '@/lib/ai-sessions/session-alerts';
 import { limitAlertText, type LimitAlert } from '@/lib/plan-limits/limit-alerts';
 import { nextEnd, type TimerEntry } from '@/lib/timers/entries';
 import { notices } from '@/lib/timers/notices-device';
@@ -20,9 +21,10 @@ import { addMinute, countdownText, endedText, lengthText, resetCountdown, ringUn
 import { onDashboard, timers, useOnDashboard, useOnScreen, useTicker, useTimerEntries } from '@/lib/timers/use-timers';
 import { limitAlerts } from '@/widgets/limit-watch';
 import { startRinging, stopRinging } from '@/widgets/ringer';
+import { sessionAlerts } from '@/widgets/session-watch';
 import { TimeFill } from '@/widgets/time-parts';
 
-/** What is said about one timer, pomodoro, reminder or limit of an AI plan. */
+/** What is said about one timer, pomodoro, reminder, limit of an AI plan or session of an AI program. */
 interface Alert {
   key: string;
   /** The widget it is about, when that is not the key. */
@@ -55,7 +57,8 @@ const EDGES = { left: 14, right: 10 };
  * on the open page and says it itself (saidByWidget). A tap on the card opens the page of its widget. One wait to the next end, not a tick; when the app was closed or asleep
  * meanwhile, the timers past their end finish as soon as it is back, silent when that was long ago (ringUntil), and the
  * reminders go on where they stood: their time runs only with the app on screen. In the same place it says when a limit
- * of an AI plan has reached a level (lib/plan-limits/limit-alerts.ts).
+ * of an AI plan has reached a level (lib/plan-limits/limit-alerts.ts), and when a session of an AI program waits or is
+ * done (lib/ai-sessions/session-alerts.ts).
  */
 export function TimerAlerts() {
   const entries = useTimerEntries();
@@ -63,6 +66,7 @@ export function TimerAlerts() {
   const reachable = useOnDashboard();
   const theme = useTheme();
   const limits = useSyncExternalStore(limitAlerts.subscribe, limitAlerts.alerts, limitAlerts.alerts);
+  const sessions = useSyncExternalStore(sessionAlerts.subscribe, sessionAlerts.alerts, sessionAlerts.alerts);
   const now = useNow('minute').getTime();
   const next = nextEnd(entries.values());
 
@@ -95,6 +99,7 @@ export function TimerAlerts() {
   const alerts = [
     ...[...entries].flatMap(([key, entry]) => alertOf(key, entry, now) ?? []),
     ...[...limits].map(([key, alert]) => limitAlertOf(key, alert, now, theme)),
+    ...[...sessions].filter(([, { until }]) => until === undefined || until > now).map(([key, alert]) => sessionAlertOf(key, alert, theme)),
   ];
   if (alerts.length === 0) return null;
   const said = (key: string) => {
@@ -137,6 +142,18 @@ function limitAlertOf(key: string, alert: LimitAlert, now: number, theme: ThemeT
     ringUntil: alert.ringUntil,
     picture: <Ring size={ALERT_PICTURE} fraction={alert.used / 100} color={color} track={theme.track} glow={0} stroke={5} />,
     buttons: [{ text: 'OK', label: `${title}: OK`, onPress: () => limitAlerts.dismiss(key) }],
+  };
+}
+
+function sessionAlertOf(session: string, { ref, state, title, detail, ringUntil }: SessionAlert, theme: ThemeTokens): Alert {
+  return {
+    key: `session/${session}`,
+    widget: ref,
+    color: state === 'waiting' ? theme.warning : undefined,
+    title,
+    detail,
+    ringUntil,
+    buttons: [{ text: 'OK', label: `${title}: OK`, onPress: () => sessionAlerts.dismiss(session) }],
   };
 }
 

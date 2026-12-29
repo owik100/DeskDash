@@ -56,6 +56,8 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   // What records or streams is red everywhere, and only then.
   { match: key => key.startsWith('obs.'), color: 'rose' },
   { match: key => key.startsWith('disk.'), color: 'teal' },
+  // Not clay: the ones that wait are in the warning color, which is close to it.
+  { match: key => key.startsWith('ai.'), color: 'iris' },
   { match: key => key.startsWith('claude.'), color: 'clay' },
   { match: key => key.startsWith('codex.'), color: 'teal' },
   { match: key => key.startsWith('opencode.'), color: 'violet' },

@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import type { DashboardWidget, JsonValue } from '../protocol/types';
+import { createSessionAlerts, tellingWidget } from './session-alerts.ts';
+import type { AiSession, SessionState } from './sessions.ts';
+
+const NOW = 1_800_000_000_000;
+const widget = (config: Record<string, JsonValue> = {}, id = 'w'): DashboardWidget => ({ id, kind: 'sessions', bind: { value: 'ai.sessions' }, config });
+const session = (state: SessionState, more: Partial<AiSession> = {}): AiSession => ({ id: 'a', app: 'claude', name: 'Login', folder: 'web', state, need: null, since: NOW, ...more });
+
+describe('the messages about sessions', () => {
+  test('come from the first widget set so, on any page', () => {
+    const page = (id: string, ...widgets: DashboardWidget[]) => ({ id, name: id, widgets });
+    assert.equal(tellingWidget({ pages: [page('1', widget()), page('2', widget({ alert: 'waiting' }, 'x'), widget({ alert: 'done' }, 'y'))] })?.id, 'x');
+    assert.equal(tellingWidget({ pages: [page('1', widget({ alert: 'none' }))] }), undefined);
+  });
+
+  test('say once that a session waits, and go when it does not any more', () => {
+    const store = createSessionAlerts();
+    const w = widget({ alert: 'waiting' });
+    store.check('d', w, [session('waiting')], NOW);
+    assert.equal(store.alerts().size, 0, 'it waited already');
+    store.check('d', w, [session('working')], NOW);
+    store.check('d', w, [session('waiting', { need: 'permission' })], NOW);
+    assert.deepEqual(store.alerts().get('a'), { ref: 'd/w', state: 'waiting', title: 'Login', detail: 'Claude Code needs your permission', until: undefined, ringUntil: NOW + 4000 });
+    const shown = store.alerts();
+    store.check('d', w, [session('waiting', { need: 'permission' })], NOW + 3_600_000);
+    assert.equal(store.alerts(), shown);
+
+    store.dismiss('a');
+    store.check('d', w, [session('waiting')], NOW);
+    assert.equal(store.alerts().size, 0, 'said already');
+    store.check('d', w, [session('working')], NOW);
+    store.check('d', w, [session('waiting', { need: 'answer' })], NOW);
+    assert.equal(store.alerts().get('a')?.detail, 'Claude Code has a question');
+    store.check('d', w, [session('working')], NOW);
+    assert.equal(store.alerts().size, 0, 'answered');
+    store.check('d', w, [session('idle')], NOW);
+    assert.equal(store.alerts().size, 0, 'done is not asked for');
+  });
+
+  test('say that one is done, for a minute, when asked for it', () => {
+    const store = createSessionAlerts();
+    const w = widget({ alert: 'done', alertSound: false, label: 'folder' });
+    store.check('d', w, [session('working'), session('idle', { id: 'b' })], NOW);
+    store.check('d', w, [session('idle'), session('idle', { id: 'b' })], NOW);
+    assert.deepEqual([...store.alerts().keys()], ['a']);
+    assert.deepEqual(store.alerts().get('a'), { ref: 'd/w', state: 'done', title: 'web', detail: 'Claude Code is done', until: NOW + 60_000, ringUntil: undefined });
+    store.check('d', w, [session('idle')], NOW + 60_000);
+    assert.equal(store.alerts().size, 0);
+
+    store.check('d', w, [session('working')], NOW);
+    store.check('d', w, [session('idle', { since: NOW - 3_600_000 })], NOW);
+    assert.equal(store.alerts().size, 0, 'an hour ago');
+  });
+
+  test('a new session that waits is said, a closed one takes its message with it, and so does the end of watching', () => {
+    const store = createSessionAlerts();
+    const w = widget({ alert: 'waiting' });
+    store.check('d', w, [], NOW);
+    store.check('d', w, [session('waiting')], NOW);
+    assert.equal(store.alerts().get('a')?.detail, 'Claude Code is waiting for you');
+    store.check('d', w, [], NOW);
+    assert.equal(store.alerts().size, 0);
+    store.check('d', w, [session('waiting')], NOW);
+    store.clear();
+    assert.equal(store.alerts().size, 0);
+    store.check('d', w, [session('waiting')], NOW);
+    assert.equal(store.alerts().size, 0, 'the first look again');
+  });
+});
