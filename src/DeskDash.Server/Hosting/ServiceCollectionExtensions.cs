@@ -1,4 +1,5 @@
 using DeskDash.Core.Actions;
+using DeskDash.Core.Agents;
 using DeskDash.Core.Apps;
 using DeskDash.Core.Calendars;
 using DeskDash.Core.Catalog;
@@ -73,6 +74,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<ILogger<ObsAccessStore>>()));
         services.AddSingleton<IDataProvider, ObsProvider>();
         services.AddSingleton<IDataProvider, AgentSessionsProvider>();
+        services.AddSingleton(sp => new AgentAsks(sp.GetRequiredService<IDataStore>, sp.GetRequiredService<DemandTracker>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IDataProvider, AgentAsksProvider>();
         services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
         services.AddSingleton<IDataProvider, CodexLimitsProvider>();
         services.AddSingleton<IDataProvider, OpenCodeLimitsProvider>();

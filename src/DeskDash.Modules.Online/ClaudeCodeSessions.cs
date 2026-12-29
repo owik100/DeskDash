@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using DeskDash.Core.Platform;
 using static DeskDash.Modules.Online.JsonParts;
@@ -121,7 +119,7 @@ public sealed class ClaudeCodeSessions : IAgentSessionsSource
             return null;
         }
 
-        var id = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"claude {own}")))[..12];
+        var id = AgentSession.IdOf("claude", own);
         var status = Text(entry, "status");
         var state = StateOf(status, Text(entry, "state"));
         // Only a change seen from here has a time of its own; what was so at the first look may be so for long.
@@ -149,7 +147,7 @@ public sealed class ClaudeCodeSessions : IAgentSessionsSource
     };
 
     /// <summary>"C:\Projects\DeskDash" is "DeskDash": the rest is nobody's business.</summary>
-    private static string? Folder(string? path) => Short(path?.TrimEnd('\\', '/').Split('\\', '/')[^1]);
+    internal static string? Folder(string? path) => Short(path?.TrimEnd('\\', '/').Split('\\', '/')[^1]);
 
     private static string? Short(string? words)
     {
@@ -193,11 +191,7 @@ public sealed class ClaudeCodeSessions : IAgentSessionsSource
         }
     }
 
-    private static string SessionsFolder() => Path.Combine(
-        Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } own
-            ? own
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"),
-        "sessions");
+    private static string SessionsFolder() => Path.Combine(ClaudeCodeHook.ClaudeFolder(), "sessions");
 
     private static (string Output, string Errors)? AskClaude() => InstalledProgram.Find("claude") is { } path
         ? ProgramProcess.ReadAll(

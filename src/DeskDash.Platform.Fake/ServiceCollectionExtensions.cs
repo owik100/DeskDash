@@ -1,3 +1,4 @@
+using DeskDash.Core.Agents;
 using DeskDash.Core.Platform;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,6 +30,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IFeedSource>(sp => sp.GetRequiredService<FakeFeedSource>());
         services.AddSingleton<FakeAgentSessionsSource>(sp => new FakeAgentSessionsSource(TimeProvider.System));
         services.AddSingleton<IAgentSessionsSource>(sp => sp.GetRequiredService<FakeAgentSessionsSource>());
+        services.AddSingleton<FakeAgentHook>();
+        services.AddSingleton<IAgentHook>(sp => sp.GetRequiredService<FakeAgentHook>());
         services.AddSingleton<FakeClaudeLimitsSource>(sp => new FakeClaudeLimitsSource(TimeProvider.System));
         services.AddSingleton<IClaudeLimitsSource>(sp => sp.GetRequiredService<FakeClaudeLimitsSource>());
         services.AddSingleton<FakeCodexLimitsSource>(sp => new FakeCodexLimitsSource(TimeProvider.System));

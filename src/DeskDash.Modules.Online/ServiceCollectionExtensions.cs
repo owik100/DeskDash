@@ -1,3 +1,4 @@
+using DeskDash.Core.Agents;
 using DeskDash.Core.Platform;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +18,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICodexLimitsSource, CodexLimits>();
         services.AddSingleton<IOpenCodeLimitsSource, OpenCodeLimits>();
         services.AddSingleton<IAgentSessionsSource>(sp => new ClaudeCodeSessions(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IAgentHook>(_ => new ClaudeCodeHook());
         return services;
     }
 }

@@ -31,6 +31,13 @@ public sealed record PairedDevice(string Id, string Name, string TokenHash, stri
     /// </summary>
     [JsonIgnore]
     public bool StrongActions => StrongActionsChoice ?? Kind == DeviceKind.App;
+
+    /// <summary>
+    /// Whether it sees the questions of AI programs on this computer and may answer them. Off until the panel turns it on:
+    /// they say what the user works on, and the answer decides what the program does next.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AnswersAgents { get; init; }
 }
 
 /// <summary>A device just paired, with its token: the only time the token exists outside the device.</summary>

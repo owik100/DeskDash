@@ -143,7 +143,7 @@ public static class AdminDevicesEndpoints
         try
         {
             var before = devices.Find(id);
-            if (devices.Update(id, body.Name, body.DashboardId, body.StrongActions) is not { } updated)
+            if (devices.Update(id, body.Name, body.DashboardId, body.StrongActions, body.AnswersAgents) is not { } updated)
             {
                 return NotFound(id);
             }
@@ -155,7 +155,7 @@ public static class AdminDevicesEndpoints
             }
 
             // The phone reads GET /api/devices/me again: it shows the dashboard set here, and its new name.
-            if ((renamed || before?.DashboardId != updated.DashboardId || before?.StrongActions != updated.StrongActions) && clients.ConnectionsOf(id) is { Count: > 0 } connections)
+            if ((renamed || before?.DashboardId != updated.DashboardId || before?.StrongActions != updated.StrongActions || before?.AnswersAgents != updated.AnswersAgents) && clients.ConnectionsOf(id) is { Count: > 0 } connections)
             {
                 await hub.Clients.Clients(connections).DashboardsChanged();
             }
@@ -227,6 +227,7 @@ public sealed record AdminDevicesDto(
 /// <param name="App">Its app's version while connected, when the app gives it.</param>
 /// <param name="Protocol">The protocol version of its connection, while connected.</param>
 /// <param name="StrongActions">Whether it may open programs on this PC: yes for an app and no for a browser until changed.</param>
+/// <param name="AnswersAgents">Whether it may answer the questions of Claude Code on this PC: no until changed.</param>
 public sealed record AdminDeviceDto(
     string Id,
     string Name,
@@ -237,12 +238,13 @@ public sealed record AdminDeviceDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? App,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Protocol,
     string Kind = "app",
-    bool StrongActions = false)
+    bool StrongActions = false,
+    bool AnswersAgents = false)
 {
     /// <param name="connection">Its oldest open connection, or null.</param>
     public static AdminDeviceDto From(PairedDevice device, ConnectedClient? connection) =>
-        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address, connection?.App, connection?.Protocol, ApiNames.Of(device.Kind), device.StrongActions);
+        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address, connection?.App, connection?.Protocol, ApiNames.Of(device.Kind), device.StrongActions, device.AnswersAgents);
 }
 
-/// <summary>Body of PUT /api/admin/devices/{id}; dashboardId null or "" for none, strongActions left out to leave it as it is.</summary>
-public sealed record DeviceChangeDto(string? Name, string? DashboardId, bool? StrongActions = null);
+/// <summary>Body of PUT /api/admin/devices/{id}; dashboardId null or "" for none, strongActions and answersAgents left out to leave them as they are.</summary>
+public sealed record DeviceChangeDto(string? Name, string? DashboardId, bool? StrongActions = null, bool? AnswersAgents = null);

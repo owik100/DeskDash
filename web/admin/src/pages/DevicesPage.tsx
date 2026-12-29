@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { formatManualCode, pairingLink } from '@protocol/pairing-link';
 
-import type { AdminDashboards, AdminDevice, AdminDevices, AdminStatus, PairingCode } from '../admin-types';
+import type { AdminDashboards, AdminDevice, AdminDevices, AdminStatus, ClaudeSettings, PairingCode } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
+import { Setting } from '../data-source-fields';
 import { formatAgo } from '../format';
 import { QrCode } from '../QrCode';
+import { SETTINGS_ADDRESS } from '../sections';
 import { appText, connectedBy } from '../status-view';
 import { useAdmin } from '../use-admin';
 import { USB_CHOICE_KEY, pairingAddresses, usbSummary } from '../usb-pairing';
@@ -21,6 +23,9 @@ const PAIRING_REFRESH_MS = 1_500;
 const BROWSER_WARNING =
   "Let this browser open apps and control OBS on this PC?\n\nA browser is protected less than the DeskDash app: it doesn't check this PC's certificate by itself, and anyone who uses it can open the apps you added and start a stream.";
 
+const CLAUDE_WARNING =
+  "Let this browser answer Claude Code on this PC?\n\nIt sees the questions, which say what you work on, and Claude Code goes on with its answers. A browser is protected less than the DeskDash app.";
+
 function asAdminError(failure: unknown): AdminError {
   return failure instanceof AdminError ? failure : new AdminError(String(failure), 0);
 }
@@ -29,6 +34,8 @@ export function DevicesPage() {
   const [pairing, setPairing] = useState(false);
   const { data, error, loading, reload } = useAdmin<AdminDevices>('/api/admin/devices', pairing ? PAIRING_REFRESH_MS : REFRESH_MS);
   const dashboards = useAdmin<AdminDashboards>('/api/admin/dashboards').data?.dashboards ?? [];
+  /** The device whose permissions are open. */
+  const [open, setOpen] = useState<string>();
   const [actionError, setActionError] = useState<AdminError>();
   const [paired, setPaired] = useState<AdminDevice>();
 
@@ -57,10 +64,10 @@ export function DevicesPage() {
     }
   }, [pairing, data]);
 
-  async function change(device: AdminDevice, name: string, dashboardId: string | undefined, strongActions?: boolean) {
+  async function change(device: AdminDevice, name: string, dashboardId: string | undefined, allowed: Allowed = {}) {
     setActionError(undefined);
     try {
-      await adminFetch(`/api/admin/devices/${encodeURIComponent(device.id)}`, { method: 'PUT', json: { name, dashboardId: dashboardId ?? null, ...(strongActions === undefined ? {} : { strongActions }) } });
+      await adminFetch(`/api/admin/devices/${encodeURIComponent(device.id)}`, { method: 'PUT', json: { name, dashboardId: dashboardId ?? null, ...allowed } });
     } catch (failure) {
       setActionError(asAdminError(failure));
     }
@@ -129,18 +136,6 @@ export function DevicesPage() {
                     <span title={new Date(device.pairedAt).toLocaleString()}> · paired {formatAgo(device.pairedAt)}</span>
                   </div>
                 </div>
-                <label className="row-field" title="Whether this device may open the apps you added in the editor, and start and stop recording and streaming in OBS.">
-                  <span className="muted small-text">Apps and OBS</span>
-                  <input
-                    type="checkbox"
-                    className="switch"
-                    checked={device.strongActions}
-                    onChange={event => {
-                      const on = event.target.checked;
-                      if (!on || device.kind !== 'browser' || window.confirm(BROWSER_WARNING)) void change(device, device.name, device.dashboardId, on);
-                    }}
-                  />
-                </label>
                 <label className="row-field">
                   <span className="muted small-text">Shows</span>
                   <select
@@ -158,15 +153,58 @@ export function DevicesPage() {
                     )}
                   </select>
                 </label>
+                <button type="button" className="ghost" aria-expanded={open === device.id} onClick={() => setOpen(open === device.id ? undefined : device.id)}>
+                  Permissions
+                </button>
                 <button type="button" className="danger" onClick={() => void unpair(device)}>
                   Unpair
                 </button>
+                {open === device.id && <Permissions device={device} onChange={allowed => void change(device, device.name, device.dashboardId, allowed)} />}
               </div>
             ))
           )}
         </section>
       )}
     </>
+  );
+}
+
+type Allowed = Partial<Pick<AdminDevice, 'strongActions' | 'answersAgents'>>;
+
+/** What the device may do on this PC besides showing data, sound and media: a switch for each, under its row. */
+function Permissions({ device, onChange }: { device: AdminDevice; onChange: (allowed: Allowed) => void }) {
+  const claude = useAdmin<ClaudeSettings>('/api/admin/claude').data;
+  const claudeOff = claude !== undefined && claude.state !== 'on';
+  // A browser is protected less than the app: turning something on for one is asked about first.
+  const turn = (allowed: Allowed, warning: string) => {
+    if (!Object.values(allowed).includes(true) || device.kind !== 'browser' || window.confirm(warning)) onChange(allowed);
+  };
+  return (
+    <div className="device-permissions" role="group" aria-label={`Permissions of ${device.name}`}>
+      <Setting id={`${device.id}-apps`} label="Apps and OBS" description="Open the apps you added in the editor, and start and stop recording and streaming in OBS.">
+        <input
+          id={`${device.id}-apps`}
+          type="checkbox"
+          className="switch"
+          checked={device.strongActions}
+          onChange={event => turn({ strongActions: event.target.checked }, BROWSER_WARNING)}
+        />
+      </Setting>
+      <Setting id={`${device.id}-claude`} label="Claude Code" description="See the questions of Claude Code and answer them.">
+        {claudeOff && (
+          <a className="small-text" href={SETTINGS_ADDRESS.sources}>
+            Off in Settings
+          </a>
+        )}
+        <input
+          id={`${device.id}-claude`}
+          type="checkbox"
+          className="switch"
+          checked={device.answersAgents}
+          onChange={event => turn({ answersAgents: event.target.checked }, CLAUDE_WARNING)}
+        />
+      </Setting>
+    </div>
   );
 }
 

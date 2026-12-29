@@ -143,6 +143,7 @@ app.MapDashboards();
 app.MapPairing();
 app.MapBrowserPairing();
 app.MapDevices();
+app.MapAgentAsks();
 app.MapAdmin();
 app.MapHub<DeskHub>("/hubs/desk");
 

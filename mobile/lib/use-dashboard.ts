@@ -170,7 +170,7 @@ export function useDashboardList(): { items: DashboardSummary[]; assigned?: stri
  * This phone as the server knows it (GET /api/devices/me): its name and the dashboard set for it in the admin panel;
  * undefined when not known.
  */
-async function ownDevice(serverUrl: string, headers: Record<string, string>, signal?: AbortSignal): Promise<DeviceInfo | undefined> {
+export async function ownDevice(serverUrl: string, headers: Record<string, string>, signal?: AbortSignal): Promise<DeviceInfo | undefined> {
   try {
     return await getJson<DeviceInfo>(`${serverUrl}/api/devices/me`, headers, signal);
   } catch {
@@ -182,7 +182,7 @@ async function ownDevice(serverUrl: string, headers: Record<string, string>, sig
 /** The server answered, with an error: it is there, so the address and the network are fine. */
 class ServerError extends Error {}
 
-async function getJson<T>(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<T> {
+export async function getJson<T>(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
   const onAbort = () => timeout.abort();
