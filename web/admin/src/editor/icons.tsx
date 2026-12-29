@@ -19,6 +19,8 @@ const PATHS: Record<Area, string> = {
   media: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
   // A window with an arrow going up out of it: opens on the PC.
   apps: 'M10 5H4v15h15v-6 M4 9h5 M14 4h6v6 M20 4l-9 9',
+  // A dot in a ring with waves at both sides: recording and on air.
+  obs: 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5 M7.8 7.8a6 6 0 0 0 0 8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M4.6 4.6a10.5 10.5 0 0 0 0 14.8 M19.4 4.6a10.5 10.5 0 0 1 0 14.8',
   // Download and upload: an arrow down beside an arrow up, as the speeds are shown (↓ ↑).
   network: 'M8 4v15 M4 15l4 4l4-4 M16 20V5 M12 9l4-4l4 4',
   // A drive: its case seen from the front, with the activity light and a slot.

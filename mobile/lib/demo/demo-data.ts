@@ -230,6 +230,17 @@ export const DEMO_DASHBOARD: Dashboard = {
       ],
     },
     {
+      id: 'obs',
+      name: 'OBS',
+      widgets: [
+        { id: 'obs-all', kind: 'obs', title: 'OBS', bind: { value: 'obs.now' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 } },
+        { id: 'obs-square', kind: 'obs', bind: { value: 'obs.now' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 } },
+        { id: 'obs-buttons', kind: 'obs', bind: { value: 'obs.now' }, position: { row: 3, column: 2, rowSpan: 1, columnSpan: 2 }, config: { scenes: false } },
+        { id: 'obs-record', kind: 'obs', bind: { value: 'obs.now' }, position: { row: 4, column: 2, rowSpan: 1, columnSpan: 1 }, config: { shows: 'record', holdRecord: true } },
+        { id: 'obs-stream', kind: 'obs', bind: { value: 'obs.now' }, position: { row: 4, column: 3, rowSpan: 1, columnSpan: 1 }, config: { shows: 'stream' } },
+      ],
+    },
+    {
       id: 'net',
       name: 'Network',
       widgets: [
@@ -406,6 +417,9 @@ export const DEMO_CATALOG: Catalog = {
       state: 'available',
     },
     { id: 'apps.open', description: 'Open an app or a web page on the PC: the id of one added in the panel; an app that runs already comes to the front', value: { type: 'string' }, state: 'available' },
+    { id: 'obs.setStream', description: 'Start (true) or stop (false) the stream in OBS', value: { type: 'bool' }, state: 'available' },
+    { id: 'obs.setRecord', description: 'Start (true) or stop (false) the recording in OBS', value: { type: 'bool' }, state: 'available' },
+    { id: 'obs.setScene', description: 'Put a scene on air in OBS, by its name (obs.now has them)', value: { type: 'string' }, state: 'available' },
   ],
 };
 

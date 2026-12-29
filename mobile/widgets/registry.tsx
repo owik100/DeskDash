@@ -8,6 +8,7 @@ import { ClockWidget } from '@/widgets/clock-widget';
 import { FeedWidget } from '@/widgets/feed-widget';
 import { GaugeWidget } from '@/widgets/gauge-widget';
 import { MediaWidget } from '@/widgets/media-widget';
+import { ObsWidget } from '@/widgets/obs-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { PlanLimitsWidget } from '@/widgets/plan-limits-widget';
 import { SelectWidget } from '@/widgets/select-widget';
@@ -36,6 +37,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   swap: SwapWidget,
   media: MediaWidget,
   apps: AppsWidget,
+  obs: ObsWidget,
   weather: WeatherWidget,
   air: AirWidget,
   rate: RateWidget,

@@ -8,6 +8,7 @@ import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
 import { findWidgetKind, isCalendarKey, isFeedKey, isRateKey } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 import { APPS_KEY } from '../../../../mobile/lib/apps/apps.ts';
+import { OBS_KEY } from '../../../../mobile/lib/obs/obs.ts';
 import { PlanServices, planServiceOf } from '../../../../mobile/lib/plan-limits/services.ts';
 import type { NewWidget } from './model.ts';
 
@@ -284,20 +285,15 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   // What plays; the card adds the PC's volume itself when the PC has one.
   add('media.now', 'Now playing', { kind: 'media', bind: { value: 'media.now' } });
 
-  // Which apps is chosen in the widget: the list of them is not in the catalog, only the action that opens one.
-  const opens = actions.get('apps.open');
-  if (opens) {
-    presets.push({
-      id: APPS_KEY,
-      source: 'PC',
-      group: groupOf(APPS_KEY),
-      label: 'Open apps',
-      description: findWidgetKind('apps')?.description,
-      state: opens.state,
-      reason: opens.reason,
-      widget: { kind: 'apps', bind: { value: APPS_KEY } },
-    });
-  }
+  // Their data is not in the catalog, only what can be done with it.
+  const addByAction = (id: string, key: string, kind: string, label: string) => {
+    const does = actions.get(id);
+    if (!does) return;
+    const { state, reason } = does;
+    presets.push({ id: key, source: 'PC', group: groupOf(key), label, description: findWidgetKind(kind)?.description, state, reason, widget: { kind, bind: { value: key } } });
+  };
+  addByAction('apps.open', APPS_KEY, 'apps', 'Open apps');
+  addByAction('obs.setRecord', OBS_KEY, 'obs', 'Recording, stream and scenes');
 
   reading('net.down', 'Download', '↓ Download');
   reading('net.up', 'Upload', '↑ Upload');
@@ -372,6 +368,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('mic.')) return 'Microphone';
   if (key.startsWith('media.')) return 'Media';
   if (key === APPS_KEY) return 'Apps';
+  if (key === OBS_KEY) return 'OBS';
   if (key.startsWith('net.')) return 'Network';
   const disk = /^disk\.([a-z])\./.exec(key);
   if (disk) return `Disk ${disk[1].toUpperCase()}:`;
@@ -386,7 +383,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'obs' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -396,6 +393,7 @@ export function areaOf(group: string): Area {
   if (group === 'Microphone') return 'microphone';
   if (group === 'Media') return 'media';
   if (group === 'Apps') return 'apps';
+  if (group === 'OBS') return 'obs';
   if (group === 'Network') return 'network';
   if (group.startsWith('Disk ')) return 'disk';
   if (group === 'System') return 'system';

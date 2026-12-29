@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { ObsSettings } from './admin-types';
 import { AdminError, adminFetch } from './api';
 import { ErrorNote } from './components';
 import { Setting } from './data-source-fields';
+import { SETTINGS_ADDRESS } from './sections';
+import { useAdmin } from './use-admin';
 
 const STATES: Record<ObsSettings['state'], { label: string; badge: string; text: string }> = {
   ready: { label: 'Connected', badge: 'available', text: 'DeskDash is connected to OBS.' },
@@ -18,37 +20,19 @@ const REFRESH_MS = 5_000;
  * The port and password of OBS, saved with a button of their own: that also connects, and says at once whether it went.
  * The server never gives the password back, so the field is empty and only says that one is saved.
  */
-export function ObsFields({ compact }: { compact?: boolean }) {
-  const [saved, setSaved] = useState<ObsSettings>();
+export function ObsFields() {
+  const current = useAdmin<ObsSettings>('/api/admin/obs', REFRESH_MS);
   const [port, setPort] = useState<string>();
   const [password, setPassword] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AdminError>();
 
-  useEffect(() => {
-    let live = true;
-    const load = () =>
-      adminFetch<ObsSettings>('/api/admin/obs').then(
-        answer => {
-          if (!live) return;
-          setSaved(answer);
-          setError(undefined);
-        },
-        (reason: unknown) => live && setError(reason instanceof AdminError ? reason : new AdminError(String(reason), 0)),
-      );
-    void load();
-    const timer = window.setInterval(() => void load(), REFRESH_MS);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, []);
-
   async function send(change: { port: number; password?: string }) {
     setBusy(true);
     setError(undefined);
     try {
-      setSaved(await adminFetch<ObsSettings>('/api/admin/obs', { method: 'PUT', json: change }));
+      await adminFetch<ObsSettings>('/api/admin/obs', { method: 'PUT', json: change });
+      current.reload();
       setPort(undefined);
       setPassword(undefined);
     } catch (failure) {
@@ -58,7 +42,8 @@ export function ObsFields({ compact }: { compact?: boolean }) {
     }
   }
 
-  if (!saved) return error ? <ErrorNote error={error} /> : null;
+  const saved = current.data;
+  if (!saved) return current.error ? <ErrorNote error={current.error} /> : null;
 
   const state = STATES[saved.state];
   const portNow = port ?? String(saved.port);
@@ -69,7 +54,7 @@ export function ObsFields({ compact }: { compact?: boolean }) {
         event.preventDefault();
         void send({ port: Number(portNow), password });
       }}>
-      <Setting id="obsPassword" label="Password" description="In OBS: Tools → WebSocket Server Settings. Turn the server on there, then Show Connect Info." below={compact}>
+      <Setting id="obsPassword" label="Password" description="In OBS: Tools → WebSocket Server Settings. Turn the server on there, then Show Connect Info.">
         <div className="inline">
           <input
             id="obsPassword"
@@ -87,7 +72,7 @@ export function ObsFields({ compact }: { compact?: boolean }) {
           )}
         </div>
       </Setting>
-      <Setting id="obsPort" label="Port" description="4455 unless you changed it in OBS." below={compact}>
+      <Setting id="obsPort" label="Port" description="4455 unless you changed it in OBS.">
         <input
           id="obsPort"
           type="number"
@@ -111,5 +96,16 @@ export function ObsFields({ compact }: { compact?: boolean }) {
       </div>
       {error && <ErrorNote error={error} />}
     </form>
+  );
+}
+
+/** In the editor, under an OBS widget: whether OBS answers, and where its password goes. */
+export function ObsNote() {
+  const { data } = useAdmin<ObsSettings>('/api/admin/obs', REFRESH_MS);
+  if (!data) return null;
+  return (
+    <p className={data.state === 'setup' ? 'option-note warning-text' : 'option-note'}>
+      {data.state === 'setup' ? data.message : STATES[data.state].text} <a href={SETTINGS_ADDRESS.sources}>OBS settings</a>
+    </p>
   );
 }

@@ -119,6 +119,18 @@ describe('the Device widgets', () => {
   });
 });
 
+describe('the OBS widget', () => {
+  it('is offered when the server knows OBS, and is ready as it is', () => {
+    assert.ok(!presetsFrom(catalog).some(p => p.id === 'obs.now'));
+    const presets = presetsFrom({ ...catalog, actions: [...catalog.actions, action('obs.setRecord')] });
+    const ready = presets.find(p => p.id === 'obs.now')!;
+    assert.deepEqual([ready.source, ready.group, areaOf(ready.group), widgetGroup(ready.widget)], ['PC', 'OBS', 'obs', 'OBS']);
+    assert.deepEqual(widgetProblems({ id: 'o', ...ready.widget }), []);
+    assert.deepEqual(startOf(presets, ready.widget), ready.widget);
+    assert.deepEqual(kindChoices({ id: 'o', ...ready.widget }, () => undefined).map(k => k.kind), ['obs']);
+  });
+});
+
 describe('the apps widget', () => {
   const opens = { ...catalog, actions: [...catalog.actions, action('apps.open')] };
   const ready = presetsFrom(opens).find(p => p.id === 'apps.list')!;

@@ -40,7 +40,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
   <img src=".github/readme/desk.jpg" width="760" alt="A phone in a stand on a desk, turned sideways, shows a DeskDash dashboard: a clock with the weather, CPU usage, the limits of Claude, a pomodoro, the sound output, a reminder to drink water, the volume and the music that plays">
 </p>
 
-> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, opening apps on the PC, clocks, timers and reminders, the weather and air quality, exchange rates and crypto prices, news, your calendar, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
+> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, opening apps on the PC, OBS, clocks, timers and reminders, the weather and air quality, exchange rates and crypto prices, news, your calendar, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
 
 ## Features
 
@@ -50,6 +50,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **Control the sound** | Change the volume, mute, and switch the output device (speakers, headphones, monitor) from the device; mute the microphone during a call, change its volume or switch to another one. |
 | **Control what plays** | Play or pause, skip and go back in Spotify, a browser or any app in Windows' media controls, over the cover of the track and in its color, with its title, how far it is and the app's own volume as the widget grows; choose the app when several play. |
 | **Open apps on the PC** | Buttons with the icons of the programs, files and web pages you choose, from one on a small card to twelve on a bigger one; any of them can have a picture of your own instead. A dot marks a program that runs, and a tap brings it to the front. You can turn it off for a device in the panel; in a web browser it is off until you turn it on. |
+| **Control OBS** | See whether [OBS Studio](https://obsproject.com/) records or streams and for how long, start and stop both, and change the scene. The stream starts and stops only when you hold its button. Needs OBS 28 or newer on the PC, with its WebSocket server turned on and its password entered in the panel. |
 | **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape, and put a clock or the device's battery in the top bar. |
 | **Reminders** | To drink water, to stretch or of anything you type, every so many minutes in the hours you choose, with a cheerful picture and a count for the day. They come up on any page, with the PC on or off, while DeskDash is on screen; in the background their time stands. |
 | **Clock, stopwatch, timer and pomodoro** | A digital or analog clock, also for another city, a stopwatch with laps, a timer and a pomodoro that ring on any page. They work with the PC off too: the device keeps your last dashboard. On Android they ring with the app closed too, once you allow notifications. |
@@ -109,7 +110,7 @@ A device pairs once and stays paired through restarts and updates.
 
 ### In a web browser (iPhone, iPad, another computer)
 
-DeskDash has no iPhone app, but any device on your network with a modern browser can show your dashboards and control the sound and what plays. To open apps on the PC from it too, turn on **Open apps** next to it under **Devices**.
+DeskDash has no iPhone app, but any device on your network with a modern browser can show your dashboards and control the sound and what plays. To open apps on the PC and control OBS from it too, turn on **Apps and OBS** next to it under **Devices**.
 
 1. In the admin panel, turn on **Settings → Browser access** and save. It is off by default.
 2. Go to **Devices → Pair a device**. Scan the QR code with the device's camera and tap **Open in this browser**, or open the address shown there (`https://<PC's address>:5268/app`) and type the 12-character code.
@@ -174,7 +175,8 @@ They see your internet address, as any website does. And on your own network:
 - **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. The app trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. Scanned with the phone's camera, the QR code opens a page on GitHub (owik100.github.io/DeskDash/pair): the pairing data is after the `#` in its address, which the browser sends to no server, and the page hands it to the app, or to the DeskDash page on your PC when you choose **Open in this browser**. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
 - **Pairing** codes come only from the admin panel on your PC: one at a time, valid for 5 minutes, used once.
 - **Each device** has its own random token. The PC keeps only a hash of it, the device keeps it in encrypted storage, and removing a device in the panel cuts it off at once.
-- **Opening apps** is on for the DeskDash app and off for web browsers, which are protected less; **Open apps** next to each device in the panel, under **Devices**, changes it. A device can open only what you put on the list in the editor, on your PC, and nothing else: it sends which one to open, never a path or a command, and gets only the names, the icons and which of them run.
+- **Opening apps and controlling OBS** is on for the DeskDash app and off for web browsers, which are protected less; **Apps and OBS** next to each device in the panel, under **Devices**, changes it. A device can open only what you put on the list in the editor, on your PC, and nothing else: it sends which one to open, never a path or a command, and gets only the names, the icons and which of them run.
+- **The password of OBS** is kept encrypted for your Windows user and goes only to OBS on the same PC. Devices never get it, and the panel never shows it again.
 - **A web browser** can connect only while **Browser access** is on. Its key is in a cookie that scripts can't read and that only DeskDash's own page on your PC can use. Browsers don't check your PC's certificate against the code, so [compare the check code yourself](#in-a-web-browser-iphone-ipad-another-computer). Turning Browser access off disconnects every browser at once.
 - **The admin panel** opens only on your PC (port 5267, closed to the network).
 - **What you listen to** is read only while a device shows the Now playing widget. Covers are kept in memory, never on disk.
@@ -184,7 +186,7 @@ They see your internet address, as any website does. And on your own network:
 DeskDash gets new widgets and features with every release. Planned, roughly in this order:
 
 - **More online data:** YouTube channel stats, next to your PC's readings.
-- **Buttons and actions:** keyboard shortcuts, cut, copy and paste, and OBS (scenes, recording, streaming).
+- **Buttons and actions:** keyboard shortcuts, cut, copy and paste.
 - **Your own widgets** in HTML.
 - **DeskDash on Google Play**, and a code-signed Windows program.
 - **More screens:** Linux, small ESP32 displays and e-ink.
