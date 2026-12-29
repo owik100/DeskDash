@@ -44,7 +44,10 @@ public class CodexAsksTests
     private static CodexThread Asking(string id, params CodexQuestion[] questions) => new(Thread(id), [new("m1", 1_800_000_000_500, questions)]);
 
     private static CodexThread Holding(string questions) =>
-        new(Thread("a", "active"), [], Json($$"""{"id":7,"params":{"threadId":"a","itemId":"i","questions":{{questions}} } }"""));
+        new(Thread("a", "active"), [], [new(Json($$"""{"id":7,"method":"item/tool/requestUserInput","params":{"threadId":"a","itemId":"i","questions":{{questions}} } }"""))]);
+
+    private static CodexThread Wanting(params (string Method, string Fields, string? Item)[] requests) => new(Thread("a", "active"), [], [.. requests.Select((r, i) => new CodexRequest(
+        Json($$"""{"id":{{i}},"method":"item/{{r.Method}}/requestApproval","params":{"threadId":"a","itemId":"i{{i}}","startedAtMs":180000000{{i}}000,{{r.Fields}} } }"""), r.Item is null ? null : Json(r.Item)))]);
 
     [Fact]
     public void AQuestionItGoesOnWithout_IsAnsweredWithAMessage()
@@ -77,6 +80,49 @@ public class CodexAsksTests
         ask.Questions.Should().BeEquivalentTo([new AgentAskQuestion("Which?", "Drink", false, [new("Tea", "Green"), new("Coffee", null)])]);
         codex.Answer(ask, [["Tea"]]).Should().Be(AgentAnswerResult.Taken);
         _said.Should().Equal("""a 7: {"answers":{"drink":{"answers":["Tea"]}}}""");
+    }
+
+    [Fact]
+    public void WhatItWantsToDo_IsShownWhole_AndTakesAYesOrANo()
+    {
+        const string shell = """\"C:\\WINDOWS\\powershell.exe\" -Command 'echo hi > a.txt'""";
+        const string decisions = """ "availableDecisions":["accept",{"acceptWithExecpolicyAmendment":{}},"cancel"] """;
+        _threads =
+        [
+            Wanting(
+                ("commandExecution", $$"""{{decisions}},"reason":"To make a file","command":"{{shell}}","cwd":"C:\\Projects\\webshop","commandActions":[{"type":"unknown","command":"echo hi > a.txt"}]""", null),
+                ("commandExecution", """ "command":"bash -c ls","cwd":"D:\\other","commandActions":[{"type":"unknown","command":"ls"}],"additionalPermissions":{"network":{"enabled":true}} """, null),
+                ("commandExecution", """ "networkApprovalContext":{"host":"example.com","protocol":"https"} """, null),
+                ("fileChange", """ "reason":null,"grantRoot":"C:\\x" """, """{"changes":[{"path":"C:\\a.txt","kind":{"type":"add"},"diff":"hello\n"},{"path":"C:\\b.txt","kind":{"type":"update","move_path":"C:\\c.txt"},"diff":"@@\n-a\n+b"}]}""")),
+        ];
+        var codex = Codex();
+
+        var asks = codex.Look();
+        asks.Select(a => (a.Questions.Single().Question, a.Permission!.What, a.Permission.Why)).Should().Equal(
+            ("Run this command?", "echo hi > a.txt", "To make a file"),
+            ("Run this command?", "bash -c ls\nin D:\\other\nwith {\"network\":{\"enabled\":true}}", null),
+            ("Let it connect?", "https example.com", null),
+            ("Change these files?", "add C:\\a.txt\nhello\n\nupdate C:\\b.txt → C:\\c.txt\n@@\n-a\n+b\nAnd whatever else it writes in C:\\x", null));
+        asks.Select(a => a.At.ToUnixTimeSeconds()).Should().Equal(1_800_000_000, 1_800_000_001, 1_800_000_002, 1_800_000_003);
+
+        codex.Answer(asks[0], [["Allow"]]).Should().Be(AgentAnswerResult.Taken);
+        codex.Answer(asks[3], [["Deny"]]).Should().Be(AgentAnswerResult.Taken);
+        _said.Should().Equal("""a 0: {"decision":"accept"}""", """a 3: {"decision":"cancel"}""");
+        codex.Look().Should().HaveCount(2);
+    }
+
+    [Theory]
+    [InlineData("commandExecution", """ "command":"ls","kind":"writeStdin" """, null)]
+    [InlineData("commandExecution", """ "command":"ls","availableDecisions":["cancel"] """, null)]
+    [InlineData("commandExecution", """ "command":null """, null)]
+    [InlineData("fileChange", """ "reason":"Why" """, null)]
+    [InlineData("fileChange", """ "reason":"Why" """, """{"changes":[{"path":"a.txt","kind":{"type":"add"}}]}""")]
+    [InlineData("fileChange", """ "reason":"Why" """, """{"changes":[]}""")]
+    public void WhatDoesNotSayAllItIsFor_IsLeftToThePc(string method, string fields, string? item)
+    {
+        _threads = [Wanting((method, fields, item))];
+
+        Codex().Look().Should().BeEmpty();
     }
 
     [Theory]

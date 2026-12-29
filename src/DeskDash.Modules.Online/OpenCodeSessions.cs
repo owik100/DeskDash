@@ -48,7 +48,7 @@ public sealed class OpenCodeSessions(TimeProvider time, Func<bool> installed, Fu
     private AgentSession Session(OpenCodeSession session, DateTimeOffset now)
     {
         var id = AgentSession.IdOf(App, Text(session.Info, "id")!);
-        AgentNeed? need = session.Forms.Count > 0 ? AgentNeed.Answer : session.NeedsPermission ? AgentNeed.Permission : null;
+        AgentNeed? need = session.Forms.Count > 0 ? AgentNeed.Answer : session.Permissions.Count > 0 ? AgentNeed.Permission : null;
         var state = need is not null ? AgentState.Waiting : session.Working ? AgentState.Working : AgentState.Idle;
         var since = _known.TryGetValue(id, out var before) && before.State == state ? before.Since : state switch
         {

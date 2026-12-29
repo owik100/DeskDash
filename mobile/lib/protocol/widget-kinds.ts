@@ -871,7 +871,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 4, rows: 2 },
     options: [
-      { ...accent, help: 'Of the sessions that work. The ones that wait for you have the warning color.', otherwise: 'Blue' },
+      { ...accent, help: 'Of the sessions that work. The ones that wait for you have the warning color.', otherwise: 'Green' },
       {
         type: 'choice',
         name: 'label',
@@ -901,7 +901,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
         type: 'choice',
         name: 'questions',
         label: 'Questions to answer',
-        help: 'How a question comes up on a device that may answer it, on every page of the dashboard.',
+        help: 'How a question, or a command to allow, comes up on a device that may answer it, on every page of the dashboard.',
         default: 'large',
         choices: [
           { value: 'large', label: 'Large card' },

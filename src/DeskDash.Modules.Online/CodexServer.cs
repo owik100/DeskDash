@@ -12,8 +12,8 @@ namespace DeskDash.Modules.Online;
 /// <summary>One open conversation.</summary>
 /// <param name="Thread">As Codex describes it, without what was said in it.</param>
 /// <param name="Unanswered">What it asked and goes on without. Of one at work only when questions were asked for.</param>
-/// <param name="Held">The request it stands still for, when that is a question; only when questions were asked for.</param>
-public sealed record CodexThread(JsonElement Thread, IReadOnlyList<CodexAskingMessage> Unanswered, JsonElement? Held = null)
+/// <param name="Held">The questions and permissions it stands still for; only when questions were asked for.</param>
+public sealed record CodexThread(JsonElement Thread, IReadOnlyList<CodexAskingMessage> Unanswered, IReadOnlyList<CodexRequest>? Held = null)
 {
     /// <summary>One of the user, not a helper of another or a passing one of Codex itself.</summary>
     public bool IsSession => Text(Thread, "id") is not null && Text(Thread, "parentThreadId") is null
@@ -29,6 +29,11 @@ public sealed record CodexThread(JsonElement Thread, IReadOnlyList<CodexAskingMe
         && flags.EnumerateArray().Any(f => f.ValueKind == JsonValueKind.String && f.GetString() == flag);
 }
 
+/// <summary>Something a thread stands still for until one of Codex's windows answers.</summary>
+/// <param name="Message">As Codex sent it.</param>
+/// <param name="Item">For files to change: what would change, which the message does not say.</param>
+public sealed record CodexRequest(JsonElement Message, JsonElement? Item = null);
+
 /// <summary>
 /// The server Codex keeps in the background for its own windows, over the socket in its folder. It is only joined, never
 /// started: when it does not run, no session is open. The connection stays while it is asked every second, and is closed
@@ -38,6 +43,10 @@ public sealed class CodexServer : IDisposable
 {
     /// <summary>Enough for the end of a turn: its last messages, and what was done between them.</summary>
     private const int LastItems = 50;
+
+    internal const string QuestionRequest = "item/tool/requestUserInput";
+    internal const string CommandRequest = "item/commandExecution/requestApproval";
+    internal const string FilesRequest = "item/fileChange/requestApproval";
 
     private static readonly TimeSpan IdleAfter = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan AnswerWithin = TimeSpan.FromSeconds(3);
@@ -210,7 +219,7 @@ public sealed class CodexServer : IDisposable
 
                 if (withQuestions)
                 {
-                    open = open with { Held = await connection.HeldAsync(id, open.Waits("waitingOnUserInput"), cancellationToken).ConfigureAwait(false) };
+                    open = open with { Held = await connection.HeldAsync(id, open.Waits("waitingOnUserInput") || open.Waits("waitingOnApproval"), cancellationToken).ConfigureAwait(false) };
                 }
             }
 
@@ -258,8 +267,8 @@ public sealed class CodexServer : IDisposable
         private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement?>> _waiting = new();
         private readonly SemaphoreSlim _sending = new(1);
 
-        /// <summary>The threads joined, and the question each stands still for, once Codex has sent it.</summary>
-        private readonly ConcurrentDictionary<string, JsonElement?> _joined = new();
+        /// <summary>The threads joined, and what each stands still for, once Codex has sent it.</summary>
+        private readonly ConcurrentDictionary<string, Joined> _joined = new();
         private int _id;
         private volatile bool _ended;
 
@@ -296,7 +305,12 @@ public sealed class CodexServer : IDisposable
                 using var invoker = new HttpMessageInvoker(handler);
                 await connection._socket.ConnectAsync(new Uri("ws://localhost/"), invoker, cancellationToken).ConfigureAwait(false);
                 _ = connection.ListenAsync();
-                await connection.AskAsync("initialize", new { clientInfo = new { name = "deskdash", title = "DeskDash", version = "1" } }, cancellationToken).ConfigureAwait(false);
+                await connection.AskAsync("initialize", new
+                {
+                    clientInfo = new { name = "deskdash", title = "DeskDash", version = "1" },
+                    // For the last turn (HeldAsync).
+                    capabilities = new { experimentalApi = true },
+                }, cancellationToken).ConfigureAwait(false);
                 await connection.SendAsync(new { method = "initialized" }, cancellationToken).ConfigureAwait(false);
                 return connection;
             }
@@ -324,35 +338,72 @@ public sealed class CodexServer : IDisposable
         }
 
         /// <summary>
-        /// The question a thread stands still for. Codex sends it only to who has joined the thread, and again to one who
-        /// joins later, so it is there at the next call. Left at once when it <paramref name="waits"/> no more: joined
+        /// What a thread stands still for. Codex sends it only to who has joined the thread, and again to one who
+        /// joins later, so it is there at the next call. Which files would change is only in the last turn, which it gives
+        /// with a join: a part of its protocol that may still change, so asked for apart, and only then. Left at once when it <paramref name="waits"/> no more: joined
         /// threads are kept open, and send all that happens in them.
         /// </summary>
-        public async Task<JsonElement?> HeldAsync(string threadId, bool waits, CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<CodexRequest>> HeldAsync(string threadId, bool waits, CancellationToken cancellationToken)
         {
-            if (waits && _joined.TryAdd(threadId, null))
+            if (!waits)
+            {
+                if (_joined.TryRemove(threadId, out _))
+                {
+                    await AskAsync("thread/unsubscribe", new { threadId }, cancellationToken).ConfigureAwait(false);
+                }
+
+                return [];
+            }
+
+            var added = new Joined();
+            var joined = _joined.GetOrAdd(threadId, added);
+            if (joined == added)
             {
                 await AskAsync("thread/resume", new { threadId, excludeTurns = true }, cancellationToken).ConfigureAwait(false);
             }
-            else if (!waits && _joined.TryRemove(threadId, out _))
+
+            var unknown = joined.Held.Values.Select(FilesOf).OfType<string>().Where(item => !joined.Items.ContainsKey(item)).ToList();
+            if (unknown.Count > 0)
             {
-                await AskAsync("thread/unsubscribe", new { threadId }, cancellationToken).ConfigureAwait(false);
+                var answer = await AskAsync(
+                    "thread/resume", new { threadId, excludeTurns = true, initialTurnsPage = new { limit = 1, itemsView = "full" } }, cancellationToken).ConfigureAwait(false);
+                foreach (var item in answer is { } resumed && Object(resumed, "initialTurnsPage") is { } page ? List(page, "data").SelectMany(turn => List(turn, "items")) : [])
+                {
+                    if (Text(item, "type") == "fileChange" && Text(item, "id") is { } id)
+                    {
+                        joined.Items[id] = item;
+                    }
+                }
+
+                // Not said: asked once, not every second.
+                unknown.ForEach(item => joined.Items.TryAdd(item, null));
             }
 
-            return waits ? _joined.GetValueOrDefault(threadId) : null;
+            return [.. joined.Held.OrderBy(h => h.Key.Length).ThenBy(h => h.Key, StringComparer.Ordinal)
+                .Select(h => new CodexRequest(h.Value, FilesOf(h.Value) is { } item ? joined.Items.GetValueOrDefault(item) : null))];
         }
+
+        private static IEnumerable<JsonElement> List(JsonElement parent, string name) =>
+            parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray() : [];
+
+        /// <summary>The item with the change, of a request to change files.</summary>
+        private static string? FilesOf(JsonElement request) => Text(request, "method") == FilesRequest && Object(request, "params") is { } about ? Text(about, "itemId") : null;
 
         public async Task<bool> RespondAsync(string threadId, JsonElement request, object result, CancellationToken cancellationToken)
         {
             // Another connection than the one it was sent to, or answered on the PC.
-            if (_joined.GetValueOrDefault(threadId) is not { } held || held.GetProperty("id").GetRawText() != request.GetProperty("id").GetRawText())
+            var id = request.GetProperty("id");
+            if (_joined.GetValueOrDefault(threadId) is not { } joined || !joined.Held.TryGetValue(id.GetRawText(), out var held) || Asked(held) != Asked(request))
             {
                 return false;
             }
 
-            await SendAsync(new { id = held.GetProperty("id"), result }, cancellationToken).ConfigureAwait(false);
-            _joined[threadId] = null;
+            await SendAsync(new { id, result }, cancellationToken).ConfigureAwait(false);
+            joined.Held.TryRemove(id.GetRawText(), out _);
             return true;
+
+            // Its numbers start again with a new server.
+            static string? Asked(JsonElement message) => Object(message, "params") is { } about ? $"{Text(message, "method")} {Text(about, "itemId")} {Text(about, "approvalId")}" : null;
         }
 
         /// <summary>The newest first; none when Codex does not say, as an older one.</summary>
@@ -455,19 +506,28 @@ public sealed class CodexServer : IDisposable
 
         private void Hear(string method, JsonElement message)
         {
-            if (Object(message, "params") is not { } about || Text(about, "threadId") is not { } threadId || !_joined.TryGetValue(threadId, out var held))
+            if (Object(message, "params") is not { } about || Text(about, "threadId") is not { } threadId || !_joined.TryGetValue(threadId, out var joined))
             {
                 return;
             }
 
-            if (method == "item/tool/requestUserInput" && message.TryGetProperty("id", out _))
+            if (method is QuestionRequest or CommandRequest or FilesRequest && message.TryGetProperty("id", out var id))
             {
-                _joined.TryUpdate(threadId, message.Clone(), held);
+                joined.Held[id.GetRawText()] = message.Clone();
             }
-            else if (method == "serverRequest/resolved" && held is { } waiting && about.TryGetProperty("requestId", out var id) && id.GetRawText() == waiting.GetProperty("id").GetRawText())
+            else if (method == "serverRequest/resolved" && about.TryGetProperty("requestId", out var resolved))
             {
-                _joined.TryUpdate(threadId, null, held);
+                joined.Held.TryRemove(resolved.GetRawText(), out _);
             }
+        }
+
+        private sealed class Joined
+        {
+            /// <summary>By the id of the request.</summary>
+            public ConcurrentDictionary<string, JsonElement> Held { get; } = new();
+
+            /// <summary>The files to change, by the id of the item; null when Codex did not say.</summary>
+            public ConcurrentDictionary<string, JsonElement?> Items { get; } = new();
         }
     }
 }

@@ -152,13 +152,15 @@ public class CodexSessionsTests
                     codex.Read().Sessions.Select(s => (AgentState?)s.State).Should().Equal(states, "the same connection answers again");
                     _holds = true;
                     var asks = new CodexAsks(_time, joined);
-                    asks.Look().Select(a => a.Questions[0].Question).Should().Equal("Which?", "Tea?");
+                    asks.Look().Select(a => a.Questions[0].Question).Should().Equal("Which?", "Change this file?", "Tea?");
+                    asks.Look()[1].Permission!.What.Should().Be("add C:\\a.txt\nhello");
+                    asks.Answer(asks.Look()[1], [["Allow"]]).Should().Be(AgentAnswerResult.Taken);
                     var held = asks.Look().Single(a => a.Questions[0].Question == "Which?");
                     asks.Answer(held, [["B"]]).Should().Be(AgentAnswerResult.Taken);
                     asks.Answer(held, [["B"]]).Should().Be(AgentAnswerResult.Gone);
                     asks.Answer(asks.Look().Single(), [["Yes"]]).Should().Be(AgentAnswerResult.Taken);
                     asks.Look().Should().BeEmpty();
-                    _said.Should().Equal("""held {"answers":{"q":{"answers":["B"]}}}""", "turn/start asks");
+                    _said.Should().Equal("""held {"decision":"accept"}""", """held {"answers":{"q":{"answers":["B"]}}}""", "turn/start asks");
                     _said.Clear();
                 }
 
@@ -214,11 +216,13 @@ public class CodexSessionsTests
                         "thread/read" when Of(message) == "a" => $"\"result\":{{\"thread\":{Thread("a", Active(_holds ? ["waitingOnUserInput"] : []))}}}",
                         "thread/read" when Of(message) is "asks" or "answered" => $"\"result\":{{\"thread\":{Thread(Of(message), "{\"type\":\"idle\"}")}}}",
                         "thread/items/list" => $"\"result\":{{\"data\":[{(Of(message) == "asks" ? "" : User + ",")}{Said},{Asked},{User}]}}",
-                        "thread/resume" or "turn/start" => "\"result\":{}",
+                        "thread/resume" when !message.GetProperty("params").TryGetProperty("initialTurnsPage", out _) => "\"result\":{}",
+                        "thread/resume" => $"\"result\":{{\"initialTurnsPage\":{{\"data\":[{{\"items\":[{Files}]}}]}}}}",
+                        "turn/start" => "\"result\":{}",
                         _ => "\"error\":{\"code\":-32600,\"message\":\"no such thread\"}",
                     };
-                    var notice = message.GetProperty("method").GetString() == "thread/resume" ? Holds : "{\"method\":\"account/updated\",\"params\":{}}";
-                    foreach (var line in new[] { notice, $"{{\"id\":{id},{answer}}}" })
+                    string[] notices = message.GetProperty("method").GetString() == "thread/resume" ? [Holds, Wants] : ["{\"method\":\"account/updated\",\"params\":{}}"];
+                    foreach (var line in notices.Append($"{{\"id\":{id},{answer}}}"))
                     {
                         await socket.SendAsync(Encoding.UTF8.GetBytes(line), WebSocketMessageType.Text, true, CancellationToken.None);
                     }
@@ -234,6 +238,8 @@ public class CodexSessionsTests
     }
 
     private const string Holds = """{"method":"item/tool/requestUserInput","id":7,"params":{"threadId":"a","itemId":"i","questions":[{"id":"q","header":"","question":"Which?","options":[{"label":"A","description":""},{"label":"B","description":"Better"}]}]}}""";
+    private const string Wants = """{"method":"item/fileChange/requestApproval","id":8,"params":{"threadId":"a","itemId":"f","startedAtMs":1700000000000,"reason":null}}""";
+    private const string Files = """{"type":"fileChange","id":"f","changes":[{"path":"C:\\a.txt","kind":{"type":"add"},"diff":"hello"}]}""";
     private const string User = """{"turnId":"t","item":{"type":"userMessage","id":"1"}}""";
     private const string Said = """{"turnId":"t","item":{"type":"agentMessage","id":"3","text":"Waiting","questions":null}}""";
     private const string Asked = """{"turnId":"t","item":{"type":"agentMessage","id":"2","text":"","questions":[{"title":"Tea?","options":["Yes","No"]}]}}""";

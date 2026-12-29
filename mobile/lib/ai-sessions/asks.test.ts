@@ -10,9 +10,19 @@ const extras = { question: 'With what?', header: null, multiple: true, options: 
 describe('the questions of Claude Code', () => {
   test('are read whole, or left to the PC', () => {
     const ask = { id: 'a', app: 'claude', session: 's', folder: 'web', at: 1, questions: [drink, extras] };
-    assert.deepEqual(readAsks([ask]), [{ id: 'a', app: 'claude', session: 's', folder: 'web', questions: [drink, extras] }]);
+    assert.deepEqual(readAsks([ask]), [{ id: 'a', app: 'claude', session: 's', folder: 'web', questions: [drink, extras], permission: null }]);
     assert.deepEqual(readAsks([{ ...ask, questions: [drink, { question: 'What else?' }] }, { ...ask, questions: [] }, { questions: [drink] }, 3]), []);
     for (const none of [undefined, null, {}, 'x']) assert.deepEqual(readAsks(none), []);
+  });
+
+  test('show what is to be allowed, or are left to the PC', () => {
+    const run = { question: 'Run this command?', header: null, multiple: false, options: ['Allow', 'Deny'].map(label => ({ label, description: null })) };
+    const ask = { id: 'a', app: 'codex', session: 's', folder: null, questions: [run], permission: { what: 'npm test', why: null } };
+    assert.deepEqual(readAsks([ask]), [ask]);
+    const wrongs: Record<string, JsonValue>[] = [{ permission: {} }, { permission: 'npm test' }, { permission: { what: '' } }, { questions: [drink] }, { questions: [run, run] }];
+    for (const wrong of wrongs) {
+      assert.deepEqual(readAsks([{ ...ask, ...wrong }]), []);
+    }
   });
 
   test('take one answer, or more where that is allowed, in their order', () => {

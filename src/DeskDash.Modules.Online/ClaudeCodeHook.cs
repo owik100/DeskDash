@@ -7,7 +7,7 @@ using DeskDash.Core.Runtime;
 namespace DeskDash.Modules.Online;
 
 /// <summary>
-/// The hook in ~/.claude/settings.json: when Claude Code asks a question with answers to choose, it also sends it to
+/// The hook in ~/.claude/settings.json: when Claude Code asks a question or to be allowed something, it also sends it to
 /// DeskDash and takes the answer that comes back, if one does before the user answers on the computer.
 /// <para>
 /// A command with curl, which Windows has, and not a hook of the type "http": that one shows an error in Claude Code each
@@ -23,6 +23,9 @@ public sealed class ClaudeCodeHook(string folder) : IAgentHook
     public const string HeaderName = "X-DeskDash-Hook";
 
     private const string Event = "PermissionRequest";
+
+    /// <summary>Every tool that waits for the user.</summary>
+    private const string Matcher = "*";
 
     /// <summary>How long a question can be answered from a device; on the computer it has no limit.</summary>
     private const int Seconds = 3600;
@@ -52,9 +55,9 @@ public sealed class ClaudeCodeHook(string folder) : IAgentHook
         }
 
         var settings = Read();
-        var ours = Handlers(settings).Where(IsOurs).ToList();
+        var ours = Handlers(settings).Where(h => IsOurs(h.Handler)).ToList();
         return ours.Count == 0 ? AgentHookState.Off
-            : ours.Count > 1 || !JsonNode.DeepEquals(ours[0], Handler(port)) ? AgentHookState.Outdated
+            : ours.Count > 1 || ours[0].Matcher != Matcher || !JsonNode.DeepEquals(ours[0].Handler, Handler(port)) ? AgentHookState.Outdated
             : settings["disableAllHooks"] is JsonValue off && off.TryGetValue<bool>(out var blocked) && blocked ? AgentHookState.Blocked
             : AgentHookState.On;
     }
@@ -69,7 +72,7 @@ public sealed class ClaudeCodeHook(string folder) : IAgentHook
         var settings = Read();
         RemoveOurs(settings);
         var hooks = Child(settings, "hooks", () => new JsonObject());
-        Child(hooks, Event, () => new JsonArray()).Add(new JsonObject { ["matcher"] = ClaudeQuestion.Tool, ["hooks"] = new JsonArray(Handler(port)) });
+        Child(hooks, Event, () => new JsonArray()).Add(new JsonObject { ["matcher"] = Matcher, ["hooks"] = new JsonArray(Handler(port)) });
         Write(settings);
     }
 
@@ -97,9 +100,10 @@ public sealed class ClaudeCodeHook(string folder) : IAgentHook
     private static bool IsOurs(JsonNode? handler) =>
         handler is JsonObject && handler["args"] is JsonArray args && args.Any(a => a is JsonValue v && v.TryGetValue<string>(out var text) && text.Contains(Route, StringComparison.Ordinal));
 
-    private static IEnumerable<JsonNode?> Handlers(JsonObject settings) =>
+    private static IEnumerable<(string? Matcher, JsonNode? Handler)> Handlers(JsonObject settings) =>
         settings["hooks"] is JsonObject hooks
-            ? hooks.SelectMany(e => e.Value as JsonArray ?? []).SelectMany(group => (group as JsonObject)?["hooks"] as JsonArray ?? [])
+            ? hooks.SelectMany(e => e.Value as JsonArray ?? []).OfType<JsonObject>().SelectMany(group =>
+                (group["hooks"] as JsonArray ?? []).Select(h => (group["matcher"] is JsonValue matcher && matcher.TryGetValue<string>(out var text) ? text : null, h)))
             : [];
 
     /// <summary>Takes our entry out, with whatever it leaves empty. False when there was none.</summary>
