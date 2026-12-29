@@ -18,6 +18,13 @@ public sealed record PairedDevice(string Id, string Name, string TokenHash, stri
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public DeviceKind Kind { get; init; } = DeviceKind.App;
+
+    /// <summary>
+    /// Whether it may run strong actions (<see cref="Actions.ActionClass.Strong"/>), such as starting programs. Off until
+    /// turned on in the panel, for each device on its own: whoever took over its token could run them too.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StrongActions { get; init; }
 }
 
 /// <summary>A device just paired, with its token: the only time the token exists outside the device.</summary>

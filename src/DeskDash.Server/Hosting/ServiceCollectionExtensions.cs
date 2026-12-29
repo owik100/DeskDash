@@ -1,4 +1,5 @@
 using DeskDash.Core.Actions;
+using DeskDash.Core.Apps;
 using DeskDash.Core.Calendars;
 using DeskDash.Core.Catalog;
 using DeskDash.Core.Dashboards;
@@ -61,6 +62,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<MediaArtCache>();
         services.AddSingleton<MediaSelection>();
         services.AddSingleton<IDataProvider, MediaProvider>();
+        services.AddSingleton(sp => new AppList(sp.GetRequiredService<AppPaths>().AppsFile, sp.GetRequiredService<ILogger<AppList>>()));
+        services.AddSingleton<AppIcons>();
+        services.AddSingleton<IDataProvider, AppsProvider>();
         services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
         services.AddSingleton<IDataProvider, CodexLimitsProvider>();
         services.AddSingleton<IDataProvider, OpenCodeLimitsProvider>();
@@ -91,6 +95,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, MediaSetSourceAction>();
         services.AddSingleton<IActionHandler, MediaSetVolumeAction>();
         services.AddSingleton<IActionHandler, OpenArticleAction>();
+        services.AddSingleton<IActionHandler, OpenAppAction>();
         services.AddSingleton<ActionDispatcher>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.

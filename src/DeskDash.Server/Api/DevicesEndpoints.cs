@@ -13,13 +13,14 @@ public static class DevicesEndpoints
     {
         app.MapGet("/api/devices/me", (HttpContext context) =>
                 DeviceAccessFilter.IdentityOf(context)?.Device is { } device
-                    ? Results.Ok(new DeviceInfoDto(device.Id, device.Name, device.DashboardId))
+                    ? Results.Ok(new DeviceInfoDto(device.Id, device.Name, device.DashboardId, device.StrongActions))
                     : Results.NotFound(new ErrorDto("Only a paired device has this: send its token.")))
             .WithTags("Devices")
             .WithName("GetOwnDevice")
             .WithSummary("The paired device asking: its id, name and the dashboard set for it in the admin panel")
             .WithDescription("dashboardId is left out when the panel sets none: the device shows the one it chooses. " +
-                "When the panel changes it, the device's connections get DashboardsChanged.")
+                "strongActions: whether it may open programs on the PC. When the panel changes any of these, the device's " +
+                "connections get DashboardsChanged.")
             .AddEndpointFilter(DeviceAccessFilter.Reading(app.ServiceProvider))
             .Produces<DeviceInfoDto>()
             .Produces<ErrorDto>(StatusCodes.Status404NotFound)
@@ -67,4 +68,5 @@ public static class DevicesEndpoints
 public sealed record DeviceInfoDto(
     string Id,
     string Name,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? DashboardId);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? DashboardId,
+    bool StrongActions);

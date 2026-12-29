@@ -43,6 +43,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPlatformCapabilities>(sp => sp.GetRequiredService<FakePlatformCapabilities>());
         services.AddSingleton<FakeLinkOpener>();
         services.AddSingleton<ILinkOpener>(sp => sp.GetRequiredService<FakeLinkOpener>());
+        services.AddSingleton<FakeAppLauncher>();
+        services.AddSingleton<IAppLauncher>(sp => sp.GetRequiredService<FakeAppLauncher>());
         services.AddSingleton<FakeFolderOpener>();
         services.AddSingleton<IFolderOpener>(sp => sp.GetRequiredService<FakeFolderOpener>());
         return services;

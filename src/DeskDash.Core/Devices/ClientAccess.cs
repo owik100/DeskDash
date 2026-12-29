@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using DeskDash.Core.Actions;
 
 namespace DeskDash.Core.Devices;
 
@@ -50,6 +51,44 @@ public sealed class ClientAccess
         var identity = Identify(token);
         return identity?.Device is { Kind: DeviceKind.Browser } ? null : identity;
     }
+
+    /// <summary>
+    /// Whether the client may run an action of this class. A connection stays open for days, so what the device may do is
+    /// looked up now, not taken from when it connected.
+    /// </summary>
+    public ActionAccess AccessTo(ActionClass? actionClass, ClientIdentity identity)
+    {
+        if (!identity.CanRunActions)
+        {
+            return ActionAccess.ReadOnly;
+        }
+
+        if (actionClass != ActionClass.Strong)
+        {
+            return ActionAccess.Allowed;
+        }
+
+        return identity.Device switch
+        {
+            { Kind: DeviceKind.Browser } => ActionAccess.NeverInBrowser,
+            { } device when _devices.Find(device.Id) is { StrongActions: true } => ActionAccess.Allowed,
+            _ => ActionAccess.TurnedOff,
+        };
+    }
+}
+
+public enum ActionAccess
+{
+    Allowed,
+
+    /// <summary>A viewer: reads data only.</summary>
+    ReadOnly,
+
+    /// <summary>A strong action, from a browser session.</summary>
+    NeverInBrowser,
+
+    /// <summary>A strong action, from a device not allowed them in the panel.</summary>
+    TurnedOff,
 }
 
 public enum ClientRole
