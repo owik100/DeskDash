@@ -72,6 +72,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<ISecretProtector>(),
             sp.GetRequiredService<ILogger<ObsAccessStore>>()));
         services.AddSingleton<IDataProvider, ObsProvider>();
+        services.AddSingleton<IDataProvider, AgentSessionsProvider>();
         services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
         services.AddSingleton<IDataProvider, CodexLimitsProvider>();
         services.AddSingleton<IDataProvider, OpenCodeLimitsProvider>();
