@@ -37,7 +37,7 @@ public sealed class FakeCalendarSource(TimeProvider time) : ICalendarSource
         }
 
         var today = new DateTimeOffset(time.GetUtcNow().Date, TimeSpan.Zero);
-        return new CalendarReport($"Plans of {address.Host}", Enumerable.Range(0, 14).SelectMany(i => Day(today.AddDays(i), i)).ToList());
+        return new CalendarReport($"Plans of {address.Host}", Enumerable.Range(0, 14).SelectMany(i => Day(today.AddDays(i), i)).ToList(), DateOnly.FromDateTime(today.Date), DateOnly.FromDateTime(today.Date).AddDays(14));
     }
 
     private static IEnumerable<CalendarEvent> Day(DateTimeOffset day, int i)

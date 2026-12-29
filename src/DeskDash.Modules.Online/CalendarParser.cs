@@ -10,7 +10,7 @@ using CalendarReport = DeskDash.Core.Platform.CalendarReport;
 
 namespace DeskDash.Modules.Online;
 
-/// <param name="Series">The events of this month and later, as text; a repeated one with its changed days, so each entry can be read by itself.</param>
+/// <param name="Series">The events of last month and later, as text; a repeated one with its changed days, so each entry can be read by itself.</param>
 internal sealed record CalendarFile(string Title, IReadOnlyList<string> Series);
 
 /// <summary>
@@ -20,11 +20,11 @@ internal sealed record CalendarFile(string Title, IReadOnlyList<string> Series);
 /// </summary>
 internal static partial class CalendarParser
 {
-    /// <summary>How far ahead events are sent.</summary>
-    public const int Days = 31;
+    /// <summary>How many whole months after this one are sent, for the pages of the widget; before it one.</summary>
+    public const int Months = 3;
 
-    /// <summary>Of those to come, and as many of the past ones of this month.</summary>
-    public const int MaxEvents = 100;
+    /// <summary>Of those to come, and as many of the past ones.</summary>
+    public const int MaxEvents = 300;
     public const int MaxText = 200;
 
     /// <summary>
@@ -33,7 +33,7 @@ internal static partial class CalendarParser
     /// </summary>
     private const int Margin = 2;
 
-    /// <summary>The most times one event is repeated in these weeks, many a day included.</summary>
+    /// <summary>The most times one event is repeated in these months, many a day included.</summary>
     private const int MaxOfOne = 1000;
 
     private const string NoTitle = "(No title)";
@@ -41,7 +41,7 @@ internal static partial class CalendarParser
     /// <summary>What a rule such as "every 31 February" may try before it is given up.</summary>
     private static readonly EvaluationOptions Options = new() { MaxUnmatchedIncrementsLimit = 1000 };
 
-    /// <summary>The events of the file from this month on. Null when it is no calendar.</summary>
+    /// <summary>The events of the file from last month on. Null when it is no calendar.</summary>
     public static CalendarFile? Open(string text, string host, DateOnly today)
     {
         string? title = null;
@@ -93,7 +93,7 @@ internal static partial class CalendarParser
             : null;
     }
 
-    /// <summary>The events from the first day of this month or week on, by their time: a page of the month shows its past days too.</summary>
+    /// <summary>The events of last month to the third after this one, by their time.</summary>
     /// <param name="local">The time zone of this computer: of whole days, and of events that name none.</param>
     public static CalendarReport Report(CalendarFile file, DateTimeOffset now, TimeZoneInfo local)
     {
@@ -101,15 +101,22 @@ internal static partial class CalendarParser
         var midnight = At(today.ToDateTime(TimeOnly.MinValue), local);
         var all = InOrder(file.Series.SelectMany(series => Occurrences(series, today, local)), local).ToLookup(e =>
             e.Until is { } until ? until > today : e.End > midnight || e.Start >= midnight);
-        // A busy month behind takes no room from what is to come.
-        return new CalendarReport(file.Title, [.. InOrder(all[false].TakeLast(MaxEvents).Concat(all[true].Take(MaxEvents)), local)]);
+        // A busy month behind takes no room from what is to come. The days of those left out are not said to be known.
+        var (behind, ahead) = (all[false].ToList(), all[true].ToList());
+        return new CalendarReport(
+            file.Title,
+            [.. InOrder(behind.TakeLast(MaxEvents).Concat(ahead.Take(MaxEvents)), local)],
+            behind.Count > MaxEvents ? DayOf(behind[^(MaxEvents + 1)], local).AddDays(1) : FirstDay(today),
+            ahead.Count > MaxEvents ? DayOf(ahead[MaxEvents], local) : EndDay(today));
     }
 
     private static IEnumerable<CalendarEvent> InOrder(IEnumerable<CalendarEvent> events, TimeZoneInfo local) =>
-        events.OrderBy(e => e.Day ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.Start, local).DateTime))
+        events.OrderBy(e => DayOf(e, local))
             .ThenBy(e => e.Day is null)
             .ThenBy(e => e.Start)
             .ThenBy(e => e.Title, StringComparer.Ordinal);
+
+    private static DateOnly DayOf(CalendarEvent e, TimeZoneInfo local) => e.Day ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(e.Start, local).DateTime);
 
     private static List<CalendarEvent> Occurrences(string series, DateOnly today, TimeZoneInfo local)
     {
@@ -117,7 +124,7 @@ internal static partial class CalendarParser
         {
             var calendar = Calendar.Load($"BEGIN:VCALENDAR\r\nVERSION:2.0\r\n{series}END:VCALENDAR\r\n");
             var first = FirstDay(today);
-            var last = today.AddDays(Days);
+            var last = EndDay(today);
             var midnight = At(first.ToDateTime(TimeOnly.MinValue), local);
             var end = At(last.ToDateTime(TimeOnly.MinValue), local);
             // A little more on both sides: the library compares events without a zone as if they were in UTC.
@@ -186,10 +193,13 @@ internal static partial class CalendarParser
         "UID", "DTSTAMP", "DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXDATE", "RECURRENCE-ID", "SEQUENCE", "SUMMARY", "LOCATION", "STATUS",
     };
 
-    /// <summary>The first of this month, or of this week when it began in the last one, whichever day weeks start on.</summary>
-    private static DateOnly FirstDay(DateOnly today) => new DateOnly(today.Year, today.Month, 1) is var month && today.AddDays(-6) is var week && week < month ? week : month;
+    /// <summary>The first of last month.</summary>
+    private static DateOnly FirstDay(DateOnly today) => new DateOnly(today.Year, today.Month, 1).AddMonths(-1);
 
-    /// <summary>Whether an event can be of this month or later: not one long over, nor a rule no calendar of a person has (every second).</summary>
+    /// <summary>The day after the last that is sent.</summary>
+    private static DateOnly EndDay(DateOnly today) => new DateOnly(today.Year, today.Month, 1).AddMonths(Months + 1);
+
+    /// <summary>Whether an event can be of last month or later: not one long over, nor a rule no calendar of a person has (every second).</summary>
     private static bool CanCome(List<string> lines, DateOnly today)
     {
         var rule = lines.Find(l => NameOf(l) == "RRULE");

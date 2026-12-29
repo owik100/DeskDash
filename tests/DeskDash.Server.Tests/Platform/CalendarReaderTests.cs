@@ -57,7 +57,7 @@ namespace DeskDash.Server.Tests.Platform
         }
 
         [Fact]
-        public async Task EventsComeInOrder_WholeDaysFirst_FromTheFirstOfTheMonth()
+        public async Task EventsComeInOrder_WholeDaysFirst_FromLastMonthToTheThirdAhead()
         {
             var events = await Read(
                 Event("SUMMARY:Evening\nDTSTART:20261224T170000Z\nDTEND:20261224T180000Z", "1") +
@@ -70,9 +70,12 @@ namespace DeskDash.Server.Tests.Platform
                 Event("SUMMARY:One day\nDTSTART;VALUE=DATE:20261225", "8") +
                 Event("SUMMARY:Last month\nDTSTART;VALUE=DATE:20261130\nDTEND;VALUE=DATE:20261201", "10") +
                 Event("SUMMARY:The first\nDTSTART;TZID=Europe/Warsaw:20261201T003000\nDURATION:PT1H", "11") +
-                Event("SUMMARY:Next year\nDTSTART:20270601T170000Z\nDTEND:20270601T180000Z", "9"));
+                Event("SUMMARY:Two months ago\nDTSTART;VALUE=DATE:20261031\nDTEND;VALUE=DATE:20261101", "12") +
+                Event("SUMMARY:The last\nDTSTART;TZID=Europe/Warsaw:20270331T233000\nDURATION:PT1H", "13") +
+                Event("SUMMARY:Too far\nDTSTART:20270401T170000Z\nDTEND:20270401T180000Z", "9"));
 
             events.Should().Equal(
+                "11-30..12-01 Last month",
                 "12-01 00:30-01:30 The first",
                 "12-20..12-28 Trip going on",
                 "12-23..12-24 Yesterday",
@@ -81,18 +84,26 @@ namespace DeskDash.Server.Tests.Platform
                 "12-24..12-27 Christmas",
                 "12-24 08:00-08:30 This morning",
                 "12-24 18:00-19:00 Evening",
-                "12-25..12-26 One day");
+                "12-25..12-26 One day",
+                "03-31 23:30-00:30 The last");
+        }
+
+        [Fact]
+        public async Task TheReport_SaysWhichDaysItKnows()
+        {
+            var report = await Report(Event("SUMMARY:x\nDTSTART:20261228T090000Z"));
+            (report.From, report.Until).Should().Be((new DateOnly(2026, 11, 1), new DateOnly(2027, 4, 1)));
         }
 
         [Fact]
         public async Task ARepeatedEvent_KeepsItsHour_WithItsMovedAndCancelledDays()
         {
             var events = await Read(
-                Event("SUMMARY:Standup\nDTSTART;TZID=Europe/Warsaw:20200707T090000\nDTEND;TZID=Europe/Warsaw:20200707T091500\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU\nEXDATE;TZID=Europe/Warsaw:20261228T090000") +
+                Event("SUMMARY:Standup\nDTSTART;TZID=Europe/Warsaw:20200707T090000\nDTEND;TZID=Europe/Warsaw:20200707T091500\nRRULE:FREQ=WEEKLY;BYDAY=MO,TU;UNTIL=20270120T000000Z\nEXDATE;TZID=Europe/Warsaw:20261228T090000") +
                 Event("SUMMARY:Standup, later\nRECURRENCE-ID;TZID=Europe/Warsaw:20261229T090000\nDTSTART;TZID=Europe/Warsaw:20261230T110000\nDTEND;TZID=Europe/Warsaw:20261230T111500") +
                 Event("SUMMARY:Standup\nSTATUS:CANCELLED\nRECURRENCE-ID;TZID=Europe/Warsaw:20270104T090000\nDTSTART;TZID=Europe/Warsaw:20270104T090000\nDTEND;TZID=Europe/Warsaw:20270104T091500"));
 
-            string[] days = ["12-01", "12-07", "12-08", "12-14", "12-15", "12-21", "12-22", "", "01-05", "01-11", "01-12", "01-18", "01-19"];
+            string[] days = ["11-02", "11-03", "11-09", "11-10", "11-16", "11-17", "11-23", "11-24", "11-30", "12-01", "12-07", "12-08", "12-14", "12-15", "12-21", "12-22", "", "01-05", "01-11", "01-12", "01-18", "01-19"];
             events.Should().Equal(days.Select(day => day == "" ? "12-30 11:00-11:15 Standup, later" : $"{day} 09:00-09:15 Standup"));
         }
 
@@ -105,7 +116,7 @@ namespace DeskDash.Server.Tests.Platform
                 Event("SUMMARY:Course\nDTSTART:20200101T080000Z\nRRULE:FREQ=DAILY;UNTIL=20200301T000000Z", "3"));
 
             events.Should().Contain("01-01..01-02 Anna").And.Contain("12-24 20:00-20:05 Pill").And.NotContain(e => e.Contains("Course"));
-            events.Should().HaveCount(1 + 31 + 23, "a birthday, and a pill on every day of December and of January until the 23rd");
+            events.Should().HaveCount(1 + 30 + 31 + 31 + 28 + 31, "a birthday, and a pill on every day from November to March");
         }
 
         [Theory]
@@ -168,8 +179,10 @@ namespace DeskDash.Server.Tests.Platform
             var watch = Stopwatch.StartNew();
             var report = await Report(all.ToString());
 
-            report.Events.Count(e => e.End > new DateTimeOffset(2026, 12, 23, 23, 0, 0, TimeSpan.Zero)).Should().Be(100, "the most to come that is sent");
-            report.Events.Should().HaveCount(200, "and as many of those behind").And.BeInAscendingOrder(e => e.Start);
+            report.Events.Count(e => e.End > new DateTimeOffset(2026, 12, 23, 23, 0, 0, TimeSpan.Zero)).Should().Be(300, "the most to come that is sent");
+            report.Events.Should().HaveCount(600, "and as many of those behind").And.BeInAscendingOrder(e => e.Start);
+            report.From.Should().BeOnOrAfter(DateOnly.FromDateTime(report.Events[0].Start.Date), "the days of those left out are not known").And.BeAfter(new DateOnly(2026, 11, 1));
+            report.Until.Should().BeBefore(new DateOnly(2027, 4, 1)).And.BeAfter(new DateOnly(2026, 12, 24));
             watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(10));
         }
 
@@ -191,11 +204,9 @@ namespace DeskDash.Server.Tests.Platform
             var reader = new CalendarReader(time, site);
 
             (await reader.GetAsync(Address, Ct)).Events[0].Start.Date.Should().Be(new DateTime(2026, 12, 1));
-            time.Now += TimeSpan.FromDays(20);
-            (await reader.GetAsync(Address, Ct)).Events[0].Start.Date.Should().Be(new DateTime(2027, 1, 1));
-            time.Now -= TimeSpan.FromDays(12);
-            (await reader.GetAsync(Address, Ct)).Events[0].Start.Date.Should().Be(new DateTime(2026, 12, 26), "on 1 January the week began in December");
-            site.Asked.Should().Be(3);
+            time.Now += TimeSpan.FromDays(50);
+            (await reader.GetAsync(Address, Ct)).Events[0].Start.Date.Should().Be(new DateTime(2027, 1, 1), "it is February");
+            site.Asked.Should().Be(2);
         }
 
         [Fact]
