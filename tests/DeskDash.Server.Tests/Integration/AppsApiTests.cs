@@ -57,14 +57,15 @@ namespace DeskDash.Server.Tests.Integration
             using var admin = Admin();
             using var phone = _server.CreateDeviceClient();
             var id = await AddObs(admin);
+            (await Json(await phone.GetAsync("/api/devices/me", Ct)))["strongActions"]!.GetValue<bool>().Should().BeTrue("the app may from the start");
+            await Allow(admin, false);
 
             var refused = await Open(phone, id);
             refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-            (await Json(refused))["error"]!.GetValue<string>().Should().Contain("under Devices");
+            (await Json(refused))["error"]!.GetValue<string>().Should().Contain("Go to Devices");
             Launcher.Asked.Should().BeEmpty();
 
             await Allow(admin, true);
-            (await Json(await phone.GetAsync("/api/devices/me", Ct)))["strongActions"]!.GetValue<bool>().Should().BeTrue();
             (await Open(phone, id)).StatusCode.Should().Be(HttpStatusCode.OK);
             Launcher.Asked.Should().Equal($"start {FakeAppLauncher.Obs}");
 
@@ -88,8 +89,9 @@ namespace DeskDash.Server.Tests.Integration
             await hub.StartAsync(Ct);
             await hub.InvokeAsync<JsonElement>("Hello", new { protocol = DeskProtocol.Version, device = "Pixel 7", token }, Ct);
             Task<JsonElement> OpenIt() => hub.InvokeAsync<JsonElement>("Action", "apps.open", new { value = id }, Ct);
+            await Allow(admin, false);
 
-            await FluentActions.Awaiting(OpenIt).Should().ThrowAsync<HubException>().WithMessage("*under Devices*");
+            await FluentActions.Awaiting(OpenIt).Should().ThrowAsync<HubException>().WithMessage("*Go to Devices*");
 
             await Allow(admin, true);
             (await OpenIt()).GetProperty("ok").GetBoolean().Should().BeTrue();
@@ -104,12 +106,12 @@ namespace DeskDash.Server.Tests.Integration
         {
             using var admin = Admin();
             _server.PairDevice();
-            await Allow(admin, true);
+            await Allow(admin, false);
             var device = _server.Services.GetRequiredService<DeviceRegistry>().All().Single();
 
             var renamed = await admin.PutAsJsonAsync($"/api/admin/devices/{device.Id}", new { name = "Desk" }, Ct);
 
-            (await Json(renamed))["strongActions"]!.GetValue<bool>().Should().BeTrue();
+            (await Json(renamed))["strongActions"]!.GetValue<bool>().Should().BeFalse();
         }
 
         [Fact]

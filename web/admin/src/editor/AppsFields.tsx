@@ -26,7 +26,7 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
   const [apps, setSaved] = useState<readonly AdminApp[]>();
   const [installed, setInstalled] = useState<readonly InstalledApp[]>([]);
   const [listError, setListError] = useState<string>();
-  /** No device may open them yet: they would only say so. */
+  /** None of the devices may open them: they would only say so. */
   const [noneAllowed, setNoneAllowed] = useState(false);
   const [editing, setEditing] = useState<string>();
   const [target, setTarget] = useState('');
@@ -46,7 +46,7 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
     get<InstalledApp[]>(`${API}/installed`).then(list => !abort.signal.aborted && setInstalled(list), failed);
     // Only for the note: without the answer there is none.
     get<AdminDevices>('/api/admin/devices').then(
-      ({ devices }) => !abort.signal.aborted && setNoneAllowed(!devices.some(d => d.strongActions)),
+      ({ devices }) => !abort.signal.aborted && setNoneAllowed(devices.length > 0 && !devices.some(d => d.strongActions)),
       () => {},
     );
     return () => abort.abort();
@@ -179,7 +179,7 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
         )}
         {full && <span className="muted small">{MAX_WIDGET_APPS} apps are the most one widget can have.</span>}
         {ids.length > 1 && <span className="muted small">A card too small for all of them shows the first ones.</span>}
-        {noneAllowed && <span className="warning-text small">No device may open apps yet: allow yours in the panel under Devices, with Open apps.</span>}
+        {noneAllowed && <span className="warning-text small">None of your devices may open apps: turn on Open apps under Devices.</span>}
       </Field>
       {listError && <p className="field-error">{listError}</p>}
       <Field label="Add by file or address" group>

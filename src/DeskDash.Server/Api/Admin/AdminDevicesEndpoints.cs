@@ -226,7 +226,7 @@ public sealed record AdminDevicesDto(
 /// <param name="Address">Its IP address while connected.</param>
 /// <param name="App">Its app's version while connected, when the app gives it.</param>
 /// <param name="Protocol">The protocol version of its connection, while connected.</param>
-/// <param name="StrongActions">Whether it may open programs on this PC; never for a browser.</param>
+/// <param name="StrongActions">Whether it may open programs on this PC: yes for an app and no for a browser until changed.</param>
 public sealed record AdminDeviceDto(
     string Id,
     string Name,

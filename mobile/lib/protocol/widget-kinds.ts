@@ -676,7 +676,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Apps',
     forKeys: [APPS_KEY],
     description:
-      'Buttons that open programs, files and web pages on the PC, each with its icon. A dot marks a program that runs; a tap brings it to the front. One button on a small card, up to twelve on a bigger one. A device can open them once you allow it under Devices.',
+      'Buttons that open programs, files and web pages on the PC, each with its icon. A dot marks a program that runs; a tap brings it to the front. One button on a small card, up to twelve on a bigger one.',
     binds: [{ name: 'value', label: 'Apps', target: 'key', types: ['list'], required: true, unlisted: true }],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 2, rows: 2 },

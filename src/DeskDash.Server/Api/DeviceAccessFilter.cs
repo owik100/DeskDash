@@ -120,8 +120,7 @@ public sealed class DeviceAccessFilter : IEndpointFilter
     public static string? ActionRefusal(ActionAccess access) => access switch
     {
         ActionAccess.Allowed => null,
-        ActionAccess.NeverInBrowser => "This browser session cannot run this action.",
-        ActionAccess.TurnedOff => "Allow this on the PC first: in DeskDash, under Devices.",
+        ActionAccess.TurnedOff => "Go to Devices in DeskDash on your PC and turn on Open apps.",
         _ => ReadOnly,
     };
 

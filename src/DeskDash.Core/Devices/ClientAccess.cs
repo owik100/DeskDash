@@ -68,12 +68,7 @@ public sealed class ClientAccess
             return ActionAccess.Allowed;
         }
 
-        return identity.Device switch
-        {
-            { Kind: DeviceKind.Browser } => ActionAccess.NeverInBrowser,
-            { } device when _devices.Find(device.Id) is { StrongActions: true } => ActionAccess.Allowed,
-            _ => ActionAccess.TurnedOff,
-        };
+        return identity.Device is { } device && _devices.Find(device.Id) is { StrongActions: true } ? ActionAccess.Allowed : ActionAccess.TurnedOff;
     }
 }
 
@@ -83,9 +78,6 @@ public enum ActionAccess
 
     /// <summary>A viewer: reads data only.</summary>
     ReadOnly,
-
-    /// <summary>A strong action, from a browser session.</summary>
-    NeverInBrowser,
 
     /// <summary>A strong action, from a device not allowed them in the panel.</summary>
     TurnedOff,
