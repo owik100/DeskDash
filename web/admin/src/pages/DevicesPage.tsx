@@ -24,7 +24,7 @@ const BROWSER_WARNING =
   "Let this browser open apps and control OBS on this PC?\n\nA browser is protected less than the DeskDash app: it doesn't check this PC's certificate by itself, and anyone who uses it can open the apps you added and start a stream.";
 
 const CLAUDE_WARNING =
-  "Let this browser answer Claude Code on this PC?\n\nIt sees the questions, which say what you work on, and Claude Code goes on with its answers. A browser is protected less than the DeskDash app.";
+  "Let this browser answer Claude Code and Codex on this PC?\n\nIt sees their questions, which say what you work on, and they go on with its answers. A browser is protected less than the DeskDash app.";
 
 function asAdminError(failure: unknown): AdminError {
   return failure instanceof AdminError ? failure : new AdminError(String(failure), 0);
@@ -190,10 +190,10 @@ function Permissions({ device, onChange }: { device: AdminDevice; onChange: (all
           onChange={event => turn({ strongActions: event.target.checked }, BROWSER_WARNING)}
         />
       </Setting>
-      <Setting id={`${device.id}-claude`} label="Claude Code" description="See the questions of Claude Code and answer them.">
+      <Setting id={`${device.id}-claude`} label="AI questions" description="See the questions of Claude Code and Codex and answer them.">
         {claudeOff && (
           <a className="small-text" href={SETTINGS_ADDRESS.sources}>
-            Off in Settings
+            Claude Code is off in Settings
           </a>
         )}
         <input

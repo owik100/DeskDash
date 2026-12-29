@@ -1,13 +1,14 @@
 using DeskDash.Core.Agents;
 using DeskDash.Core.Devices;
+using DeskDash.Core.Platform;
 using DeskDash.Modules.Online;
 using DeskDash.Server.Api.Admin;
 
 namespace DeskDash.Server.Api;
 
 /// <summary>
-/// The questions of Claude Code on this computer: /api/hooks/claude takes them from Claude Code itself and holds each until
-/// it is answered; /api/ai/asks gives them to the devices allowed to answer, and takes the answer.
+/// The questions of Claude Code and Codex on this computer: /api/hooks/claude takes them from Claude Code itself and holds
+/// each until it is answered; /api/ai/asks gives those of both to the devices allowed to answer, and takes the answer.
 /// </summary>
 public static class AgentAsksEndpoints
 {
@@ -39,7 +40,8 @@ public static class AgentAsksEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ErrorDto>(StatusCodes.Status400BadRequest)
             .Produces<AccessRefusedDto>(StatusCodes.Status403Forbidden)
-            .Produces<ErrorDto>(StatusCodes.Status410Gone);
+            .Produces<ErrorDto>(StatusCodes.Status410Gone)
+            .Produces<ErrorDto>(StatusCodes.Status502BadGateway);
         return app;
     }
 
@@ -60,7 +62,7 @@ public static class AgentAsksEndpoints
 
         if (!devices.All().Any(d => d.AnswersAgents))
         {
-            logger.LogInformation("Claude Code asks something, but no device may answer: turn on Claude Code for one in Devices, under Permissions");
+            logger.LogInformation("Claude Code asks something, but no device may answer: turn on AI questions for one in Devices, under Permissions");
             return Results.NoContent();
         }
 
@@ -79,7 +81,7 @@ public static class AgentAsksEndpoints
         }
     }
 
-    private static async Task<IResult> AnswerAsync(string id, HttpContext context, AgentAsks asks, DeviceRegistry devices, CancellationToken cancellationToken)
+    private static async Task<IResult> AnswerAsync(string id, HttpContext context, AgentAsks asks, DeviceRegistry devices, ILogger<AgentAsks> logger, CancellationToken cancellationToken)
     {
         if (Refusal(context, devices) is { } refused)
         {
@@ -92,7 +94,18 @@ public static class AgentAsksEndpoints
             return refusal;
         }
 
-        return asks.Answer(id, body!.Answers) switch
+        AgentAnswerResult result;
+        try
+        {
+            result = await Task.Run(() => asks.Answer(id, body!.Answers), CancellationToken.None);
+        }
+        catch (AgentSessionsException ex)
+        {
+            logger.LogWarning("An answer from a device was not taken: {Problem}", ex.Message);
+            return Results.Json(new ErrorDto("It didn't take the answer. Answer on the PC."), statusCode: StatusCodes.Status502BadGateway);
+        }
+
+        return result switch
         {
             AgentAnswerResult.Taken => Results.NoContent(),
             AgentAnswerResult.Gone => Results.Json(new ErrorDto("It was already answered."), statusCode: StatusCodes.Status410Gone),
@@ -104,7 +117,7 @@ public static class AgentAsksEndpoints
     private static IResult? Refusal(HttpContext context, DeviceRegistry devices) =>
         DeviceAccessFilter.IdentityOf(context)?.Device is { } device && devices.Find(device.Id) is { AnswersAgents: true }
             ? null
-            : Results.Json(new AccessRefusedDto("Go to Devices in DeskDash on your PC and turn on Claude Code under Permissions.", "notAllowed"), statusCode: StatusCodes.Status403Forbidden);
+            : Results.Json(new AccessRefusedDto("Go to Devices in DeskDash on your PC and turn on AI questions under Permissions.", "notAllowed"), statusCode: StatusCodes.Status403Forbidden);
 }
 
 /// <summary>One of GET /api/ai/asks.</summary>

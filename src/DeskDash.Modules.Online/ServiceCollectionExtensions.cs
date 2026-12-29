@@ -18,7 +18,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICodexLimitsSource, CodexLimits>();
         services.AddSingleton<IOpenCodeLimitsSource, OpenCodeLimits>();
         services.AddSingleton<IAgentSessionsSource>(sp => new ClaudeCodeSessions(sp.GetRequiredService<TimeProvider>()));
-        services.AddSingleton<IAgentSessionsSource>(sp => new CodexSessions(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(_ => new CodexServer(CodexServer.CodexFolder()));
+        services.AddSingleton<IAgentSessionsSource>(sp => new CodexSessions(sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<CodexServer>()));
+        services.AddSingleton<IAgentAskSource>(sp => new CodexAsks(sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<CodexServer>()));
         services.AddSingleton<IAgentHook>(_ => new ClaudeCodeHook());
         return services;
     }
