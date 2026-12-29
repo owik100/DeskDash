@@ -328,7 +328,7 @@ export const DEMO_CATALOG: Catalog = {
     {
       key: 'ai.sessions',
       type: 'object',
-      description: 'The open sessions of Claude Code and Codex on the PC: which wait for you, which work and which are idle. Needs Claude Code or Codex on the PC',
+      description: 'The open sessions of Claude Code, Codex and OpenCode on the PC: which wait for you, which work and which are idle. Needs one of them on the PC',
       cost: 'onDemand',
       state: 'available',
     },

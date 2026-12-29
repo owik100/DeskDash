@@ -3,10 +3,10 @@ using System.Text;
 
 namespace DeskDash.Core.Platform;
 
-/// <summary>What the open sessions of an AI coding program (Claude Code, Codex) on this computer are doing.</summary>
+/// <summary>What the open sessions of an AI coding program (Claude Code, Codex, OpenCode) on this computer are doing.</summary>
 public interface IAgentSessionsSource
 {
-    /// <summary>The program: "claude" or "codex".</summary>
+    /// <summary>The program: "claude", "codex" or "opencode".</summary>
     string App { get; }
 
     /// <summary>

@@ -19,7 +19,7 @@ public static class DevicesEndpoints
             .WithName("GetOwnDevice")
             .WithSummary("The paired device asking: its id, name and the dashboard set for it in the admin panel")
             .WithDescription("dashboardId is left out when the panel sets none: the device shows the one it chooses. " +
-                "strongActions: whether it may open programs on the PC; answersAgents: whether it may answer the questions of Claude Code and Codex. When the panel changes any of these, the device's " +
+                "strongActions: whether it may open programs on the PC; answersAgents: whether it may answer the questions of the AI programs on it. When the panel changes any of these, the device's " +
                 "connections get DashboardsChanged.")
             .AddEndpointFilter(DeviceAccessFilter.Reading(app.ServiceProvider))
             .Produces<DeviceInfoDto>()

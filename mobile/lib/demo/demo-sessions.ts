@@ -11,7 +11,7 @@ export function demoSessions(second: number): JsonValue {
   const sessions = [
     { id: 'demo1', app: 'claude', name: 'Add a login page', folder: 'webshop', state, need: state === 'waiting' ? 'permission' : null, since: t - passed + Number(from) },
     { id: 'demo2', app: 'codex', name: 'Fix the failing tests', folder: 'api', state: 'working', need: null, since: half - 240 },
-    { id: 'demo3', app: 'claude', name: 'Write the release notes', folder: 'webshop', state: 'idle', need: null, since: half - 1500 },
+    { id: 'demo3', app: 'opencode', name: 'Write the release notes', folder: 'webshop', state: 'idle', need: null, since: half - 1500 },
   ];
   const rank = (s: string) => ['waiting', 'working', 'idle'].indexOf(s);
   return { sessions: sessions.sort((a, b) => rank(a.state) - rank(b.state) || b.since - a.since), problem: null };

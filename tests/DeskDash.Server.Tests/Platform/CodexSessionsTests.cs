@@ -140,7 +140,7 @@ public class CodexSessionsTests
         var folder = Directory.CreateTempSubdirectory("dd-codex-").FullName;
         try
         {
-            using var joined = new CodexServer(folder);
+            using var joined = new CodexServer(folder, TimeSpan.FromSeconds(30));
             var codex = new CodexSessions(_time, joined);
             codex.Read().Should().BeEquivalentTo(new AgentSessions([]), "nobody listens yet");
             for (var round = 0; round < 2; round++)
