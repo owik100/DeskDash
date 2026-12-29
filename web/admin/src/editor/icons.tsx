@@ -17,6 +17,8 @@ const PATHS: Record<Area, string> = {
   microphone: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3 M8 21h8',
   // Two notes on a beam: what plays.
   media: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
+  // A window with an arrow going up out of it: opens on the PC.
+  apps: 'M10 5H4v15h15v-6 M4 9h5 M14 4h6v6 M20 4l-9 9',
   // Download and upload: an arrow down beside an arrow up, as the speeds are shown (↓ ↑).
   network: 'M8 4v15 M4 15l4 4l4-4 M16 20V5 M12 9l4-4l4 4',
   // A drive: its case seen from the front, with the activity light and a slot.

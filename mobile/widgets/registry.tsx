@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { AppsWidget } from '@/widgets/apps-widget';
 import { ButtonsWidget } from '@/widgets/buttons-widget';
 import { CalendarWidget } from '@/widgets/calendar-widget';
 import { ChartWidget } from '@/widgets/chart-widget';
@@ -34,6 +35,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   select: SelectWidget,
   swap: SwapWidget,
   media: MediaWidget,
+  apps: AppsWidget,
   weather: WeatherWidget,
   air: AirWidget,
   rate: RateWidget,

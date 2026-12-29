@@ -135,6 +135,7 @@ test('a kind made for certain data takes only it, a * standing for any part of t
   assert.ok(made('air', 'air.n50-06_e19-94.report') && !made('air', 'weather.n50-06_e19-94.report') && !made('weather', 'air.n50-06_e19-94.report'));
   assert.ok(made('feed', 'feed.1f0a22b3c4d5.items') && !made('feed', 'feed.items') && !made('rate', 'feed.1f0a22b3c4d5.items'));
   assert.ok(made('calendar', 'calendar.1f0a22b3c4d5.events') && !made('calendar', 'calendar.events') && !made('feed', 'calendar.1f0a22b3c4d5.events'));
+  assert.ok(made('apps', 'apps.list') && !made('apps', 'media.now') && !made('select', 'apps.list'));
   assert.ok(!made('value', 'media.now'));
 });
 
@@ -227,6 +228,14 @@ describe('widgetProblems', () => {
     assert.deepEqual(widgetProblems(widget('swap', undefined, bind)), ['The two to swap: tick 2.']);
     assert.deepEqual(widgetProblems(widget('swap', { pair: ['a'] }, bind)), ['The two to swap: must be exactly 2 different items.']);
     assert.deepEqual(widgetProblems(widget('swap', { pair: ['a', 'a'] }, bind)), ['The two to swap: must be exactly 2 different items.']);
+  });
+
+  test('an apps widget needs one to twelve different apps', () => {
+    const apps = (ids?: string[]) => widgetProblems(widget('apps', ids && { apps: ids }, { value: 'apps.list' }));
+    assert.deepEqual(apps(), ['Apps: choose at least one.']);
+    assert.deepEqual(apps(['a', 'b']), []);
+    assert.deepEqual(optionIds(widget('apps', { apps: ['b', 'a'] }), 'apps'), ['b', 'a']);
+    for (const wrong of [[], ['a', 'a'], Array.from({ length: 13 }, (_, i) => String(i))]) assert.deepEqual(apps(wrong), ['Apps: must be 1 to 12 different items.']);
   });
 
   test('an optional bind may be left out, and unknown options are kept quietly', () => {

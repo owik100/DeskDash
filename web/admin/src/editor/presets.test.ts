@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
 import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
-import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, setCalendars, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, appIdsOf, setApps, setCalendars, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
@@ -116,6 +116,37 @@ describe('the Device widgets', () => {
     assert.equal(areaOf('Time'), 'time');
     assert.equal(widgetGroup({ kind: 'value', bind: { value: 'cpu.usage' } }), 'CPU');
     assert.equal(widgetGroup({ kind: 'unknown', bind: {} }), 'Other');
+  });
+});
+
+describe('the apps widget', () => {
+  const opens = { ...catalog, actions: [...catalog.actions, action('apps.open')] };
+  const ready = presetsFrom(opens).find(p => p.id === 'apps.list')!;
+
+  it('is offered when the PC can open apps, with only the apps to choose', () => {
+    assert.ok(!presetsFrom(catalog).some(p => p.id === 'apps.list'));
+    assert.equal(ready.source, 'PC');
+    assert.equal(ready.group, 'Apps');
+    assert.notEqual(areaOf('Apps'), 'other');
+    const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, ready.widget);
+    assert.ok(added.ok);
+    const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
+    assert.deepEqual(widgetProblems(widget), ['Apps: choose at least one.']);
+    assert.equal(widgetGroup(widget), 'Apps');
+    assert.ok(searchPresets(presetsFrom(opens), 'program').some(p => p.id === 'apps.list'));
+  });
+
+  it('keeps its apps in their order, each once and up to twelve, also when it is reset', () => {
+    const empty = { id: 'a', ...ready.widget };
+    const two = setApps(empty, ['b', 'a', 'b']);
+    assert.deepEqual(two.config, { apps: ['b', 'a'] });
+    assert.deepEqual(appIdsOf(two), ['b', 'a']);
+    assert.deepEqual(widgetProblems(two), []);
+    assert.deepEqual(resetWidget(setOption(two, 'hold', true), startOf(presetsFrom(opens), two)), two);
+    assert.equal(appIdsOf(setApps(two, Array.from({ length: 15 }, (_, i) => String(i)))).length, 12);
+    assert.deepEqual(setApps(two, []), empty);
+    assert.deepEqual(kindChoices(two, () => undefined).map(k => k.kind), ['apps']);
+    assert.deepEqual(findWidgetKind('apps')!.options.filter(o => optionShown(o, two, undefined)).map(o => o.name), ['accent', 'names', 'hold']);
   });
 });
 

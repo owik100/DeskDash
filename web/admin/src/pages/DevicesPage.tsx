@@ -54,10 +54,10 @@ export function DevicesPage() {
     }
   }, [pairing, data]);
 
-  async function change(device: AdminDevice, name: string, dashboardId: string | undefined) {
+  async function change(device: AdminDevice, name: string, dashboardId: string | undefined, strongActions?: boolean) {
     setActionError(undefined);
     try {
-      await adminFetch(`/api/admin/devices/${encodeURIComponent(device.id)}`, { method: 'PUT', json: { name, dashboardId: dashboardId ?? null } });
+      await adminFetch(`/api/admin/devices/${encodeURIComponent(device.id)}`, { method: 'PUT', json: { name, dashboardId: dashboardId ?? null, ...(strongActions === undefined ? {} : { strongActions }) } });
     } catch (failure) {
       setActionError(asAdminError(failure));
     }
@@ -126,6 +126,17 @@ export function DevicesPage() {
                     <span title={new Date(device.pairedAt).toLocaleString()}> · paired {formatAgo(device.pairedAt)}</span>
                   </div>
                 </div>
+                {device.kind !== 'browser' && (
+                  <label className="row-field" title="Whether an Apps widget on this device may open the apps and web pages you chose for it on this PC. Off for every device until you turn it on; a browser can never do it.">
+                    <span className="muted small-text">Open apps</span>
+                    <input
+                      type="checkbox"
+                      className="switch"
+                      checked={device.strongActions}
+                      onChange={event => void change(device, device.name, device.dashboardId, event.target.checked)}
+                    />
+                  </label>
+                )}
                 <label className="row-field">
                   <span className="muted small-text">Shows</span>
                   <select

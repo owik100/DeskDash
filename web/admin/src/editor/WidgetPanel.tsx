@@ -31,6 +31,7 @@ import { SetupNote } from '../components';
 import { weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
 import { CityPicker } from './CityPicker';
 import { DataPicker, type DataChoice } from './DataPicker';
+import { AppsFields } from './AppsFields';
 import { CalendarFields } from './CalendarFields';
 import { FeedFields } from './FeedFields';
 import { RateFields } from './RateFields';
@@ -240,6 +241,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, cities, style, s
             {isRateKey(widget.bind.value) && (
               <RateFields widget={widget} onChange={onChange} />
             )}
+            {widget.kind === 'apps' && <AppsFields key={widget.id} widget={widget} onChange={onChange} />}
             {widget.kind === 'feed' && <FeedFields key={widget.id} widget={widget} onChange={onChange} />}
             {widget.kind === 'calendar' && <CalendarFields key={widget.id} widget={widget} onChange={onChange} />}
             {rows(dataOptions)}
@@ -685,6 +687,9 @@ function OptionField({
       return <HiddenItemsField option={option} widget={widget} onChange={onChange} />;
     case 'pickedItems':
       return <PickedItemsField option={option} widget={widget} onChange={onChange} />;
+    // The apps: AppsFields, under Data.
+    case 'items':
+      return null;
   }
 }
 

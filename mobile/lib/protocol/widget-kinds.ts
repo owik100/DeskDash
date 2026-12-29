@@ -1,4 +1,5 @@
 import { Palette } from '../../constants/theme.ts';
+import { APPS_KEY, MAX_WIDGET_APPS } from '../apps/apps.ts';
 import { ClockFaces } from '../clock-dial.ts';
 import { ClockZones, DEVICE_ZONE, DateFormats } from '../clock-text.ts';
 import { Pictures } from '../timers/pictures.ts';
@@ -113,6 +114,15 @@ export interface PickedItemsOption extends OptionBase {
   count: number;
 }
 
+/** Items chosen for the widget from a list the PC keeps, by id, in the order they are shown: its apps. The editor has a field of its own for them. */
+export interface ItemsOption extends OptionBase {
+  type: 'items';
+  /** None: the widget asks for them. */
+  default?: undefined;
+  /** At most this many. */
+  most: number;
+}
+
 /** A short list of numbers, at least one, each in its own field in the editor: e.g. a timer's ready times. */
 export interface NumbersOption extends OptionBase {
   type: 'numbers';
@@ -131,6 +141,7 @@ export type WidgetOption =
   | ChoiceOption
   | HiddenItemsOption
   | PickedItemsOption
+  | ItemsOption
   | NumbersOption;
 
 /** Size in grid cells. */
@@ -661,6 +672,22 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'apps',
+    name: 'Apps',
+    forKeys: [APPS_KEY],
+    description:
+      'Buttons that open programs and web pages on the PC, each with its icon. A dot marks a program that runs; a tap brings it to the front. One button on a small card, up to twelve on a bigger one. A device can open them once you allow it under Devices.',
+    binds: [{ name: 'value', label: 'Apps', target: 'key', types: ['list'], required: true, unlisted: true }],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      { ...accent, help: 'Of the dot on a program that runs.', otherwise: 'Green' },
+      { type: 'items', name: 'apps', label: 'Apps', otherwise: 'None: the card asks for them', most: MAX_WIDGET_APPS },
+      { type: 'boolean', name: 'names', label: 'Names', help: 'Under the icons or beside them, when the card has room.', default: true },
+      { type: 'boolean', name: 'hold', label: 'Hold to open', help: 'A short tap opens nothing, so a program is not opened by accident.', default: false },
+    ],
+  },
+  {
     kind: 'feed',
     name: 'News feed',
     forKeys: ['feed.*.items'],
@@ -1131,6 +1158,9 @@ export function optionProblem(option: WidgetOption, value: JsonValue): string | 
       return value.length === option.count && new Set(value).size === option.count
         ? undefined
         : `exactly ${option.count} different items`;
+    case 'items':
+      if (!Array.isArray(value) || !value.every(id => typeof id === 'string')) return 'a list of ids';
+      return value.length > 0 && value.length <= option.most && new Set(value).size === value.length ? undefined : `1 to ${option.most} different items`;
     case 'numbers':
       if (!Array.isArray(value) || value.length === 0 || value.length > option.count) return `1 to ${option.count} numbers`;
       return value.every(n => typeof n === 'number' && n >= option.min && n <= option.max) ? undefined : `numbers from ${option.min} to ${option.max}`;
@@ -1154,7 +1184,7 @@ export function optionNumber(widget: DashboardWidget, name: string): number | un
   return typeof value === 'number' ? value : undefined;
 }
 
-/** The ids of an option of type hiddenItems or pickedItems; empty when none or when they do not fit the option. */
+/** The ids of an option of type hiddenItems, pickedItems or items; empty when none or when they do not fit the option. */
 export function optionIds(widget: DashboardWidget, name: string): string[] {
   const value = readOption(widget, name);
   return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
@@ -1196,6 +1226,7 @@ export function widgetProblems(widget: DashboardWidget): string[] {
   for (const option of kind.options) {
     const value = widget.config?.[option.name];
     if (value === undefined && option.type === 'pickedItems') problems.push(`${option.label}: tick ${option.count}.`);
+    if (value === undefined && option.type === 'items') problems.push(`${option.label}: choose at least one.`);
     if (value === undefined) continue;
     const problem = optionProblem(option, value);
     if (problem) problems.push(`${option.label}: must be ${problem}.`);

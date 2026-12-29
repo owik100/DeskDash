@@ -137,6 +137,18 @@ describe('simulatedAnswer', () => {
     assert.equal(ask(fresh(), 'DELETE', `/api/admin/calendars/${calendars[0].id}`).status, 409);
   });
 
+  test('the apps to choose from, all in the data, and a word on why no other can be added', () => {
+    const apps = ask(fresh(), 'GET', '/api/admin/apps').body as { id: string }[];
+    const body = ask(fresh(), 'GET', '/api/data?keys=apps.list').body as { values: { 'apps.list': { v: { id: string }[] } } };
+    assert.deepEqual(body.values['apps.list'].v.map(app => app.id), apps.map(app => app.id));
+    assert.deepEqual(ask(fresh(), 'GET', '/api/admin/apps/installed').body, []);
+    const added = ask(fresh(), 'POST', '/api/admin/apps', { target: 'example.com' });
+    assert.equal(added.status, 502);
+    assert.match((added.body as { error: string }).error, /made-up apps/);
+    assert.equal(ask(fresh(), 'PUT', `/api/admin/apps/${apps[0].id}`, { name: 'x' }).status, 409);
+    assert.equal(ask(fresh(), 'DELETE', `/api/admin/apps/${apps[0].id}`).status, 409);
+  });
+
   test('the feeds to choose from, each with news, and a word on why no other can be added', () => {
     const feeds = ask(fresh(), 'GET', '/api/admin/feeds').body as { id: string; key: string }[];
     assert.ok(feeds.length > 0);

@@ -121,7 +121,7 @@ public sealed class DeviceAccessFilter : IEndpointFilter
     {
         ActionAccess.Allowed => null,
         ActionAccess.NeverInBrowser => "This browser session cannot run this action.",
-        ActionAccess.TurnedOff => "This device may not open programs on the PC yet. Allow it in DeskDash on the PC, under Devices.",
+        ActionAccess.TurnedOff => "Allow this on the PC first: in DeskDash, under Devices.",
         _ => ReadOnly,
     };
 

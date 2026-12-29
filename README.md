@@ -40,7 +40,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
   <img src=".github/readme/desk.jpg" width="760" alt="A phone in a stand on a desk, turned sideways, shows a DeskDash dashboard: a clock with the weather, CPU usage, the limits of Claude, a pomodoro, the sound output, a reminder to drink water, the volume and the music that plays">
 </p>
 
-> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, clocks, timers and reminders, the weather and air quality, exchange rates and crypto prices, news, your calendar, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
+> **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, opening apps on the PC, clocks, timers and reminders, the weather and air quality, exchange rates and crypto prices, news, your calendar, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
 
 ## Features
 
@@ -49,6 +49,7 @@ DeskDash has two parts: a small program on your Windows PC that collects the rea
 | **See your PC at a glance** | CPU and GPU usage, temperatures, power and fans, memory and video memory, network speed and ping, disk space and activity, uptime and a laptop's battery, live, as rings, charts with the last minute of history, or plain numbers. |
 | **Control the sound** | Change the volume, mute, and switch the output device (speakers, headphones, monitor) from the device; mute the microphone during a call, change its volume or switch to another one. |
 | **Control what plays** | Play or pause, skip and go back in Spotify, a browser or any app in Windows' media controls, over the cover of the track and in its color, with its title, how far it is and the app's own volume as the widget grows; choose the app when several play. |
+| **Open apps on the PC** | Buttons with the icons of the programs and web pages you choose, from one on a small card to twelve on a bigger one. A dot marks a program that runs, and a tap brings it to the front. Off for every device until you allow it in the panel. |
 | **Build your own dashboard** | Lay out widgets on a device-shaped grid in your browser, resize them, pick colours, add pages in portrait or landscape, and put a clock or the device's battery in the top bar. |
 | **Reminders** | To drink water, to stretch or of anything you type, every so many minutes in the hours you choose, with a cheerful picture and a count for the day. They come up on any page, with the PC on or off, while DeskDash is on screen; in the background their time stands. |
 | **Clock, stopwatch, timer and pomodoro** | A digital or analog clock, also for another city, a stopwatch with laps, a timer and a pomodoro that ring on any page. They work with the PC off too: the device keeps your last dashboard. On Android they ring with the app closed too, once you allow notifications. |
@@ -157,7 +158,7 @@ Right-click it for the admin panel, the logs folder, starting, stopping or resta
 
 ## Your data and security
 
-Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the addresses of your news feeds and calendars, the connection's certificate and logs (kept for 7 days). DeskDash has no account and no tracking, and it contacts the internet only for nine widgets, only while a device or the editor shows them (the weather, the air quality, the rates, the news, the calendars and the limits also while another page of their dashboard is open, so they are there at once):
+Everything DeskDash keeps stays on your PC, in `%APPDATA%\DeskDash`: settings, paired devices, dashboards, the apps devices may open, the addresses of your news feeds and calendars, the connection's certificate and logs (kept for 7 days). DeskDash has no account and no tracking, and it contacts the internet only for nine widgets, only while a device or the editor shows them (the weather, the air quality, the rates, the news, the calendars and the limits also while another page of their dashboard is open, so they are there at once):
 
 - **Weather** and **air quality** come from [Open-Meteo](https://open-meteo.com/). Your PC sends it the coordinates of the city, rounded to about a kilometre, every 15 minutes for the weather and every 30 minutes for the air, and the name you type when you look for a city in the editor.
 - **Exchange rates** are those of the European Central Bank, from [Frankfurter](https://frankfurter.dev/), and **crypto prices** come from [CoinGecko](https://www.coingecko.com/). Your PC sends them only which currencies and cryptocurrencies you chose: every hour for currencies, every 5 minutes for crypto prices, and every 6 hours for a crypto chart longer than a week. The editor gets the list of cryptocurrencies from CoinGecko once a day; what you type to search it stays on your PC.
@@ -173,6 +174,7 @@ They see your internet address, as any website does. And on your own network:
 - **The connection** between a device and your PC is encrypted (HTTPS, on port 5268). Your PC makes its own certificate and keeps it encrypted for your Windows user. The app trusts only that certificate: the QR code carries its fingerprint, and for a typed code the PC proves it knows the code. Scanned with the phone's camera, the QR code opens a page on GitHub (owik100.github.io/DeskDash/pair): the pairing data is after the `#` in its address, which the browser sends to no server, and the page hands it to the app, or to the DeskDash page on your PC when you choose **Open in this browser**. **Settings → Encryption** in the panel shows its check code (the app shows the same in its settings) and makes a new certificate if you ever need one; every device then pairs again.
 - **Pairing** codes come only from the admin panel on your PC: one at a time, valid for 5 minutes, used once.
 - **Each device** has its own random token. The PC keeps only a hash of it, the device keeps it in encrypted storage, and removing a device in the panel cuts it off at once.
+- **Opening apps** is off for every device until you turn on **Open apps** next to it in the panel, under **Devices**; a web browser can never do it. Such a device can open only what you put on the list in the editor, on your PC, and nothing else: it sends which one to open, never a path or a command, and gets only the names, the icons and which of them run.
 - **A web browser** can connect only while **Browser access** is on. Its key is in a cookie that scripts can't read and that only DeskDash's own page on your PC can use. Browsers don't check your PC's certificate against the code, so [compare the check code yourself](#in-a-web-browser-iphone-ipad-another-computer). Turning Browser access off disconnects every browser at once.
 - **The admin panel** opens only on your PC (port 5267, closed to the network).
 - **What you listen to** is read only while a device shows the Now playing widget. Covers are kept in memory, never on disk.
@@ -182,7 +184,7 @@ They see your internet address, as any website does. And on your own network:
 DeskDash gets new widgets and features with every release. Planned, roughly in this order:
 
 - **More online data:** YouTube channel stats, next to your PC's readings.
-- **Buttons and actions:** launching apps and links, keyboard shortcuts, cut, copy and paste, and OBS (scenes, recording, streaming).
+- **Buttons and actions:** keyboard shortcuts, cut, copy and paste, and OBS (scenes, recording, streaming).
 - **Your own widgets** in HTML.
 - **DeskDash on Google Play**, and a code-signed Windows program.
 - **More screens:** Linux, small ESP32 displays and e-ink.
