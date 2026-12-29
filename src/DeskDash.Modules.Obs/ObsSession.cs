@@ -36,8 +36,8 @@ internal sealed class ObsSession : IDisposable
     private const int Request = 6;
     private const int Response = 7;
 
-    /// <summary>Events of the General (OBS exits) and Config (scene collections) categories.</summary>
-    private const int Events = 1 | 2;
+    /// <summary>Events of the General (OBS exits), Config (scene collections) and Inputs (sources, their mute) categories.</summary>
+    private const int Events = 1 | 2 | 8;
 
     private const int CloseWrongPassword = 4009;
     private const int CloseEndedByUser = 4011;
@@ -53,6 +53,7 @@ internal sealed class ObsSession : IDisposable
     private readonly SemaphoreSlim _sending = new(1, 1);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _waiting = new(StringComparer.Ordinal);
     private int _requests;
+    private int _inputsVersion;
     private long _changingSince;
     private volatile bool _ended;
 
@@ -66,6 +67,9 @@ internal sealed class ObsSession : IDisposable
 
     /// <summary>Ended with Kick in OBS' list of sessions: it asks not to come back.</summary>
     public bool EndedByUser { get; private set; }
+
+    /// <summary>Changes whenever the sources or what is muted may have: then they are worth reading again.</summary>
+    public int InputsVersion => Volatile.Read(ref _inputsVersion);
 
     /// <summary>OBS is swapping its scene collection; a request now could crash it.</summary>
     public bool IsChangingScenes => Interlocked.Read(ref _changingSince) is var since and not 0 && _time.GetElapsedTime(since) < LongestChange;
@@ -270,7 +274,11 @@ internal sealed class ObsSession : IDisposable
                 Interlocked.Exchange(ref _changingSince, Math.Max(1, _time.GetTimestamp()));
                 break;
             case "CurrentSceneCollectionChanged":
+                Interlocked.Increment(ref _inputsVersion);
                 Interlocked.Exchange(ref _changingSince, 0);
+                break;
+            case "InputCreated" or "InputRemoved" or "InputNameChanged" or "InputMuteStateChanged":
+                Interlocked.Increment(ref _inputsVersion);
                 break;
             case "ExitStarted":
                 End();

@@ -146,6 +146,56 @@ namespace DeskDash.Server.Tests.Platform
         }
 
         [Fact]
+        public async Task TheSounds_AreMicrophonesFirst_WithoutPictures_AndReadAgainOnlyWhenTheyChange()
+        {
+            await using var server = await FakeObsServer.StartAsync();
+            server.Answers["GetSpecialInputs"] = """{ "desktop1": "Desktop", "desktop2": null, "mic1": "Mic" }""";
+            server.Answers["GetInputList"] = """
+                { "inputs": [
+                  { "inputName": "Alerts", "inputKind": "browser_source" }, { "inputName": "Logo", "inputKind": "image_source" },
+                  { "inputName": "Text", "inputKind": "text", "inputKindCaps": 1 }, { "inputName": "Desktop", "inputKind": "wasapi_output_capture", "inputKindCaps": 2 },
+                  { "inputName": "Second mic", "inputKind": "wasapi_input_capture", "inputKindCaps": 2 }, { "inputName": "Mic", "inputKind": "wasapi_input_capture", "inputKindCaps": 2 } ] }
+                """;
+            server.Answers["GetInputMute"] = """{ "inputMuted": false }""";
+            server.Answers["GetInputMute Mic"] = """{ "inputMuted": true }""";
+            server.Answers["GetInputMute Logo"] = 604;
+            _store.Save(server.Port, null);
+            using var obs = Connection();
+
+            (await obs.GetStatusAsync(Ct)).Sounds.Should().Equal(
+                new ObsSound("Mic", true, true), new ObsSound("Second mic", false, true), new ObsSound("Desktop", false, false), new ObsSound("Alerts", false, false));
+            server.Asked.Should().NotContain(asked => asked.Contains("Text"), "OBS said it has no sound");
+
+            server.Asked.Clear();
+            (await obs.GetStatusAsync(Ct)).Sounds.Should().HaveCount(4);
+            server.Asked.Should().BeEquivalentTo("GetStreamStatus", "GetRecordStatus", "GetSceneList");
+
+            server.Answers["GetInputMute Mic"] = """{ "inputMuted": false }""";
+            await server.SendEventAsync("InputMuteStateChanged");
+            await Until(async () => !(await obs.GetStatusAsync(Ct)).Sounds[0].Muted);
+        }
+
+        [Fact]
+        public async Task ItPausesTheRecording_AndMutesASound()
+        {
+            await using var server = await FakeObsServer.StartAsync();
+            _store.Save(server.Port, null);
+            using var obs = Connection();
+
+            await obs.SetRecordingPausedAsync(true, Ct);
+            await obs.SetRecordingPausedAsync(false, Ct);
+            await obs.SetMutedAsync("Mic", true, Ct);
+            server.Asked.Should().Equal("PauseRecord", "ResumeRecord", """SetInputMute {"inputName":"Mic","inputMuted":true}""");
+
+            server.Answers["PauseRecord"] = 502;
+            await obs.SetRecordingPausedAsync(true, Ct);
+            server.Answers["PauseRecord"] = 501;
+            await FluentActions.Awaiting(() => obs.SetRecordingPausedAsync(true, Ct)).Should().ThrowAsync<PlatformException>().WithMessage("OBS isn't recording");
+            server.Answers["SetInputMute"] = 600;
+            await FluentActions.Awaiting(() => obs.SetMutedAsync("Old", true, Ct)).Should().ThrowAsync<PlatformException>().WithMessage("There is no Old in OBS any more");
+        }
+
+        [Fact]
         public async Task WhileObsSwapsItsScenes_ItIsAskedNothing()
         {
             await using var server = await FakeObsServer.StartAsync();

@@ -200,7 +200,7 @@ export class DemoHub implements HubLike {
       default: {
         const obs = actOnObs(this.obs, id, value, this.second());
         if (obs === undefined) return { ok: false, code: 'unknownAction', error: `Unknown action: ${id}` };
-        if (obs === null) return invalid('true or false, or the name of a scene');
+        if (obs === null) return invalid('what OBS has');
         this.obs = obs;
         return { ok: true };
       }

@@ -21,7 +21,12 @@ public sealed class ObsConnection : IObsController, IDisposable
     private const int NotReady = 207;
     private const int AlreadyRunning = 500;
     private const int NotRunning = 501;
+    private const int AlreadyPaused = 502;
+    private const int NotPaused = 503;
     private const int NotFound = 600;
+
+    /// <summary>Of a source's inputKindCaps: it has sound (OBS_SOURCE_AUDIO).</summary>
+    private const int HasSound = 1 << 1;
 
     private readonly ObsAccessStore _store;
     private readonly Func<bool> _isRunning;
@@ -37,6 +42,7 @@ public sealed class ObsConnection : IObsController, IDisposable
     private DateTimeOffset _retryAt;
 
     private volatile ObsStatus? _last;
+    private volatile SoundsRead? _sounds;
 
     /// <param name="isRunning">Whether the OBS program runs, to tell "not running" from "its server is off".</param>
     public ObsConnection(ObsAccessStore store, Func<bool> isRunning, TimeProvider time, ILogger<ObsConnection> logger)
@@ -63,12 +69,14 @@ public sealed class ObsConnection : IObsController, IDisposable
             var stream = AskAsync(session, "GetStreamStatus", null, cancellationToken);
             var record = AskAsync(session, "GetRecordStatus", null, cancellationToken);
             var scenes = AskAsync(session, "GetSceneList", null, cancellationToken);
-            await Task.WhenAll(stream, record, scenes);
+            var sounds = SoundsAsync(session, cancellationToken);
+            await Task.WhenAll(stream, record, scenes, sounds);
             return _last = new ObsStatus(
                 Output(await stream, "outputReconnecting"),
                 Output(await record, "outputPaused"),
                 Text(await scenes, "currentProgramSceneName"),
-                Scenes(await scenes));
+                Scenes(await scenes),
+                await sounds);
         }
         catch (ObsRefusal ex) when (ex.Code == NotReady && _last is not null)
         {
@@ -81,6 +89,30 @@ public sealed class ObsConnection : IObsController, IDisposable
 
     public Task SetRecordingAsync(bool on, CancellationToken cancellationToken) =>
         DoAsync(on ? "StartRecord" : "StopRecord", null, on ? AlreadyRunning : NotRunning, cancellationToken);
+
+    public async Task SetRecordingPausedAsync(bool paused, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await DoAsync(paused ? "PauseRecord" : "ResumeRecord", null, paused ? AlreadyPaused : NotPaused, cancellationToken);
+        }
+        catch (ObsRefusal ex) when (ex.Code == NotRunning)
+        {
+            throw new PlatformException("OBS isn't recording", ex);
+        }
+    }
+
+    public async Task SetMutedAsync(string sound, bool muted, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await DoAsync("SetInputMute", new JsonObject { ["inputName"] = sound, ["inputMuted"] = muted }, null, cancellationToken);
+        }
+        catch (ObsRefusal ex) when (ex.Code == NotFound)
+        {
+            throw new PlatformException($"There is no {sound} in OBS any more", ex);
+        }
+    }
 
     public async Task SetSceneAsync(string scene, CancellationToken cancellationToken)
     {
@@ -117,6 +149,55 @@ public sealed class ObsConnection : IObsController, IDisposable
         catch (ObsRefusal ex) when (ex.Code == fine)
         {
         }
+    }
+
+    /// <summary>
+    /// The sources with sound. OBS tells when they or their mute change, so they are read once and then only after that,
+    /// not with every status: it takes a question for each.
+    /// </summary>
+    private async Task<IReadOnlyList<ObsSound>> SoundsAsync(ObsSession session, CancellationToken cancellationToken)
+    {
+        var version = session.InputsVersion;
+        if (_sounds is { } known && known.Session == session && known.Version == version)
+        {
+            return known.Sounds;
+        }
+
+        var special = await AskAsync(session, "GetSpecialInputs", null, cancellationToken);
+        string[] microphones = [.. new[] { "mic1", "mic2", "mic3", "mic4" }.Select(slot => Text(special, slot)).OfType<string>()];
+        string[] desktop = [.. new[] { "desktop1", "desktop2" }.Select(slot => Text(special, slot)).OfType<string>()];
+        var list = await AskAsync(session, "GetInputList", null, cancellationToken);
+        var inputs = list.TryGetProperty("inputs", out var all) && all.ValueKind == JsonValueKind.Array ? all.EnumerateArray().ToList() : [];
+        var read = await Task.WhenAll(inputs
+            .Where(input => !input.TryGetProperty("inputKindCaps", out var caps) || !caps.TryGetInt64(out var flags) || (flags & HasSound) != 0)
+            .Select(async input =>
+            {
+                try
+                {
+                    if (Text(input, "inputName") is not { } name)
+                    {
+                        return null;
+                    }
+
+                    var mute = await AskAsync(session, "GetInputMute", new JsonObject { ["inputName"] = name }, cancellationToken);
+                    var microphone = microphones.Contains(name) || (Text(input, "inputKind")?.Contains("input_capture", StringComparison.Ordinal) ?? false);
+                    return new ObsSound(name, Flag(mute, "inputMuted"), microphone);
+                }
+                catch (ObsRefusal ex) when (ex.Code != NotReady)
+                {
+                    // A picture or a text, which has no sound, or just removed.
+                    return null;
+                }
+            }));
+
+        int Rank(ObsSound sound) =>
+            Array.IndexOf(microphones, sound.Name) is >= 0 and var mic ? mic
+            : sound.Microphone ? 10
+            : Array.IndexOf(desktop, sound.Name) is >= 0 and var own ? 20 + own
+            : 30;
+        var sounds = read.OfType<ObsSound>().OrderBy(Rank).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _sounds = new SoundsRead(session, version, sounds);
+        return sounds;
     }
 
     private static async Task<JsonElement> AskAsync(ObsSession session, string request, JsonObject? data, CancellationToken cancellationToken) =>
@@ -209,12 +290,15 @@ public sealed class ObsConnection : IObsController, IDisposable
     private async Task CloseAsync()
     {
         _last = null;
+        _sounds = null;
         if (_session is { } session)
         {
             _session = null;
             await session.CloseAsync();
         }
     }
+
+    private sealed record SoundsRead(ObsSession Session, int Version, IReadOnlyList<ObsSound> Sounds);
 
     private static ObsOutput Output(JsonElement answer, string halted)
     {

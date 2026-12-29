@@ -63,7 +63,7 @@ namespace DeskDash.Server.Tests.Integration
                 "apps.open", "audio.setDefaultDevice", "audio.setMute", "audio.setVolume", "audio.toggleMute",
                 "feed.open",
                 "media.next", "media.playPause", "media.prev", "media.seek", "media.setSource", "media.setVolume",
-                "mic.setDefaultDevice", "mic.setMute", "mic.setVolume", "mic.toggleMute", "obs.setRecord", "obs.setScene", "obs.setStream");
+                "mic.setDefaultDevice", "mic.setMute", "mic.setVolume", "mic.toggleMute", "obs.setMute", "obs.setPause", "obs.setRecord", "obs.setScene", "obs.setStream");
 
             var setVolume = actions["audio.setVolume"];
             setVolume["value"]!.ToJsonString().Should().Be("""{"type":"number","min":0,"max":100}""");

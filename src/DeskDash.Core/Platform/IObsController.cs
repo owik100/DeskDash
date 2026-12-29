@@ -22,9 +22,14 @@ public enum ObsProblem
 /// <param name="Halted">A recording that is paused, or a stream that is connecting again.</param>
 public sealed record ObsOutput(bool Active, int Seconds, bool Halted);
 
+/// <summary>A source with sound: a microphone, the sound of the desktop, a video.</summary>
+/// <param name="Microphone">It takes sound in, rather than playing some.</param>
+public sealed record ObsSound(string Name, bool Muted, bool Microphone);
+
 /// <param name="Scene">The scene on air; null when OBS gives none.</param>
 /// <param name="Scenes">Every scene, in the order OBS lists them.</param>
-public sealed record ObsStatus(ObsOutput Stream, ObsOutput Record, string? Scene, IReadOnlyList<string> Scenes);
+/// <param name="Sounds">Every source with sound: microphones, then the sound of the desktop, then the rest by name.</param>
+public sealed record ObsStatus(ObsOutput Stream, ObsOutput Record, string? Scene, IReadOnlyList<string> Scenes, IReadOnlyList<ObsSound> Sounds);
 
 /// <summary>OBS can't be reached, for a reason the user can do something about.</summary>
 public sealed class ObsException(ObsProblem problem) : PlatformException(TextOf(problem))
@@ -52,6 +57,14 @@ public interface IObsController
 
     /// <summary>Starts or stops the recording; nothing happens when it is so already.</summary>
     Task SetRecordingAsync(bool on, CancellationToken cancellationToken);
+
+    /// <summary>Pauses the recording or goes on with it; nothing happens when it is so already.</summary>
+    /// <exception cref="PlatformException">Nothing is recorded.</exception>
+    Task SetRecordingPausedAsync(bool paused, CancellationToken cancellationToken);
+
+    /// <summary>Mutes a source with sound, or lets it be heard again.</summary>
+    /// <exception cref="PlatformException">There is no such source.</exception>
+    Task SetMutedAsync(string sound, bool muted, CancellationToken cancellationToken);
 
     /// <summary>Puts a scene on air.</summary>
     /// <exception cref="PlatformException">There is no such scene.</exception>

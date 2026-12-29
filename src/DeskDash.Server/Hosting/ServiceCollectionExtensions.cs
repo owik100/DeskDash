@@ -105,6 +105,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, OpenAppAction>();
         services.AddSingleton<IActionHandler, ObsStreamAction>();
         services.AddSingleton<IActionHandler, ObsRecordAction>();
+        services.AddSingleton<IActionHandler, ObsPauseAction>();
+        services.AddSingleton<IActionHandler, ObsMuteAction>();
         services.AddSingleton<IActionHandler, ObsSceneAction>();
         services.AddSingleton<ActionDispatcher>();
 

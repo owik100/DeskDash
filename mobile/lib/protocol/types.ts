@@ -107,7 +107,7 @@ export interface CatalogAction {
   id: string;
   description: string;
   /** What "value" the action takes; left out when it takes none. */
-  value?: { type: 'number' | 'bool' | 'string'; min?: number; max?: number };
+  value?: { type: 'number' | 'bool' | 'string' | 'object'; min?: number; max?: number };
   /** "hold": the client must ask for holding the button. */
   confirm?: 'hold';
   state: CapabilityState;

@@ -293,7 +293,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
     presets.push({ id: key, source: 'PC', group: groupOf(key), label, description: findWidgetKind(kind)?.description, state, reason, widget: { kind, bind: { value: key } } });
   };
   addByAction('apps.open', APPS_KEY, 'apps', 'Open apps');
-  addByAction('obs.setRecord', OBS_KEY, 'obs', 'Recording, stream and scenes');
+  addByAction('obs.setRecord', OBS_KEY, 'obs', 'Recording, stream, scenes and sound');
 
   reading('net.down', 'Download', '↓ Download');
   reading('net.up', 'Upload', '↑ Upload');

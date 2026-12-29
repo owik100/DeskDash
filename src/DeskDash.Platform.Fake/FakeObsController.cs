@@ -12,6 +12,8 @@ public sealed class FakeObsController : IObsController
     private long? _streaming;
     private long? _recording;
     private string _scene = SceneNames[1];
+    private bool _paused;
+    private ObsSound[] _sounds = [new("Mic/Aux", false, true), new("Desktop Audio", false, false), new("Music", true, false)];
 
     public FakeObsController(TimeProvider time)
     {
@@ -27,13 +29,24 @@ public sealed class FakeObsController : IObsController
         lock (_gate)
         {
             ThrowProblem();
-            return Task.FromResult(new ObsStatus(Output(_streaming), Output(_recording), _scene, SceneNames));
+            return Task.FromResult(new ObsStatus(Output(_streaming), Output(_recording) with { Halted = _recording is not null && _paused }, _scene, SceneNames, _sounds));
         }
     }
 
     public Task SetStreamingAsync(bool on, CancellationToken cancellationToken) => Do(() => _streaming = on ? _streaming ?? _time.GetTimestamp() : null);
 
-    public Task SetRecordingAsync(bool on, CancellationToken cancellationToken) => Do(() => _recording = on ? _recording ?? _time.GetTimestamp() : null);
+    public Task SetRecordingAsync(bool on, CancellationToken cancellationToken) => Do(() =>
+    {
+        _recording = on ? _recording ?? _time.GetTimestamp() : null;
+        _paused &= on;
+    });
+
+    public Task SetRecordingPausedAsync(bool paused, CancellationToken cancellationToken) =>
+        Do(() => _paused = _recording is null ? throw new PlatformException("OBS isn't recording") : paused);
+
+    public Task SetMutedAsync(string sound, bool muted, CancellationToken cancellationToken) => Do(() => _sounds = _sounds.Any(s => s.Name == sound)
+        ? [.. _sounds.Select(s => s.Name == sound ? s with { Muted = muted } : s)]
+        : throw new PlatformException($"There is no {sound} in OBS any more"));
 
     public Task SetSceneAsync(string scene, CancellationToken cancellationToken) => Do(() =>
         _scene = SceneNames.Contains(scene) ? scene : throw new PlatformException($"There is no scene {scene} in OBS any more"));
