@@ -2,7 +2,7 @@ using DeskDash.Core.Runtime;
 
 namespace DeskDash.Server.Hosting;
 
-/// <summary>Where the server keeps the user's files: settings.json, devices.json, feeds.json, calendars.json, apps.json and the dashboards folder.</summary>
+/// <summary>Where the server keeps the user's files: settings.json, devices.json, feeds.json, calendars.json, apps.json, obs.json and the dashboards folder.</summary>
 public sealed record AppPaths(string DataDirectory)
 {
     public string SettingsFile => DataFolder.Settings(DataDirectory);
@@ -23,6 +23,9 @@ public sealed record AppPaths(string DataDirectory)
 
     /// <summary>The pictures the user gave some of them in place of their icons.</summary>
     public string AppIconsDirectory => Path.Combine(DataDirectory, "app-icons");
+
+    /// <summary>The port and password of OBS, the password encrypted.</summary>
+    public string ObsFile => Path.Combine(DataDirectory, "obs.json");
 
     /// <summary>The server's log files, one a day (see Logs.FileLoggerProvider).</summary>
     public string LogsDirectory => DataFolder.Logs(DataDirectory);

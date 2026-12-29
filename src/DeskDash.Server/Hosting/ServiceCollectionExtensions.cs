@@ -6,9 +6,11 @@ using DeskDash.Core.Dashboards;
 using DeskDash.Core.Data;
 using DeskDash.Core.Devices;
 using DeskDash.Core.Feeds;
+using DeskDash.Core.Obs;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
 using DeskDash.Core.Subscriptions;
+using DeskDash.Modules.Obs;
 using DeskDash.Modules.Online;
 using DeskDash.Platform.Fake;
 using DeskDash.Platform.Windows;
@@ -32,7 +34,7 @@ public static class ServiceCollectionExtensions
         var platform = configuration["Platform"] ?? "windows";
         return platform.ToLowerInvariant() switch
         {
-            "windows" => services.AddWindowsPlatform(DeskSettings.Read(configuration, DeskSettings.Defaults, out _).LibreHardwareMonitorDataUrl).AddOnlineSources(),
+            "windows" => services.AddWindowsPlatform(DeskSettings.Read(configuration, DeskSettings.Defaults, out _).LibreHardwareMonitorDataUrl).AddOnlineSources().AddObs(),
             "fake" => services.AddFakePlatform(),
             _ => throw new InvalidOperationException($"Unknown platform '{platform}'. Use 'windows' or 'fake'."),
         };
@@ -65,6 +67,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp => new AppList(sp.GetRequiredService<AppPaths>().AppsFile, sp.GetRequiredService<ILogger<AppList>>()));
         services.AddSingleton(sp => new AppIcons(sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<AppPaths>().AppIconsDirectory));
         services.AddSingleton<IDataProvider, AppsProvider>();
+        services.AddSingleton(sp => new ObsAccessStore(
+            sp.GetRequiredService<AppPaths>().ObsFile,
+            sp.GetRequiredService<ISecretProtector>(),
+            sp.GetRequiredService<ILogger<ObsAccessStore>>()));
+        services.AddSingleton<IDataProvider, ObsProvider>();
         services.AddSingleton<IDataProvider, ClaudeLimitsProvider>();
         services.AddSingleton<IDataProvider, CodexLimitsProvider>();
         services.AddSingleton<IDataProvider, OpenCodeLimitsProvider>();
@@ -96,6 +103,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, MediaSetVolumeAction>();
         services.AddSingleton<IActionHandler, OpenArticleAction>();
         services.AddSingleton<IActionHandler, OpenAppAction>();
+        services.AddSingleton<IActionHandler, ObsStreamAction>();
+        services.AddSingleton<IActionHandler, ObsRecordAction>();
+        services.AddSingleton<IActionHandler, ObsSceneAction>();
         services.AddSingleton<ActionDispatcher>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.

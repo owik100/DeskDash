@@ -137,6 +137,21 @@ public sealed record AddCalendarDto(string? Url)
     public override string ToString() => nameof(AddCalendarDto);
 }
 
+/// <summary>OBS on this PC: { "port": 4455, "hasPassword": true, "state": "ready" }.</summary>
+/// <param name="State">"ready", "off" (OBS doesn't run) or "setup" (the message says what to do).</param>
+public sealed record ObsDto(
+    int Port,
+    bool HasPassword,
+    string State,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Message);
+
+/// <summary>Body of PUT /api/admin/obs; the password left out to keep the saved one, "" for none.</summary>
+public sealed record ObsChangeDto(int Port, string? Password)
+{
+    // Not in a log by accident.
+    public override string ToString() => nameof(ObsChangeDto);
+}
+
 /// <summary>Response of PUT /api/admin/dashboards/{id}.</summary>
 public sealed record DashboardSavedDto(string Id, string File, bool Created);
 
