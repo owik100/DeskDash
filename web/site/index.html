@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DeskDash: a PC monitor and control panel on your Android phone</title>
+    <meta
+      name="description"
+      content="Free, open source dashboard for Windows. See CPU, GPU, temperatures and RAM on a spare Android phone or tablet, and control sound, music, apps and OBS."
+    />
+    <!-- Google Search Console checks this one again from time to time: keep it. -->
+    <meta name="google-site-verification" content="vdmEKqiTgF_N4LcbdbGseJ-Er-55Op5-AsdrDmTmOMs" />
+    <link rel="canonical" href="https://owik100.github.io/DeskDash/" />
+    <link rel="icon" type="image/svg+xml" href="/DeskDash/favicon.svg" />
+    <link rel="sitemap" type="application/xml" href="/DeskDash/sitemap.xml" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#171614" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DeskDash" />
+    <meta property="og:url" content="https://owik100.github.io/DeskDash/" />
+    <meta property="og:title" content="DeskDash: a PC monitor and control panel on your Android phone" />
+    <meta
+      property="og:description"
+      content="Put a spare phone or tablet next to your monitor: your PC's readings, sound, music, apps, OBS, weather and timers, as widgets you lay out yourself."
+    />
+    <meta property="og:image" content="https://owik100.github.io/DeskDash/social.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="A phone in a stand on a desk shows a DeskDash dashboard" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "DeskDash",
+        "description": "Shows a Windows PC's readings on an Android phone or tablet, or in a web browser, and controls its sound, music, apps and OBS from there.",
+        "url": "https://owik100.github.io/DeskDash/",
+        "image": "https://owik100.github.io/DeskDash/social.jpg",
+        "screenshot": "https://owik100.github.io/DeskDash/dashboard.png",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Windows 10, Windows 11, Android",
+        "downloadUrl": "https://github.com/owik100/DeskDash/releases",
+        "license": "https://github.com/owik100/DeskDash/blob/master/LICENSE",
+        "sameAs": "https://github.com/owik100/DeskDash",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+    <style>
+      /* The graphite and bone of the DeskDash mark; the rest are the app's default colors (mobile/constants/theme.ts). */
+      :root {
+        --graphite: #171614;
+        --bone: #f3ede2;
+        --bone-quiet: #b5aea2;
+        --bg: #f6f5f2;
+        --field: #e9e6df;
+        --line: #d5d1c8;
+        --text: #1c1b19;
+        --muted: #5f5c56;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1f1e1b;
+          --field: #171614;
+          --line: #3a3732;
+          --text: #f1ece2;
+          --muted: #aaa498;
+        }
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 1.0625rem/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1.08;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+      }
+      h2 {
+        font-size: clamp(1.7rem, 1.3rem + 1.7vw, 2.5rem);
+      }
+      h3,
+      dt {
+        font-size: 1.125rem;
+        font-weight: 650;
+        line-height: 1.35;
+      }
+      img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.2em;
+      }
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      .band {
+        padding: clamp(3rem, 7vw, 6rem) max(1.25rem, calc((100% - 74rem) / 2));
+      }
+      .dark {
+        background: var(--graphite);
+        color: var(--bone);
+      }
+      .field {
+        background: var(--field);
+      }
+      .quiet {
+        color: var(--muted);
+      }
+      .dark .quiet {
+        color: var(--bone-quiet);
+      }
+
+      /* Top */
+      .top {
+        padding-top: 1.25rem;
+        padding-bottom: 0;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1.5rem;
+      }
+      .bar a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        text-decoration: none;
+      }
+      .bar a:hover {
+        text-decoration: underline;
+      }
+      .bar .name {
+        gap: 0.6rem;
+        margin-right: auto;
+        font-size: 1.2rem;
+        font-weight: 700;
+      }
+      .opening {
+        display: grid;
+        grid-template-columns: 7fr 5fr;
+        gap: 1.75rem 4rem;
+        align-items: end;
+        padding-block: clamp(2.25rem, 5vw, 4.5rem) clamp(2rem, 4vw, 3.25rem);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+      }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 3rem;
+        padding: 0.5rem 1.4rem;
+        border: 2px solid var(--bone);
+        border-radius: 0.5rem;
+        background: var(--bone);
+        color: var(--graphite);
+        font-weight: 650;
+        text-decoration: none;
+      }
+      .button.second {
+        background: transparent;
+        color: var(--bone);
+      }
+      .button:hover {
+        text-decoration: underline;
+      }
+      /* The photo ends in the bars the DeskDash mark is cut into. */
+      .desk {
+        width: 100%;
+        -webkit-mask-image: var(--bars);
+        mask-image: var(--bars);
+        --bars: linear-gradient(
+          #000 0 81%,
+          transparent 81% 82.6%,
+          #000 82.6% 87%,
+          transparent 87% 89%,
+          #000 89% 92.4%,
+          transparent 92.4% 94.8%,
+          #000 94.8% 97%,
+          transparent 97% 99.2%,
+          #000 99.2%
+        );
+      }
+
+      /* What it shows */
+      .intro {
+        max-width: 42rem;
+        margin-bottom: clamp(2rem, 4vw, 3.5rem);
+      }
+      .intro p {
+        margin-top: 1rem;
+      }
+      .rows > div {
+        display: grid;
+        grid-template-columns: 4fr 8fr;
+        gap: 0.35rem 3rem;
+        padding-block: 1.4rem;
+        border-top: 1px solid var(--line);
+      }
+      .rows dd {
+        max-width: 44rem;
+      }
+
+      .beside {
+        display: grid;
+        grid-template-columns: 5fr 7fr;
+        gap: 2.5rem 4rem;
+        align-items: center;
+      }
+      .beside p {
+        margin-top: 1rem;
+      }
+      .beside img {
+        border-radius: 1rem;
+      }
+
+      /* Install */
+      .steps {
+        padding-left: 1.4rem;
+        display: grid;
+        gap: 2rem;
+      }
+      .steps li::marker {
+        font-weight: 650;
+      }
+      .steps p {
+        max-width: 44rem;
+        margin-top: 0.4rem;
+      }
+      pre {
+        max-width: 100%;
+        margin: 0.9rem 0;
+        padding: 1rem 1.1rem;
+        overflow-x: auto;
+        border-radius: 0.5rem;
+        background: #000;
+        color: var(--bone);
+        font: 0.95rem/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+      }
+      code {
+        user-select: all;
+      }
+
+      footer {
+        font-size: 0.95rem;
+      }
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.75rem;
+        margin-bottom: 1.25rem;
+      }
+      footer nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+      }
+      footer p {
+        max-width: 48rem;
+      }
+
+      @media (max-width: 52rem) {
+        .opening,
+        .beside,
+        .rows > div {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .desk {
+          width: calc(100% + 2.5rem);
+          max-width: none;
+          margin-inline: -1.25rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="band dark top">
+      <nav class="bar" aria-label="Main">
+        <a class="name" href="/DeskDash/"><img src="/DeskDash/favicon.svg" width="32" height="32" alt="" />DeskDash</a>
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="#questions">Questions</a>
+        <a href="https://github.com/owik100/DeskDash">GitHub</a>
+      </nav>
+      <div class="opening">
+        <h1>Your PC's vitals and controls on a spare Android phone</h1>
+        <div>
+          <p>
+            DeskDash turns a phone or tablet next to your monitor into a live dashboard for your Windows PC: CPU, GPU and
+            temperatures, sound, music, apps and OBS, as widgets you lay out yourself. Free and open source.
+          </p>
+          <div class="buttons">
+            <a class="button" href="/DeskDash/demo/">Try the demo</a>
+            <a class="button second" href="#install">Install</a>
+          </div>
+        </div>
+      </div>
+      <img
+        class="desk"
+        src="/DeskDash/desk.jpg"
+        width="1520"
+        height="855"
+        fetchpriority="high"
+        alt="A phone in a stand on a desk, turned sideways, shows a DeskDash dashboard: a clock with the weather, CPU usage, the limits of Claude, a pomodoro, the sound output, a reminder to drink water, the volume and the music that plays"
+      />
+    </header>
+
+    <main>
+      <section class="band" id="features">
+        <div class="intro">
+          <h2>What you can put on the screen</h2>
+          <p class="quiet">
+            See how hot the graphics card runs while you play, switch from speakers to headphones with a tap, and keep
+            the game or your work in full screen.
+          </p>
+        </div>
+        <dl class="rows">
+          <div>
+            <dt>PC hardware monitor</dt>
+            <dd>
+              CPU and GPU usage, temperatures, power and fans, RAM and video memory, network speed and ping, disk space
+              and activity, uptime and a laptop's battery. Shown live as rings, charts or plain numbers, with a warning
+              at the level you set.
+            </dd>
+          </div>
+          <div>
+            <dt>Sound and music</dt>
+            <dd>
+              Change the volume, mute the microphone during a call and switch the output device. Play, pause and skip in
+              Spotify, a browser or any other app in Windows' media controls.
+            </dd>
+          </div>
+          <div>
+            <dt>Apps and OBS Studio</dt>
+            <dd>
+              Buttons that open the programs, files and web pages you choose. Start and stop a recording or a stream in
+              OBS, change the scene and mute its sounds.
+            </dd>
+          </div>
+          <div>
+            <dt>Time and reminders</dt>
+            <dd>
+              A clock for any city, a stopwatch, a timer, a pomodoro, and reminders to drink water or to stretch. They
+              work with the PC off too.
+            </dd>
+          </div>
+          <div>
+            <dt>Weather, news, calendar and rates</dt>
+            <dd>
+              The forecast and air quality for any city, headlines from RSS feeds, what is planned in your Google,
+              Outlook or iCloud calendar, and exchange rates and crypto prices.
+            </dd>
+          </div>
+          <div>
+            <dt>Claude Code, Codex and OpenCode</dt>
+            <dd>
+              How much of your plan's limits is used, and which sessions work, are done or wait for you. If you allow it,
+              answer their questions from the phone.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="band dark">
+        <div class="intro">
+          <h2>Try it in your browser first</h2>
+          <p class="quiet">
+            The demo is the real editor and the real phone app on a simulated PC. Move the widgets, save, and the phone
+            beside them changes. Nothing is installed.
+          </p>
+          <div class="buttons"><a class="button" href="/DeskDash/demo/">Try the demo</a></div>
+        </div>
+        <img
+          src="/DeskDash/dashboard.png"
+          width="1268"
+          height="868"
+          loading="lazy"
+          alt="DeskDash on three phones. Upright: a clock, a pomodoro and reminders to drink water and to stretch. Sideways: CPU, GPU, disk, memory and ping with the music that plays, the microphone and the sound output; and the weather with the limits of Claude, Codex and OpenCode"
+        />
+      </section>
+
+      <section class="band beside">
+        <div>
+          <h2>Lay out your own dashboard</h2>
+          <p>
+            The editor opens in the browser on your PC. Drag widgets onto a grid the shape of your phone, resize them and
+            pick their colors. Add pages, upright or sideways. Save, and the device updates by itself.
+          </p>
+          <p class="quiet">
+            Each device can show a dashboard of its own, so a phone by the keyboard and a tablet on the shelf don't have
+            to match.
+          </p>
+        </div>
+        <img
+          src="/DeskDash/editor.png"
+          width="1113"
+          height="976"
+          loading="lazy"
+          alt="The DeskDash dashboard editor: a phone-shaped preview with the weather in three cities and the limits of Claude, Codex and OpenCode, and the look options of the selected weather widget next to it"
+        />
+      </section>
+
+      <section class="band field" id="install">
+        <div class="intro">
+          <h2>Install DeskDash</h2>
+          <p class="quiet">
+            You need a PC with Windows 10 or 11 (64-bit) and an Android phone or tablet, on the same network or on a USB
+            cable. No admin rights and no account.
+          </p>
+        </div>
+        <ol class="steps">
+          <li>
+            <h3>On your PC</h3>
+            <p>Open PowerShell, paste this line and press Enter. The same line updates DeskDash later.</p>
+            <pre><code>irm https://raw.githubusercontent.com/owik100/DeskDash/master/scripts/install.ps1 | iex</code></pre>
+            <p class="quiet">
+              It downloads the newest release from GitHub, checks that it is intact and starts it. DeskDash isn't
+              code-signed yet, so Windows may show a warning the first time.
+            </p>
+          </li>
+          <li>
+            <h3>On your phone or tablet</h3>
+            <p>
+              Download the .apk file from the newest
+              <a href="https://github.com/owik100/DeskDash/releases?q=Android&amp;expanded=true">DeskDash for Android</a>
+              release and open it.
+            </p>
+          </li>
+          <li>
+            <h3>Pair them</h3>
+            <p>
+              In the admin panel on your PC, go to <strong>Devices → Pair a device</strong> and scan the QR code with the
+              app. The <a href="https://github.com/owik100/DeskDash#first-steps">first steps</a> on GitHub cover the
+              rest.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="band" id="questions">
+        <div class="intro"><h2>Questions</h2></div>
+        <dl class="rows">
+          <div>
+            <dt>Does it work on an iPhone or iPad?</dt>
+            <dd>
+              Yes, in the browser. There is no iPhone app, but Safari, or a browser on another computer, can show the same
+              dashboards. You turn it on in the settings on your PC.
+            </dd>
+          </div>
+          <div>
+            <dt>Can I use an old phone?</dt>
+            <dd>
+              A spare phone is what DeskDash is made for. It can stay on a USB cable, which also connects it with Wi-Fi
+              off, and the screen stays on while it shows a dashboard.
+            </dd>
+          </div>
+          <div>
+            <dt>Where does my data go?</dt>
+            <dd>
+              It stays on your PC, and the connection to the device is encrypted. There is no account and no tracking.
+              DeskDash goes online only for what needs it, such as the weather, news, calendars and rates:
+              <a href="https://github.com/owik100/DeskDash#your-data-and-security">what is sent, and where</a>.
+            </dd>
+          </div>
+          <div>
+            <dt>How does it read the CPU temperature?</dt>
+            <dd>
+              Windows gives it only to admin programs, and DeskDash runs without admin rights. So it takes the CPU's
+              temperature, power and fan speed from LibreHardwareMonitor, a free program you run beside it.
+            </dd>
+          </div>
+          <div>
+            <dt>Does it run on Linux or a Mac?</dt>
+            <dd>Not yet: DeskDash on the PC needs Windows. Linux is planned.</dd>
+          </div>
+          <div>
+            <dt>What does it cost?</dt>
+            <dd>Nothing. DeskDash is open source under the MIT license.</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <footer class="band dark">
+      <nav aria-label="More">
+        <a href="https://github.com/owik100/DeskDash">Source code</a>
+        <a href="https://github.com/owik100/DeskDash/releases">Releases</a>
+        <a href="https://github.com/owik100/DeskDash/issues">Ideas and bug reports</a>
+        <a href="https://github.com/owik100/DeskDash/blob/master/LICENSE">MIT license</a>
+      </nav>
+      <p class="quiet">
+        DeskDash is an independent project, not affiliated with or endorsed by the makers of the programs and services
+        named here. Their names are trademarks of their owners.
+      </p>
+    </footer>
+  </body>
+</html>

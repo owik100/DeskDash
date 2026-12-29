@@ -1,5 +1,5 @@
-# The web simulation on GitHub Pages (https://owik100.github.io/DeskDash/): the admin panel and the phone app on a
-# simulated server in the browser, nothing installed (scripts/build-simulation.mjs). Published with every release of
+# The project's page on GitHub Pages (https://owik100.github.io/DeskDash/) and the web simulation under demo/: the admin
+# panel and the phone app on a simulated server in the browser, nothing installed (scripts/build-simulation.mjs). Published with every release of
 # DeskDash for Windows (a server-v* tag without a suffix: a trial tag such as server-v0.2.0-test is left out), or by
 # hand (Actions → Pages → Run workflow). Settings once: Pages → Source: GitHub Actions; then Environments →
 # github-pages → Deployment branches and tags → add the tag rule server-v* (the environment only lets master deploy).
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build the simulation
+    name: Build the page and the simulation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

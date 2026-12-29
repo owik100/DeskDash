@@ -16,6 +16,8 @@ const TYPES = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.xml': 'application/xml',
   '.ico': 'image/x-icon',
   '.ttf': 'font/ttf',
 };
@@ -43,4 +45,4 @@ createServer((request, response) => {
   const file = found ?? join(root, '404.html');
   response.writeHead(found ? 200 : 404, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' });
   response.end(readFileSync(file));
-}).listen(port, '127.0.0.1', () => console.log(`The simulation: http://localhost:${port}${BASE}/`));
+}).listen(port, '127.0.0.1', () => console.log(`The page: http://localhost:${port}${BASE}/, the demo: http://localhost:${port}${BASE}/demo/`));
