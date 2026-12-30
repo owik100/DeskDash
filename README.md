@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/readme/dashboard.png" width="880" alt="DeskDash on three phones. Upright: a clock, a pomodoro and reminders to drink water and to stretch. Sideways: CPU, GPU, disk, memory and ping with the music that plays, the microphone and the sound output; and the weather with the limits of Claude, Codex and OpenCode">
+  <img src=".github/readme/dashboard.png" width="880" alt="DeskDash on three phones. Upright: the weather, the plans of the day from a calendar, news headlines and a reminder to drink water. Sideways: CPU with a warning, GPU, the music that plays, buttons that open apps, and OBS; and AI sessions, the price of Bitcoin, the limits of Claude and OpenCode, the air quality and a pomodoro">
 </p>
 
 ---
@@ -37,7 +37,7 @@ Put a spare Android phone or tablet next to your monitor and keep an eye on your
 DeskDash has two parts: a small program on your Windows PC that collects the readings, and the app on your device that shows them. You decide what goes on the screen, and where.
 
 <p align="center">
-  <img src=".github/readme/desk.jpg" width="760" alt="A phone in a stand on a desk, turned sideways, shows a DeskDash dashboard: a clock with the weather, CPU usage, the limits of Claude, a pomodoro, the sound output, a reminder to drink water, the volume and the music that plays">
+  <img src=".github/readme/desk.jpg" width="760" alt="A phone in a wooden stand on a desk, turned sideways, shows a DeskDash dashboard: a news headline, CPU usage, the music that plays, the sound output with the weather, a reminder to drink water, the volume, the limits of Claude, and buttons to record and stream with OBS">
 </p>
 
 > **DeskDash is under active development.** Today it covers PC monitoring, sound and media controls, opening apps on the PC, OBS, clocks, timers and reminders, the weather and air quality, exchange rates and crypto prices, news, your calendar, your sessions of Claude Code, Codex and OpenCode, and the limits of your Claude, Codex and OpenCode Go plans. New widgets, data sources and features land with every release: see [What's coming](#whats-coming).
@@ -129,7 +129,7 @@ The browser stays paired until you remove it in **Devices**, choose **Unpair** i
 In the admin panel, open **Editor**. Pick a widget from the list, drag it onto the grid, pull its corner to resize it, and set its title, colour and warning levels on the right. Click **Save**, and the device updates by itself. Choose which dashboard a device shows in **Devices**, or on the device in Settings.
 
 <p align="center">
-  <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with the weather in three cities and the limits of Claude, Codex and OpenCode, and the look options of the selected weather widget next to it">
+  <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with the weather, a calendar, news headlines and a reminder to drink water, and next to it the data options of the selected calendar widget with its three calendars">
 </p>
 
 ### CPU temperature, power and fan

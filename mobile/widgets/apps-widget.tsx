@@ -1,8 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Shapes } from '@/components/picture';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { APP_GAP, BESIDE_GAP, NAME_GAP, appIconUri, appsCard, appsOf, letterOf, readApps, rowsOf, tileColor, type AppsCard, type PcApp } from '@/lib/apps/apps';
+import { demoAppShapes } from '@/lib/demo/demo-app-pictures';
 import { WAITING_FOR_PC, useDeskClient, useWaitingFor } from '@/lib/desk-provider';
 import { optionBoolean, optionIds } from '@/lib/protocol/widget-kinds';
 import { lineOf } from '@/lib/rates/rate-card';
@@ -203,10 +205,12 @@ function AppButton({
   );
 }
 
-/** The app's own icon; without one (a web page, or it does not load) the first letter of its name on a tile. */
+/** The app's own icon (the demo's are drawn); without one (a web page, or it does not load) the first letter of its name on a tile. */
 function AppIcon({ app, uri, size }: { app: PcApp; uri: string | undefined; size: number }) {
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
+  const drawn = demoAppShapes(app.icon);
+  if (drawn) return <Shapes shapes={drawn} size={size} />;
   if (uri !== undefined && !failed) {
     return <Image source={{ uri }} style={{ width: size, height: size }} resizeMode="contain" onError={() => setFailed(true)} accessibilityIgnoresInvertColors />;
   }

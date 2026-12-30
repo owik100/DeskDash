@@ -21,6 +21,20 @@ export const DEMO_DASHBOARD: Dashboard = {
   rows: 8,
   head: [{ kind: 'clock' }, { kind: 'battery' }],
   pages: [
+    // The first look: a little of everything. The simulation leaves out the music (SIMULATION_START in simulation.ts).
+    {
+      id: 'main',
+      name: 'Main',
+      widgets: [
+        { id: 'main-cpu', kind: 'gauge', title: 'CPU', bind: { value: 'cpu.usage', detail1: 'cpu.temp' }, position: { row: 0, column: 0, rowSpan: 2, columnSpan: 2 }, config: { warning: 80, critical: 95 } },
+        { id: 'main-gpu', kind: 'gauge', title: 'GPU', bind: { value: 'gpu.0.usage', detail1: 'gpu.0.temp' }, position: { row: 0, column: 2, rowSpan: 2, columnSpan: 2 }, config: { warning: 90, critical: 98 } },
+        { id: 'main-media', kind: 'media', bind: { value: 'media.now' }, position: { row: 2, column: 0, rowSpan: 2, columnSpan: 4 } },
+        { id: 'main-news', kind: 'feed', bind: { value: 'feed.00000000d002.items', feed2: 'feed.00000000d001.items' }, position: { row: 4, column: 0, rowSpan: 1, columnSpan: 4 }, config: { rotate: '15' } },
+        { id: 'main-sessions', kind: 'sessions', bind: { value: 'ai.sessions' }, position: { row: 5, column: 0, rowSpan: 1, columnSpan: 4 }, config: { alert: 'none' } },
+        { id: 'main-obs', kind: 'obs', bind: { value: 'obs.now' }, position: { row: 6, column: 0, rowSpan: 2, columnSpan: 2 } },
+        { id: 'main-plans', kind: 'calendar', bind: { value: 'calendar.00000000c001.events', calendar2: 'calendar.00000000c002.events' }, position: { row: 6, column: 2, rowSpan: 2, columnSpan: 2 } },
+      ],
+    },
     {
       id: 'pc',
       name: 'PC',

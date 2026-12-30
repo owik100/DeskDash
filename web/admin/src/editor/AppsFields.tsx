@@ -231,10 +231,10 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
   );
 }
 
-/** The app's icon as the widget shows it: its own, or the first letter of its name. */
+/** The app's icon as the widget shows it: its own (the simulation's comes as an image), or the first letter of its name. */
 function AppPicture({ app }: { app: AdminApp }) {
   const [failed, setFailed] = useState(false);
-  if (app.icon && !failed) return <img className="app-picture" src={`/api/apps/icon/${encodeURIComponent(app.icon)}`} alt="" onError={() => setFailed(true)} />;
+  if (app.icon && !failed) return <img className="app-picture" src={app.icon.startsWith('data:') ? app.icon : `/api/apps/icon/${encodeURIComponent(app.icon)}`} alt="" onError={() => setFailed(true)} />;
   return (
     <span className="app-picture" style={{ color: `var(--${tileColor(app.id)})` }} aria-hidden>
       {letterOf(app.name)}

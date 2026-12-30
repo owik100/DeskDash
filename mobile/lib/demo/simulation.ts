@@ -47,15 +47,14 @@ interface ChangeMessage {
 }
 
 /**
- * The simulation's first dashboard: the app's demo without the GPU temperature, RAM in its place, so the two bottom rows
- * of the first page are free for widgets the visitor adds or moves in the editor (the app's own demo stays full).
+ * The simulation's first dashboard: the app's demo without the music on the first page and what is under it moved up, so
+ * the two bottom rows are free for widgets the visitor adds or moves in the editor (the app's own demo stays full).
  */
 export const SIMULATION_START: Dashboard = (() => {
   const dashboard = structuredClone(DEMO_DASHBOARD);
   const first = dashboard.pages[0];
-  first.widgets = first.widgets.filter(widget => widget.id !== 'gpu-temp');
-  const ram = first.widgets.find(widget => widget.id === 'ram');
-  if (ram) ram.position = { row: 2, column: 2, rowSpan: 2, columnSpan: 2 };
+  first.widgets = first.widgets.filter(widget => widget.id !== 'main-media');
+  for (const { position } of first.widgets) if (position && position.row > 1) position.row -= 2;
   return dashboard;
 })();
 

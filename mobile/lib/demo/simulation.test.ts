@@ -241,12 +241,12 @@ describe('SimulatedServer without storage', () => {
 });
 
 describe('the simulation start dashboard', () => {
-  test('its first page has two free rows at the bottom, with RAM in place of the GPU temperature', () => {
+  test('its first page has two free rows at the bottom, without the music and with no gap in its place', () => {
     const [first] = new SimulatedServer({ store: memoryStore() }).dashboards()[0].pages;
 
-    assert.equal(first.widgets.some(widget => widget.id === 'gpu-temp'), false);
-    assert.deepEqual(first.widgets.find(widget => widget.id === 'ram')?.position, { row: 2, column: 2, rowSpan: 2, columnSpan: 2 });
-    assert.ok(first.widgets.every(widget => widget.position!.row + widget.position!.rowSpan <= DEMO_DASHBOARD.rows - 2));
+    assert.equal(first.widgets.some(widget => widget.kind === 'media'), false);
+    const cells = first.widgets.flatMap(({ position: p }) => Array.from({ length: p!.rowSpan * p!.columnSpan }, (_, i) => (p!.row + Math.floor(i / p!.columnSpan)) * DEMO_DASHBOARD.columns + p!.column + (i % p!.columnSpan)));
+    assert.deepEqual(cells.sort((a, b) => a - b), Array.from({ length: (DEMO_DASHBOARD.rows - 2) * DEMO_DASHBOARD.columns }, (_, i) => i));
   });
 
   test('leaves room for a 2 × 2 widget on its first page', () => {

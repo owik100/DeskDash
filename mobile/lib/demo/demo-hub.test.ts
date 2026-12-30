@@ -6,7 +6,8 @@ import { DeskClient } from '../protocol/client.ts';
 import type { DataMessage, DataValue, JsonValue } from '../protocol/types';
 import { layoutGrid } from '../grid-layout.ts';
 import { WidgetKinds, findWidgetKind, widgetProblems } from '../protocol/widget-kinds.ts';
-import { tileColor } from '../apps/apps.ts';
+import { readApps } from '../apps/apps.ts';
+import { demoAppImage, demoAppShapes } from './demo-app-pictures.ts';
 import { DEMO_APPS, demoApps } from './demo-apps.ts';
 import { readObs } from '../obs/obs.ts';
 import { demoObs } from './demo-obs.ts';
@@ -80,8 +81,8 @@ describe('demo data', () => {
 
   test('levels are marked as the server marks them: at or above', () => {
     assert.deepEqual(demoDataValue('cpu.usage', 79), { v: 79 });
-    assert.deepEqual(demoDataValue('cpu.usage', 80), { v: 80, w: { 'demo/cpu': 'warning', 'demo/cpu-chart': 'warning' } });
-    assert.deepEqual(demoDataValue('cpu.usage', 95), { v: 95, w: { 'demo/cpu': 'critical', 'demo/cpu-chart': 'critical' } });
+    assert.deepEqual(demoDataValue('cpu.usage', 80), { v: 80, w: { 'demo/main-cpu': 'warning', 'demo/cpu': 'warning', 'demo/cpu-chart': 'warning' } });
+    assert.deepEqual(demoDataValue('cpu.usage', 95), { v: 95, w: { 'demo/main-cpu': 'critical', 'demo/cpu': 'critical', 'demo/cpu-chart': 'critical' } });
     assert.deepEqual(demoDataValue('audio.volume', 100), { v: 100 });
   });
 });
@@ -142,12 +143,16 @@ describe('DemoHub', () => {
     assert.equal((await client.action('obs.setStream', 'yes')).ok, false);
   });
 
-  test('the apps of the demo dashboard are on its list, each with a letter and a color of its own', () => {
+  test('the apps of the demo dashboard are on its list, each with a picture of its own', () => {
     const ids: string[] = DEMO_APPS.map(app => app.id);
     for (const widget of DEMO_DASHBOARD.pages.flatMap(page => page.widgets).filter(w => w.kind === 'apps')) {
       for (const id of widget.config!.apps as string[]) assert.ok(ids.includes(id), `${widget.id}: ${id}`);
     }
-    assert.equal(new Set(ids.map(tileColor)).size, ids.length);
+    const apps = readApps(demoApps('apps.list'))!;
+    assert.equal(new Set(apps.map(app => app.icon)).size, ids.length);
+    for (const app of apps) assert.ok(demoAppShapes(app.icon)!.length > 1, app.name);
+    for (const { picture } of DEMO_APPS) assert.match(decodeURIComponent(demoAppImage(picture)), /^data:image\/svg\+xml,<svg .*<\/svg>$/);
+    for (const other of [null, '3f2a', 'demo:', 'demo:toString']) assert.equal(demoAppShapes(other), undefined);
   });
 
   test('the client connects to it and gets the values it watches', async () => {

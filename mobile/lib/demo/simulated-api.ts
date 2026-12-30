@@ -1,6 +1,7 @@
 import { PROTOCOL_VERSION } from '../protocol/client.ts';
 import type { Dashboard, DashboardSummary, DataValue } from '../protocol/types';
 import { DEMO_CATALOG, demoValues } from './demo-data.ts';
+import { demoAppImage } from './demo-app-pictures.ts';
 import { DEMO_APPS, demoApps } from './demo-apps.ts';
 import { DEMO_CALENDARS, demoCalendar } from './demo-calendars.ts';
 import { DEMO_FEEDS, demoFeed } from './demo-feeds.ts';
@@ -102,7 +103,7 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
   if (route === 'POST /api/admin/calendars') return { status: 502, body: { error: CALENDARS_NOTE } };
   if (method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'calendars') return { status: 409, body: { error: 'The calendars of the simulation stay.' } };
   if (route === 'GET /api/admin/apps') {
-    return ok(DEMO_APPS.map(({ id, name, kind }) => ({ id, name, kind: kind === 'web' ? 'web' : 'startMenu', target: kind === 'web' ? 'https://example.com/' : name, takesArguments: false, ownIcon: false, missing: false })));
+    return ok(DEMO_APPS.map(({ id, name, kind, picture }) => ({ id, name, icon: demoAppImage(picture), kind: kind === 'web' ? 'web' : 'startMenu', target: kind === 'web' ? 'https://example.com/' : name, takesArguments: false, ownIcon: false, missing: false })));
   }
   if (route === 'GET /api/admin/apps/installed') return ok([]);
   if (route === 'POST /api/admin/apps') return { status: 502, body: { error: APPS_NOTE } };
