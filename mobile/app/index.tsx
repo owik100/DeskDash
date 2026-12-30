@@ -441,7 +441,8 @@ function DemoBadge() {
 /**
  * The pages above the grid: the names of all of them, the open one standing out (a tap opens one), while they fit
  * beside the mini widgets; when they don't, the open page's name and its place among the pages: a dot per page (a tap
- * opens it) up to MAX_PAGE_DOTS pages, a counter above that (pageBarMode, pageIndicator). One page: its name only.
+ * opens it) up to MAX_PAGE_DOTS pages, above that a counter between two arrows, as a mouse can't swipe (pageBarMode,
+ * pageIndicator). One page: its name only.
  * The names stay laid out, hidden, while they don't fit, so a rename or a turn of the phone is measured again.
  */
 function PageTitle({ pages, index, onSelect }: { pages: DashboardPage[]; index: number; onSelect: (i: number) => void }) {
@@ -510,14 +511,34 @@ function PageTitle({ pages, index, onSelect }: { pages: DashboardPage[]; index: 
         </View>
       )}
       {!shown && indicator.kind === 'counter' && (
-        <Text
-          style={[styles.counter, { color: theme.muted }]}
-          accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
-        >
-          {indicator.text}
-        </Text>
+        <View style={styles.counterRow}>
+          <PageArrow by={-1} page={pages[index - 1]} onPress={() => onSelect(index - 1)} />
+          <Text
+            style={[styles.counter, { color: theme.muted }]}
+            accessibilityLabel={`Page ${index + 1} of ${pages.length}`}
+          >
+            {indicator.text}
+          </Text>
+          <PageArrow by={1} page={pages[index + 1]} onPress={() => onSelect(index + 1)} />
+        </View>
       )}
     </View>
+  );
+}
+
+/** To the page before or after the open one, beside the counter; pale when there is none. */
+function PageArrow({ by, page, onPress }: { by: 1 | -1; page: DashboardPage | undefined; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!page}
+      hitSlop={{ top: 8, bottom: 8, left: by === 1 ? 2 : 6, right: by === 1 ? 6 : 2 }}
+      accessibilityRole="button"
+      accessibilityLabel={page ? `Open page ${page.name}` : by === 1 ? 'Next page' : 'Previous page'}
+      style={({ pressed }) => [styles.pageArrow, !page && styles.noPage, pressed && styles.pressed]}>
+      <IconSymbol name={by === 1 ? 'chevron.right' : 'chevron.left'} size={22} color={theme.text} />
+    </Pressable>
   );
 }
 
@@ -593,7 +614,10 @@ const styles = StyleSheet.create({
   pageName: { flexShrink: 1, fontSize: 12, fontWeight: '600', letterSpacing: 1.2 },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   pageDot: { width: 7, height: 7, borderRadius: 3.5 },
+  counterRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   counter: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  pageArrow: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  noPage: { opacity: 0.3 },
   message: { marginTop: 24, fontSize: 15, lineHeight: 21 },
   problem: { marginTop: 24, gap: 10 },
   problemTitle: { fontSize: 18, fontWeight: '700' },

@@ -184,8 +184,8 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
 
 /**
  * The pages in the bar, as the phone shows them (mobile/app/index.tsx PageTitle): the names of all of them while they
- * fit, the open one standing out; else the open page's name with a dot per page, or a counter above MAX_PAGE_DOTS
- * (pageBarMode, pageIndicator); one page: its name only. A click opens a page. The names stay laid out, hidden, while
+ * fit, the open one standing out; else the open page's name with a dot per page, or above MAX_PAGE_DOTS a counter between
+ * two arrows (pageBarMode, pageIndicator); one page: its name only. A click opens a page. The names stay laid out, hidden, while
  * they don't fit, so they are measured again after a rename or a change of the frame.
  */
 function PageTitle({
@@ -248,8 +248,25 @@ function PageTitle({
           ))}
         </span>
       )}
-      {!shown && indicator.kind === 'counter' && <span className="phone-page-count">{indicator.text}</span>}
+      {!shown && indicator.kind === 'counter' && (
+        <span className="phone-page-count">
+          <PageArrow by={-1} page={pages[pageIndex - 1]?.name} onClick={() => onSelectPage(pageIndex - 1)} />
+          {indicator.text}
+          <PageArrow by={1} page={pages[pageIndex + 1]?.name} onClick={() => onSelectPage(pageIndex + 1)} />
+        </span>
+      )}
     </div>
+  );
+}
+
+/** To the page before or after the open one, beside the counter, as on the phone. */
+function PageArrow({ by, page, onClick }: { by: 1 | -1; page: string | undefined; onClick: () => void }) {
+  return (
+    <button type="button" disabled={page === undefined} title={page} aria-label={page === undefined ? (by === 1 ? 'Next page' : 'Previous page') : `Open page ${page}`} onClick={onClick}>
+      <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d={by === 1 ? 'M10 7l5 5l-5 5' : 'M14 7l-5 5l5 5'} />
+      </svg>
+    </button>
   );
 }
 
