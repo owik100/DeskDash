@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using DeskDash.Core.Platform;
+using DeskDash.Platform.Windows.Hardware;
 using Microsoft.Extensions.Logging;
 
 namespace DeskDash.Platform.Windows.Disks;
@@ -14,7 +14,7 @@ namespace DeskDash.Platform.Windows.Disks;
 public sealed class WindowsDiskSource : IDiskSource, IDisposable
 {
     private readonly ILogger<WindowsDiskSource> _logger;
-    private readonly ConcurrentDictionary<string, Counters?> _counters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, PdhQuery?> _counters = new(StringComparer.OrdinalIgnoreCase);
 
     public WindowsDiskSource(ILogger<WindowsDiskSource> logger)
     {
@@ -79,17 +79,10 @@ public sealed class WindowsDiskSource : IDiskSource, IDisposable
             return null;
         }
 
-        try
-        {
-            return new DiskActivityReading(
-                Math.Max(0, counters.Read.NextValue()),
-                Math.Max(0, counters.Write.NextValue()),
-                ActivePercent(counters.Idle.NextValue()));
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            return null; // the drive went away; its counters may come back with it
-        }
+        // Nothing when the drive went away; its counters may come back with it.
+        return counters.Collect() && counters.Value(0) is { } read && counters.Value(1) is { } write && counters.Value(2) is { } idle
+            ? new DiskActivityReading(Math.Max(0, read), Math.Max(0, write), ActivePercent(idle))
+            : null;
     }
 
     public void Dispose()
@@ -100,35 +93,21 @@ public sealed class WindowsDiskSource : IDiskSource, IDisposable
         }
     }
 
-    private Counters? Create(string letter)
+    /// <summary>Read, write and idle time of a drive, in this order.</summary>
+    private PdhQuery? Create(string letter)
     {
         var instance = letter.ToUpperInvariant() + ":";
-        try
+        var counters = PdhQuery.TryOpen(
+            $@"\LogicalDisk({instance})\Disk Read Bytes/sec",
+            $@"\LogicalDisk({instance})\Disk Write Bytes/sec",
+            $@"\LogicalDisk({instance})\% Idle Time");
+        if (counters is { HasData: true })
         {
-            var counters = new Counters(
-                new PerformanceCounter("LogicalDisk", "Disk Read Bytes/sec", instance, readOnly: true),
-                new PerformanceCounter("LogicalDisk", "Disk Write Bytes/sec", instance, readOnly: true),
-                new PerformanceCounter("LogicalDisk", "% Idle Time", instance, readOnly: true));
-            // A rate needs two readings: the first call always returns 0.
-            counters.Read.NextValue();
-            counters.Write.NextValue();
-            counters.Idle.NextValue();
             return counters;
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Disk activity of {Drive} can't be read (LogicalDisk performance counters); its read, write and active time stay empty", instance);
-            return null;
-        }
-    }
 
-    private sealed record Counters(PerformanceCounter Read, PerformanceCounter Write, PerformanceCounter Idle) : IDisposable
-    {
-        public void Dispose()
-        {
-            Read.Dispose();
-            Write.Dispose();
-            Idle.Dispose();
-        }
+        counters?.Dispose();
+        _logger.LogWarning("Disk activity of {Drive} can't be read (LogicalDisk performance counters); its read, write and active time stay empty", instance);
+        return null;
     }
 }

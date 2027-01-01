@@ -8,6 +8,11 @@
     <!-- The panel and preview are served as plain files from wwwroot (Hosting/AdminPanel.cs), not by MapStaticAssets:
          without this the SDK adds an endpoints manifest and .gz/.br copies of every file that nothing reads. -->
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <!-- Little memory matters more than throughput here: one PC, a few devices. A web project gets the server GC, with
+         a heap for each processor, unless told otherwise. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>

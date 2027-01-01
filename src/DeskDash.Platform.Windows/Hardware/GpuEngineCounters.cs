@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace DeskDash.Platform.Windows.Hardware;
@@ -29,44 +28,19 @@ internal sealed partial class GpuEngineCounters : IDisposable
     /// <summary>The video memory each adapter uses of its own, in bytes.</summary>
     public const string DedicatedMemoryPath = @"\GPU Adapter Memory(*)\Dedicated Usage";
 
-    private const uint PdhFmtDouble = 0x00000200;
-    private const uint PdhFmtNoCap100 = 0x00008000;
-    private const uint PdhMoreData = 0x800007D2;
-    private const uint PdhCstatusValidData = 0;
-    private const uint PdhCstatusNewData = 1;
+    private readonly PdhQuery _query;
 
-    private nint _query;
-    private readonly nint _counter;
-    private nint _buffer;
-    private uint _capacity;
-
-    private GpuEngineCounters(nint query, nint counter)
+    private GpuEngineCounters(PdhQuery query)
     {
         _query = query;
-        _counter = counter;
     }
 
     /// <summary>
     /// Opens the counters (the engines' usage, or those of <paramref name="counterPath"/>), or returns null when they are
     /// not available (counters turned off, old Windows).
     /// </summary>
-    public static GpuEngineCounters? TryOpen(string counterPath = CounterPath)
-    {
-        if (PdhOpenQuery(null, 0, out var query) != 0)
-        {
-            return null;
-        }
-
-        if (PdhAddEnglishCounter(query, counterPath, 0, out var counter) != 0)
-        {
-            PdhCloseQuery(query);
-            return null;
-        }
-
-        // Usage is a rate between two collections; the first one only sets the starting point.
-        PdhCollectQueryData(query);
-        return new GpuEngineCounters(query, counter);
-    }
+    public static GpuEngineCounters? TryOpen(string counterPath = CounterPath) =>
+        PdhQuery.TryOpen(counterPath) is { } query ? new GpuEngineCounters(query) : null;
 
     /// <summary>
     /// Usage per adapter LUID in percent (0-100) since the previous call. An adapter no process uses has no
@@ -78,60 +52,9 @@ internal sealed partial class GpuEngineCounters : IDisposable
     public Dictionary<long, double>? ReadDedicatedMemory() => ReadInstances() is { } samples ? DedicatedMemoryPerAdapter(samples) : null;
 
     /// <summary>The value of every counter instance (one per process and engine) since the previous call.</summary>
-    internal List<KeyValuePair<string, double>>? ReadInstances()
-    {
-        if (_query == 0 || PdhCollectQueryData(_query) != 0)
-        {
-            return null;
-        }
+    internal List<KeyValuePair<string, double>>? ReadInstances() => _query.Collect() ? _query.Instances(0) : null;
 
-        uint status;
-        uint itemCount;
-        while (true)
-        {
-            var size = _capacity;
-            status = PdhGetFormattedCounterArray(_counter, PdhFmtDouble | PdhFmtNoCap100, ref size, out itemCount, _buffer);
-            if (status != PdhMoreData)
-            {
-                break;
-            }
-
-            Marshal.FreeHGlobal(_buffer);
-            _buffer = Marshal.AllocHGlobal((nint)size);
-            _capacity = size;
-        }
-
-        var samples = new List<KeyValuePair<string, double>>((int)itemCount);
-        if (status != 0)
-        {
-            // Also when no process uses any GPU: then there are no instances at all.
-            return samples;
-        }
-
-        var itemSize = Marshal.SizeOf<FormattedItem>();
-        for (var i = 0; i < itemCount; i++)
-        {
-            var item = Marshal.PtrToStructure<FormattedItem>(_buffer + (i * itemSize));
-            if (item.Value.CStatus is PdhCstatusValidData or PdhCstatusNewData && Marshal.PtrToStringUni(item.Name) is { } name)
-            {
-                samples.Add(new(name, item.Value.DoubleValue));
-            }
-        }
-
-        return samples;
-    }
-
-    public void Dispose()
-    {
-        if (_query != 0)
-        {
-            PdhCloseQuery(_query);
-            _query = 0;
-        }
-
-        Marshal.FreeHGlobal(_buffer);
-        _buffer = 0;
-    }
+    public void Dispose() => _query.Dispose();
 
     /// <summary>
     /// From instance values ("pid_1234_luid_0x00000000_0x00012F7E_phys_0_eng_0_engtype_3D" → 12.5) to usage
@@ -190,34 +113,4 @@ internal sealed partial class GpuEngineCounters : IDisposable
 
     [GeneratedRegex(@"luid_0x(?<high>[0-9a-fA-F]{1,8})_0x(?<low>[0-9a-fA-F]{1,8})_(?<engine>phys_\d+_eng_\d+)", RegexOptions.CultureInvariant)]
     private static partial Regex InstancePattern();
-
-    // PDH_FMT_COUNTERVALUE_ITEM_W: the name, then PDH_FMT_COUNTERVALUE (status and a union aligned to 8 bytes).
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FormattedItem
-    {
-        public nint Name;
-        public FormattedValue Value;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FormattedValue
-    {
-        public uint CStatus;
-        public double DoubleValue;
-    }
-
-    [LibraryImport("pdh.dll", EntryPoint = "PdhOpenQueryW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial uint PdhOpenQuery(string? dataSource, nint userData, out nint query);
-
-    [LibraryImport("pdh.dll", EntryPoint = "PdhAddEnglishCounterW", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial uint PdhAddEnglishCounter(nint query, string fullCounterPath, nint userData, out nint counter);
-
-    [LibraryImport("pdh.dll")]
-    private static partial uint PdhCollectQueryData(nint query);
-
-    [LibraryImport("pdh.dll", EntryPoint = "PdhGetFormattedCounterArrayW")]
-    private static partial uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint bufferSize, out uint itemCount, nint itemBuffer);
-
-    [LibraryImport("pdh.dll")]
-    private static partial uint PdhCloseQuery(nint query);
 }

@@ -120,6 +120,14 @@ internal static partial class GpuAdapters
             .ToList();
 
     /// <summary>
+    /// Whether LibreHardwareMonitor should load Intel's compute driver (tens of MB): for an Intel graphics card, whose
+    /// temperature, power and fan come from it, and when Windows listed no GPU, so there is nothing to tell from. Not for
+    /// an integrated GPU, whose usage comes from Windows.
+    /// </summary>
+    public static bool NeedIntelDriver(IReadOnlyCollection<GpuAdapter> adapters) =>
+        adapters.Count == 0 || adapters.Any(a => a.VendorId == GpuAdapter.VendorIntel && a.HasOwnMemory);
+
+    /// <summary>
     /// For each adapter, the index of the LibreHardwareMonitor GPU that is the same card, or null.
     /// Same vendor and name first; then, per vendor, a single adapter left is paired with a single GPU left
     /// (names can differ slightly between the driver and LibreHardwareMonitor).

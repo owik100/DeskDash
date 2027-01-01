@@ -45,5 +45,15 @@ namespace DeskDash.Platform.Windows.Tests.Disks
             activity.WriteBytesPerSecond.Should().BeGreaterThanOrEqualTo(0);
             activity.ActivePercent.Should().BeInRange(0, 100);
         }
+
+        [Fact]
+        public void Activity_OfADriveThatIsNotThere_IsNothing()
+        {
+            using var source = new WindowsDiskSource(NullLogger<WindowsDiskSource>.Instance);
+            var free = Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).Except(DriveInfo.GetDrives().Select(d => d.Name[..1])).Last();
+
+            source.Activity(free).Should().BeNull();
+            source.Activity(free).Should().BeNull();
+        }
     }
 }
