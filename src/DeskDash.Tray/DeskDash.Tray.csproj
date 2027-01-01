@@ -9,6 +9,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ApplicationIcon>..\DeskDash.Server\app.ico</ApplicationIcon>
     <AssemblyName>DeskDash.Tray</AssemblyName>
+    <!-- It runs all day and does little: memory before speed. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>

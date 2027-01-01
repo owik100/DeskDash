@@ -24,7 +24,11 @@ public static class Program
     public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(TrayOptions.Parse([], AppContext.BaseDirectory));
 
     private static AppBuilder BuildAvaloniaApp(TrayOptions options) =>
-        AppBuilder.Configure(() => new App(options)).UsePlatformDetect().LogToTrace();
+        AppBuilder.Configure(() => new App(options))
+            .UsePlatformDetect()
+            // Only a small menu to draw: no graphics driver loaded into the process for it, which takes tens of MB.
+            .With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software] })
+            .LogToTrace();
 
     internal static string MutexName(TrayOptions options) =>
         "Local\\DeskDash.Tray." + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(

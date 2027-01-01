@@ -34,6 +34,15 @@ namespace DeskDash.Platform.Windows.Tests.Hardware
         }
 
         [Fact]
+        public void NeedIntelDriver_OnlyForAnIntelCard_OrWithNothingToTellFrom()
+        {
+            GpuAdapters.NeedIntelDriver([Nvidia, Intel]).Should().BeFalse("an integrated GPU's usage comes from Windows");
+            GpuAdapters.NeedIntelDriver([Intel]).Should().BeFalse();
+            GpuAdapters.NeedIntelDriver([Intel with { DedicatedMemory = 8096 * MB }]).Should().BeTrue("the temperature of an Arc card comes from it");
+            GpuAdapters.NeedIntelDriver([]).Should().BeTrue();
+        }
+
+        [Fact]
         public void Order_KeepsRealGpus_DropsVirtualScreensAndSoftware()
         {
             GpuAdapters.Order([Intel, Parsec, BasicRender, Nvidia]).Should().Equal(Nvidia, Intel);

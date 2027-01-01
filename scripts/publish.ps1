@@ -51,10 +51,11 @@ $version = (dotnet msbuild $server -getProperty:Version).Trim()
 
 if (Test-Path $folder) { Remove-Item -Recurse -Force $folder }
 
-# One .exe each with .NET inside (and native libraries), compressed; no debug files.
+# One .exe each with .NET inside (and native libraries); no debug files. Not compressed: a compressed one unpacks all of
+# .NET into its own memory at every start (about 50 MB more for the server, 25 for the tray), and the .zip is as small.
 $options = @(
     '-c', 'Release', '-r', $Runtime, '--self-contained', 'true',
-    '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true',
+    '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=false',
     '-p:DebugType=none', '-p:DebugSymbols=false', '-o', $folder
 )
 Invoke-Step 'Server' { dotnet publish $server @options }

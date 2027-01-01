@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DeskDash.Core.Platform;
 using LibreHardwareMonitor.Hardware;
@@ -8,7 +7,7 @@ namespace DeskDash.Platform.Windows.Hardware;
 
 /// <summary>
 /// System metrics on Windows:
-/// CPU usage from the "% Processor Time" performance counter, memory from GlobalMemoryStatusEx
+/// CPU usage from the "% Processor Time" performance counter (<see cref="PdhQuery"/>), memory from GlobalMemoryStatusEx
 /// (same numbers as Task Manager).
 /// GPUs of any vendor: the list from Windows (<see cref="GpuAdapters"/>), usage from the GPU performance
 /// counters (<see cref="GpuEngineCounters"/>, as in Task Manager), temperature from LibreHardwareMonitor for
@@ -22,12 +21,12 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     private readonly ILogger<WindowsSystemMetricsSource> _logger;
     private readonly LhmWebSensors? _webSensors;
     private readonly Computer? _computer;
-    private readonly PerformanceCounter? _cpuCounter;
+    private readonly PdhQuery? _cpuCounter;
     private readonly GpuEngineCounters? _gpuCounters;
     private readonly GpuEngineCounters? _gpuMemoryCounters;
     private readonly List<GpuSlot> _gpus;
 
-    // LibreHardwareMonitor and PerformanceCounter are not thread-safe.
+    // LibreHardwareMonitor is not thread-safe.
     private readonly Lock _gate = new();
 
     private bool _cpuTemperatureMissingLogged;
@@ -38,17 +37,16 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
     {
         _logger = logger;
         _webSensors = webSensors;
+        var adapters = ListAdapters();
 
         try
         {
-            _computer = new Computer
-            {
-                IsCpuEnabled = true,
-                IsGpuEnabled = true,
-                IsMemoryEnabled = true,
-                IsMotherboardEnabled = true,
-            };
+            // Only what is read from it: memory comes from Windows, and the motherboard's sensors need administrator rights.
+            // The CPU after the GPUs: when it knows an Intel CPU while it looks for GPUs, it also loads Intel's compute
+            // driver, about 45 MB, which for an integrated GPU gives nothing but its power. An Intel card needs it.
+            _computer = new Computer { IsGpuEnabled = true, IsCpuEnabled = GpuAdapters.NeedIntelDriver(adapters) };
             _computer.Open();
+            _computer.IsCpuEnabled = true;
 
             _logger.LogInformation("LibreHardwareMonitor initialized, {Count} hardware devices", _computer.Hardware.Count);
             foreach (var hardware in _computer.Hardware)
@@ -62,15 +60,10 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             _logger.LogError(ex, "LibreHardwareMonitor failed to initialize; GPU and temperatures will be unavailable");
         }
 
-        try
+        _cpuCounter = PdhQuery.TryOpen(@"\Processor(_Total)\% Processor Time");
+        if (_cpuCounter is null)
         {
-            _cpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total", readOnly: true);
-            _cpuCounter.NextValue(); // The first call always returns 0.
-        }
-        catch (Exception ex)
-        {
-            _cpuCounter = null;
-            _logger.LogError(ex, "CPU performance counter failed to initialize; CPU usage will be unavailable");
+            _logger.LogError("The CPU performance counter is not available; CPU usage will be unavailable");
         }
 
         _gpuCounters = GpuEngineCounters.TryOpen();
@@ -85,7 +78,7 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
             _logger.LogWarning("GPU memory performance counters are not available; video memory will be unavailable");
         }
 
-        _gpus = FindGpus().Select(WithSensors).ToList();
+        _gpus = FindGpus(adapters).Select(WithSensors).ToList();
         foreach (var (gpu, index) in _gpus.Select((g, i) => (g, i)))
         {
             _logger.LogInformation(
@@ -169,23 +162,8 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         }
     }
 
-    private double? ReadCpuUsage()
-    {
-        if (_cpuCounter is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            return _cpuCounter.NextValue();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not read CPU usage");
-            return null;
-        }
-    }
+    private double? ReadCpuUsage() =>
+        _cpuCounter?.Collect() == true && _cpuCounter.Value(0) is { } usage ? Math.Clamp(usage, 0, 100) : null;
 
     private (double? Usage, long? Used, long? Total) ReadMemory()
     {
@@ -219,24 +197,27 @@ public sealed partial class WindowsSystemMetricsSource : ISystemMetricsSource, I
         return _webSensors?.GetCpuTemperature();
     }
 
-    /// <summary>
-    /// The GPUs Windows reports, each paired with the same card in LibreHardwareMonitor (for its temperature).
-    /// Only LibreHardwareMonitor's GPUs when Windows can't list them.
-    /// </summary>
-    private List<GpuSlot> FindGpus()
+    /// <summary>The GPUs Windows reports; empty when it can't list them.</summary>
+    private List<GpuAdapter> ListAdapters()
     {
-        var lhm = FindHardware(HardwareType.GpuNvidia, HardwareType.GpuAmd, HardwareType.GpuIntel).ToList();
-
-        List<GpuAdapter> adapters;
         try
         {
-            adapters = GpuAdapters.Order(GpuAdapters.Enumerate());
+            return GpuAdapters.Order(GpuAdapters.Enumerate());
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not list the graphics adapters from Windows; using LibreHardwareMonitor's");
-            adapters = [];
+            return [];
         }
+    }
+
+    /// <summary>
+    /// The GPUs Windows reports, each paired with the same card in LibreHardwareMonitor (for its temperature).
+    /// Only LibreHardwareMonitor's GPUs when Windows can't list them.
+    /// </summary>
+    private List<GpuSlot> FindGpus(List<GpuAdapter> adapters)
+    {
+        var lhm = FindHardware(HardwareType.GpuNvidia, HardwareType.GpuAmd, HardwareType.GpuIntel).ToList();
 
         if (adapters.Count == 0)
         {
