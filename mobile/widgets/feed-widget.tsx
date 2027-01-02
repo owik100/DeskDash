@@ -2,13 +2,14 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { FeedSign } from '@/components/feed-sign';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
 import { AGE_GAP, ROW_GAP, SWITCH_GAP, TOP_GAP, feedCard, feedKeysOf, hasSwitch, readFeed, smallOf, type FeedCard, type FeedRow } from '@/lib/feeds/feed';
 import { openLink } from '@/lib/open-link';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
-import { lineOf } from '@/lib/rates/rate-card';
+import { ICON_GAP, lineOf } from '@/lib/rates/rate-card';
 import { useAction } from '@/lib/use-action';
 import { useData } from '@/lib/use-data';
 import { widgetTitle } from '@/lib/widget-logic';
@@ -137,17 +138,20 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
   );
 });
 
-/** The feed's name; with several feeds also a dot for each, and a tap on the line shows the next one. */
+/** The feed's name after the sign of a feed; with several feeds also a dot for each, and a tap on the line shows the next one. */
 function TopLine({ text, font, accent, old, several }: { text: string; font: number; accent: string; old: boolean; several: { count: number; index: number; onNext: () => void } | undefined }) {
   const theme = useTheme();
   const name = (
-    <Text style={[styles.name, { color: theme.muted, fontSize: font, lineHeight: lineOf(font) }]} numberOfLines={1} allowFontScaling={false}>
+    <View style={[styles.source, several && styles.fill, { height: lineOf(font) }]}>
       {text !== '' && (
         <>
-          <Text style={{ color: accent }}>●</Text> {text}
+          <FeedSign size={font} color={accent} />
+          <Text style={[styles.name, { color: theme.muted, fontSize: font, lineHeight: lineOf(font) }]} numberOfLines={1} allowFontScaling={false}>
+            {text}
+          </Text>
         </>
       )}
-    </Text>
+    </View>
   );
   if (!several) return <View style={[styles.top, old && styles.old]}>{name}</View>;
   return (
@@ -225,7 +229,8 @@ const styles = StyleSheet.create({
   old: { opacity: OLD_OPACITY },
   top: { marginBottom: TOP_GAP },
   switch: { marginBottom: SWITCH_GAP, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { flex: 1, fontWeight: '600' },
+  source: { flexDirection: 'row', alignItems: 'center', gap: ICON_GAP },
+  name: { flexShrink: 1, fontWeight: '600' },
   dots: { flexDirection: 'row', gap: 4 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   rows: { gap: ROW_GAP },

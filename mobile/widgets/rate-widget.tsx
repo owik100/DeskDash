@@ -2,12 +2,14 @@ import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Sparkline } from '@/components/charts/sparkline';
+import { CoinIcon } from '@/components/coin-icon';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
 import { optionBoolean } from '@/lib/protocol/widget-kinds';
+import { coinIconOf, type CoinIconShapes } from '@/lib/rates/coin-icons';
 import { amountText, changeText, chartRange, noteTexts, pairText, readRate, spreadText, type RateReport } from '@/lib/rates/rate';
-import { PART_GAP, SIDE_GAP, TEXT_GAP, lineOf, rateCard, rateLineOf, type ChartPart, type Room } from '@/lib/rates/rate-card';
+import { ICON_GAP, PART_GAP, SIDE_GAP, TEXT_GAP, lineOf, rateCard, rateLineOf, type ChartPart, type Room } from '@/lib/rates/rate-card';
 import { changeOver, chartHistory, periodText, readYear, spanDays, spanText, yearKeyOf, type History } from '@/lib/rates/span';
 import { useData } from '@/lib/use-data';
 import { DETAILS_FROM, DETAILS_HEIGHT, widgetDetails, widgetTitle } from '@/lib/widget-logic';
@@ -21,7 +23,7 @@ const REST_WITH_DETAILS = 60;
 const OLD_OPACITY = 0.45;
 
 /**
- * kind "rate": what a currency or a coin costs in another currency, how it changed and, where the card has room, its
+ * kind "rate": what a currency or a coin (the best known with their icons) costs in another currency, how it changed and, where the card has room, its
  * last days on a chart. The value is one report of the server (currency.<pair>.rate, crypto.<pair>.rate). When the
  * service does not answer, the last rate stays, faded, until the server drops it. Options: lib/protocol/widget-kinds.ts;
  * texts: lib/rates/rate.ts; sizes: lib/rates/rate-card.ts.
@@ -56,6 +58,7 @@ export const RateWidget = memo(function RateWidget({ widget, width, height }: Wi
       {report && history ? (
         <Rate
           report={report}
+          icon={coinIconOf(key)}
           history={history}
           room={room}
           color={accent}
@@ -77,6 +80,7 @@ export const RateWidget = memo(function RateWidget({ widget, width, height }: Wi
 
 function Rate({
   report,
+  icon,
   history,
   room,
   color,
@@ -85,6 +89,7 @@ function Rate({
   withChart,
 }: {
   report: RateReport;
+  icon: CoinIconShapes | undefined;
   history: History;
   room: Room;
   color: string;
@@ -102,7 +107,7 @@ function Rate({
   const rate = amountText(report.rate, isCoin);
   const span = spanText(history.days);
   const spread = spreadText(history.rates, isCoin);
-  const card = rateCard(room, { pair, rate, change: change?.text, period, notes: noteTexts(report, old), span, spread }, withChart && history.rates.length > 1);
+  const card = rateCard(room, { pair, icon: icon !== undefined, rate, change: change?.text, period, notes: noteTexts(report, old), span, spread }, withChart && history.rates.length > 1);
 
   const line = { fontSize: card.text, lineHeight: lineOf(card.text) };
   // Not the warning and critical colors: a rate that fell is no alarm. The arrow says the same without color.
@@ -123,9 +128,12 @@ function Rate({
       <View style={{ width: card.width }}>
         {card.pair && (
           <View style={styles.top}>
-            <Text style={[styles.pair, line, { color: theme.muted }]} numberOfLines={1} allowFontScaling={false}>
-              {pair}
-            </Text>
+            <View style={styles.coin}>
+              {icon && card.icon > 0 && <CoinIcon icon={icon} size={card.icon} />}
+              <Text style={[styles.pair, line, { color: theme.muted }]} numberOfLines={1} allowFontScaling={false}>
+                {pair}
+              </Text>
+            </View>
             {card.change === 'beside' && changeLine}
           </View>
         )}
@@ -192,6 +200,7 @@ const styles = StyleSheet.create({
   middle: { justifyContent: 'center' },
   old: { opacity: OLD_OPACITY },
   top: { flexDirection: 'row', justifyContent: 'space-between', gap: TEXT_GAP },
+  coin: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: ICON_GAP },
   pair: { flexShrink: 1, fontWeight: '600' },
   number: { fontVariant: ['tabular-nums'] },
   period: { fontWeight: '400' },

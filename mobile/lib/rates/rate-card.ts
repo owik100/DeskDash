@@ -12,6 +12,8 @@ export interface Room {
 /** What there is to show; the widths of the texts decide what fits. */
 export interface RateTexts {
   pair: string;
+  /** The coin has an icon, to go before the pair. */
+  icon?: boolean;
   rate: string;
   /** Left out: not known, or turned off. */
   change?: string;
@@ -39,6 +41,8 @@ export interface RateCard {
   text: number;
   /** Off only where there is no room for two lines. */
   pair: boolean;
+  /** The size of the icon before the pair; 0: none, or it would push out something that says more. */
+  icon: number;
   /** At the right of the pair, or in a line under the rate. */
   change: 'beside' | 'under' | 'none';
   /** Whether its days fit after it. */
@@ -55,6 +59,8 @@ export const PART_GAP = 8;
 export const SIDE_GAP = 14;
 /** Between the pair and the change beside it. */
 export const TEXT_GAP = 6;
+/** Between the icon and the pair. */
+export const ICON_GAP = 5;
 
 const MIN_RATE = 10;
 /** The least the rate gets before the change or the pair may take a line. */
@@ -80,6 +86,25 @@ export const withPeriod = (texts: Pick<RateTexts, 'change' | 'period'>) => `${te
 
 /** @param chart Whether there is a history to draw. */
 export function rateCard(room: Room, texts: RateTexts, chart: boolean): RateCard {
+  const plain = layout(room, texts, chart, false, false);
+  if (!texts.icon) return plain;
+  // With the icon the change may go under the rate, if the card has a line for it.
+  return [false, true].map(under => layout(room, texts, chart, true, under)).find(card => card.icon > 0 && losesNothing(card, plain)) ?? plain;
+}
+
+/** Whether the card says all that the other does, with its number about as big. Only the line under the chart may go: the change says its days too. */
+function losesNothing(card: RateCard, other: RateCard): boolean {
+  return (
+    (card.change !== 'none' || other.change === 'none') &&
+    (card.period || !other.period) &&
+    (card.note !== undefined || other.note === undefined) &&
+    card.chart?.at === other.chart?.at &&
+    card.rate >= other.rate * 0.85
+  );
+}
+
+/** @param changeUnder The change goes under the rate, also where it would fit beside the pair. */
+function layout(room: Room, texts: RateTexts, chart: boolean, withIcon: boolean, changeUnder: boolean): RateCard {
   const { width, height } = room;
   const text = between(11, Math.min(height * 0.09, width * 0.075), 14);
   const line = lineOf(text);
@@ -88,8 +113,12 @@ export function rateCard(room: Room, texts: RateTexts, chart: boolean): RateCard
 
   const pair = height >= line + rateLineOf(GOOD_RATE);
   const top = pair ? line : 0;
-  const besidePair = (change: string) => widthOf(texts.pair, text) + TEXT_GAP + widthOf(change, text) <= left;
-  const nextToPair = pair && texts.change !== undefined && besidePair(texts.change);
+  // As high as the line lets it.
+  const size = text + 2;
+  const icon = withIcon && pair && size + ICON_GAP + widthOf(texts.pair, text) <= left ? size : 0;
+  const pairWidth = widthOf(texts.pair, text) + (icon > 0 ? icon + ICON_GAP : 0);
+  const besidePair = (change: string) => pairWidth + TEXT_GAP + widthOf(change, text) <= left;
+  const nextToPair = !changeUnder && pair && texts.change !== undefined && besidePair(texts.change);
   const underRate = !nextToPair && texts.change !== undefined && height - top - line >= rateLineOf(GOOD_RATE);
   const change = nextToPair ? 'beside' : underRate ? 'under' : 'none';
   const full = withPeriod(texts);
@@ -125,5 +154,5 @@ export function rateCard(room: Room, texts: RateTexts, chart: boolean): RateCard
     const both = captioned && texts.spread !== undefined && widthOf(texts.span!, text) + 2 * TEXT_GAP + widthOf(texts.spread, text) <= width;
     part = { at: 'under', width, height: own - (captioned ? line : 0), caption: both ? 'both' : captioned ? 'span' : 'none' };
   }
-  return { width: left, rate, text, pair, change, period, note, chart: part };
+  return { width: left, rate, text, pair, icon, change, period, note, chart: part };
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { PART_GAP, SIDE_GAP, TEXT_GAP, lineOf, rateCard, rateLineOf, widthOf, withPeriod, type RateTexts } from './rate-card.ts';
+import { ICON_GAP, PART_GAP, SIDE_GAP, TEXT_GAP, lineOf, rateCard, rateLineOf, widthOf, withPeriod, type RateTexts } from './rate-card.ts';
 
 const EURO: RateTexts = { pair: 'EUR/PLN', rate: '4.4325', change: '▼ 0.03%', period: '30d', notes: ['Euro · 23 Dec', '23 Dec'], span: '30 days', spread: '4.4228 – 4.4838' };
 const BITCOIN: RateTexts = { pair: 'BTC/PLN', rate: '201,225', change: '▲ 2.64%', period: '7d', notes: ['Bitcoin', 'Bitcoin'], span: '7 days', spread: '189,710 – 201,225' };
@@ -11,7 +11,7 @@ const BARE: RateTexts = { pair: 'EUR/PLN', rate: '4.4325', notes: [] };
 
 describe('rateCard', () => {
   it('fits in the card whatever its size and texts', () => {
-    for (const texts of [EURO, BITCOIN, LONG, TINY, BARE]) for (const chart of [true, false]) {
+    for (const texts of [EURO, BITCOIN, LONG, TINY, BARE, { ...BITCOIN, icon: true }, { ...TINY, icon: true }]) for (const chart of [true, false]) {
       for (let width = 64; width <= 760; width += 5) for (let height = 34; height <= 760; height += 5) {
         const card = rateCard({ width, height }, texts, chart);
         const name = `${width} x ${height}: ${JSON.stringify({ texts, card })}`;
@@ -22,7 +22,9 @@ describe('rateCard', () => {
         const down = (card.pair ? lineOf(card.text) : 0) + rateLineOf(card.rate) + (card.change === 'under' ? lineOf(card.text) : 0) + (card.note === undefined ? 0 : lineOf(card.text));
         const under = part?.at === 'under' ? PART_GAP + part.height + (part.caption === 'none' ? 0 : lineOf(card.text)) : 0;
         assert.ok(down + under <= height, `${down} + ${under} in ${name}`);
-        if (card.change === 'beside') assert.ok(card.pair && widthOf(texts.pair, card.text) + TEXT_GAP + widthOf(card.period ? withPeriod(texts) : texts.change!, card.text) <= card.width, name);
+        const icon = card.icon > 0 ? card.icon + ICON_GAP : 0;
+        if (icon > 0) assert.ok(texts.icon && card.pair && card.icon <= lineOf(card.text) && icon + widthOf(texts.pair, card.text) <= card.width, name);
+        if (card.change === 'beside') assert.ok(card.pair && icon + widthOf(texts.pair, card.text) + TEXT_GAP + widthOf(card.period ? withPeriod(texts) : texts.change!, card.text) <= card.width, name);
         if (card.period) assert.ok(card.change !== 'none' && widthOf(withPeriod(texts), card.text) <= card.width, name);
         if (card.note !== undefined) assert.ok(widthOf(card.note, card.text) <= card.width, name);
         assert.ok(chart || part === undefined, name);
@@ -57,6 +59,23 @@ describe('rateCard', () => {
       }
     }
     assert.ok(!rateCard({ width: 64, height: 54 }, LONG, true).period, 'the first to go');
+  });
+
+  it('a coin has its icon on every usual card but the narrowest, and at most the line under the chart is lost for it', () => {
+    const COIN = { ...BITCOIN, period: '24h', icon: true };
+    const icon = (w: number, h: number, chart = true) => rateCard({ width: w, height: h }, COIN, chart).icon > 0;
+    for (const [w, h] of [[164, 63], [155, 54], [353, 63], [152, 138], [143, 120], [341, 162], [322, 198], [680, 276]]) assert.ok(icon(w, h), `${w} x ${h}`);
+    assert.ok(!icon(70, 63) && !icon(70, 30));
+    for (let width = 64; width <= 760; width += 7) for (let height = 34; height <= 400; height += 7) {
+      const [own, plain] = [COIN, { ...COIN, icon: false }].map(texts => rateCard({ width, height }, texts, true));
+      const name = `${width} x ${height}: ${JSON.stringify({ own, plain })}`;
+      // More is fine: under the rate the change may have room for its days.
+      assert.ok(own.change !== 'none' || plain.change === 'none', name);
+      assert.ok(own.period || !plain.period, name);
+      assert.ok(own.note !== undefined || plain.note === undefined, name);
+      assert.equal(own.chart?.at, plain.chart?.at, name);
+      assert.ok(own.rate >= plain.rate * 0.85, name);
+    }
   });
 
   it('the rate stays the biggest text, and gets the room of a chart that is off', () => {
