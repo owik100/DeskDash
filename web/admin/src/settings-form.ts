@@ -115,6 +115,28 @@ export function validate(form: SettingsForm): FormErrors {
   return errors;
 }
 
+/** What is typed for OBS and not saved yet, apart from the form above: the server keeps it in another file. */
+export interface ObsDraft {
+  port: string;
+  /** Left out: the saved one stays; "": it is removed. */
+  password?: string;
+}
+
+/** The draft after a change; undefined when it is what is saved. */
+export function obsDraft(savedPort: number, draft: ObsDraft): ObsDraft | undefined {
+  return draft.password === undefined && parseNumber(draft.port) === savedPort ? undefined : draft;
+}
+
+/** What is wrong with the port, if anything. */
+export function obsPortError(draft: ObsDraft | undefined): string | undefined {
+  return draft === undefined || isPort(parseNumber(draft.port)) ? undefined : 'A whole number from 1 to 65535.';
+}
+
+/** The body of PUT /api/admin/obs; call only when {@link obsPortError} found nothing. */
+export function toObsChange(draft: ObsDraft): { port: number; password?: string } {
+  return { port: parseNumber(draft.port) as number, ...(draft.password === undefined ? {} : { password: draft.password }) };
+}
+
 function isPort(port: number | undefined): port is number {
   return port !== undefined && Number.isInteger(port) && port >= 1 && port <= 65535;
 }

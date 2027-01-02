@@ -12,7 +12,7 @@ import { setLeaveGuard } from '../leave-guard';
 import { showSetupAgain } from './StatusPage';
 import { useAdmin } from '../use-admin';
 import { usbDeviceText } from '../usb-pairing';
-import { changesTheAddress, formFrom, isChanged, movesThePanel, toSettings, validate, type SettingsForm } from '../settings-form';
+import { changesTheAddress, formFrom, isChanged, movesThePanel, obsPortError, toObsChange, toSettings, validate, type ObsDraft, type SettingsForm } from '../settings-form';
 
 export function SettingsPage() {
   const settings = useAdmin<AdminSettings>('/api/admin/settings');
@@ -21,6 +21,9 @@ export function SettingsPage() {
   // The last saved state (what the server answered) and the form being edited.
   const [saved, setSaved] = useState<AdminSettings>();
   const [form, setForm] = useState<SettingsForm>();
+  // OBS is saved with the rest, to a file of its own: what is typed for it, and how often it was saved.
+  const [obs, setObs] = useState<ObsDraft>();
+  const [obsSaves, setObsSaves] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AdminError>();
   const [savedAt, setSavedAt] = useState<number>();
@@ -43,15 +46,18 @@ export function SettingsPage() {
 
   const errors = useMemo(() => (form ? validate(form) : {}), [form]);
   const changed = form && baseline ? isChanged(form, baseline) : false;
-  const valid = Object.keys(errors).length === 0;
+  const unsaved = changed || obs !== undefined;
+  const obsProblems = obsPortError(obs) ? 1 : 0;
+  const problems = Object.keys(errors).length + obsProblems;
+  const valid = problems === 0;
   // A marked field on the other tab is out of sight: the save bar names the tab.
-  const sourceProblems = Object.keys(sourceErrors(errors, DATA_SOURCES.map(d => d.id))).length;
-  const errorsElsewhere = tab === 'server' ? sourceProblems > 0 : Object.keys(errors).length > sourceProblems;
+  const sourceProblems = Object.keys(sourceErrors(errors, DATA_SOURCES.map(d => d.id))).length + obsProblems;
+  const errorsElsewhere = tab === 'server' ? sourceProblems > 0 : problems > sourceProblems;
   const otherTab = tab === 'server' ? 'Data sources' : 'Server';
 
   // Leaving the page (another page of the panel, Back, reload, closing the tab) with unsaved changes asks first.
   useEffect(() => {
-    if (!changed) return;
+    if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     const stopGuard = setLeaveGuard(() => window.confirm('Leave the settings? Unsaved changes are lost.'));
@@ -59,19 +65,27 @@ export function SettingsPage() {
       window.removeEventListener('beforeunload', warn);
       stopGuard();
     };
-  }, [changed]);
+  }, [unsaved]);
 
   async function save() {
     if (!form || !valid) return;
     setSaving(true);
     setSaveError(undefined);
     try {
-      const answer = await adminFetch<AdminSettings>('/api/admin/settings', { method: 'PUT', json: toSettings(form) });
-      setSaved(answer);
-      setForm(undefined);
+      if (changed) {
+        const answer = await adminFetch<AdminSettings>('/api/admin/settings', { method: 'PUT', json: toSettings(form) });
+        setSaved(answer);
+        setForm(undefined);
+        // The CPU temperature source may have changed: its state is known after the first read (about a second).
+        window.setTimeout(status.reload, 1_500);
+      }
+      if (obs) {
+        // This connects too; whether it went is in the State row of OBS.
+        await adminFetch('/api/admin/obs', { method: 'PUT', json: toObsChange(obs) });
+        setObs(undefined);
+        setObsSaves(n => n + 1);
+      }
       setSavedAt(Date.now());
-      // The CPU temperature source may have changed: its state is known after the first read (about a second).
-      window.setTimeout(status.reload, 1_500);
     } catch (failure) {
       setSaveError(failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
     } finally {
@@ -81,12 +95,18 @@ export function SettingsPage() {
 
   function revert() {
     setForm(undefined);
+    setObs(undefined);
     setSaveError(undefined);
   }
 
   const update = (change: Partial<SettingsForm>) => {
     setSavedAt(undefined);
     setForm(f => (f ? { ...f, ...change } : f));
+  };
+
+  const updateObs = (draft: ObsDraft | undefined) => {
+    setSavedAt(undefined);
+    setObs(draft);
   };
 
   const loadError = settings.error;
@@ -279,6 +299,21 @@ export function SettingsPage() {
                   </div>
                 </section>
               ))}
+              <section>
+                <h2>OBS Studio</h2>
+                <p className="muted small-text">OBS 28 or newer on this PC, through the WebSocket server built into it.</p>
+                <ObsFields draft={obs} onChange={updateObs} saves={obsSaves} />
+              </section>
+              <section>
+                <h2>Claude Code</h2>
+                <p className="muted small-text">
+                  When Claude Code asks you something or needs a permission, you can also answer on your phone. Claude Code
+                  needs an entry in its own settings for that, which DeskDash adds when you turn this on. Codex and OpenCode
+                  work without it. Which devices may answer is set in <a href="#/devices">Devices → Permissions</a>, for all
+                  three.
+                </p>
+                <ClaudeFields />
+              </section>
             </>
           )}
 
@@ -286,7 +321,7 @@ export function SettingsPage() {
             {saveError && <ErrorNote error={saveError} />}
             <div className="save-actions">
               <span className="muted">
-                {!changed
+                {!unsaved
                   ? savedAt
                     ? 'Saved.'
                     : 'No changes.'
@@ -296,35 +331,15 @@ export function SettingsPage() {
                       ? `Fix the marked fields to save (${otherTab} tab).`
                       : 'Fix the marked fields to save.'}
               </span>
-              <button type="button" className="ghost" disabled={!changed || saving} onClick={revert}>
+              <button type="button" className="ghost" disabled={!unsaved || saving} onClick={revert}>
                 Revert
               </button>
-              <button type="submit" className="primary" disabled={!changed || !valid || saving || !!current.fileError}>
+              <button type="submit" className="primary" disabled={!unsaved || !valid || saving || (changed && !!current.fileError)}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
           </div>
         </form>
-      )}
-
-      {/* After the form: it has a Save of its own, which also connects. */}
-      {form && current && tab === 'sources' && (
-        <section className="settings-extra">
-          <h2>OBS Studio</h2>
-          <p className="muted small-text">OBS 28 or newer on this PC, through the WebSocket server built into it.</p>
-          <ObsFields />
-        </section>
-      )}
-      {form && current && tab === 'sources' && (
-        <section className="settings-extra">
-          <h2>Claude Code</h2>
-          <p className="muted small-text">
-            When Claude Code asks you something or needs a permission, you can also answer on your phone. Claude Code needs
-            an entry in its own settings for that, which DeskDash adds when you turn this on. Codex and OpenCode work
-            without it. Which devices may answer is set in <a href="#/devices">Devices → Permissions</a>, for all three.
-          </p>
-          <ClaudeFields />
-        </section>
       )}
     </>
   );

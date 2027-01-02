@@ -468,17 +468,12 @@ a.link {
   gap: 22px;
 }
 
-/* A section below the form, with a Save of its own. */
-.settings-extra {
-  margin-top: 8px;
-}
-
 /* What the card under it is for; closer to its heading than to the card. */
-.settings-extra > h2:has(+ p) {
+.settings > section > h2:has(+ p) {
   margin-bottom: 4px;
 }
 
-.settings-extra > p {
+.settings > section > p {
   margin-bottom: 12px;
 }
 

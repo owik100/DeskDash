@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { SettingsValues } from './admin-types.ts';
-import { adapterChoices, changesTheAddress, fanChoices, formFrom, isChanged, movesThePanel, parseNumber, toSettings, validate } from './settings-form.ts';
+import { adapterChoices, changesTheAddress, fanChoices, formFrom, isChanged, movesThePanel, obsDraft, obsPortError, parseNumber, toObsChange, toSettings, validate } from './settings-form.ts';
 
 const SAVED: SettingsValues = {
   server: { port: 5267, securePort: 5268 },
@@ -149,5 +149,22 @@ describe('fanChoices', () => {
   it('keeps a chosen fan that is not reported now, so saving does not lose it', () => {
     assert.deepEqual(fanChoices([], '/lpc/a/0/fan/0').slice(-1), [{ value: '/lpc/a/0/fan/0', label: '/lpc/a/0/fan/0 (not reported now)' }]);
     assert.equal(fanChoices(fans, '/lpc/a/0/fan/0').length, 5);
+  });
+});
+
+describe('OBS', () => {
+  it('has nothing to save when the fields are as saved', () => {
+    assert.equal(obsDraft(4455, { port: '4455' }), undefined);
+    assert.deepEqual(obsDraft(4455, { port: '4456' }), { port: '4456' });
+    // Removing the password is a change too.
+    assert.deepEqual(obsDraft(4455, { port: '4455', password: '' }), { port: '4455', password: '' });
+  });
+
+  it('checks the port, and leaves a saved password alone', () => {
+    assert.equal(obsPortError(undefined), undefined);
+    assert.equal(obsPortError({ port: '4455' }), undefined);
+    for (const port of ['', '0', '70000', 'abc']) assert.ok(obsPortError({ port }), port);
+    assert.deepEqual(toObsChange({ port: ' 4455 ' }), { port: 4455 });
+    assert.deepEqual(toObsChange({ port: '4455', password: '' }), { port: 4455, password: '' });
   });
 });

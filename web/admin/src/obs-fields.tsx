@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
 
 import type { ObsSettings } from './admin-types';
-import { AdminError, adminFetch } from './api';
 import { ErrorNote } from './components';
 import { Setting } from './data-source-fields';
 import { SETTINGS_ADDRESS } from './sections';
+import { obsDraft, obsPortError, type ObsDraft } from './settings-form';
 import { useAdmin } from './use-admin';
 
 const STATES: Record<ObsSettings['state'], { label: string; badge: string; text: string }> = {
@@ -17,43 +17,33 @@ const STATES: Record<ObsSettings['state'], { label: string; badge: string; text:
 const REFRESH_MS = 5_000;
 
 /**
- * The port and password of OBS, saved with a button of their own: that also connects, and says at once whether it went.
- * The server never gives the password back, so the field is empty and only says that one is saved.
+ * The port and password of OBS, saved with the page's Save (the page keeps the draft); the server then connects, and the
+ * State row says whether it went. It never gives the password back, so the field is empty and only says that one is saved.
  */
-export function ObsFields() {
-  const current = useAdmin<ObsSettings>('/api/admin/obs', REFRESH_MS);
-  const [port, setPort] = useState<string>();
-  const [password, setPassword] = useState<string>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<AdminError>();
+export function ObsFields({
+  draft,
+  onChange,
+  saves,
+}: {
+  draft: ObsDraft | undefined;
+  onChange: (draft: ObsDraft | undefined) => void;
+  /** Counts the saves: after one the state is read again at once. */
+  saves: number;
+}) {
+  const { data: saved, error, reload } = useAdmin<ObsSettings>('/api/admin/obs', REFRESH_MS);
+  useEffect(() => {
+    if (saves > 0) reload();
+  }, [saves, reload]);
 
-  async function send(change: { port: number; password?: string }) {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await adminFetch<ObsSettings>('/api/admin/obs', { method: 'PUT', json: change });
-      current.reload();
-      setPort(undefined);
-      setPassword(undefined);
-    } catch (failure) {
-      setError(failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const saved = current.data;
-  if (!saved) return current.error ? <ErrorNote error={current.error} /> : null;
+  if (!saved) return error ? <ErrorNote error={error} /> : null;
 
   const state = STATES[saved.state];
-  const portNow = port ?? String(saved.port);
+  const shown = draft ?? { port: String(saved.port) };
+  const change = (next: Partial<ObsDraft>) => onChange(obsDraft(saved.port, { ...shown, ...next }));
+  const removed = shown.password === '';
+  const portError = obsPortError(draft);
   return (
-    <form
-      className="card setting-rows"
-      onSubmit={event => {
-        event.preventDefault();
-        void send({ port: Number(portNow), password });
-      }}>
+    <div className="card setting-rows">
       <Setting id="obsPassword" label="Password" description="In OBS: Tools → WebSocket Server Settings. Turn the server on there, then Show Connect Info.">
         <div className="inline">
           <input
@@ -61,27 +51,25 @@ export function ObsFields() {
             type="password"
             className="input"
             autoComplete="off"
-            value={password ?? ''}
-            placeholder={saved.hasPassword ? 'Saved' : 'None'}
-            onChange={e => setPassword(e.target.value || undefined)}
+            value={shown.password ?? ''}
+            placeholder={removed ? 'Removed when you save' : saved.hasPassword ? 'Saved' : 'None'}
+            onChange={e => change({ password: e.target.value || undefined })}
           />
-          {saved.hasPassword && (
-            <button type="button" className="ghost" disabled={busy} onClick={() => void send({ port: saved.port, password: '' })}>
+          {saved.hasPassword && !removed && (
+            <button type="button" className="ghost" onClick={() => change({ password: '' })}>
               Forget
             </button>
           )}
         </div>
       </Setting>
-      <Setting id="obsPort" label="Port" description="4455 unless you changed it in OBS.">
+      <Setting id="obsPort" label="Port" description="4455 unless you changed it in OBS." error={portError}>
         <input
           id="obsPort"
-          type="number"
           className="input narrow"
-          required
-          min={1}
-          max={65535}
-          value={portNow}
-          onChange={e => setPort(e.target.value)}
+          inputMode="numeric"
+          value={shown.port}
+          aria-invalid={portError ? true : undefined}
+          onChange={e => change({ port: e.target.value })}
         />
       </Setting>
       <div className="setting">
@@ -90,12 +78,8 @@ export function ObsFields() {
           <div className="setting-description">{saved.state === 'setup' ? saved.message : state.text}</div>
         </div>
         <span className={`badge ${state.badge}`}>{state.label}</span>
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Connecting…' : 'Save and connect'}
-        </button>
       </div>
-      {error && <ErrorNote error={error} />}
-    </form>
+    </div>
   );
 }
 
