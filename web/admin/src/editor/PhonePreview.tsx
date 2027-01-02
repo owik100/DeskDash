@@ -23,8 +23,12 @@ import {
 import { AreaIcon } from './icons';
 import { gridOf, headSelection, nextHeadKind, previewMode } from './model';
 import { widgetGroup } from './presets';
+import { swapFor, type Place } from './swap';
 
-/** Widgets stay where they are put; moving onto another one is refused (no pushing), as the phone has no scrolling. */
+/**
+ * Widgets stay where they are put; one moved onto another pushes nothing away, as the phone has no scrolling: they change
+ * places when they fit (swap.ts), else it is refused.
+ */
 const COMPACTOR: Compactor = { ...noCompactor, preventCollision: true };
 
 /** The phone app's page for the editor (mobile/app/embed.tsx). */
@@ -47,7 +51,8 @@ interface Props {
 /**
  * The open page in a phone frame of the dashboard's orientation: the grid of the whole screen, the widgets as the
  * phone app draws them (the app built for the browser, at /preview, in a frame under the grid, sent the dashboard as
- * it is being edited; it takes no clicks). Drag a widget to move it, its corner to resize it.
+ * it is being edited; it takes no clicks). Drag a widget to move it, onto another one to change places with it, its corner
+ * to resize it.
  */
 export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout }: Props) {
   const grid = gridOf(dashboard);
@@ -86,6 +91,21 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
       }),
     [page.widgets, grid.columns, grid.rows],
   );
+
+  /** Where the widgets go when the dragged one is dropped now, as it changes places with others; undefined: it does not. */
+  const [swap, setSwap] = useState<readonly Place[]>();
+  const gridBox = useRef<HTMLDivElement>(null);
+  /** The layout the grid made of a drop that changed places: not the one to keep. */
+  const refused = useRef<Layout>(undefined);
+
+  /** The places when the widget is dropped where it is held now. */
+  function swapAt(id: string | undefined, tile: HTMLElement | null | undefined): readonly Place[] | undefined {
+    if (id === undefined || !tile || !gridBox.current) return undefined;
+    const from = gridBox.current.getBoundingClientRect();
+    const box = tile.getBoundingClientRect();
+    const at = { x: (box.left - from.left) / (cells.cellWidth + GAP), y: (box.top - from.top) / (rowHeight + GAP) };
+    return swapFor(layout, id, at, grid);
+  }
 
   // The phone app is not built and the simple preview is not on: the server answers the embed with its "build the
   // preview" page, and the grid and pages of the editor would be drawn over nothing of the app, so the phone shows
@@ -140,7 +160,8 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
           </div>
         </div>
         <div
-          className="phone-grid"
+          ref={gridBox}
+          className={`phone-grid${swap ? ' swapping' : ''}`}
           style={{ width: gridWidth, height: gridHeight }}
           // A click on the empty grid clears the selection; clicks on tiles stop here.
           onClick={() => onSelect(undefined)}>
@@ -152,6 +173,9 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
           </div>
           {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
           {mode === 'app' && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
+          {swap?.map(p => (
+            <div key={p.i} className="swap-place" style={cells.box(p.y, p.x, p.h, p.w)} aria-hidden />
+          ))}
           <ReactGridLayout
             key={page.id}
             layout={layout}
@@ -162,7 +186,21 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
             dragConfig={{ bounded: true, threshold: 4 }}
             resizeConfig={{ handles: ['se'] }}
             compactor={COMPACTOR}
-            onLayoutChange={onLayout}>
+            onDrag={(_layout, old, _new, _place, _event, tile) => {
+              const next = swapAt(old?.i, tile);
+              // Most moves of the mouse change nothing.
+              setSwap(shown => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
+            }}
+            onDragStop={(dropped, old, _new, _place, _event, tile) => {
+              const places = swapAt(old?.i, tile);
+              setSwap(undefined);
+              if (!places) return;
+              refused.current = dropped;
+              onLayout(layout.map(l => ({ ...l, ...places.find(p => p.i === l.i) })));
+            }}
+            onLayoutChange={next => {
+              if (next !== refused.current) onLayout(next);
+            }}>
             {page.widgets.map(w => (
               <div
                 key={w.id}

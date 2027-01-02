@@ -654,6 +654,21 @@
   border-radius: 14px;
 }
 
+/* Where the widgets go when they change places, over them; the grid's own mark is where the dragged one came from. */
+.phone-grid.swapping .react-grid-placeholder {
+  display: none;
+}
+
+.swap-place {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px dashed var(--accent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  pointer-events: none;
+}
+
 .phone-grid .react-grid-item > .react-resizable-handle::after {
   border-color: var(--muted);
 }

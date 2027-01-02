@@ -127,7 +127,7 @@ The browser stays paired until you remove it in **Devices**, choose **Unpair** i
 
 ### Customization
 
-In the admin panel, open **Editor**. Pick a widget from the list, drag it onto the grid, pull its corner to resize it, and set its title, colour and warning levels on the right. Click **Save**, and the device updates by itself. Choose which dashboard a device shows in **Devices**, or on the device in Settings.
+In the admin panel, open **Editor**. Pick a widget from the list, drag it onto the grid (onto another widget to change places with it), pull its corner to resize it, and set its title, colour and warning levels on the right. Click **Save**, and the device updates by itself. Choose which dashboard a device shows in **Devices**, or on the device in Settings.
 
 <p align="center">
   <img src=".github/readme/editor.png" width="760" alt="The DeskDash dashboard editor: a phone-shaped preview with the weather, a calendar, news headlines and a reminder to drink water, and next to it the data options of the selected calendar widget with its three calendars">
