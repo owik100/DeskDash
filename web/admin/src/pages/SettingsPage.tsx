@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { AdminSettings, AdminStatus, Encryption, UsbStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote, Loading } from '../components';
+import { ActionIcon, ErrorNote, Loading } from '../components';
 import { DataSourceFields, Setting } from '../data-source-fields';
 import { DATA_SOURCES, sourceErrors } from '../data-sources';
 import { ClaudeFields } from '../claude-fields';
@@ -331,10 +331,12 @@ export function SettingsPage() {
                       ? `Fix the marked fields to save (${otherTab} tab).`
                       : 'Fix the marked fields to save.'}
               </span>
-              <button type="button" className="ghost" disabled={!unsaved || saving} onClick={revert}>
+              <button type="button" className="ghost with-icon" disabled={!unsaved || saving} onClick={revert}>
+                <ActionIcon name="revert" />
                 Revert
               </button>
-              <button type="submit" className="primary" disabled={!unsaved || !valid || saving || (changed && !!current.fileError)}>
+              <button type="submit" className="primary with-icon" disabled={!unsaved || !valid || saving || (changed && !!current.fileError)}>
+                <ActionIcon name="save" />
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>

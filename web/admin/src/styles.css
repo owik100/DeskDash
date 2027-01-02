@@ -641,6 +641,16 @@ a.link {
   border-color: var(--critical);
 }
 
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.with-icon svg {
+  flex: none;
+}
+
 /* A dropdown: an arrow of our own, in a grey that fits both themes. */
 select.input {
   appearance: none;

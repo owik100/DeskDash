@@ -31,6 +31,7 @@ import {
   coverFrom,
   coverTo,
   coveredText,
+  dropIndex,
   removeCovered,
   newDashboard,
   nextHeadKind,
@@ -308,8 +309,20 @@ describe('editing', () => {
     assert.ok(added.ok);
     d = added.dashboard;
     assert.deepEqual(d.pages.map(p => p.name), ['P', 'Page 2']);
-    assert.deepEqual(movePage(d, 1, -1).pages.map(p => p.name), ['Page 2', 'P']);
+    assert.deepEqual(movePage(d, 1, 0).pages.map(p => p.name), ['Page 2', 'P']);
     assert.equal(removePage(removePage(d, 0), 0).pages.length, 1);
+  });
+
+  it('moves a dragged page into the gap it is dropped in', () => {
+    const d = { ...dashboard([]), pages: ['a', 'b', 'c', 'd'].map(id => ({ id, name: id, widgets: [] })) };
+    const drop = (from: number, gap: number) => movePage(d, from, dropIndex(from, gap)).pages.map(p => p.id).join('');
+    assert.equal(drop(0, 2), 'bacd');
+    assert.equal(drop(0, 4), 'bcda');
+    assert.equal(drop(3, 0), 'dabc');
+    // The gaps on its own sides change nothing.
+    assert.equal(drop(1, 1), 'abcd');
+    assert.equal(drop(1, 2), 'abcd');
+    assert.equal(movePage(d, 0, 4), d);
   });
 });
 

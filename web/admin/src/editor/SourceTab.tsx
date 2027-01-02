@@ -4,7 +4,7 @@ import { edition } from '@edition';
 
 import type { AdminSettings, AdminStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote, Loading } from '../components';
+import { ActionIcon, ErrorNote, Loading } from '../components';
 import { DataSourceFields } from '../data-source-fields';
 import { changedSources, sourceChange, sourceChanged, sourceErrors, withSourceFields, type DataSource, type DataSourceId } from '../data-sources';
 import { SETTINGS_ADDRESS } from '../sections';
@@ -141,10 +141,12 @@ function SourceForm({ sources, state }: { sources: DataSource[]; state: SourceSe
       {state.saveError && <ErrorNote error={state.saveError} />}
       <div className="source-actions">
         <span className="muted small-text grow">{changed ? (valid ? 'Unsaved changes.' : 'Fix the marked field to save.') : justSaved ? 'Saved.' : ''}</span>
-        <button type="button" className="ghost" disabled={!changed || state.saving} onClick={() => state.revert(ids)}>
+        <button type="button" className="ghost with-icon" disabled={!changed || state.saving} onClick={() => state.revert(ids)}>
+          <ActionIcon name="revert" />
           Revert
         </button>
-        <button type="submit" className="primary" disabled={!changed || !valid || state.saving || !!settings.fileError}>
+        <button type="submit" className="primary with-icon" disabled={!changed || !valid || state.saving || !!settings.fileError}>
+          <ActionIcon name="save" />
           {state.saving ? 'Saving…' : 'Save'}
         </button>
       </div>

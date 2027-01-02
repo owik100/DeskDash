@@ -17,7 +17,7 @@
 .editor-bar {
   display: flex;
   align-items: flex-end;
-  gap: 14px;
+  gap: 12px 16px;
   flex-wrap: wrap;
 }
 
@@ -25,9 +25,36 @@
   margin-bottom: 0;
 }
 
-/* New dashboard at the right end of the bar. */
-.editor-bar > button:last-child {
+.editor-bar-name {
+  display: flex;
+  gap: 8px;
+}
+
+.editor-bar-name .input {
+  width: 200px;
+}
+
+/* How it looks on the device; a line sets it apart from which dashboard it is. */
+.editor-bar-look {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px 14px;
+  flex-wrap: wrap;
+  padding-left: 16px;
+  border-left: 1px solid var(--line);
+}
+
+/* At the right end of the bar. */
+.editor-bar-new {
   margin-left: auto;
+}
+
+/* On lines of their own, they need no line between them. */
+@media (max-width: 1240px) {
+  .editor-bar-look {
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 .editor-main {
@@ -187,18 +214,95 @@
   text-decoration: underline;
 }
 
-/* Page tools under the phone */
+/* The pages under the phone, in their order, and what is done to the open one. */
+
+.page-bar {
+  padding: 0;
+  max-width: 640px;
+}
+
+.page-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.page-item {
+  position: relative;
+}
+
+.page-item[draggable='true'] .page-tab {
+  cursor: grab;
+}
+
+/* Where a dragged page would go: a line in the gap. */
+.page-item.drop-before::before,
+.page-item.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.page-item.drop-before::before {
+  left: -5px;
+}
+
+.page-item.drop-after::after {
+  right: -5px;
+}
+
+.page-tab {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+}
+
+.page-tab:hover:not(:disabled, .on) {
+  background: var(--track);
+}
+
+.page-tab.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-weight: 600;
+}
+
+.page-tab.add {
+  border-style: dashed;
+  color: var(--accent);
+}
 
 .page-tools {
   display: flex;
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: center;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line-soft);
 }
 
-.page-tools .input {
-  width: 160px;
+.page-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.page-name .input {
+  width: 150px;
 }
 
 /* The note under the phone while the phone app is not built, with the way to the simple preview. */

@@ -930,13 +930,17 @@ export function removePage(dashboard: Dashboard, index: number): Dashboard {
   return { ...dashboard, pages: dashboard.pages.filter((_, i) => i !== index) };
 }
 
-/** Moves a page one place to the left (-1) or right (1). */
-export function movePage(dashboard: Dashboard, index: number, delta: -1 | 1): Dashboard {
-  const to = index + delta;
-  if (to < 0 || to >= dashboard.pages.length) return dashboard;
+/** Moves a page to another place among them; the ones between shift by one. */
+export function movePage(dashboard: Dashboard, from: number, to: number): Dashboard {
+  if (to === from || to < 0 || to >= dashboard.pages.length) return dashboard;
   const pages = [...dashboard.pages];
-  [pages[index], pages[to]] = [pages[to], pages[index]];
+  pages.splice(to, 0, ...pages.splice(from, 1));
   return { ...dashboard, pages };
+}
+
+/** Where a page dropped into a gap ends up (gap 0 is before the first page): its own place going away shifts the later ones. */
+export function dropIndex(from: number, gap: number): number {
+  return gap > from ? gap - 1 : gap;
 }
 
 // Problems

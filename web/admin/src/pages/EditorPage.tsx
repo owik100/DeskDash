@@ -2,52 +2,44 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Layout } from 'react-grid-layout';
 
 import type { Dashboard } from '@protocol/types';
-import { WidgetStyles, widgetStyle } from '@widget-styles';
 
 import { edition } from '@edition';
 
 import type { AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
-import { ErrorNote, Loading } from '../components';
+import { ActionIcon, ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
 import { AddWidgetPanel } from '../editor/AddWidgetPanel';
 import { CoveredPanel } from '../editor/CoveredPanel';
-import { Field } from '../editor/fields';
+import { DashboardBar } from '../editor/DashboardBar';
 import { HeadWidgetPanel } from '../editor/HeadWidgetPanel';
 import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useCatalog, useGpuNames } from '../editor/live';
 import {
   citiesOf,
   COVERED_SELECTION,
-  MAX_PAGES,
-  PROFILES,
-  addPage,
   addWidget,
   changeData,
   changeKind,
   changeProfile,
-  coveredText,
   editorProblems,
   addHeadWidget,
   headIndexOf,
-  hideTopBar,
   headOf,
   headSelection,
   type GridPoint,
-  movePage,
   moveWidgets,
   newDashboard,
   nextHeadKind,
   placeAll,
   previewMode,
-  removePage,
   removeWidget,
-  renamePage,
   sameJson,
   selectionAfter,
   updateWidget,
   type NewWidget,
 } from '../editor/model';
+import { PageBar } from '../editor/PageBar';
 import { PhonePreview } from '../editor/PhonePreview';
 import { DEVICE_PRESETS, ONLINE_PRESETS, presetsFrom, startOf } from '../editor/presets';
 import { useSourceSettings } from '../editor/SourceTab';
@@ -349,80 +341,18 @@ export function EditorPage() {
       {loadError && <ErrorNote error={loadError} />}
       {catalogError && <p className="field-error">The catalog did not load: {catalogError}</p>}
 
-      <section className="card editor-bar">
-        <Field label="Dashboard">
-          <select className="input" value={isNew ? '' : (openId ?? '')} onChange={event => open(event.target.value)}>
-            {isNew && <option value="">{draft?.name} (new, not saved)</option>}
-            {list.data?.dashboards.map(d => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {draft && (
-          <>
-            <Field label="Name">
-              <input
-                className="input"
-                value={draft.name}
-                maxLength={100}
-                aria-invalid={!draft.name.trim()}
-                onChange={event => edit(d => ({ ...d, name: event.target.value }))}
-              />
-            </Field>
-            <Field label="Screen">
-              <select className="input" value={draft.profile} onChange={event => turn(event.target.value)}>
-                {PROFILES.map(p => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {/* How the widgets look, on the device and in the preview (mobile/constants/widget-styles.ts). */}
-            <Field label="Widget style">
-              <select
-                className="input"
-                value={widgetStyle(draft.style).id}
-                onChange={event => edit(d => ({ ...d, style: event.target.value }))}>
-                {Object.values(WidgetStyles).map(style => (
-                  <option key={style.id} value={style.id}>
-                    {style.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Top bar">
-              <select
-                className="input"
-                title="The line with the pages, the time and the buttons. Hidden, it leaves its room to the widgets; a tap on the line at the top of the screen shows it."
-                value={draft.hideTopBar ? 'hidden' : 'shown'}
-                onChange={event => {
-                  const hide = event.target.value === 'hidden';
-                  edit(d => hideTopBar(d, hide));
-                }}>
-                <option value="shown">Always shown</option>
-                <option value="hidden">Hidden until tapped</option>
-              </select>
-            </Field>
-            {/* Opens beside the phone, where a widget's options do. */}
-            <Field label="Covered by a stand" group>
-              <button
-                type="button"
-                className="input covered-open"
-                aria-expanded={covered}
-                title="The part of the screen a stand hides at the bottom"
-                onClick={() => setSelected(covered ? undefined : COVERED_SELECTION)}>
-                {coveredText(draft)}
-              </button>
-            </Field>
-          </>
-        )}
-        <button type="button" className="ghost" onClick={() => setCreating(true)}>
-          New dashboard
-        </button>
-      </section>
+      <DashboardBar
+        dashboards={list.data?.dashboards ?? []}
+        openId={openId}
+        isNew={isNew}
+        draft={draft}
+        covered={covered}
+        onOpen={open}
+        onNew={() => setCreating(true)}
+        onEdit={edit}
+        onTurn={turn}
+        onCovered={() => setSelected(covered ? undefined : COVERED_SELECTION)}
+      />
 
       {creating && <NewDashboardDialog onCreate={create} onClose={() => setCreating(false)} />}
 
@@ -489,80 +419,17 @@ export function EditorPage() {
                 </button>
               </div>
             )}
-            <div className="page-tools">
-              <select
-                className="input"
-                aria-label="Open page"
-                disabled={previewOff}
-                value={currentPage}
-                onChange={event => {
-                  setPageIndex(Number(event.target.value));
-                  setSelected(undefined);
-                }}>
-                {draft.pages.map((p, i) => (
-                  <option key={p.id} value={i}>
-                    {p.name || '—'}
-                  </option>
-                ))}
-              </select>
-              <input
-                className="input"
-                aria-label="Page name"
-                value={page.name}
-                maxLength={100}
-                aria-invalid={!page.name.trim()}
-                disabled={previewOff}
-                onChange={event => edit(d => renamePage(d, currentPage, event.target.value))}
-              />
-              <button
-                type="button"
-                className="ghost"
-                title="Move the page left"
-                disabled={previewOff || currentPage === 0}
-                onClick={() => {
-                  edit(d => movePage(d, currentPage, -1));
-                  setPageIndex(currentPage - 1);
-                }}>
-                ◀
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                title="Move the page right"
-                disabled={previewOff || currentPage === draft.pages.length - 1}
-                onClick={() => {
-                  edit(d => movePage(d, currentPage, 1));
-                  setPageIndex(currentPage + 1);
-                }}>
-                ▶
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                disabled={previewOff || draft.pages.length >= MAX_PAGES}
-                onClick={() => {
-                  const result = addPage(draft);
-                  if (result.ok) {
-                    setDraft(result.dashboard);
-                    setPageIndex(result.dashboard.pages.length - 1);
-                    setSelected(undefined);
-                  }
-                }}>
-                Add page
-              </button>
-              <button
-                type="button"
-                className="danger"
-                disabled={previewOff || draft.pages.length <= 1}
-                onClick={() => {
-                  if (page.widgets.length > 0 && !window.confirm(`Delete the page "${page.name}" and its ${page.widgets.length} widgets?`)) return;
-                  edit(d => removePage(d, currentPage));
-                  setPageIndex(Math.max(0, currentPage - 1));
-                  setSelected(undefined);
-                }}>
-                Delete page
-              </button>
-            </div>
+            <PageBar
+              dashboard={draft}
+              current={currentPage}
+              disabled={previewOff}
+              onChange={(next, index) => {
+                setDraft(next);
+                setPageIndex(index);
+                // The widget stays selected while its page stays open.
+                if (next.pages[index]?.id !== page.id) setSelected(undefined);
+              }}
+            />
           </div>
 
           <aside className="editor-side">
@@ -584,10 +451,12 @@ export function EditorPage() {
                       ? 'Saved. Devices show it at once.'
                       : 'All saved.'}
                 </span>
-                <button type="button" className="ghost" disabled={!dirty || saving} onClick={revert}>
+                <button type="button" className="ghost with-icon" disabled={!dirty || saving} onClick={revert}>
+                  <ActionIcon name="revert" />
                   Revert
                 </button>
-                <button type="button" className="primary" disabled={!canSave} onClick={() => void save()}>
+                <button type="button" className="primary with-icon" disabled={!canSave} onClick={() => void save()}>
+                  <ActionIcon name="save" />
                   {saving ? 'Saving…' : 'Save'}
                 </button>
               </div>

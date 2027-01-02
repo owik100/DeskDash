@@ -72,3 +72,19 @@ export function ErrorNote({ error }: { error: AdminError }) {
     </div>
   );
 }
+
+const ACTION_ICONS = {
+  /** A diskette. */
+  save: 'M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 4v5h7V4M7.5 20v-6h9v6',
+  /** An arrow back. */
+  revert: 'M9 5L4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H11',
+};
+
+/** Before the words of Save and Revert (.with-icon). */
+export function ActionIcon({ name }: { name: keyof typeof ACTION_ICONS }) {
+  return (
+    <svg viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={ACTION_ICONS[name]} />
+    </svg>
+  );
+}
