@@ -4,6 +4,7 @@
  */
 const MIC = 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3';
 const CAMERA = 'M3 7h12.5v10H3z M15.5 11l5.5-3v8l-5.5-3';
+const SCREEN = 'M3 4.5h18v12H3z M12 16.5v4 M8 20.5h8';
 const SLASH = ' M4 3.5L20 20.5';
 
 export const SHORTCUT_ICONS: Readonly<Record<string, { label: string; path: string }>> = {
@@ -17,7 +18,9 @@ export const SHORTCUT_ICONS: Readonly<Record<string, { label: string; path: stri
   select: { label: 'Selection', path: 'M4 7V4h3 M17 4h3v3 M20 17v3h-3 M7 20H4v-3 M11 4h2 M11 20h2 M4 11v2 M20 11v2 M8.5 8.5h7v7h-7z' },
   print: { label: 'Printer', path: 'M7 9V3.5h10V9 M7 17H3.5V9h17v8H17 M7 14h10v6.5H7z' },
   screenshot: { label: 'Screenshot', path: 'M4 8V4h4 M16 4h4v4 M20 16v4h-4 M8 20H4v-4 M12 8.5v7 M8.5 12h7' },
-  desktop: { label: 'Monitor', path: 'M3 4.5h18v12H3z M12 16.5v4 M8 20.5h8' },
+  desktop: { label: 'Monitor', path: SCREEN },
+  present: { label: 'Slide show', path: SCREEN + ' M10.3 7.7v5.6l4.6-2.8z' },
+  'screen-off': { label: 'Screen off', path: SCREEN + SLASH },
   windows: { label: 'Windows', path: 'M3.5 9h11v11h-11z M9 9V4h11.5v11h-6 M3.5 12.5h11' },
   screens: { label: 'Two screens', path: 'M3 4.5h12V13H3z M18.5 9H21v10.5H9V16.5' },
   list: { label: 'List', path: 'M8.5 6H20 M8.5 12H20 M8.5 18H20 M4 6h.01 M4 12h.01 M4 18h.01' },

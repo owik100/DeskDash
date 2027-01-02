@@ -171,6 +171,7 @@ describe('the shortcuts widget', () => {
     const ready = presets.find(p => p.id === 'shortcuts.list')!;
     assert.deepEqual([ready.source, ready.group, areaOf(ready.group), widgetGroup(ready.widget)], ['PC', 'Shortcuts', 'shortcuts', 'Shortcuts']);
     assert.ok(searchPresets(presets, 'paste').some(p => p.id === 'shortcuts.list'));
+    assert.ok(searchPresets(presets, 'powerpoint').some(p => p.id === 'shortcuts.list'));
     const empty = { id: 's', ...ready.widget };
     assert.deepEqual(widgetProblems(empty), ['Shortcuts: choose at least one.']);
     const two = setItems(empty, 'shortcuts', ['b', 'a', 'b']);

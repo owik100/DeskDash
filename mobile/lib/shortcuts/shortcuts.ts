@@ -34,7 +34,7 @@ export function readShortcuts(value: JsonValue | undefined): PcShortcut[] | null
 
 const ready = (name: string, keys: string, icon: string): Shortcut => ({ name, keys, icon });
 
-/** Shortcuts to choose in the editor without typing: those of Windows and of most programs, browsers and calls. */
+/** Shortcuts to choose in the editor without typing: those of Windows and of most programs, browsers, slide shows and calls. */
 export const READY_SHORTCUTS: readonly { group: string; shortcuts: readonly Shortcut[] }[] = [
   {
     group: 'Editing',
@@ -74,6 +74,18 @@ export const READY_SHORTCUTS: readonly { group: string; shortcuts: readonly Shor
       ready('Previous tab', 'Ctrl+Shift+Tab', 'previous'),
       ready('Refresh', 'F5', 'refresh'),
       ready('Full screen', 'F11', 'full-screen'),
+    ],
+  },
+  {
+    // The arrows: also in Google Slides, LibreOffice and a PDF, where Page Down can skip the animations.
+    group: 'Slide show, with PowerPoint in front',
+    shortcuts: [
+      ready('Next slide', 'Right', 'next'),
+      ready('Previous slide', 'Left', 'previous'),
+      ready('Start the slide show', 'F5', 'present'),
+      ready('Start from this slide', 'Shift+F5', 'play'),
+      ready('Black screen', 'B', 'screen-off'),
+      ready('End the slide show', 'Esc', 'close'),
     ],
   },
   {

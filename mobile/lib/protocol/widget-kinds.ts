@@ -712,7 +712,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Shortcuts',
     forKeys: [SHORTCUTS_KEY],
     description:
-      'Buttons that press keyboard shortcuts on the PC: cut, copy and paste, a screenshot, mute in a call or any keys you choose. The window in front on the PC gets them. One button on a small card, up to twelve on a bigger one.',
+      'Buttons that press keyboard shortcuts on the PC: cut, copy and paste, a screenshot, the next slide in PowerPoint, mute in a call or any keys you choose. The window in front on the PC gets them. One button on a small card, up to twelve on a bigger one.',
     binds: [{ name: 'value', label: 'Shortcuts', target: 'key', types: ['list'], required: true, unlisted: true }],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 2, rows: 2 },
