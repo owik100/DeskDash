@@ -151,6 +151,10 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<AppPaths>().YouTubeFile,
             sp.GetRequiredService<ISecretProtector>(),
             sp.GetRequiredService<ILogger<YouTubeKeyStore>>()));
+        services.AddSingleton(sp => new TwitchTokenStore(
+            sp.GetRequiredService<AppPaths>().TwitchFile,
+            sp.GetRequiredService<ISecretProtector>(),
+            sp.GetRequiredService<ILogger<TwitchTokenStore>>()));
         services.AddSingleton<ChannelProvider>();
         services.AddHostedService<WatchedKeysWorker<ChannelProvider>>();
         services.AddSingleton(sp => new CalendarList(

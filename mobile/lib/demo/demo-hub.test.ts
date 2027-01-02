@@ -112,6 +112,7 @@ describe('DemoHub', () => {
     const { seen } = await demoClient(['channel.00000000e001.stats', 'channel.1f0a22b3c4d5.stats']);
     assert.deepEqual(seen.get('channel.00000000e001.stats')?.v, demoChannel('channel.00000000e001.stats', T0 / 1000));
     assert.equal(seen.get('channel.1f0a22b3c4d5.stats')?.v, null);
+    assert.equal((demoChannel('twitch.00000000e003.stats', T0 / 1000) as { service: string }).service, 'twitch');
   });
 
   test('the plans of its own calendars', async () => {

@@ -95,6 +95,15 @@ export const ONLINE_PRESETS: readonly Preset[] = [
     widget: { kind: 'channel', bind: {} },
   },
   {
+    id: 'online.twitch',
+    source: 'Online',
+    group: 'Channels',
+    label: 'Twitch channel',
+    description: findWidgetKind('twitch')?.description,
+    state: 'available',
+    widget: { kind: 'twitch', bind: {} },
+  },
+  {
     id: 'online.calendar',
     source: 'Online',
     group: 'Calendar',

@@ -7,8 +7,11 @@ namespace DeskDash.Platform.Fake;
 /// but one with "nothing" in it. A key with "wrong" in it is not taken. Set <see cref="Fixed"/> to answer something else
 /// in tests, or to fail.
 /// </summary>
-public sealed class FakeChannelSource(TimeProvider time) : IChannelSource
+public sealed class FakeChannelSource(TimeProvider time, string service = FakeChannelSource.YouTube) : IChannelSource, IYouTubeKeyCheck
 {
+    public const string YouTube = "youtube";
+    public const string Twitch = "twitch";
+
     private int _requests;
 
     /// <summary>When set, <see cref="GetAsync"/> returns what it returns for each channel (null: unknown), and throws what it throws.</summary>
@@ -17,7 +20,7 @@ public sealed class FakeChannelSource(TimeProvider time) : IChannelSource
     /// <summary>How many times <see cref="GetAsync"/> was called.</summary>
     public int Requests => Volatile.Read(ref _requests);
 
-    public string Service => "youtube";
+    public string Service => service;
 
     public Task<FoundChannel?> FindAsync(string text, CancellationToken cancellationToken)
     {
@@ -55,6 +58,11 @@ public sealed class FakeChannelSource(TimeProvider time) : IChannelSource
     private ChannelReport MadeUp(string id)
     {
         var hours = time.GetUtcNow().ToUnixTimeSeconds() / 3600 % 10_000;
+        if (service == Twitch)
+        {
+            return new ChannelReport(id[2..], new Uri($"https://www.twitch.tv/{Uri.EscapeDataString(id[2..])}"), 8_400 + hours / 10, null, null);
+        }
+
         return new ChannelReport(id[2..], new Uri($"https://www.youtube.com/channel/{Uri.EscapeDataString(id)}"), 120_000 + hours / 10 * 100, 34_500_000 + hours * 900, 412);
     }
 }

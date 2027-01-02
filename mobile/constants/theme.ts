@@ -70,6 +70,7 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   // A red for YouTube, the user's wish: close to critical, but a channel has no levels. Not a name of the palette, which
   // has no red to choose for other widgets.
   { match: key => key.startsWith('channel.'), color: '#dc3a3f' },
+  { match: key => key.startsWith('twitch.'), color: 'violet' },
   // The first of the order: a widget's other calendars take the next ones (lib/calendars/agenda.ts).
   { match: key => key.startsWith('calendar.'), color: 'iris' },
   // Green as a charged battery; the system (uptime) in the blue of the audio, as only rose is left, kept off data.

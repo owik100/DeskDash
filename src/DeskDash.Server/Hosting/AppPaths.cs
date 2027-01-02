@@ -2,7 +2,7 @@ using DeskDash.Core.Runtime;
 
 namespace DeskDash.Server.Hosting;
 
-/// <summary>Where the server keeps the user's files: settings.json, devices.json, feeds.json, channels.json, calendars.json, apps.json, obs.json, youtube.json and the dashboards folder.</summary>
+/// <summary>Where the server keeps the user's files: settings.json, devices.json, feeds.json, channels.json, calendars.json, apps.json, obs.json, youtube.json, twitch.json and the dashboards folder.</summary>
 public sealed record AppPaths(string DataDirectory)
 {
     public string SettingsFile => DataFolder.Settings(DataDirectory);
@@ -20,6 +20,9 @@ public sealed record AppPaths(string DataDirectory)
 
     /// <summary>The user's key of the YouTube Data API, encrypted.</summary>
     public string YouTubeFile => Path.Combine(DataDirectory, "youtube.json");
+
+    /// <summary>What keeps DeskDash connected to the user's Twitch account, encrypted.</summary>
+    public string TwitchFile => Path.Combine(DataDirectory, "twitch.json");
 
     /// <summary>The calendars added in the editor, with their addresses encrypted.</summary>
     public string CalendarsFile => Path.Combine(DataDirectory, "calendars.json");

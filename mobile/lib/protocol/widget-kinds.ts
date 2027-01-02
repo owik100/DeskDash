@@ -785,7 +785,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
   },
   {
     kind: 'channel',
-    name: 'Channel',
+    name: 'YouTube channel',
     forKeys: ['channel.*.stats'],
     description:
       'How many people subscribe to a YouTube channel, yours or any other, from the internet. A bigger card also has its views and videos. Up to five channels in one widget, changed by a tap or by themselves. It needs your own free key from Google, once.',
@@ -802,6 +802,20 @@ export const WidgetKinds: readonly WidgetKind[] = [
       { type: 'boolean', name: 'views', label: 'Views', help: 'Of all its videos, when the card has room.', default: true },
       { type: 'boolean', name: 'videos', label: 'Videos', help: 'How many it has, when the card has room.', default: true },
     ],
+  },
+  {
+    kind: 'twitch',
+    name: 'Twitch channel',
+    forKeys: ['twitch.*.stats'],
+    description:
+      'How many people follow a Twitch channel, yours or any other, from the internet. Up to five channels in one widget, changed by a tap or by themselves. It needs your Twitch account connected, once.',
+    binds: [
+      { name: 'value', label: 'Channel', target: 'key', types: ['object'], required: true, unlisted: true },
+      ...[2, 3, 4, 5].map((n): BindSlot => ({ name: `channel${n}`, label: `Channel ${n}`, target: 'key', types: ['object'], required: false, unlisted: true })),
+    ],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [deviceColor, rotate('To the next channel. A tap on the card changes it too.')],
   },
   {
     kind: 'calendar',
@@ -1231,9 +1245,9 @@ export function isFeedKey(key: string | undefined): boolean {
   return key !== undefined && isMadeFor(byKind.get('feed')!, key);
 }
 
-/** Whether the data is the followers of a channel. */
+/** Whether the data is the followers of a channel, on YouTube or Twitch. */
 export function isChannelKey(key: string | undefined): boolean {
-  return key !== undefined && isMadeFor(byKind.get('channel')!, key);
+  return key !== undefined && (isMadeFor(byKind.get('channel')!, key) || isMadeFor(byKind.get('twitch')!, key));
 }
 
 /** Whether the data is the events of a calendar. */

@@ -9,7 +9,7 @@ namespace DeskDash.Modules.Online;
 /// Channels on YouTube by its Data API v3, with the user's own key. All YouTube gets is the key and which channels. A
 /// request costs 1 of the 10,000 units a key has a day, for up to 50 channels at once.
 /// </summary>
-public sealed partial class YouTubeChannels : IChannelSource, IDisposable
+public sealed partial class YouTubeChannels : IChannelSource, IYouTubeKeyCheck, IDisposable
 {
     private const string Url = "https://youtube.googleapis.com/youtube/v3/channels";
 

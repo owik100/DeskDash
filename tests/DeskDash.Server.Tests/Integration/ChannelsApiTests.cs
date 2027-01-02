@@ -30,11 +30,11 @@ namespace DeskDash.Server.Tests.Integration
         public async Task AChannelAdded_IsListed_HasItsNumbers_AndCanBeRemoved()
         {
             using var admin = Admin();
-            var response = await admin.PostAsJsonAsync("/api/admin/channels", new { url = "youtube.com/@example" }, Ct);
+            var response = await admin.PostAsJsonAsync("/api/admin/channels/youtube", new { url = "youtube.com/@example" }, Ct);
             response.StatusCode.Should().Be(HttpStatusCode.OK);
             var channel = await Json(response);
             (channel["name"]!.GetValue<string>(), channel["service"]!.GetValue<string>()).Should().Be(("example", "youtube"));
-            JsonNode.DeepEquals(JsonNode.Parse(await admin.GetStringAsync("/api/admin/channels", Ct)), new JsonArray(channel.DeepClone())).Should().BeTrue();
+            JsonNode.DeepEquals(JsonNode.Parse(await admin.GetStringAsync("/api/admin/channels/youtube", Ct)), new JsonArray(channel.DeepClone())).Should().BeTrue();
 
             var key = channel["key"]!.GetValue<string>();
             var values = await _server.WaitForDataAsync(key, v => v[key]?["v"] is not null);
@@ -42,8 +42,45 @@ namespace DeskDash.Server.Tests.Integration
             _server.Services.GetRequiredService<FakeChannelSource>().Requests.Should().Be(1);
 
             var id = channel["id"]!.GetValue<string>();
-            (await admin.DeleteAsync($"/api/admin/channels/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-            (await admin.DeleteAsync($"/api/admin/channels/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await admin.DeleteAsync($"/api/admin/channels/youtube/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await admin.DeleteAsync($"/api/admin/channels/youtube/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
+        public async Task ATwitchChannel_IsAddedByItsName_AndListedApart()
+        {
+            using var admin = Admin();
+            var channel = await Json(await admin.PostAsJsonAsync("/api/admin/channels/twitch", new { url = "example" }, Ct));
+            (channel["name"]!.GetValue<string>(), channel["service"]!.GetValue<string>()).Should().Be(("example", "twitch"));
+            channel["key"]!.GetValue<string>().Should().StartWith("twitch.");
+            (await admin.GetStringAsync("/api/admin/channels/youtube", Ct)).Should().Be("[]");
+            (await admin.GetStringAsync("/api/admin/channels/twitch", Ct)).Should().Contain("example");
+
+            var refused = await admin.PostAsJsonAsync("/api/admin/channels/twitch", new { url = "nothing" }, Ct);
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Json(refused))["error"]!.GetValue<string>().Should().Contain("twitch.tv/name");
+            (await admin.PostAsJsonAsync("/api/admin/channels/other", new { url = "example" }, Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+            var id = channel["id"]!.GetValue<string>();
+            (await admin.DeleteAsync($"/api/admin/channels/youtube/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await admin.DeleteAsync($"/api/admin/channels/twitch/{id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+
+        [Fact]
+        public async Task TheTwitchAccount_IsConnectedByACode_AndForgotten()
+        {
+            using var admin = Admin();
+            async Task<(bool, string?)> State() => await admin.GetFromJsonAsync<JsonNode>("/api/admin/twitch", Ct) is var s ? (s!["connected"]!.GetValue<bool>(), s["code"]?.GetValue<string>()) : default;
+
+            (await State()).Should().Be((false, null));
+            var waiting = await Json(await admin.PostAsync("/api/admin/twitch", null, Ct));
+            waiting["url"]!.GetValue<string>().Should().StartWith("https://www.twitch.tv/activate");
+            (await State()).Should().Be((false, waiting["code"]!.GetValue<string>()));
+
+            _server.Services.GetRequiredService<FakeTwitchAccount>().Confirm();
+            (await State()).Should().Be((true, null));
+            (await admin.DeleteAsync("/api/admin/twitch", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await State()).Should().Be((false, null));
         }
 
         [Theory]
@@ -53,7 +90,7 @@ namespace DeskDash.Server.Tests.Integration
         public async Task WhatIsNoChannel_IsRefusedInWords(string? url)
         {
             using var admin = Admin();
-            var response = await admin.PostAsJsonAsync("/api/admin/channels", new { url }, Ct);
+            var response = await admin.PostAsJsonAsync("/api/admin/channels/youtube", new { url }, Ct);
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             (await Json(response))["error"]!.GetValue<string>().Should().Contain("@name");
         }
@@ -84,10 +121,11 @@ namespace DeskDash.Server.Tests.Integration
         }
 
         [Fact]
-        public async Task APairedDevice_GetsNeither()
+        public async Task APairedDevice_GetsNoneOfThem()
         {
             using var device = _server.CreateDeviceClient();
-            (await device.GetAsync("/api/admin/channels", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await device.GetAsync("/api/admin/channels/youtube", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await device.PostAsync("/api/admin/twitch", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
             (await device.PutAsJsonAsync("/api/admin/youtube", new { key = "x" }, Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
     }

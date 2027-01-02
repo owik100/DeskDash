@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { TWITCH_ICON_MIN, TwitchIcon } from '@/components/twitch-icon';
 import { YOUTUBE_ICON_MIN, YouTubeIcon } from '@/components/youtube-icon';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
@@ -20,8 +21,16 @@ import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 /** Numbers that are not the newest any more, as on other cards. */
 const OLD_OPACITY = 0.45;
 const FADE_MS = 250;
-/** Around the icon of the service: as much as its triangle is high. */
+/** Around the icon of the service: as much as the triangle of YouTube's is high. */
 const ICON_GAP = 5;
+
+/** The service's own icon beside a text of this size; null for one without. */
+function serviceIcon(service: string, text: number) {
+  if (service === 'youtube') return <YouTubeIcon height={Math.max(YOUTUBE_ICON_MIN, text)} />;
+  // Narrower than YouTube's, so a little higher.
+  if (service === 'twitch') return <TwitchIcon height={Math.max(TWITCH_ICON_MIN, text + 2)} />;
+  return null;
+}
 
 /** For a screen reader, which takes the card as one thing: the link in it. */
 const linkActions = (report: ChannelReport | null) =>
@@ -39,8 +48,8 @@ function useChannel(key: string | undefined) {
 }
 
 /**
- * kind "channel": how many follow a channel (on YouTube for now), and its views and videos where the card has room. The
- * value is one report of the server (channel.<id>.stats). When the service does not answer, the last numbers stay, faded,
+ * kind "channel": how many subscribe to a YouTube channel, and its views and videos where the card has room; kind
+ * "twitch": how many follow a Twitch channel. value is one report of the server (channel.<id>.stats, twitch.<id>.stats). When the service does not answer, the last numbers stay, faded,
  * until the server drops them. A tap on the icon of the service opens the channel there. With several channels (bind channel2 to channel5) a tap on the card shows the next one,
  * and it can change by itself; all are watched, so the next is there at once. Options: lib/protocol/widget-kinds.ts; texts: lib/channels/channel.ts; sizes:
  * lib/channels/channel-card.ts.
@@ -125,8 +134,7 @@ function Channel({
   const { numberWeight } = useWidgetShape();
   const service = serviceName(report.service);
   const followers = followersText(report);
-  const youTube = report.service === 'youtube';
-  const card = channelCard(room, { name: report.name, service, icon: youTube, channels, followers, word: followersWord(report), stats });
+  const card = channelCard(room, { name: report.name, service, icon: serviceIcon(report.service, 0) !== null, channels, followers, word: followersWord(report), stats });
 
   const line = { color: theme.muted, fontSize: card.text, lineHeight: lineOf(card.text) };
   const faded = old && styles.old;
@@ -140,8 +148,8 @@ function Channel({
         accessibilityRole="link"
         accessibilityLabel={`${report.name} on ${service}`}
         style={({ pressed }) => [styles.service, pressed && styles.pressed]}>
-        {/* Never faded: it is YouTube's, to be shown as it is. */}
-        {youTube ? <YouTubeIcon height={Math.max(YOUTUBE_ICON_MIN, card.text)} /> : <Text style={[line, { color }]} allowFontScaling={false}>●</Text>}
+        {/* Never faded: it is the service's, to be shown as it is. */}
+        {serviceIcon(report.service, card.text) ?? <Text style={[line, { color }]} allowFontScaling={false}>●</Text>}
         {card.service.named && (
           <Text style={[styles.strong, line, faded]} numberOfLines={1} allowFontScaling={false}>
             {service}

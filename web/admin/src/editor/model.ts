@@ -559,7 +559,7 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   // Hands have no 24 hours; the rings have the time in digits in the middle.
   if (option.name === 'format') return !['numbers', 'bars', 'minimal'].includes(String(c?.face));
   if (option.name === 'span') return c?.chart !== false;
-  if (option.name === 'rotate') return (widget.kind === 'channel' ? channelKeysOf : feedKeysOf)(widget.bind).length > 1;
+  if (option.name === 'rotate') return (widget.kind === 'feed' ? feedKeysOf : channelKeysOf)(widget.bind).length > 1;
   // Without a chart the change is of the last day anyway.
   if (option.name === 'changeOver') return c?.chart !== false && c?.change !== false;
   if (option.name === 'dateFormat') return c?.date !== false;

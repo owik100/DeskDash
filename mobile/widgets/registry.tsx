@@ -48,6 +48,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   rate: RateWidget,
   feed: FeedWidget,
   channel: ChannelWidget,
+  twitch: ChannelWidget,
   calendar: CalendarWidget,
   claude: PlanLimitsWidget,
   codex: PlanLimitsWidget,

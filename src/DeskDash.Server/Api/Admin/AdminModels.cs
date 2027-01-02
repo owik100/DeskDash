@@ -96,7 +96,7 @@ public sealed record FeedDto(string Id, string Name, string Url, string Key);
 /// <summary>Body of POST /api/admin/feeds.</summary>
 public sealed record AddFeedDto(string? Url);
 
-/// <summary>A channel added: { "id": "1f0a22b3c4d5", "name": "YouTube", "service": "youtube", "key": "channel.1f0a22b3c4d5.stats" }.</summary>
+/// <summary>A channel added: { "id": "1f0a22b3c4d5", "name": "YouTube", "service": "youtube", "key": "channel.1f0a22b3c4d5.stats" }; on Twitch "twitch" and "twitch.1f0a22b3c4d5.stats".</summary>
 public sealed record ChannelDto(string Id, string Name, string Service, string Key);
 
 /// <summary>Body of POST /api/admin/channels.</summary>
@@ -111,6 +111,10 @@ public sealed record YouTubeChangeDto(string? Key)
     // Not in a log by accident.
     public override string ToString() => nameof(YouTubeChangeDto);
 }
+
+/// <summary>Whether a Twitch account is connected; while the user has to confirm a code, the code and the page of Twitch for it.</summary>
+/// <param name="Problem">Why the last try, or the connection there was, ended.</param>
+public sealed record TwitchDto(bool Connected, string? Code, string? Url, string? Problem);
 
 /// <summary>
 /// An app or a web page a device may open: { "id": "3f9a1c07b2e4", "name": "OBS Studio", "kind": "startMenu", "target": "...",

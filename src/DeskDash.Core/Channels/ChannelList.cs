@@ -10,14 +10,17 @@ using Microsoft.Extensions.Logging;
 namespace DeskDash.Core.Channels;
 
 /// <param name="Id">Made from the service and its own id, so the same channel added again has the same data key.</param>
-/// <param name="Service">"youtube": where the channel is.</param>
+/// <param name="Service">"youtube" or "twitch": where the channel is.</param>
 /// <param name="ServiceId">What the service calls it, "UC...": it stays when the channel changes its name.</param>
 /// <param name="Name">Its name when it was added.</param>
 public sealed record Channel(string Id, string Service, string ServiceId, string Name) : ISavedItem
 {
-    /// <summary>The data key of its numbers, "channel.1f0a22b3c4d5.stats": the same for every service.</summary>
+    /// <summary>
+    /// The data key of its numbers, "twitch.1f0a22b3c4d5.stats", so a widget of one service takes only its channels. Those
+    /// of YouTube, which was the first, are "channel.1f0a22b3c4d5.stats".
+    /// </summary>
     [JsonIgnore]
-    public string Key => $"channel.{Id}.stats";
+    public string Key => $"{(Service == "twitch" ? "twitch" : "channel")}.{Id}.stats";
 
     public static string IdOf(string service, string serviceId) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{service}:{serviceId}")))[..12];
@@ -55,7 +58,7 @@ public sealed partial class ChannelList(string path, ILogger<ChannelList> logger
 
     protected override void Write(Stream stream, IReadOnlyList<Channel> items) => JsonSerializer.Serialize(stream, new ChannelsFile(items), JsonOptions);
 
-    [GeneratedRegex(@"^channel\.(?<id>[0-9a-f]{12})\.stats\z", RegexOptions.ExplicitCapture)]
+    [GeneratedRegex(@"^(channel|twitch)\.(?<id>[0-9a-f]{12})\.stats\z", RegexOptions.ExplicitCapture)]
     private static partial Regex KeyRegex();
 
     private sealed record ChannelsFile(IReadOnlyList<Channel>? Channels);

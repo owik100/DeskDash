@@ -34,7 +34,7 @@ import { CityPicker } from './CityPicker';
 import { DataPicker, type DataChoice } from './DataPicker';
 import { AppsFields } from './AppsFields';
 import { CalendarFields } from './CalendarFields';
-import { ChannelFields } from './ChannelFields';
+import { TwitchChannelFields, YouTubeChannelFields } from './ChannelFields';
 import { FeedFields } from './FeedFields';
 import { RateFields } from './RateFields';
 import { ShortcutsFields } from './ShortcutsFields';
@@ -251,7 +251,8 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, cities, style, s
             {widget.kind === 'obs' && <ObsNote />}
             {widget.kind === 'sessions' && <AnswerNote />}
             {widget.kind === 'feed' && <FeedFields key={widget.id} widget={widget} onChange={onChange} />}
-            {widget.kind === 'channel' && <ChannelFields key={widget.id} widget={widget} onChange={onChange} />}
+            {widget.kind === 'channel' && <YouTubeChannelFields key={widget.id} widget={widget} onChange={onChange} />}
+            {widget.kind === 'twitch' && <TwitchChannelFields key={widget.id} widget={widget} onChange={onChange} />}
             {widget.kind === 'calendar' && <CalendarFields key={widget.id} widget={widget} onChange={onChange} />}
             {rows(dataOptions)}
             {kind?.binds.filter(slot => !setByCatalog(slot, widget, info) && !(slot.target === 'key' && slot.unlisted)).map(slot => (

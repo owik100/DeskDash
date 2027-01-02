@@ -275,11 +275,11 @@ export interface FeedChoice {
   key: string;
 }
 
-/** One of GET /api/admin/channels, and the answer of POST: a channel added on this PC. */
+/** One of GET /api/admin/channels/{service}, and the answer of POST: a channel added on this PC. */
 export interface ChannelChoice {
   id: string;
   name: string;
-  /** "youtube". */
+  /** "youtube" or "twitch". */
   service: string;
   key: string;
 }
@@ -287,6 +287,16 @@ export interface ChannelChoice {
 /** GET and PUT /api/admin/youtube: whether the key that YouTube's numbers need is saved. It is never given back. */
 export interface YouTubeSettings {
   hasKey: boolean;
+}
+
+/** GET, POST (connect) and DELETE /api/admin/twitch: the account that Twitch's numbers need. */
+export interface TwitchSettings {
+  connected: boolean;
+  /** Waiting for the user to confirm it on the page at `url`. */
+  code: string | null;
+  url: string | null;
+  /** Why the last try, or the connection there was, ended. */
+  problem: string | null;
 }
 
 /** One of GET /api/admin/calendars, and the answer of POST: a calendar added on this PC. Its address is never given back. */

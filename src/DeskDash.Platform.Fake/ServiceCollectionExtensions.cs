@@ -30,6 +30,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IFeedSource>(sp => sp.GetRequiredService<FakeFeedSource>());
         services.AddSingleton<FakeChannelSource>(sp => new FakeChannelSource(TimeProvider.System));
         services.AddSingleton<IChannelSource>(sp => sp.GetRequiredService<FakeChannelSource>());
+        services.AddSingleton<IYouTubeKeyCheck>(sp => sp.GetRequiredService<FakeChannelSource>());
+        services.AddSingleton<IChannelSource>(_ => new FakeChannelSource(TimeProvider.System, FakeChannelSource.Twitch));
+        services.AddSingleton<FakeTwitchAccount>();
+        services.AddSingleton<ITwitchAccount>(sp => sp.GetRequiredService<FakeTwitchAccount>());
         services.AddSingleton<FakeAgentSessionsSource>(sp => new FakeAgentSessionsSource(TimeProvider.System));
         services.AddSingleton<IAgentSessionsSource>(sp => sp.GetRequiredService<FakeAgentSessionsSource>());
         services.AddSingleton<FakeAgentHook>();

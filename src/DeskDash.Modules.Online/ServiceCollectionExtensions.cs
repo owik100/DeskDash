@@ -2,6 +2,7 @@ using DeskDash.Core.Agents;
 using DeskDash.Core.Channels;
 using DeskDash.Core.Platform;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace DeskDash.Modules.Online;
 
@@ -14,11 +15,16 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICurrencySource>(sp => new FrankfurterRates(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<ICoinSource>(sp => new CoinGeckoPrices(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IFeedSource>(_ => new FeedReader());
-        services.AddSingleton<IChannelSource>(sp =>
+        services.AddSingleton(sp =>
         {
             var key = sp.GetRequiredService<YouTubeKeyStore>();
             return new YouTubeChannels(() => key.Current);
         });
+        services.AddSingleton<IChannelSource>(sp => sp.GetRequiredService<YouTubeChannels>());
+        services.AddSingleton<IYouTubeKeyCheck>(sp => sp.GetRequiredService<YouTubeChannels>());
+        services.AddSingleton(sp => new TwitchAccount(sp.GetRequiredService<TwitchTokenStore>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<TwitchAccount>>()));
+        services.AddSingleton<ITwitchAccount>(sp => sp.GetRequiredService<TwitchAccount>());
+        services.AddSingleton<IChannelSource>(sp => new TwitchChannels(sp.GetRequiredService<TwitchAccount>()));
         services.AddSingleton<ICalendarSource>(sp => new CalendarReader(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IClaudeLimitsSource, ClaudeCodeLimits>();
         services.AddSingleton<ICodexLimitsSource, CodexLimits>();

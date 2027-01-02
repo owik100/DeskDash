@@ -48,24 +48,42 @@ internal sealed class WebService : IDisposable
     public void Dispose() => _http.Dispose();
 
     /// <param name="read">Makes the result of the answer; what it throws at an unexpected one is handled here.</param>
-    /// <param name="header">One more header of the request, for a key.</param>
-    public async Task<T> AskAsync<T>(string url, Func<JsonElement, T> read, CancellationToken cancellationToken, (string Name, string Value)? header = null)
+    /// <param name="headers">More headers of the request, for a key.</param>
+    public Task<T> AskAsync<T>(string url, Func<JsonElement, T> read, CancellationToken cancellationToken, params (string Name, string Value)[] headers)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.Add(name, value);
+        }
+
+        return SendAsync(request, read, cancellationToken);
+    }
+
+    /// <summary>Sends a form. The answer can be empty: <paramref name="read"/> gets an undefined element then.</summary>
+    public Task<T> PostAsync<T>(string url, IReadOnlyDictionary<string, string> form, Func<JsonElement, T> read, CancellationToken cancellationToken) =>
+        SendAsync(new HttpRequestMessage(HttpMethod.Post, url) { Content = new FormUrlEncodedContent(form) }, read, cancellationToken);
+
+    /// <summary>The status of the error the service answered with; null when it gave no answer, or not the expected one.</summary>
+    public static HttpStatusCode? StatusOf(OnlineException problem) => (problem.InnerException as HttpRequestException)?.StatusCode;
+
+    private async Task<T> SendAsync<T>(HttpRequestMessage message, Func<JsonElement, T> read, CancellationToken cancellationToken)
     {
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            if (header is var (name, value))
-            {
-                request.Headers.Add(name, value);
-            }
-
+            using var request = message;
             using var response = await _http.SendAsync(request, cancellationToken);
             var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
                 throw _problem(response.StatusCode == HttpStatusCode.TooManyRequests
                     ? $"{_name} got too many requests from this network."
-                    : $"{_name} answered with an error ({(int)response.StatusCode}{Reason(body)}).", null);
+                    : $"{_name} answered with an error ({(int)response.StatusCode}{Reason(body)}).", new HttpRequestException(null, null, response.StatusCode));
+            }
+
+            if (body.Length == 0 && request.Method == HttpMethod.Post)
+            {
+                return read(default);
             }
 
             using var json = JsonDocument.Parse(body);

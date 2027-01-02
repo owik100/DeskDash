@@ -17,6 +17,7 @@ namespace DeskDash.Core.Tests.Providers
         private readonly string _folder = Path.Combine(Path.GetTempPath(), "deskdash-tests", Guid.NewGuid().ToString("N"));
         private readonly ManualTimeProvider _time = new();
         private readonly FakeChannelSource _source;
+        private readonly FakeChannelSource _twitch;
         private readonly ChannelList _list;
         private readonly DataStore _store;
         private readonly DemandTracker _demand;
@@ -25,10 +26,11 @@ namespace DeskDash.Core.Tests.Providers
         public ChannelProviderTests()
         {
             _source = new FakeChannelSource(_time);
+            _twitch = new FakeChannelSource(_time, FakeChannelSource.Twitch);
             _list = List();
             _store = new DataStore(_time);
             _demand = new DemandTracker(_time);
-            _channels = new ChannelProvider(_source, _list, _store, _demand, _time, NullLogger<ChannelProvider>.Instance);
+            _channels = new ChannelProvider([_source, _twitch], _list, _store, _demand, _time, NullLogger<ChannelProvider>.Instance);
         }
 
         public void Dispose()
@@ -54,6 +56,10 @@ namespace DeskDash.Core.Tests.Providers
             ChannelList.TryParseKey(one.Key, out var id).Should().BeTrue();
             id.Should().Be(one.Id);
             Channel.IdOf("twitch", "UCone").Should().NotBe(one.Id);
+            var live = _list.Add("twitch", new FoundChannel("12", "live"))!;
+            live.Key.Should().Be($"twitch.{live.Id}.stats");
+            ChannelList.TryParseKey(live.Key, out id).Should().BeTrue();
+            id.Should().Be(live.Id);
             ChannelList.TryParseKey("channel.stats", out _).Should().BeFalse();
         }
 
@@ -73,6 +79,23 @@ namespace DeskDash.Core.Tests.Providers
             _store.Get(two.Key)!.Value!.ToJsonString().Should().Be(Expected("two", "null"));
             _store.Get(gone.Key)!.Value.Should().BeNull();
             _store.Get("channel.000000000000.stats")!.Value.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task EachServiceIsAskedForItsOwn_AndOneThatFailsKeepsNothingOfTheOtherBack()
+        {
+            var (one, live) = (Add("one"), _list.Add("twitch", new FoundChannel("12live", "live"))!);
+            var unknown = _list.Add("other", new FoundChannel("1", "x"))!;
+            _source.Fixed = _ => throw new ChannelException("No key.");
+            _demand.Subscribe("phone", [one.Key, live.Key, $"channel.{live.Id}.stats", unknown.Key]);
+
+            await Refresh();
+
+            (_source.Requests, _twitch.Requests).Should().Be((1, 1));
+            _store.Get(one.Key)!.Value.Should().BeNull();
+            _store.Get(unknown.Key)!.Value.Should().BeNull();
+            var value = _store.Get(live.Key)!.Value!;
+            (value["service"]!.GetValue<string>(), value["name"]!.GetValue<string>(), value["views"]).Should().Be(("twitch", "live", null));
         }
 
         [Fact]

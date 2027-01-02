@@ -7,6 +7,7 @@ import { DataSourceFields, Setting } from '../data-source-fields';
 import { DATA_SOURCES, sourceErrors } from '../data-sources';
 import { ClaudeFields } from '../claude-fields';
 import { ObsFields } from '../obs-fields';
+import { TwitchFields } from '../twitch-fields';
 import { YouTubeFields } from '../youtube-fields';
 import { SETTINGS_ADDRESS, settingsTabOf, type SettingsTab } from '../sections';
 import { setLeaveGuard } from '../leave-guard';
@@ -324,6 +325,11 @@ export function SettingsPage() {
                 <h2>YouTube</h2>
                 <p className="muted small-text">For: YouTube channel</p>
                 <YouTubeFields draft={youTube} onChange={updateYouTube} saves={youTubeSaves} />
+              </section>
+              <section>
+                <h2>Twitch</h2>
+                <p className="muted small-text">For: Twitch channel</p>
+                <TwitchFields />
               </section>
               <section>
                 <h2>Claude Code</h2>

@@ -5,7 +5,7 @@ namespace DeskDash.Core.Platform;
 /// <summary>The public numbers of channels on a service such as YouTube: who follows them, and how much they have.</summary>
 public interface IChannelSource
 {
-    /// <summary>"youtube": in the saved channels and in the values, where the app reads the words from.</summary>
+    /// <summary>"youtube" or "twitch": in the saved channels and in the values, where the app reads the words from.</summary>
     string Service { get; }
 
     /// <summary>
@@ -14,10 +14,14 @@ public interface IChannelSource
     /// </summary>
     Task<FoundChannel?> FindAsync(string text, CancellationToken cancellationToken);
 
-    /// <summary>The numbers of these channels by the service's ids, in one request; one it does not know is left out.</summary>
+    /// <summary>The numbers of these channels by the service's ids, asked for together; one it does not know is left out.</summary>
     Task<IReadOnlyDictionary<string, ChannelReport>> GetAsync(IReadOnlyList<string> serviceIds, CancellationToken cancellationToken);
+}
 
-    /// <summary>Tries a key the user typed. Throws <see cref="ChannelException"/>, saying why, when the service does not take it.</summary>
+/// <summary>Tries a key of the YouTube Data API that the user typed.</summary>
+public interface IYouTubeKeyCheck
+{
+    /// <summary>Throws <see cref="ChannelException"/>, saying why, when YouTube does not take it.</summary>
     Task CheckKeyAsync(string key, CancellationToken cancellationToken);
 }
 

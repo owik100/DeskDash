@@ -37,6 +37,9 @@ describe('a channel', () => {
     assert.equal(channelSaid(report, ['412 videos']), 'Example on YouTube, 123,000 subscribers, 412 videos');
     const hidden = { ...report, followers: null };
     assert.deepEqual([followersText(hidden), channelSaid(hidden, [])], ['Hidden', 'Example on YouTube, subscribers hidden']);
+    const live = readChannel({ service: 'twitch', name: 'Live', link: 'https://www.twitch.tv/live', followers: 8420, views: null, videos: null })!;
+    assert.deepEqual([followersText(live), followersWord(live), statTexts(live, { views: true, videos: true })], ['8,420', 'followers', []]);
+    assert.equal(channelSaid(live, []), 'Live on Twitch, 8,420 followers');
     // A server newer than the app can know more services.
     const other = { ...report, service: 'other', followers: 1 };
     assert.deepEqual([serviceName('other'), followersWord(other)], ['other', 'follower']);
