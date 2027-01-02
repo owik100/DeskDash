@@ -318,7 +318,11 @@ export function SettingsPage() {
       {form && current && tab === 'sources' && (
         <section className="settings-extra">
           <h2>Claude Code</h2>
-          <p className="muted small-text">When Claude Code asks you something or needs a permission, you can also answer on your phone. For Codex and OpenCode there is nothing to turn on here.</p>
+          <p className="muted small-text">
+            When Claude Code asks you something or needs a permission, you can also answer on your phone. Claude Code needs
+            an entry in its own settings for that, which DeskDash adds when you turn this on. Codex and OpenCode work
+            without it. Which devices may answer is set in <a href="#/devices">Devices → Permissions</a>, for all three.
+          </p>
           <ClaudeFields />
         </section>
       )}

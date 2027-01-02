@@ -64,6 +64,12 @@ export const OPEN_IN_EDITOR = 'deskdash.editor.open';
  */
 export const CREATE_IN_EDITOR = 'deskdash.editor.create';
 
+/** Opens the editor with this dashboard. */
+export function editDashboard(id: string): void {
+  sessionStorage.setItem(OPEN_IN_EDITOR, id);
+  window.location.hash = '#/editor';
+}
+
 /** The dashboard the Dashboards page asked for, if any (see CREATE_IN_EDITOR). */
 function requestedDashboard(): { name: string; profile: string } | undefined {
   try {

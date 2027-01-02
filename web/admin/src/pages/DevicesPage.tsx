@@ -8,7 +8,7 @@ import { ErrorNote, Loading } from '../components';
 import { Setting } from '../data-source-fields';
 import { formatAgo } from '../format';
 import { QrCode } from '../QrCode';
-import { SETTINGS_ADDRESS } from '../sections';
+import { SETTINGS_ADDRESS, deviceInAddress } from '../sections';
 import { appText, connectedBy } from '../status-view';
 import { useAdmin } from '../use-admin';
 import { USB_CHOICE_KEY, pairingAddresses, usbSummary } from '../usb-pairing';
@@ -41,6 +41,14 @@ export function DevicesPage() {
   const [open, setOpen] = useState<string>();
   const [actionError, setActionError] = useState<AdminError>();
   const [paired, setPaired] = useState<AdminDevice>();
+
+  // Come from a device's row on the Status page: that one comes into view and lights up for a moment.
+  const [target] = useState(() => deviceInAddress(window.location.hash));
+  const targetRow = useRef<HTMLDivElement>(null);
+  const listed = data !== undefined;
+  useEffect(() => {
+    if (listed) targetRow.current?.scrollIntoView({ block: 'nearest' });
+  }, [listed]);
 
   // Ids known when the window opened: a new one in the list is the device that just paired.
   const knownIds = useRef<Set<string>>(new Set());
@@ -127,7 +135,10 @@ export function DevicesPage() {
             <p className="muted">No device is paired yet. Pair a device adds one.</p>
           ) : (
             data.devices.map(device => (
-              <div className="list-row device-row" key={device.id}>
+              <div
+                className={device.id === target ? 'list-row device-row arrived' : 'list-row device-row'}
+                key={device.id}
+                ref={device.id === target ? targetRow : undefined}>
                 <span className={device.connected ? 'state-dot on' : 'state-dot'} aria-hidden />
                 <div className="grow">
                   <NameField device={device} onSave={name => void change(device, name, device.dashboardId)} />

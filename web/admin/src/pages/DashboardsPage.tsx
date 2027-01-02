@@ -4,7 +4,7 @@ import type { AdminDashboard, AdminDashboards } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading } from '../components';
 import { useDashboardsChanged } from '../desk';
-import { CREATE_IN_EDITOR, OPEN_IN_EDITOR } from './EditorPage';
+import { CREATE_IN_EDITOR, editDashboard } from './EditorPage';
 import { PROFILES } from '../editor/model';
 import { NewDashboardDialog } from '../editor/NewDashboardDialog';
 import { useAdmin } from '../use-admin';
@@ -42,11 +42,6 @@ export function DashboardsPage() {
     }
   }
 
-  function edit(id: string) {
-    sessionStorage.setItem(OPEN_IN_EDITOR, id);
-    window.location.hash = '#/editor';
-  }
-
   return (
     <>
       <header className="page-head with-actions">
@@ -77,7 +72,7 @@ export function DashboardsPage() {
               data.dashboards.map(dashboard => (
                 <div className="list-row" key={dashboard.id}>
                   <div className="grow">
-                    <button type="button" className="link row-title" onClick={() => edit(dashboard.id)}>
+                    <button type="button" className="link row-title" onClick={() => editDashboard(dashboard.id)}>
                       {dashboard.name}
                     </button>
                     <div className="muted small-text ellipsis">
@@ -89,7 +84,7 @@ export function DashboardsPage() {
                     </div>
                   </div>
                   <div className="row-actions">
-                    <button type="button" className="ghost" onClick={() => edit(dashboard.id)}>
+                    <button type="button" className="ghost" onClick={() => editDashboard(dashboard.id)}>
                       Edit
                     </button>
                     <button type="button" className="danger" disabled={busy === dashboard.id} onClick={() => void remove(dashboard)}>

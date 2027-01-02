@@ -4,17 +4,18 @@ import type { HistoryPoint } from '@protocol/client';
 import type { PaletteName } from '@theme';
 import { edition } from '@edition';
 
-import type { AdminDashboards, AdminDevices, AdminStatus, FeatureStatus } from '../admin-types';
+import type { AdminDashboards, AdminDevices, AdminStatus, DashboardProblem, FeatureStatus } from '../admin-types';
 import { AdminError, adminFetch } from '../api';
 import { ErrorNote, Loading, SetupSteps } from '../components';
-import { desk } from '../desk';
+import { desk, useDashboardsChanged } from '../desk';
 import { useCatalog, useLiveValue } from '../editor/live';
 import { formatDuration } from '../format';
 import { QrCode } from '../QrCode';
-import { SETTINGS_ADDRESS } from '../sections';
+import { SETTINGS_ADDRESS, deviceAddress } from '../sections';
 import { DOWNLOAD_URL, appText, connectedBy, currentStep, memoryText, protocolText, setupSteps, sparkline, type SetupStep } from '../status-view';
 import { useAdmin } from '../use-admin';
 import { PAIR_ON_OPEN } from './DevicesPage';
+import { editDashboard } from './EditorPage';
 
 /**
  * Kept in this browser: the user chose to skip the first setup, or its CPU temperature step, or said the app is
@@ -49,7 +50,9 @@ const EditorCallout = edition.simulation?.EditorCallout;
 export function StatusPage() {
   const status = useAdmin<AdminStatus>('/api/admin/status', 5_000);
   const devices = useAdmin<AdminDevices>('/api/admin/devices', 5_000);
-  const dashboards = useAdmin<AdminDashboards>('/api/admin/dashboards').data?.dashboards ?? [];
+  const dashboardList = useAdmin<AdminDashboards>('/api/admin/dashboards');
+  useDashboardsChanged(dashboardList.reload);
+  const dashboards = dashboardList.data?.dashboards ?? [];
   const data = status.data;
   const cpuTemperature = data?.features.find(f => f.feature === 'cpuTemperature');
 
@@ -61,6 +64,7 @@ export function StatusPage() {
       {EditorCallout && <EditorCallout />}
       {status.error && <ErrorNote error={status.error} />}
       {status.loading && !data && !status.error && <Loading />}
+      {data && data.dashboards.problems.length > 0 && <SkippedFiles problems={data.dashboards.problems} />}
       {data && devices.data && <GettingStarted pairedDevices={devices.data.devices.length} cpuTemperature={cpuTemperature} />}
       {data && (
         <>
@@ -81,19 +85,28 @@ export function StatusPage() {
                   devices.data.devices.map(device => {
                     const connection = data.devices.find(c => c.deviceId === device.id);
                     // Only a dashboard set in Devices: without one the device shows its own choice, which the server doesn't know.
-                    const shows = device.dashboardId
-                      ? `shows ${dashboards.find(d => d.id === device.dashboardId)?.name ?? device.dashboardId}`
-                      : undefined;
+                    const shows = connection ? device.dashboardId : undefined;
+                    const shown = dashboards.find(d => d.id === shows);
                     const how = connection
-                      ? [connectedBy(connection.address) ?? 'Connected', appText(connection.app, connection.protocol), shows].filter(Boolean).join(' · ')
+                      ? [connectedBy(connection.address) ?? 'Connected', appText(connection.app, connection.protocol)].filter(Boolean).join(' · ')
                       : 'Not connected';
                     return (
-                      <div className="status-row" key={device.id} title={connection?.address ? `From ${connection.address}` : undefined}>
+                      <div className="status-row open-row" key={device.id} title={connection?.address ? `From ${connection.address}` : undefined}>
                         <span className={connection ? 'state-dot on' : 'state-dot'} aria-hidden />
                         <div className="grow">
-                          <div className="strong">{device.name}</div>
+                          <a className="row-open" href={deviceAddress(device.id)}>
+                            {device.name}
+                          </a>
                           <div className="muted small-text ellipsis">
                             {how}
+                            {shows && ' · shows '}
+                            {shown ? (
+                              <button type="button" className="link" title="Open it in the editor" onClick={() => editDashboard(shown.id)}>
+                                {shown.name}
+                              </button>
+                            ) : (
+                              shows
+                            )}
                           </div>
                         </div>
                         {connection && (
@@ -101,6 +114,7 @@ export function StatusPage() {
                             {formatDuration((Date.now() - Date.parse(connection.connectedAt)) / 1000)}
                           </span>
                         )}
+                        <RowArrow />
                       </div>
                     );
                   })
@@ -110,24 +124,28 @@ export function StatusPage() {
 
             <ServerCard status={data} />
           </div>
-
-          {/* Only when something needs a look: a file the server skipped isn't shown on any device. */}
-          {data.dashboards.problems.length > 0 && (
-            <section className="card problems">
-              <h2>Dashboards</h2>
-              <p>
-                <a href="#/dashboards">
-                  {data.dashboards.problems.length === 1
-                    ? '1 dashboard file is skipped'
-                    : `${data.dashboards.problems.length} dashboard files are skipped`}
-                </a>{' '}
-                because of problems.
-              </p>
-            </section>
-          )}
         </>
       )}
     </>
+  );
+}
+
+/** At the right of a row that opens something. */
+function RowArrow() {
+  return (
+    <span className="faint" aria-hidden>
+      ›
+    </span>
+  );
+}
+
+/** First on the page, as something needs a look: a file the server skipped isn't shown on any device. */
+function SkippedFiles({ problems }: { problems: DashboardProblem[] }) {
+  return (
+    <section className="card problems">
+      <a href="#/dashboards">{problems.length === 1 ? '1 dashboard file is skipped' : `${problems.length} dashboard files are skipped`}</a>{' '}
+      because of problems.
+    </section>
   );
 }
 

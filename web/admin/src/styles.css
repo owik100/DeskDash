@@ -120,6 +120,10 @@ button:disabled {
   color: var(--accent);
 }
 
+a.link {
+  text-decoration: none;
+}
+
 .link:hover {
   text-decoration: underline;
 }
@@ -467,6 +471,15 @@ button:disabled {
 /* A section below the form, with a Save of its own. */
 .settings-extra {
   margin-top: 8px;
+}
+
+/* What the card under it is for; closer to its heading than to the card. */
+.settings-extra > h2:has(+ p) {
+  margin-bottom: 4px;
+}
+
+.settings-extra > p {
+  margin-bottom: 12px;
 }
 
 /* Settings as rows in one card, like Windows Settings: name and a short description left, the control right. */
@@ -1156,6 +1169,54 @@ button:disabled {
 
 .state-dot.on {
   background: var(--ok);
+}
+
+/* A row that opens something: its name is the link, stretched over the whole row; a link inside stays over it. */
+.open-row {
+  position: relative;
+}
+
+.open-row:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.row-open,
+.row-open:hover {
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+
+.row-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.row-open:focus-visible {
+  outline: none;
+}
+
+.row-open:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.open-row .ellipsis .link {
+  position: relative;
+  z-index: 1;
+}
+
+/* The device whose row was clicked on Status. */
+.arrived {
+  animation: arrived 2s ease-out;
+}
+
+@keyframes arrived {
+  from {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
 }
 
 /* Devices and server side by side: one look covers both. */
