@@ -9,8 +9,6 @@ import {
   BUTTONS_GAP,
   DETAILS_FROM,
   DETAILS_HEIGHT,
-  REPEAT_AFTER_MS,
-  REPEAT_EVERY_MS,
   buttonsLayout,
   formatNumber,
   stepValue,
@@ -22,7 +20,7 @@ import {
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { DetailsLine } from '@/widgets/widget-details';
-import { useOptimistic, useStatusLook, useWidgetAction } from '@/widgets/widget-hooks';
+import { useHoldToRepeat, useOptimistic, useStatusLook, useWidgetAction } from '@/widgets/widget-hooks';
 import { optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
@@ -81,15 +79,8 @@ function Buttons({ widget, width, height, valueKey, setId }: WidgetProps & { val
       }, SEND_EVERY_MS),
     [run],
   );
-  const timers = useRef<{ after?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval> }>({});
-  const stopRepeat = () => {
-    clearTimeout(timers.current.after);
-    clearInterval(timers.current.every);
-    timers.current = {};
-  };
   // A new sender (the action changed) or the card going: what is waiting still goes to the PC.
   useEffect(() => () => send.flush(), [send]);
-  useEffect(() => () => stopRepeat(), []);
 
   const move = (direction: 1 | -1) => {
     if (latest.current === null) return;
@@ -100,17 +91,9 @@ function Buttons({ widget, width, height, valueKey, setId }: WidgetProps & { val
     setPressing(next);
     send(next);
   };
-  const press = (direction: 1 | -1) => {
-    stopRepeat();
-    lastSent.current = null;
-    move(direction);
-    timers.current.after = setTimeout(() => {
-      timers.current.every = setInterval(() => move(direction), REPEAT_EVERY_MS);
-    }, REPEAT_AFTER_MS);
-  };
   const release = () => {
-    stopRepeat();
     send.flush();
+    lastSent.current = null;
     if (moved.current && latest.current !== null) hold(latest.current);
     moved.current = false;
     setPressing(null);
@@ -140,7 +123,6 @@ function Buttons({ widget, width, height, valueKey, setId }: WidgetProps & { val
         accessibilityValue={current === null ? undefined : { text: `${formatNumber(current, keyInfo?.precision ?? 0)}${unit}` }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={event => {
-          lastSent.current = null;
           move(event.nativeEvent.actionName === 'increment' ? 1 : -1);
           release();
         }}>
@@ -152,8 +134,8 @@ function Buttons({ widget, width, height, valueKey, setId }: WidgetProps & { val
             track={theme.track}
             disabled={!canPress}
             dimmed={!canPress || current <= min}
-            onPressIn={() => press(-1)}
-            onPressOut={release}
+            onStep={() => move(-1)}
+            onEnd={release}
           />
           <View style={styles.middle}>
             <View style={styles.reading}>
@@ -181,8 +163,8 @@ function Buttons({ widget, width, height, valueKey, setId }: WidgetProps & { val
             track={theme.track}
             disabled={!canPress}
             dimmed={!canPress || current >= max}
-            onPressIn={() => press(1)}
-            onPressOut={release}
+            onStep={() => move(1)}
+            onEnd={release}
           />
         </View>
         {showDetails && <DetailsLine widget={widget} keys={details} mainKey={valueKey} width={inner.width} />}
@@ -200,24 +182,22 @@ interface StepButtonProps {
   disabled: boolean;
   /** At its end of the range: still pressable (a tap does nothing), so letting go of a held button always counts. */
   dimmed: boolean;
-  onPressIn: () => void;
-  onPressOut: () => void;
+  onStep: () => void;
+  onEnd: () => void;
 }
 
 /**
  * A − or + button: a rounded square in the track color, the sign in the accent; dimmed at the end of the range. Its
- * handlers are always given, so letting go of a button that reached the end still ends the hold; it keeps the touch
- * against the page swipe, as the slider does.
+ * handlers are always given, so letting go of a button that reached the end still ends the hold.
  */
-function StepButton({ sign, size, color, track, disabled, dimmed, onPressIn, onPressOut }: StepButtonProps) {
+function StepButton({ sign, size, color, track, disabled, dimmed, onStep, onEnd }: StepButtonProps) {
+  const hold = useHoldToRepeat(onStep, onEnd);
   const bar = Math.round(size * 0.4);
   const thickness = Math.max(2, Math.round(size / 14));
   return (
     <Pressable
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
+      {...hold}
       disabled={disabled}
-      cancelable={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       hitSlop={6}

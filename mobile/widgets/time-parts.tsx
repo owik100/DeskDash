@@ -1,11 +1,11 @@
-import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
 import { PICTURE_GAP, TIME_LINE } from '@/lib/timers/time-card';
-import { REPEAT_AFTER_MS, REPEAT_EVERY_MS } from '@/lib/widget-logic';
+import { useHoldToRepeat } from '@/widgets/widget-hooks';
 
 /** The big digits of a stopwatch or a timer. */
 export function TimeText({ text, size, color }: { text: string; size: number; color: string }) {
@@ -33,7 +33,7 @@ export function PicturedTime({ picture, above, children }: { picture: ReactNode;
 
 /**
  * A button under the time: a rounded square like − and + of the volume; the main one filled with the accent. `repeat`:
- * it acts when touched and goes on while held, else on a tap, with holding for something else (onLongPress).
+ * it goes on while held (useHoldToRepeat), else holding is for something else (onLongPress).
  */
 export function TimeButton({
   icon,
@@ -61,24 +61,11 @@ export function TimeButton({
   onLongPress?: () => void;
 }) {
   const theme = useTheme();
-  const timers = useRef<{ after?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval> }>({});
-  const stop = () => {
-    clearTimeout(timers.current.after);
-    clearInterval(timers.current.every);
-    timers.current = {};
-  };
-  useEffect(() => stop, []);
-  const hold = () => {
-    stop();
-    onPress();
-    timers.current.after = setTimeout(() => {
-      timers.current.every = setInterval(onPress, REPEAT_EVERY_MS);
-    }, REPEAT_AFTER_MS);
-  };
+  const hold = useHoldToRepeat(onPress);
 
   return (
     <Pressable
-      {...(repeat ? { onPressIn: hold, onPressOut: stop, cancelable: false } : { onPress, onLongPress })}
+      {...(repeat ? hold : { onPress, onLongPress })}
       disabled={disabled}
       hitSlop={4}
       accessibilityRole="button"

@@ -102,6 +102,17 @@ export interface DeskClientOptions {
 
 const NO_HISTORY: readonly HistoryPoint[] = Object.freeze([]);
 
+/** How long the last value of a key stays after nobody watches it (see {@link DeskClient.last}), */
+const LAST_MS = 60_000;
+/** and how long when it is watched again and the server has not sent a new one. */
+const LAST_WATCHED_MS = 5_000;
+
+interface Last {
+  value: DataValue;
+  history: readonly HistoryPoint[];
+  until: number;
+}
+
 /**
  * One connection to the server's /hubs/desk for the whole app.
  *
@@ -137,6 +148,9 @@ export class DeskClient {
   private connectedBefore = false;
   private readonly values = new Map<string, DataValue>();
   private readonly histories = new Map<string, readonly HistoryPoint[]>();
+  private readonly lasts = new Map<string, Last>();
+  private readonly forgetListeners = new Set<() => void>();
+  private forgetTimer: ReturnType<typeof setTimeout> | undefined;
   /** Watchers per key; the number of watchers is the key's reference count. */
   private readonly watchers = new Map<string, Set<() => void>>();
   /** Keys subscribed on the server in the current connection. */
@@ -366,6 +380,41 @@ export class DeskClient {
   history = (key: string): readonly HistoryPoint[] => this.histories.get(key) ?? NO_HISTORY;
 
   /**
+   * What {@link get} gave before the last watcher left, for a minute, or until the new value is there: for a page that
+   * comes back or waits beside the open one, so it does not start empty. {@link get} itself forgets it at once.
+   */
+  last = (key: string): DataValue | undefined => this.lasts.get(key)?.value;
+
+  /** The readings that went with {@link last}. */
+  lastHistory = (key: string): readonly HistoryPoint[] => this.lasts.get(key)?.history ?? NO_HISTORY;
+
+  /** Called when some {@link last} values are gone, for those who show them without watching the key. */
+  onForget = (listener: () => void): (() => void) => {
+    this.forgetListeners.add(listener);
+    return () => this.forgetListeners.delete(listener);
+  };
+
+  private forgetLater(): void {
+    clearTimeout(this.forgetTimer);
+    this.forgetTimer = undefined;
+    if (this.lasts.size === 0) return;
+    const next = Math.min(...[...this.lasts.values()].map(last => last.until));
+    this.forgetTimer = setTimeout(() => this.forget(), Math.max(0, next - Date.now()) + 1);
+    // Node (the tests) would wait for it at the end; there is nothing to wait for.
+    (this.forgetTimer as { unref?: () => void }).unref?.();
+  }
+
+  private forget(): void {
+    const now = Date.now();
+    const gone = [...this.lasts].filter(([, last]) => last.until <= now).map(([key]) => key);
+    gone.forEach(key => this.lasts.delete(key));
+    this.forgetLater();
+    if (gone.length === 0) return;
+    gone.forEach(key => this.watchers.get(key)?.forEach(listener => listener()));
+    this.forgetListeners.forEach(listener => listener());
+  }
+
+  /**
    * How far this device's clock is ahead of the PC's, in ms (negative: behind), with the way of a message in it; 0 before
    * the first one. Added to a time of the PC it gives that moment on this device's clock.
    */
@@ -379,6 +428,12 @@ export class DeskClient {
       if (!set) continue; // sent before our Unsubscribe reached the server
 
       this.values.set(key, value);
+      const last = this.lasts.get(key);
+      if (last) {
+        // Its readings go on from there; the server's last minute, which comes next, fills the gap.
+        if (!this.histories.has(key) && last.history.length > 0) this.histories.set(key, last.history);
+        this.lasts.delete(key);
+      }
       if (typeof value.v === 'number') this.record(key, value.v);
       set.forEach(listener => listener());
     }
@@ -449,11 +504,18 @@ export class DeskClient {
 
     for (const key of remove) {
       this.subscribed.delete(key);
-      // Nobody shows it now; an old value or a chart with a gap would be wrong when it comes back.
+      // Nobody shows it now; an old value or a chart with a gap would be wrong when it comes back later (see last).
+      const value = this.values.get(key);
+      if (value) this.lasts.set(key, { value, history: this.history(key), until: Date.now() + LAST_MS });
       this.values.delete(key);
       this.histories.delete(key);
     }
-    add.forEach(key => this.subscribed.add(key));
+    for (const key of add) {
+      this.subscribed.add(key);
+      const last = this.lasts.get(key);
+      if (last) last.until = Math.min(last.until, Date.now() + LAST_WATCHED_MS);
+    }
+    this.forgetLater();
 
     try {
       if (remove.length > 0) await this.hub.invoke('Unsubscribe', remove);

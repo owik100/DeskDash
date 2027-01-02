@@ -512,6 +512,55 @@ describe('data', () => {
     assert.deepEqual(client.history('cpu.usage'), []);
   });
 
+  test('the last value and history stay beside it, for a page that comes back, until the new ones come', async () => {
+    await connected();
+    const stop = client.watch('cpu.usage', () => {});
+    await settle();
+    const now = Math.floor(Date.now() / 1000);
+    hub.send({ ts: now, values: { 'cpu.usage': { v: 5 } } });
+    stop();
+    await settle();
+    assert.deepEqual(client.last('cpu.usage'), { v: 5 });
+    assert.deepEqual(client.lastHistory('cpu.usage').map(p => p.v), [5]);
+
+    client.watch('cpu.usage', () => {});
+    await settle();
+    assert.equal(client.get('cpu.usage'), undefined);
+    assert.deepEqual(client.last('cpu.usage'), { v: 5 });
+
+    hub.send({ ts: now, values: { 'cpu.usage': { v: 7 } } });
+    assert.deepEqual(client.get('cpu.usage'), { v: 7 });
+    assert.equal(client.last('cpu.usage'), undefined);
+    assert.deepEqual(client.history('cpu.usage').map(p => p.v), [5, 7]);
+  });
+
+  test('the last value is forgotten after a minute, sooner when it is watched and nothing new comes', async t => {
+    await connected();
+    for (const key of ['cpu.usage', 'ram.usage']) {
+      const stop = client.watch(key, () => {});
+      await settle();
+      hub.send({ ts: 1, values: { [key]: { v: 5 } } });
+      stop();
+      await settle();
+    }
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+    let heard = 0;
+    let forgotten = 0;
+    client.onForget(() => forgotten++);
+    client.watch('cpu.usage', () => heard++);
+    t.mock.timers.tick(1);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+
+    t.mock.timers.tick(5_100);
+    assert.equal(client.last('cpu.usage'), undefined);
+    assert.equal(heard, 1);
+    assert.deepEqual(client.last('ram.usage'), { v: 5 });
+
+    t.mock.timers.tick(60_000);
+    assert.equal(client.last('ram.usage'), undefined);
+    assert.equal(forgotten, 2);
+  });
+
   test('values stay while paused, so the screen does not go blank in the background', async () => {
     await connected();
     client.watch('cpu.usage', () => {});

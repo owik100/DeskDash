@@ -26,7 +26,7 @@ import { DashboardButton } from '@/components/dashboard-button';
 import { HeadWidgets } from '@/components/head-widgets';
 import { HiddenBar, useHiddenBar } from '@/components/hidden-bar';
 import { PageGrid } from '@/components/page-grid';
-import { PageSlide, usePageSwipe } from '@/components/page-slide';
+import { PageSlide, usePager } from '@/components/page-slide';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { BROWSER_CLIENT } from '@/constants/browser-client';
@@ -262,13 +262,12 @@ function lock(orientation: ScreenOrientation.OrientationLock) {
 }
 
 /**
- * One dashboard: its pages switched with the bar or by swiping. Only the open page is mounted, so the server
- * sends only the data on screen, and what OnlineWatch and CriticalSounds watch on the others.
+ * One dashboard: its pages switched with the bar or by swiping. The pages beside the open one are mounted too, to come with
+ * the finger, but they wait (components/page-slide.tsx), so the server sends only the data on screen, and what OnlineWatch
+ * and CriticalSounds watch on the others.
  */
 function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: DashboardList | null }) {
   const [pageId, setPageId] = useState(dashboard.pages[0]?.id);
-  // 1: the new page comes from the right, -1: from the left, 0: no animation (first show, reload).
-  const [direction, setDirection] = useState(0);
   // The room left for the grid under the top bar; measured, since the bar takes what it needs. The grid lies over
   // this area (absolute), so its own size never feeds back into the measure: otherwise, after the phone turns
   // sideways, the grid sized for the upright screen would keep the area tall and the page would scroll.
@@ -287,7 +286,6 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
   const go = useCallback(
     (to: number) => {
       if (to < 0 || to >= pages.length || to === index) return;
-      setDirection(to > index ? 1 : -1);
       setPageId(pages[to].id);
     },
     [index, pages],
@@ -313,7 +311,7 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
     return onDashboard.show(pages.flatMap(refs), key => go(pages.findIndex(p => refs(p).includes(key))));
   }, [dashboard.id, pages, go]);
 
-  const swipe = usePageSwipe({ pageId: page?.id, index, count: pages.length, width: screenWidth, go, onTouch: bar.hide });
+  const pager = usePager({ ids: pages.map(p => p.id), index, width: screenWidth, go, onTouch: bar.hide });
 
   const measure = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -342,18 +340,28 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
       <OnlineWatch dashboard={dashboard} />
       <LimitWatch dashboard={dashboard} />
       <SessionWatch dashboard={dashboard} />
-      <View style={styles.fill} {...swipe.handlers}>
+      <View style={styles.fill} {...pager.handlers}>
         {!barHidden && topBar}
         <View style={styles.fill} onLayout={measure}>
-          {area && (
-            <PageSlide key={page.id} id={page.id} from={direction} width={screenWidth} drag={swipe.drag} style={styles.layer}>
-              {page.widgets.length === 0 ? (
-                <Message text="This page has no widgets yet." />
-              ) : (
-                <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} covered={covered} />
-              )}
-            </PageSlide>
-          )}
+          {area &&
+            pages.map((p, i) =>
+              pager.made(p.id) ? (
+                <PageSlide
+                  key={p.id}
+                  place={i}
+                  width={screenWidth}
+                  scroll={pager.scroll}
+                  open={i === index}
+                  live={pager.live(p.id)}
+                  style={styles.layer}>
+                  {p.widgets.length === 0 ? (
+                    <Message text="This page has no widgets yet." />
+                  ) : (
+                    <PageGrid page={p} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} covered={covered} />
+                  )}
+                </PageSlide>
+              ) : null,
+            )}
         </View>
       </View>
       {barHidden && <HiddenBar state={bar}>{topBar}</HiddenBar>}

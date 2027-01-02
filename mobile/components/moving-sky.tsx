@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { Shapes, SkyPicture } from '@/components/picture';
+import { usePageLive } from '@/lib/dashboard-context';
 import { skyLayers, type Motion, type Sky, type SkyShape } from '@/lib/weather/pictures';
 
 /** One way of each motion, in ms: slow, so the card does not draw the eye from the rest of the dashboard. */
@@ -46,8 +47,10 @@ export function MovingSky({ sky, day, size }: { sky: Sky; day: boolean; size: nu
 function Layer({ motion, shapes, size }: { motion: Motion; shapes: readonly SkyShape[]; size: number }) {
   /** 0 to 1: how far along its motion the layer is. */
   const progress = useSharedValue(0);
+  const live = usePageLive();
 
   useEffect(() => {
+    if (!live) return;
     const duration = TIME[motion];
     progress.value = 0;
     if (motion === 'flash') {
@@ -58,7 +61,7 @@ function Layer({ motion, shapes, size }: { motion: Motion; shapes: readonly SkyS
       progress.value = withRepeat(withTiming(1, { duration, easing: back ? Easing.inOut(Easing.sin) : Easing.linear }), -1, back);
     }
     return () => cancelAnimation(progress);
-  }, [motion, progress]);
+  }, [motion, progress, live]);
 
   const style = useAnimatedStyle(() => {
     const p = progress.value;

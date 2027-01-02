@@ -185,7 +185,7 @@ export function stepValue(current: number, direction: 1 | -1, step: number, min:
 export const BUTTONS_GAP = 6;
 
 /** Holding a − or + button repeats it after this long, then every REPEAT_EVERY_MS. */
-export const REPEAT_AFTER_MS = 400;
+export const REPEAT_AFTER_MS = 300;
 export const REPEAT_EVERY_MS = 100;
 
 /**

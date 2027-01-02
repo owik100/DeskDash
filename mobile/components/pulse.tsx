@@ -2,6 +2,8 @@ import { useEffect, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
+import { usePageLive } from '@/lib/dashboard-context';
+
 const HALF_PERIOD = 900;
 const FAINTEST = 0.4;
 
@@ -10,7 +12,8 @@ const FAINTEST = 0.4;
  * the same content goes on when it has come. Still with "reduce motion" on in the system.
  */
 export function Pulse({ on, style, children }: { on: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
-  const moves = !useReducedMotion() && on;
+  const live = usePageLive();
+  const moves = !useReducedMotion() && on && live;
   const opacity = useSharedValue(1);
 
   useEffect(() => {

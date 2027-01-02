@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { usePageLive } from '@/lib/dashboard-context';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useWidgetShape } from '@/hooks/use-widget-style';
 import { BLINK_HALF_PERIOD_MS, type StatusLook } from '@/lib/widget-logic';
@@ -171,11 +172,12 @@ export function WidgetCard({
  */
 function AlertFrame({ color, halfPeriod, radius }: { color: string; halfPeriod: number; radius: number }) {
   const reduceMotion = useReducedMotion();
+  const live = usePageLive();
   const opacity = useSharedValue(1);
 
   useEffect(() => {
     opacity.value = 1;
-    if (halfPeriod > 0 && !reduceMotion) {
+    if (halfPeriod > 0 && !reduceMotion && live) {
       opacity.value = withRepeat(
         withTiming(0.15, { duration: halfPeriod, easing: Easing.inOut(Easing.sin) }),
         -1,
@@ -183,7 +185,7 @@ function AlertFrame({ color, halfPeriod, radius }: { color: string; halfPeriod: 
       );
     }
     return () => cancelAnimation(opacity);
-  }, [halfPeriod, reduceMotion, opacity]);
+  }, [halfPeriod, reduceMotion, opacity, live]);
 
   const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
 

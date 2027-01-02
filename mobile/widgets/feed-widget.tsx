@@ -4,7 +4,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
-import { useDashboardId } from '@/lib/dashboard-context';
+import { useDashboardId, usePageLive } from '@/lib/dashboard-context';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
 import { AGE_GAP, ROW_GAP, SWITCH_GAP, TOP_GAP, feedCard, feedKeysOf, hasSwitch, nextWithNews, readFeed, smallOf, type FeedCard, type FeedRow } from '@/lib/feeds/feed';
 import { openLink } from '@/lib/open-link';
@@ -96,11 +96,12 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
   // Counted again from every change, by a tap too.
   const seconds = Number(optionString(widget, 'rotate')) || 0;
   const following = keys[nextWithNews(keys.map((_, i) => (feeds[i].feed?.items.length ?? 0) > 0), index)];
+  const live = usePageLive();
   useEffect(() => {
-    if (seconds === 0 || following === undefined || following === key) return;
+    if (!live || seconds === 0 || following === undefined || following === key) return;
     const timer = setTimeout(() => show(following), seconds * 1000);
     return () => clearTimeout(timer);
-  }, [seconds, key, following, show]);
+  }, [live, seconds, key, following, show]);
 
   // By the minute: the ages.
   const now = useNow('minute').getTime();

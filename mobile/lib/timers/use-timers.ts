@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { PreviewContext, useDashboardId } from '@/lib/dashboard-context';
+import { PreviewContext, useDashboardId, usePageLive } from '@/lib/dashboard-context';
 import { notices, type NoticeAccess } from '@/lib/timers/notices-device';
 import { createOnScreen, type WidgetRefs } from '@/lib/timers/on-screen';
 import { createTimerStore, type TimerEntries } from '@/lib/timers/timer-store';
@@ -56,13 +56,15 @@ export function useTimerEntry(
 
 /**
  * The time for what is on screen, new every `every` ms while running, in step with `anchor` (a timer's end, a
- * stopwatch's start), so the digits change when they should. Only for drawing: nothing is counted with it.
+ * stopwatch's start), so the digits change when they should. Only for drawing: nothing is counted with it, so it stands on
+ * a page that waits.
  */
 export function useTicker(running: boolean, every: number, anchor: number): number {
   const [now, setNow] = useState(() => Date.now());
+  const live = usePageLive();
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || !live) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       clearTimeout(timer);
@@ -79,7 +81,7 @@ export function useTicker(running: boolean, every: number, anchor: number): numb
       clearTimeout(timer);
       sub.remove();
     };
-  }, [running, every, anchor]);
+  }, [running, every, anchor, live]);
 
   return now;
 }

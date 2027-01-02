@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Image, PanResponder, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextStyle } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -42,12 +42,12 @@ import {
 } from '@/lib/media-layout';
 import { optionBoolean, optionNumber, optionString } from '@/lib/protocol/widget-kinds';
 import { useData } from '@/lib/use-data';
-import { REPEAT_AFTER_MS, REPEAT_EVERY_MS, stepValue, throttle, widgetName, widgetTitle } from '@/lib/widget-logic';
+import { stepValue, throttle, widgetName, widgetTitle } from '@/lib/widget-logic';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { OptionSheet } from '@/widgets/select-widget';
 import { SliderTrack } from '@/widgets/slider-widget';
 import { ON_IMAGE_MUTED, ON_IMAGE_TEXT, WidgetCard, cardInner } from '@/widgets/widget-card';
-import { useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
+import { useHoldToRepeat, useOptimistic, useWidgetAction } from '@/widgets/widget-hooks';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
 /** Letters over a cover get a soft dark shadow, so they read on a light one too. */
@@ -676,6 +676,7 @@ function ControlButton({
   onPress,
   onPressIn,
   onPressOut,
+  cancelable,
   children,
 }: {
   size: number;
@@ -686,6 +687,7 @@ function ControlButton({
   onPress?: () => void;
   onPressIn?: () => void;
   onPressOut?: () => void;
+  cancelable?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -694,7 +696,7 @@ function ControlButton({
       onPressIn={enabled ? onPressIn : undefined}
       onPressOut={enabled ? onPressOut : undefined}
       disabled={!enabled}
-      cancelable={onPressIn === undefined}
+      cancelable={cancelable}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !enabled }}
@@ -703,6 +705,15 @@ function ControlButton({
       {children}
     </Pressable>
   );
+}
+
+/** − or + of the volume: held down it keeps going, like fast taps, until the finger lifts or the range's end. */
+function StepButton({
+  onStep,
+  onEnd,
+  ...button
+}: Omit<ComponentProps<typeof ControlButton>, 'onPress' | 'onPressIn' | 'onPressOut' | 'cancelable'> & { onStep: () => void; onEnd: () => void }) {
+  return <ControlButton {...button} {...useHoldToRepeat(onStep, onEnd)} />;
 }
 
 type IconName = 'play' | 'pause' | 'prev' | 'next' | 'minus' | 'plus' | 'note' | 'down';
@@ -772,15 +783,8 @@ function Volume({
     latest.current = current;
   });
   const moved = useRef(false);
-  const timers = useRef<{ after?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval> }>({});
-  const stopRepeat = () => {
-    clearTimeout(timers.current.after);
-    clearInterval(timers.current.every);
-    timers.current = {};
-  };
   // A new sender (the action changed) or the card going: what is waiting still goes to the PC.
   useEffect(() => () => send.flush(), [send]);
-  useEffect(() => () => stopRepeat(), []);
 
   const number = (
     <Text style={[styles.volumeNumber, look.shadow, { color: look.muted }]} numberOfLines={1} allowFontScaling={false}>
@@ -833,16 +837,7 @@ function Volume({
     setPressing(next);
     send(next);
   };
-  const press = (direction: 1 | -1) => {
-    stopRepeat();
-    move(direction);
-    // Held down, it keeps going after a moment, like fast taps, until the finger lifts or the range's end.
-    timers.current.after = setTimeout(() => {
-      timers.current.every = setInterval(() => move(direction), REPEAT_EVERY_MS);
-    }, REPEAT_AFTER_MS);
-  };
   const release = () => {
-    stopRepeat();
     send.flush();
     if (moved.current && latest.current !== null) hold(latest.current);
     moved.current = false;
@@ -853,25 +848,25 @@ function Volume({
     <View style={styles.volume}>
       <Speaker size={VOLUME_BUTTONS_ICON} color={look.muted} />
       <View style={{ width: 2 }} />
-      <ControlButton
+      <StepButton
         size={size}
         label={`${whose} down`}
         enabled={canPress}
         dimmed={!canPress || current <= min}
-        onPressIn={() => press(-1)}
-        onPressOut={release}>
+        onStep={() => move(-1)}
+        onEnd={release}>
         <Icon name="minus" size={size * 0.6} color={look.icon} />
-      </ControlButton>
+      </StepButton>
       {number}
-      <ControlButton
+      <StepButton
         size={size}
         label={`${whose} up`}
         enabled={canPress}
         dimmed={!canPress || current >= max}
-        onPressIn={() => press(1)}
-        onPressOut={release}>
+        onStep={() => move(1)}
+        onEnd={release}>
         <Icon name="plus" size={size * 0.6} color={look.icon} />
-      </ControlButton>
+      </StepButton>
     </View>
   );
 }

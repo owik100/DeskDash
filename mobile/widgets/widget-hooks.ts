@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useTheme } from '@/hooks/use-theme-preference';
 import { useDashboardId } from '@/lib/dashboard-context';
 import type { DashboardWidget, DataValue, JsonValue } from '@/lib/protocol/types';
 import { useAction } from '@/lib/use-action';
-import { serverStatus, statusLook, widgetBlinks, type StatusLook } from '@/lib/widget-logic';
+import { REPEAT_AFTER_MS, REPEAT_EVERY_MS, serverStatus, statusLook, widgetBlinks, type StatusLook } from '@/lib/widget-logic';
 
 const ERROR_SHOWN_MS = 4000;
 
@@ -84,4 +84,52 @@ export function useStatusLook(value: DataValue | undefined, widget: DashboardWid
   const theme = useTheme();
   const dashboardId = useDashboardId();
   return statusLook(value, accent, theme, serverStatus(value, dashboardId, widget.id), widgetBlinks(widget));
+}
+
+/**
+ * For a − or + button: a tap is one step, and held down it goes on by itself. The step of a tap comes when the finger lifts,
+ * so a swipe that begins on the button changes the page and not the number; once it repeats, it keeps the touch.
+ * onEnd: after a tap's step, and when a held button is let go.
+ */
+export function useHoldToRepeat(onStep: () => void, onEnd?: () => void) {
+  const latest = useRef({ onStep, onEnd });
+  useLayoutEffect(() => {
+    latest.current = { onStep, onEnd };
+  });
+  const timers = useRef<{ after?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval> }>({});
+  const held = useRef(false);
+  const [repeating, setRepeating] = useState(false);
+
+  const stop = () => {
+    clearTimeout(timers.current.after);
+    clearInterval(timers.current.every);
+    timers.current = {};
+  };
+  useEffect(() => stop, []);
+
+  return {
+    cancelable: !repeating,
+    onPressIn: () => {
+      stop();
+      held.current = false;
+      timers.current.after = setTimeout(() => {
+        held.current = true;
+        setRepeating(true);
+        latest.current.onStep();
+        timers.current.every = setInterval(() => latest.current.onStep(), REPEAT_EVERY_MS);
+      }, REPEAT_AFTER_MS);
+    },
+    onPressOut: () => {
+      stop();
+      setRepeating(false);
+      if (held.current) latest.current.onEnd?.();
+    },
+    // Before or after onPressOut; not when the touch was taken by a swipe.
+    onPress: () => {
+      stop();
+      if (held.current) return;
+      latest.current.onStep();
+      latest.current.onEnd?.();
+    },
+  };
 }
