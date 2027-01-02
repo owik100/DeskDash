@@ -191,7 +191,7 @@ describe('the Online widgets', () => {
       const added = addWidget(newDashboard('Test', 'phone-portrait', new Set()), 0, p.widget);
       assert.ok(added.ok, p.id);
       const widget = added.dashboard.pages[0].widgets.find(w => w.id === added.id)!;
-      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : widget.kind === 'feed' ? ['Feed: choose one.'] : [], p.id);
+      assert.deepEqual(widgetProblems(widget), ['weather', 'air'].includes(widget.kind) ? ['City: choose one.'] : widget.kind === 'feed' ? ['Feed: choose one.'] : widget.kind === 'channel' ? ['Channel: choose one.'] : [], p.id);
       assert.equal(widgetGroup(widget), p.group);
       assert.notEqual(areaOf(p.group), 'other');
     }
@@ -199,8 +199,9 @@ describe('the Online widgets', () => {
     assert.deepEqual(searchPresets(all, 'air quality').map(p => p.id), ['online.air']);
     assert.deepEqual(searchPresets(all, 'rss').map(p => p.id), ['online.feed']);
     assert.deepEqual(searchPresets(all, 'news').map(p => p.id), ['online.feed']);
+    assert.deepEqual(searchPresets(all, 'youtube').map(p => p.id), ['online.channel']);
     assert.deepEqual(searchPresets(all, 'calendar').map(p => p.id), ['online.calendar']);
-    assert.deepEqual(searchPresets(all, 'google').map(p => p.id), ['online.calendar']);
+    assert.deepEqual(searchPresets(all, 'google').map(p => p.id), ['online.channel', 'online.calendar']);
     assert.deepEqual(searchPresets(all, 'currency').map(p => p.id), ['online.currency', 'online.crypto']);
   });
 
@@ -232,6 +233,14 @@ describe('the Online widgets', () => {
     assert.equal(widgetGroup(feed), 'News');
     assert.deepEqual(kindChoices(feed, () => undefined).map(k => k.kind), ['feed']);
     assert.deepEqual(resetWidget(setOption(feed, 'age', false), startOf(ONLINE_PRESETS, feed)), feed);
+  });
+
+  it('the channel chosen stays when the widget is reset, and it is its own kind only', () => {
+    const channel = { id: 'c', ...ONLINE_PRESETS.find(p => p.id === 'online.channel')!.widget, bind: { value: 'channel.1f0a22b3c4d5.stats' } };
+    assert.deepEqual(widgetProblems(channel), []);
+    assert.equal(widgetGroup(channel), 'Channels');
+    assert.deepEqual(kindChoices(channel, () => undefined).map(k => k.kind), ['channel']);
+    assert.deepEqual(resetWidget(setOption(channel, 'views', false), startOf(ONLINE_PRESETS, channel)), channel);
   });
 
   it('a news widget takes up to five feeds in their order, and changes by itself only with more than one', () => {

@@ -134,6 +134,7 @@ test('a kind made for certain data takes only it, a * standing for any part of t
   assert.ok(made('rate', 'currency.eur_pln.rate') && made('rate', 'crypto.usd-coin_pln.rate') && !made('rate', 'currency.eur_pln') && !made('weather', 'currency.eur_pln.rate'));
   assert.ok(made('air', 'air.n50-06_e19-94.report') && !made('air', 'weather.n50-06_e19-94.report') && !made('weather', 'air.n50-06_e19-94.report'));
   assert.ok(made('feed', 'feed.1f0a22b3c4d5.items') && !made('feed', 'feed.items') && !made('rate', 'feed.1f0a22b3c4d5.items'));
+  assert.ok(made('channel', 'channel.1f0a22b3c4d5.stats') && !made('channel', 'channel.stats') && !made('value', 'channel.1f0a22b3c4d5.stats'));
   assert.ok(made('calendar', 'calendar.1f0a22b3c4d5.events') && !made('calendar', 'calendar.events') && !made('feed', 'calendar.1f0a22b3c4d5.events'));
   assert.ok(made('apps', 'apps.list') && !made('apps', 'media.now') && !made('select', 'apps.list'));
   assert.ok(made('shortcuts', 'shortcuts.list') && !made('shortcuts', 'apps.list') && !made('apps', 'shortcuts.list'));

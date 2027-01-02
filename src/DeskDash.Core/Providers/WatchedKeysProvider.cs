@@ -135,6 +135,18 @@ public abstract class WatchedKeysProvider<T> : IWatchedKeys
         return any;
     }
 
+    /// <summary>Lets the items that failed be tried at the next look, not when their wait ends: what was missing is there now.</summary>
+    public void RetryFailed()
+    {
+        lock (_gate)
+        {
+            foreach (var entry in _entries.Values.Where(e => e.Failures > 0))
+            {
+                entry.NextTry = DateTimeOffset.MinValue;
+            }
+        }
+    }
+
     private async Task FetchAsync(List<KeyValuePair<string, Entry>> batch, CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<T, JsonObject>? values = null;

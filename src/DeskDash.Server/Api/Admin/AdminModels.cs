@@ -96,6 +96,22 @@ public sealed record FeedDto(string Id, string Name, string Url, string Key);
 /// <summary>Body of POST /api/admin/feeds.</summary>
 public sealed record AddFeedDto(string? Url);
 
+/// <summary>A channel added: { "id": "1f0a22b3c4d5", "name": "YouTube", "service": "youtube", "key": "channel.1f0a22b3c4d5.stats" }.</summary>
+public sealed record ChannelDto(string Id, string Name, string Service, string Key);
+
+/// <summary>Body of POST /api/admin/channels.</summary>
+public sealed record AddChannelDto(string? Url);
+
+/// <summary>Whether a key of the YouTube Data API is saved.</summary>
+public sealed record YouTubeDto(bool HasKey);
+
+/// <summary>Body of PUT /api/admin/youtube; "" removes the key.</summary>
+public sealed record YouTubeChangeDto(string? Key)
+{
+    // Not in a log by accident.
+    public override string ToString() => nameof(YouTubeChangeDto);
+}
+
 /// <summary>
 /// An app or a web page a device may open: { "id": "3f9a1c07b2e4", "name": "OBS Studio", "kind": "startMenu", "target": "...",
 /// "takesArguments": false, "icon": "...", "ownIcon": false, "missing": false }.

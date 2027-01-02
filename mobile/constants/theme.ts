@@ -67,6 +67,8 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('crypto.'), color: 'clay' },
   // The orange of the feed sign.
   { match: key => key.startsWith('feed.'), color: 'clay' },
+  // Not rose, near the red of YouTube: it is kept for what records or streams.
+  { match: key => key.startsWith('channel.'), color: 'violet' },
   // The first of the order: a widget's other calendars take the next ones (lib/calendars/agenda.ts).
   { match: key => key.startsWith('calendar.'), color: 'iris' },
   // Green as a charged battery; the system (uptime) in the blue of the audio, as only rose is left, kept off data.

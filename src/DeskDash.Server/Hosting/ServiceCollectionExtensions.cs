@@ -7,6 +7,7 @@ using DeskDash.Core.Dashboards;
 using DeskDash.Core.Data;
 using DeskDash.Core.Devices;
 using DeskDash.Core.Feeds;
+using DeskDash.Core.Channels;
 using DeskDash.Core.Obs;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
@@ -145,6 +146,13 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FeedProvider>();
         services.AddHostedService<WatchedKeysWorker<FeedProvider>>();
         services.AddSingleton<ISecretProtector, UserSecrets>();
+        services.AddSingleton(sp => new ChannelList(sp.GetRequiredService<AppPaths>().ChannelsFile, sp.GetRequiredService<ILogger<ChannelList>>()));
+        services.AddSingleton(sp => new YouTubeKeyStore(
+            sp.GetRequiredService<AppPaths>().YouTubeFile,
+            sp.GetRequiredService<ISecretProtector>(),
+            sp.GetRequiredService<ILogger<YouTubeKeyStore>>()));
+        services.AddSingleton<ChannelProvider>();
+        services.AddHostedService<WatchedKeysWorker<ChannelProvider>>();
         services.AddSingleton(sp => new CalendarList(
             sp.GetRequiredService<AppPaths>().CalendarsFile,
             sp.GetRequiredService<ISecretProtector>(),

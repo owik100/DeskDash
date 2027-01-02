@@ -275,6 +275,20 @@ export interface FeedChoice {
   key: string;
 }
 
+/** One of GET /api/admin/channels, and the answer of POST: a channel added on this PC. */
+export interface ChannelChoice {
+  id: string;
+  name: string;
+  /** "youtube". */
+  service: string;
+  key: string;
+}
+
+/** GET and PUT /api/admin/youtube: whether the key that YouTube's numbers need is saved. It is never given back. */
+export interface YouTubeSettings {
+  hasKey: boolean;
+}
+
 /** One of GET /api/admin/calendars, and the answer of POST: a calendar added on this PC. Its address is never given back. */
 export interface CalendarChoice {
   id: string;

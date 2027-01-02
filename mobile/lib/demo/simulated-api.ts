@@ -4,6 +4,7 @@ import { DEMO_CATALOG, demoValues } from './demo-data.ts';
 import { demoAppImage } from './demo-app-pictures.ts';
 import { DEMO_APPS, demoApps } from './demo-apps.ts';
 import { DEMO_CALENDARS, demoCalendar } from './demo-calendars.ts';
+import { DEMO_CHANNELS, demoChannel } from './demo-channels.ts';
 import { DEMO_FEEDS, demoFeed } from './demo-feeds.ts';
 import { DEMO_SHORTCUTS, demoShortcuts } from './demo-shortcuts.ts';
 import { DEMO_COINS, DEMO_CURRENCIES, demoRate } from './demo-rates.ts';
@@ -41,6 +42,7 @@ const PHONE_ADDRESS = '192.168.1.31';
 const OPEN_NOTICE = 'Opening folders works in DeskDash on your PC. Here, the dashboards are kept in your browser.';
 const CITIES_NOTICE = `DeskDash on your PC finds any city. The simulation knows only ${[...new Set(DEMO_CITIES.map(city => city.name))].join(', ')}, with made-up weather.`;
 const FEEDS_NOTE = 'The simulation reads no sites: it has only its own made-up feeds. DeskDash on your PC takes any address.';
+const CHANNELS_NOTE = 'The simulation does not ask YouTube: it has only its own made-up channels. DeskDash on your PC takes any channel.';
 const CALENDARS_NOTE = 'The simulation reads no calendars: it has only its own made-up ones. DeskDash on your PC takes any iCal address.';
 const APPS_NOTE = 'The simulation opens nothing: it has only its own made-up apps. DeskDash on your PC takes any program or web page.';
 const SHORTCUTS_NOTE = 'The simulation presses nothing: it has only its own shortcuts. DeskDash on your PC takes any keys.';
@@ -101,6 +103,11 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
   if (route === 'GET /api/admin/feeds') return ok(DEMO_FEEDS.map(({ id, name, url, key }) => ({ id, name, url, key })));
   if (route === 'POST /api/admin/feeds') return { status: 502, body: { error: FEEDS_NOTE } };
   if (method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'feeds') return { status: 409, body: { error: 'The feeds of the simulation stay.' } };
+  if (route === 'GET /api/admin/channels') return ok(DEMO_CHANNELS.map(({ id, name, service, key }) => ({ id, name, service, key })));
+  if (route === 'POST /api/admin/channels') return { status: 502, body: { error: CHANNELS_NOTE } };
+  if (method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'channels') return { status: 409, body: { error: 'The channels of the simulation stay.' } };
+  if (route === 'GET /api/admin/youtube') return ok({ hasKey: true });
+  if (route === 'PUT /api/admin/youtube') return { status: 502, body: { error: CHANNELS_NOTE } };
   if (route === 'GET /api/admin/calendars') return ok(DEMO_CALENDARS.map(({ id, name, host, key }) => ({ id, name, host, key, lost: false })));
   if (route === 'POST /api/admin/calendars') return { status: 502, body: { error: CALENDARS_NOTE } };
   if (method === 'DELETE' && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'calendars') return { status: 409, body: { error: 'The calendars of the simulation stay.' } };
@@ -153,7 +160,7 @@ function data(keys: string, now: number, server: SimulatedServer): Record<string
     if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
   }
   for (const key of wanted) {
-    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000)) ?? demoApps(key) ?? demoShortcuts(key) ?? demoObs(key, Math.floor(now / 1000));
+    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoChannel(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000)) ?? demoApps(key) ?? demoShortcuts(key) ?? demoObs(key, Math.floor(now / 1000));
     if (online !== undefined) values[key] = { v: online };
   }
   return values;

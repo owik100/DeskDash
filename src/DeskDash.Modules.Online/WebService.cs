@@ -48,11 +48,18 @@ internal sealed class WebService : IDisposable
     public void Dispose() => _http.Dispose();
 
     /// <param name="read">Makes the result of the answer; what it throws at an unexpected one is handled here.</param>
-    public async Task<T> AskAsync<T>(string url, Func<JsonElement, T> read, CancellationToken cancellationToken)
+    /// <param name="header">One more header of the request, for a key.</param>
+    public async Task<T> AskAsync<T>(string url, Func<JsonElement, T> read, CancellationToken cancellationToken, (string Name, string Value)? header = null)
     {
         try
         {
-            using var response = await _http.GetAsync(url, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (header is var (name, value))
+            {
+                request.Headers.Add(name, value);
+            }
+
+            using var response = await _http.SendAsync(request, cancellationToken);
             var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
@@ -78,13 +85,18 @@ internal sealed class WebService : IDisposable
         }
     }
 
-    /// <summary>": Latitude must be in range..." from { "error": true, "reason": "..." }; "" when it says none.</summary>
+    /// <summary>
+    /// ": Latitude must be in range..." from { "error": true, "reason": "..." }, or from Google's { "error": { "message": "..." } };
+    /// "" when it says none.
+    /// </summary>
     private string Reason(byte[] body)
     {
         try
         {
             using var json = JsonDocument.Parse(body);
-            return JsonParts.Text(json.RootElement, _reason) is { } reason ? $": {reason.TrimEnd('.')}" : "";
+            var text = JsonParts.Text(json.RootElement, _reason)
+                ?? (JsonParts.Object(json.RootElement, _reason) is { } error ? JsonParts.Text(error, "message") : null);
+            return text is { } reason ? $": {reason.TrimEnd('.')}" : "";
         }
         catch (JsonException)
         {

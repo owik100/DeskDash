@@ -15,6 +15,7 @@ import { DEMO_CATALOG, DEMO_DASHBOARD, DEMO_HISTORY_KEYS, DEMO_URL, demoDataValu
 import { DemoHub } from './demo-hub.ts';
 import { demoRate } from './demo-rates.ts';
 import { demoCalendar } from './demo-calendars.ts';
+import { demoChannel } from './demo-channels.ts';
 import { demoFeed } from './demo-feeds.ts';
 import { DEMO_SHORTCUTS, demoShortcuts } from './demo-shortcuts.ts';
 import { demoAir, demoWeather } from './demo-weather.ts';
@@ -61,7 +62,7 @@ describe('demo data', () => {
         for (const [slot, key] of Object.entries(widget.bind)) {
           const bound = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot);
           if (bound?.target === 'key' && bound.unlisted) {
-            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000) ?? demoApps(key) ?? demoShortcuts(key) ?? demoObs(key, T0 / 1000), `${key} has no value`);
+            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoChannel(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000) ?? demoApps(key) ?? demoShortcuts(key) ?? demoObs(key, T0 / 1000), `${key} has no value`);
           } else if (bound?.target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {
@@ -105,6 +106,12 @@ describe('DemoHub', () => {
     const { seen } = await demoClient(['feed.00000000d001.items', 'feed.1f0a22b3c4d5.items']);
     assert.deepEqual(seen.get('feed.00000000d001.items')?.v, demoFeed('feed.00000000d001.items', T0 / 1000));
     assert.equal(seen.get('feed.1f0a22b3c4d5.items')?.v, null);
+  });
+
+  test('the numbers of its own channels', async () => {
+    const { seen } = await demoClient(['channel.00000000e001.stats', 'channel.1f0a22b3c4d5.stats']);
+    assert.deepEqual(seen.get('channel.00000000e001.stats')?.v, demoChannel('channel.00000000e001.stats', T0 / 1000));
+    assert.equal(seen.get('channel.1f0a22b3c4d5.stats')?.v, null);
   });
 
   test('the plans of its own calendars', async () => {

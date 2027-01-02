@@ -7,6 +7,7 @@ import { DataSourceFields, Setting } from '../data-source-fields';
 import { DATA_SOURCES, sourceErrors } from '../data-sources';
 import { ClaudeFields } from '../claude-fields';
 import { ObsFields } from '../obs-fields';
+import { YouTubeFields } from '../youtube-fields';
 import { SETTINGS_ADDRESS, settingsTabOf, type SettingsTab } from '../sections';
 import { setLeaveGuard } from '../leave-guard';
 import { showSetupAgain } from './StatusPage';
@@ -24,6 +25,9 @@ export function SettingsPage() {
   // OBS is saved with the rest, to a file of its own: what is typed for it, and how often it was saved.
   const [obs, setObs] = useState<ObsDraft>();
   const [obsSaves, setObsSaves] = useState(0);
+  // The YouTube key too: what is typed for it ("": remove the saved one).
+  const [youTube, setYouTube] = useState<string>();
+  const [youTubeSaves, setYouTubeSaves] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<AdminError>();
   const [savedAt, setSavedAt] = useState<number>();
@@ -46,7 +50,7 @@ export function SettingsPage() {
 
   const errors = useMemo(() => (form ? validate(form) : {}), [form]);
   const changed = form && baseline ? isChanged(form, baseline) : false;
-  const unsaved = changed || obs !== undefined;
+  const unsaved = changed || obs !== undefined || youTube !== undefined;
   const obsProblems = obsPortError(obs) ? 1 : 0;
   const problems = Object.keys(errors).length + obsProblems;
   const valid = problems === 0;
@@ -85,6 +89,12 @@ export function SettingsPage() {
         setObs(undefined);
         setObsSaves(n => n + 1);
       }
+      if (youTube !== undefined) {
+        // Tried with YouTube first: one it refuses stays in the field, with what YouTube said.
+        await adminFetch('/api/admin/youtube', { method: 'PUT', json: { key: youTube } });
+        setYouTube(undefined);
+        setYouTubeSaves(n => n + 1);
+      }
       setSavedAt(Date.now());
     } catch (failure) {
       setSaveError(failure instanceof AdminError ? failure : new AdminError(String(failure), 0));
@@ -96,6 +106,7 @@ export function SettingsPage() {
   function revert() {
     setForm(undefined);
     setObs(undefined);
+    setYouTube(undefined);
     setSaveError(undefined);
   }
 
@@ -107,6 +118,11 @@ export function SettingsPage() {
   const updateObs = (draft: ObsDraft | undefined) => {
     setSavedAt(undefined);
     setObs(draft);
+  };
+
+  const updateYouTube = (key: string | undefined) => {
+    setSavedAt(undefined);
+    setYouTube(key);
   };
 
   const loadError = settings.error;
@@ -303,6 +319,11 @@ export function SettingsPage() {
                 <h2>OBS Studio</h2>
                 <p className="muted small-text">OBS 28 or newer on this PC, through the WebSocket server built into it.</p>
                 <ObsFields draft={obs} onChange={updateObs} saves={obsSaves} />
+              </section>
+              <section>
+                <h2>YouTube</h2>
+                <p className="muted small-text">For: YouTube channel</p>
+                <YouTubeFields draft={youTube} onChange={updateYouTube} saves={youTubeSaves} />
               </section>
               <section>
                 <h2>Claude Code</h2>

@@ -28,6 +28,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICalendarSource>(sp => sp.GetRequiredService<FakeCalendarSource>());
         services.AddSingleton<FakeFeedSource>(sp => new FakeFeedSource(TimeProvider.System));
         services.AddSingleton<IFeedSource>(sp => sp.GetRequiredService<FakeFeedSource>());
+        services.AddSingleton<FakeChannelSource>(sp => new FakeChannelSource(TimeProvider.System));
+        services.AddSingleton<IChannelSource>(sp => sp.GetRequiredService<FakeChannelSource>());
         services.AddSingleton<FakeAgentSessionsSource>(sp => new FakeAgentSessionsSource(TimeProvider.System));
         services.AddSingleton<IAgentSessionsSource>(sp => sp.GetRequiredService<FakeAgentSessionsSource>());
         services.AddSingleton<FakeAgentHook>();

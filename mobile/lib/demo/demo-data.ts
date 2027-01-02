@@ -88,7 +88,8 @@ export const DEMO_DASHBOARD: Dashboard = {
       widgets: [
         { id: 'obs-all', kind: 'obs', title: 'OBS', bind: { value: 'obs.now' }, position: { row: 0, column: 0, rowSpan: 4, columnSpan: 4 } },
         { id: 'mic-volume', kind: 'slider', title: 'Mic volume', bind: { value: 'mic.volume', set: 'mic.setVolume' }, position: { row: 4, column: 0, rowSpan: 2, columnSpan: 4 } },
-        { id: 'upload', kind: 'chart', title: 'Upload', bind: { value: 'net.up' }, position: { row: 6, column: 0, rowSpan: 2, columnSpan: 4 } },
+        { id: 'upload', kind: 'chart', title: 'Upload', bind: { value: 'net.up' }, position: { row: 6, column: 0, rowSpan: 2, columnSpan: 2 } },
+        { id: 'channel', kind: 'channel', bind: { value: 'channel.00000000e001.stats' }, position: { row: 6, column: 2, rowSpan: 2, columnSpan: 2 } },
       ],
     },
     {

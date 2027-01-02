@@ -1,4 +1,5 @@
 using DeskDash.Core.Agents;
+using DeskDash.Core.Channels;
 using DeskDash.Core.Platform;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,6 +14,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ICurrencySource>(sp => new FrankfurterRates(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<ICoinSource>(sp => new CoinGeckoPrices(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IFeedSource>(_ => new FeedReader());
+        services.AddSingleton<IChannelSource>(sp =>
+        {
+            var key = sp.GetRequiredService<YouTubeKeyStore>();
+            return new YouTubeChannels(() => key.Current);
+        });
         services.AddSingleton<ICalendarSource>(sp => new CalendarReader(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton<IClaudeLimitsSource, ClaudeCodeLimits>();
         services.AddSingleton<ICodexLimitsSource, CodexLimits>();

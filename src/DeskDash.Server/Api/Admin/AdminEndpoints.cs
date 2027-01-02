@@ -103,6 +103,7 @@ public static class AdminEndpoints
         group.MapWeather();
         group.MapRates();
         group.MapFeeds();
+        group.MapChannels();
         group.MapCalendars();
         group.MapApps();
         group.MapShortcuts();

@@ -6,7 +6,7 @@
  */
 import type { Catalog, CapabilityState, CatalogKey } from '@protocol/types';
 
-import { findWidgetKind, isCalendarKey, isFeedKey, isRateKey } from '../../../../mobile/lib/protocol/widget-kinds.ts';
+import { findWidgetKind, isCalendarKey, isChannelKey, isFeedKey, isRateKey } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 import { APPS_KEY } from '../../../../mobile/lib/apps/apps.ts';
 import { SHORTCUTS_KEY } from '../../../../mobile/lib/shortcuts/shortcuts.ts';
 import { SESSIONS_KEY } from '../../../../mobile/lib/ai-sessions/sessions.ts';
@@ -35,7 +35,7 @@ export interface Preset {
 }
 
 /**
- * The ready-made widgets of data from the internet whose keys are not in the catalog: the city, the pair, the feed or the calendar is chosen in
+ * The ready-made widgets of data from the internet whose keys are not in the catalog: the city, the pair, the feed, the channel or the calendar is chosen in
  * the widget.
  * The limits of the AI plans are in the catalog, so they come from presetsFrom.
  */
@@ -84,6 +84,15 @@ export const ONLINE_PRESETS: readonly Preset[] = [
     description: findWidgetKind('feed')?.description,
     state: 'available',
     widget: { kind: 'feed', bind: {} },
+  },
+  {
+    id: 'online.channel',
+    source: 'Online',
+    group: 'Channels',
+    label: 'YouTube channel',
+    description: findWidgetKind('channel')?.description,
+    state: 'available',
+    widget: { kind: 'channel', bind: {} },
   },
   {
     id: 'online.calendar',
@@ -385,13 +394,14 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
   if (key.startsWith('weather.') || key.startsWith('air.')) return 'Weather';
   if (isRateKey(key)) return 'Rates';
   if (isFeedKey(key)) return 'News';
+  if (isChannelKey(key)) return 'Channels';
   if (isCalendarKey(key)) return 'Calendar';
   const service = planServiceOf(key);
   return service ? PlanServices[service].name : 'Other';
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'shortcuts' | 'obs' | 'sessions' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'shortcuts' | 'obs' | 'sessions' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'channels' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -411,6 +421,7 @@ export function areaOf(group: string): Area {
   if (group === 'Weather') return 'weather';
   if (group === 'Rates') return 'rates';
   if (group === 'News') return 'news';
+  if (group === 'Channels') return 'channels';
   if (group === 'Calendar') return 'calendar';
   if (group === 'Claude') return 'claude';
   if (group === 'Codex') return 'codex';

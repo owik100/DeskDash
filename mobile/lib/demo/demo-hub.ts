@@ -4,6 +4,7 @@ import { DEMO_DEVICES, DEMO_HISTORY_KEYS, DEMO_MICROPHONES, DEMO_SERVER, demoDat
 import { DEMO_APPS, DEMO_RUNNING, demoApps } from './demo-apps.ts';
 import { demoCalendar } from './demo-calendars.ts';
 import { actOnObs, demoObs, initialObs, type DemoObs } from './demo-obs.ts';
+import { demoChannel } from './demo-channels.ts';
 import { demoFeed } from './demo-feeds.ts';
 import { DEMO_SHORTCUTS, demoShortcuts } from './demo-shortcuts.ts';
 import { demoRate } from './demo-rates.ts';
@@ -225,7 +226,7 @@ export class DemoHub implements HubLike {
     const values: Record<string, DataValue> = {};
     for (const key of keys) {
       if (!this.subscribed.has(key)) continue;
-      const value = demoDataValue(key, key in now ? now[key] : (demoWeather(key, this.second()) ?? demoAir(key, this.second()) ?? demoRate(key, this.second()) ?? demoFeed(key, this.second()) ?? demoCalendar(key, this.second()) ?? demoApps(key, this.runningApps) ?? demoShortcuts(key) ?? demoObs(key, this.second(), this.obs) ?? null), levels);
+      const value = demoDataValue(key, key in now ? now[key] : (demoWeather(key, this.second()) ?? demoAir(key, this.second()) ?? demoRate(key, this.second()) ?? demoFeed(key, this.second()) ?? demoChannel(key, this.second()) ?? demoCalendar(key, this.second()) ?? demoApps(key, this.runningApps) ?? demoShortcuts(key) ?? demoObs(key, this.second(), this.obs) ?? null), levels);
       const json = JSON.stringify(value);
       if (!all && this.sent.get(key) === json) continue;
       this.sent.set(key, json);

@@ -781,6 +781,21 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'channel',
+    name: 'Channel',
+    forKeys: ['channel.*.stats'],
+    description:
+      'How many people subscribe to a YouTube channel, yours or any other, from the internet. A bigger card also has its views and videos. It needs your own free key from Google, once.',
+    binds: [{ name: 'value', label: 'Channel', target: 'key', types: ['object'], required: true, unlisted: true }],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      deviceColor,
+      { type: 'boolean', name: 'views', label: 'Views', help: 'Of all its videos, when the card has room.', default: true },
+      { type: 'boolean', name: 'videos', label: 'Videos', help: 'How many it has, when the card has room.', default: true },
+    ],
+  },
+  {
     kind: 'calendar',
     name: 'Calendar',
     forKeys: ['calendar.*.events'],
@@ -1206,6 +1221,11 @@ export function isRateKey(key: string | undefined): boolean {
 /** Whether the data is the headlines of a news feed. */
 export function isFeedKey(key: string | undefined): boolean {
   return key !== undefined && isMadeFor(byKind.get('feed')!, key);
+}
+
+/** Whether the data is the followers of a channel. */
+export function isChannelKey(key: string | undefined): boolean {
+  return key !== undefined && isMadeFor(byKind.get('channel')!, key);
 }
 
 /** Whether the data is the events of a calendar. */

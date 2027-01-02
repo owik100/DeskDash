@@ -34,6 +34,9 @@ test('the data from the internet is found on every page of a dashboard, each onc
   assert.equal(onlineKeysOf({ pages: [calendars(20), feeds(20)] }).length, 40, 'calendars have a limit of their own');
   assert.equal(onlineKeysOf({ pages: [calendars(21), feeds(20)] }).length, 20);
 
+  const channel = 'channel.1f0a22b3c4d5.stats';
+  assert.deepEqual(onlineKeysOf({ pages: [page('n', { value: channel }, { value: channel })] }), [channel]);
+
   const [euro, bitcoin] = ['currency.eur_pln.rate', 'crypto.bitcoin_pln.rate'];
   assert.deepEqual(onlineKeysOf({ pages: [page('r', { value: euro }, { value: bitcoin }, { value: euro })] }), [euro, bitcoin]);
   const year = { ...page('y', { value: bitcoin }).widgets[0], kind: 'rate', config: { span: '1y' } };
