@@ -229,6 +229,24 @@ describe('adding widgets', () => {
     assert.match(!full.ok ? full.error : '', /No free space on this page for Slider \(at least 2 × 2 cells\)/);
   });
 
+  it('goes where it is dropped, under the pointer, in the biggest size there is room for', () => {
+    const d = dashboard([gauge('big', at(0, 0, 2, 4)), gauge('side', at(2, 0, 2, 1))]);
+    const drop = (x: number, y: number, kind = 'gauge') => {
+      const result = addWidget(d, 0, { kind, bind: { value: 'cpu.usage' } }, { x, y });
+      return result.ok ? result.dashboard.pages[0].widgets.at(-1)!.position : result.error;
+    };
+    assert.deepEqual(drop(3, 6), at(5, 2, 2, 2), 'its middle where it is dropped');
+    assert.deepEqual(drop(3.9, 7.9), at(6, 2, 2, 2), 'inside the page');
+    assert.deepEqual(drop(1.1, 2.1), at(2, 1, 2, 2), 'beside the others');
+    assert.match(String(drop(1, 1)), /^No room there for Gauge \(at least 1 × 2 cells\): drop it on a free place\.$/);
+    const narrow = dashboard([gauge('a', at(0, 0, 8, 1)), gauge('b', at(0, 2, 8, 2))]);
+    const between = addWidget(narrow, 0, { kind: 'gauge', bind: {} }, { x: 1.5, y: 3 });
+    assert.ok(between.ok);
+    assert.deepEqual(between.dashboard.pages[0].widgets[2].position, at(2, 1, 2, 1), 'smaller where the usual size does not fit');
+    const full = addWidget(dashboard([gauge('a', at(0, 0, 8, 4))]), 0, { kind: 'gauge', bind: {} }, { x: 1, y: 1 });
+    assert.match(full.ok ? '' : full.error, /^No free space on this page/);
+  });
+
   it('refuses an eleventh widget on a page', () => {
     const ten = dashboard(Array.from({ length: 10 }, (_, i) => gauge(`g${i}`, at(i % 8, Math.floor(i / 8), 1, 1))));
     const result = addWidget(ten, 0, { kind: 'value', bind: {} });

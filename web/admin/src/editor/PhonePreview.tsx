@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import ReactGridLayout, { noCompactor, type Compactor, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 
@@ -21,7 +21,7 @@ import {
   previewGrid,
 } from '../../../../mobile/lib/preview-geometry.ts';
 import { AreaIcon } from './icons';
-import { gridOf, headSelection, nextHeadKind, previewMode } from './model';
+import { MAX_WIDGETS_PER_PAGE, dropPlace, gridOf, headSelection, nextHeadKind, previewMode, type GridPoint, type NewWidget } from './model';
 import { widgetGroup } from './presets';
 import { swapFor, type Place } from './swap';
 
@@ -46,15 +46,18 @@ interface Props {
   onSelect: (id: string | undefined) => void;
   onAddHead: () => void;
   onLayout: (layout: Layout) => void;
+  /** The new widget being dragged from the list, and where it was let go. */
+  adding: NewWidget | undefined;
+  onDropNew: (widget: NewWidget, at: GridPoint) => void;
 }
 
 /**
  * The open page in a phone frame of the dashboard's orientation: the grid of the whole screen, the widgets as the
  * phone app draws them (the app built for the browser, at /preview, in a frame under the grid, sent the dashboard as
  * it is being edited; it takes no clicks). Drag a widget to move it, onto another one to change places with it, its corner
- * to resize it.
+ * to resize it. A new one is dropped on it from the list (AddWidgetPanel).
  */
-export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout }: Props) {
+export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout, adding, onDropNew }: Props) {
   const grid = gridOf(dashboard);
   const metrics = previewGrid(grid.landscape, grid.columns, grid.rows, dashboard);
   const screen = { width: metrics.screenWidth };
@@ -97,6 +100,14 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
   const gridBox = useRef<HTMLDivElement>(null);
   /** The layout the grid made of a drop that changed places: not the one to keep. */
   const refused = useRef<Layout>(undefined);
+
+  /** Where a new widget from the list is held over the page. */
+  const [over, setOver] = useState<GridPoint>();
+  const newPlace = adding && over && page.widgets.length < MAX_WIDGETS_PER_PAGE ? dropPlace(page, grid, adding.kind, over) : undefined;
+  const pointOf = (event: DragEvent<HTMLDivElement>): GridPoint => {
+    const from = event.currentTarget.getBoundingClientRect();
+    return { x: (event.clientX - from.left) / (cells.cellWidth + GAP), y: (event.clientY - from.top) / (rowHeight + GAP) };
+  };
 
   /** The places when the widget is dropped where it is held now. */
   function swapAt(id: string | undefined, tile: HTMLElement | null | undefined): readonly Place[] | undefined {
@@ -164,7 +175,23 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
           className={`phone-grid${swap ? ' swapping' : ''}`}
           style={{ width: gridWidth, height: gridHeight }}
           // A click on the empty grid clears the selection; clicks on tiles stop here.
-          onClick={() => onSelect(undefined)}>
+          onClick={() => onSelect(undefined)}
+          onDragOver={event => {
+            if (!adding) return;
+            // Taken anywhere: where there is no room the list says so.
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'copy';
+            setOver(pointOf(event));
+          }}
+          onDragLeave={event => {
+            if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(undefined);
+          }}
+          onDrop={event => {
+            if (!adding) return;
+            event.preventDefault();
+            setOver(undefined);
+            onDropNew(adding, pointOf(event));
+          }}>
           {/* One row each, also where a widget would reach the bottom: a wider one over them may end higher. */}
           <div className="phone-cells" aria-hidden>
             {Array.from({ length: grid.rows * grid.columns }, (_, n) => (
@@ -173,6 +200,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
           </div>
           {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
           {mode === 'app' && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
+          {newPlace && <div className="swap-place" style={cells.box(newPlace.row, newPlace.column, newPlace.rowSpan, newPlace.columnSpan)} aria-hidden />}
           {swap?.map(p => (
             <div key={p.i} className="swap-place" style={cells.box(p.y, p.x, p.h, p.w)} aria-hidden />
           ))}

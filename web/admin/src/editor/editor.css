@@ -654,7 +654,7 @@
   border-radius: 14px;
 }
 
-/* Where the widgets go when they change places, over them; the grid's own mark is where the dragged one came from. */
+/* Where a new widget goes, or the widgets that change places, over what is there; the grid's own mark is where the dragged one came from. */
 .phone-grid.swapping .react-grid-placeholder {
   display: none;
 }

@@ -16,7 +16,7 @@ let opened = new Set<string>();
 
 /**
  * The ready-made widgets by where their data comes from (the PC, the internet, or the device itself) and by area, one line per piece
- * of data, with a search on top ("gpu temp", "volume"). A click adds it to the open page at the first free place, in the form that usually suits it; the Kind field of the widget changes
+ * of data, with a search on top ("gpu temp", "volume"). Dragged onto the page it goes there, a click adds it to the open page at the first free place, in the form that usually suits it; the Kind field of the widget changes
  * the form. Enter in the search adds the only one found; Escape clears it. The headings start closed (a click opens one);
  * a search opens all it finds something under.
  */
@@ -25,12 +25,15 @@ export function AddWidgetPanel({
   catalogLoaded,
   error,
   onAdd,
+  onDrag,
 }: {
   presets: Preset[];
   /** Whether the catalog came: until then "Loading"; without it (it failed, the editor says why) only the Online and Device widgets. */
   catalogLoaded: 'loading' | 'loaded' | 'failed';
   error: string | undefined;
   onAdd: (widget: NewWidget) => void;
+  /** The widget being dragged onto the page; undefined when it is let go. */
+  onDrag: (widget: NewWidget | undefined) => void;
 }) {
   const [query, setQuery] = useState('');
   // The ready-made widget whose setup steps are open (its badge clicked).
@@ -48,7 +51,7 @@ export function AddWidgetPanel({
     <section className="card side-card">
       <h2>Add a widget</h2>
       <p className="muted small">
-        It goes to the first free place on this page. Select a tile to change it, e.g. a gauge into a chart (Kind).
+        Drag one onto the page, or click it to put it in the first free place. Select a tile to change it, e.g. a gauge into a chart (Kind).
       </p>
       {error && <p className="field-error">{error}</p>}
       <input
@@ -119,7 +122,19 @@ export function AddWidgetPanel({
                       {items.map(p => (
                         <li key={p.id}>
                           <div className="preset-row">
-                            <button type="button" className="preset" title={p.description} onClick={() => onAdd(p.widget)}>
+                            <button
+                              type="button"
+                              className="preset"
+                              title={p.description}
+                              onClick={() => onAdd(p.widget)}
+                              draggable
+                              onDragStart={event => {
+                                event.dataTransfer.effectAllowed = 'copy';
+                                // Without data Firefox drags nothing.
+                                event.dataTransfer.setData('text/plain', p.label);
+                                onDrag(p.widget);
+                              }}
+                              onDragEnd={() => onDrag(undefined)}>
                               <span className="preset-label">{p.label}</span>
                               {p.state === 'unsupported' && (
                                 <span className="badge unsupported" title={p.reason}>

@@ -31,6 +31,7 @@ import {
   addHeadWidget,
   headIndexOf,
   headSelection,
+  type GridPoint,
   movePage,
   moveWidgets,
   newDashboard,
@@ -90,6 +91,8 @@ export function EditorPage() {
   const [pageIndex, setPageIndex] = useState(0);
   const [selected, setSelected] = useState<string>();
   const [addError, setAddError] = useState<string>();
+  /** The widget being dragged from the list onto the page. */
+  const [adding, setAdding] = useState<NewWidget>();
   const [creating, setCreating] = useState(false);
   // A dashboard made in the Dashboards page's window: opened as new once the list (for a free id) is in. Asked once:
   // a reload of the editor later doesn't make it again.
@@ -265,9 +268,12 @@ export function EditorPage() {
     edit(d => moveWidgets(d, currentPage, layout));
   }
 
-  function add(widget: NewWidget) {
+  /** At the first free place, or where it was dropped. */
+  function add(widget: NewWidget, at?: GridPoint) {
+    // The list goes away when the widget is selected, and with it the end of the drag.
+    setAdding(undefined);
     if (!draft) return;
-    const result = addWidget(draft, currentPage, widget);
+    const result = addWidget(draft, currentPage, widget, at);
     if (result.ok) {
       setDraft(result.dashboard);
       setSelected(result.id);
@@ -446,6 +452,8 @@ export function EditorPage() {
                 setSelected(headSelection((draft.head ?? []).length));
               }}
               onLayout={onLayout}
+              adding={adding}
+              onDropNew={add}
             />
             {previewBuilt === false && (
               <div className="preview-fallback" role="note">
@@ -609,7 +617,8 @@ export function EditorPage() {
                 presets={presets}
                 catalogLoaded={catalog ? 'loaded' : catalogError ? 'failed' : 'loading'}
                 error={addError}
-                onAdd={add}
+                onAdd={widget => add(widget)}
+                onDrag={setAdding}
               />
             )}
           </aside>

@@ -5,7 +5,7 @@
  * Runtime imports from the phone app use relative paths, not the @protocol alias: node --test does not know the
  * aliases of Vite and TypeScript. The files are the same ones.
  */
-import type { CatalogKey, CoveredPlace, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue } from '@protocol/types';
+import type { CatalogKey, CoveredPlace, Dashboard, DashboardPage, DashboardWidget, HeadWidget, JsonValue, WidgetPosition } from '@protocol/types';
 
 import { CALENDAR_SLOTS, calendarKeysOf } from '../../../../mobile/lib/calendars/agenda.ts';
 import { MAX_WIDGET_APPS } from '../../../../mobile/lib/apps/apps.ts';
@@ -303,8 +303,9 @@ export function changeProfile(dashboard: Dashboard, profile: string): Dashboard 
   return placeAll({ ...dashboard, profile, columns: grid.columns, rows: grid.rows, pages });
 }
 
-/** The first free place (row by row) for a widget of this size, or undefined. */
-export function freeSpot(page: DashboardPage, grid: DashboardGrid, size: CellSize): { row: number; column: number } | undefined {
+/** Every free place for a widget of this size, row by row. */
+function freeSpots(page: DashboardPage, grid: DashboardGrid, size: CellSize): { row: number; column: number }[] {
+  const spots: { row: number; column: number }[] = [];
   const taken = new Set<string>();
   for (const w of page.widgets) {
     const p = w.position;
@@ -319,8 +320,50 @@ export function freeSpot(page: DashboardPage, grid: DashboardGrid, size: CellSiz
       for (let r = row; r < row + size.rows && free; r++) {
         for (let c = column; c < column + size.columns && free; c++) free = !taken.has(`${r}:${c}`);
       }
-      if (free) return { row, column };
+      if (free) spots.push({ row, column });
     }
+  }
+  return spots;
+}
+
+/** The first free place (row by row) for a widget of this size, or undefined. */
+export function freeSpot(page: DashboardPage, grid: DashboardGrid, size: CellSize): { row: number; column: number } | undefined {
+  return freeSpots(page, grid, size)[0];
+}
+
+/** The usual and the smallest size of a kind on this grid. */
+function sizesOf(kindName: string, grid: DashboardGrid): { usual: CellSize; least: CellSize } {
+  const kind = findWidgetKind(kindName);
+  const fit = (s: CellSize) => ({ columns: Math.min(s.columns, grid.columns), rows: Math.min(s.rows, grid.rows) });
+  return kind ? { usual: fit(kind.defaultSize), least: fit(kind.minSize) } : { usual: { columns: 1, rows: 1 }, least: { columns: 1, rows: 1 } };
+}
+
+/** A point on the page in cells, not rounded: x in columns, y in rows. */
+export interface GridPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Where a new widget goes when it is dropped at a point: under it, with its middle as near to it as there is room, in its
+ * usual size or the biggest smaller one that fits there. Undefined when there is none.
+ */
+export function dropPlace(page: DashboardPage, grid: DashboardGrid, kind: string, at: GridPoint): WidgetPosition | undefined {
+  const { usual, least } = sizesOf(kind, grid);
+  // At the very edge, and under the last row beside a covered part, it is still in the cell there.
+  const inside = (value: number, count: number) => Math.min(Math.max(value, 0), count - 0.001);
+  const [x, y] = [inside(at.x, grid.columns), inside(at.y, grid.rows)];
+  const sizes: CellSize[] = [];
+  for (let rows = usual.rows; rows >= least.rows; rows--) {
+    for (let columns = usual.columns; columns >= least.columns; columns--) sizes.push({ rows, columns });
+  }
+  sizes.sort((a, b) => b.rows * b.columns - a.rows * a.columns);
+  for (const size of sizes) {
+    const off = (s: { row: number; column: number }) => Math.hypot(s.column + size.columns / 2 - x, s.row + size.rows / 2 - y);
+    const [spot] = freeSpots(page, grid, size)
+      .filter(s => x >= s.column && x < s.column + size.columns && y >= s.row && y < s.row + size.rows)
+      .sort((a, b) => off(a) - off(b));
+    if (spot) return position(spot.row, spot.column, size.rows, size.columns);
   }
   return undefined;
 }
@@ -329,8 +372,11 @@ function replacePage(dashboard: Dashboard, index: number, page: DashboardPage): 
   return { ...dashboard, pages: dashboard.pages.map((p, i) => (i === index ? page : p)) };
 }
 
-/** Adds a widget to a page at the first free place: in its default size, or its minimum when that is all there is. */
-export function addWidget(dashboard: Dashboard, pageIndex: number, widget: NewWidget): EditResult {
+/**
+ * Adds a widget to a page: where it was dropped (dropPlace), else at the first free place, in its default size, or its
+ * minimum when that is all there is.
+ */
+export function addWidget(dashboard: Dashboard, pageIndex: number, widget: NewWidget, at?: GridPoint): EditResult {
   const page = dashboard.pages[pageIndex];
   if (!page) return { ok: false, error: 'No such page.' };
   if (page.widgets.length >= MAX_WIDGETS_PER_PAGE) {
@@ -339,18 +385,26 @@ export function addWidget(dashboard: Dashboard, pageIndex: number, widget: NewWi
 
   const grid = gridOf(dashboard);
   const kind = findWidgetKind(widget.kind);
-  const fit = (s: CellSize) => ({ columns: Math.min(s.columns, grid.columns), rows: Math.min(s.rows, grid.rows) });
-  const sizes = kind ? [fit(kind.defaultSize), fit(kind.minSize)] : [{ columns: 1, rows: 1 }];
-  for (const size of sizes) {
-    const spot = freeSpot(page, grid, size);
-    if (!spot) continue;
+  const { usual, least } = sizesOf(widget.kind, grid);
+  const firstFree = () => {
+    for (const size of [usual, least]) {
+      const spot = freeSpot(page, grid, size);
+      if (spot) return position(spot.row, spot.column, size.rows, size.columns);
+    }
+    return undefined;
+  };
+  const place = at ? dropPlace(page, grid, widget.kind, at) : firstFree();
+  if (place) {
     const base = widget.title?.trim() || widget.bind.value || widget.kind;
     const id = uniqueId(slug(base, widget.kind), widgetIds(dashboard));
-    const added = withCity(dashboard, { id, ...widget, position: position(spot.row, spot.column, size.rows, size.columns) });
+    const added = withCity(dashboard, { id, ...widget, position: place });
     return { ok: true, id, dashboard: replacePage(dashboard, pageIndex, { ...page, widgets: [...page.widgets, added] }) };
   }
 
-  const min = sizes[sizes.length - 1];
+  const min = least;
+  if (at && firstFree()) {
+    return { ok: false, error: `No room there for ${kind?.name ?? widget.kind} (at least ${min.columns} × ${min.rows} cells): drop it on a free place.` };
+  }
   return {
     ok: false,
     error: `No free space on this page for ${kind?.name ?? widget.kind} (at least ${min.columns} × ${min.rows} cells): make room, or add it to another page.`,
