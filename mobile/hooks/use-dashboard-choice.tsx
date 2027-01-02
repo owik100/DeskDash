@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 const STORAGE_KEY = 'deskdash.dashboardId';
 
 interface DashboardChoiceContextValue {
-  /** Id of the dashboard chosen in Settings; '' shows the server's first one. */
+  /** Id of the dashboard chosen on this device (above the dashboard or in Settings); '' shows the server's first one. */
   dashboardId: string;
   setDashboardId: (id: string) => void;
 }
@@ -14,7 +14,7 @@ const DashboardChoiceContext = createContext<DashboardChoiceContextValue>({
   setDashboardId: () => {},
 });
 
-/** Keeps the dashboard chosen in Settings, saved on the phone. */
+/** Keeps the dashboard chosen on this device, saved on it. */
 export function DashboardChoiceProvider({ children }: { children: ReactNode }) {
   const [dashboardId, setDashboardIdState] = useState('');
 

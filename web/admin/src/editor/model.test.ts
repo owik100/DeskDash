@@ -17,12 +17,14 @@ import {
   editorProblems,
   firstWeatherDetail,
   headIndexOf,
+  headOf,
   headSelection,
   kindChoices,
   movePage,
   moveHeadWidget,
   moveWidgets,
   COVERED_SELECTION,
+  showConnectedDot,
   addCovered,
   coverBottom,
   coverFrom,
@@ -526,31 +528,46 @@ describe('changing the kind', () => {
 });
 
 test('mini widgets: add, update, move, remove, and the selection that follows', () => {
-  const bare = removeHeadWidget(removeHeadWidget(newDashboard('D', 'phone-portrait', new Set()), 0), 0);
+  // The connection dot is the first of them, also when the dashboard does not name it.
+  const bare = removeHeadWidget(removeHeadWidget(newDashboard('D', 'phone-portrait', new Set()), 1), 1);
   assert.equal('head' in bare, false);
+  assert.deepEqual(headOf(bare), [{ kind: 'dot' }]);
   assert.deepEqual(newDashboard('D', 'phone-portrait', new Set()).head, [{ kind: 'clock' }, { kind: 'battery' }]);
   assert.equal(nextHeadKind(bare), 'clock');
   const one = addHeadWidget(bare, 'battery');
   assert.equal(nextHeadKind(one), 'clock');
-  assert.deepEqual(moveHeadWidget(addHeadWidget(one, 'clock'), 1, -1).head, [{ kind: 'clock' }, { kind: 'battery' }]);
+  assert.deepEqual(moveHeadWidget(addHeadWidget(one, 'clock'), 2, -1).head, [{ kind: 'clock' }, { kind: 'battery' }]);
   assert.deepEqual(moveHeadWidget(one, 0, -1), one);
-  assert.deepEqual(moveHeadWidget(one, 0, 1), one);
-  assert.ok(sameJson(removeHeadWidget(one, 0), bare));
-  assert.deepEqual(updateHeadWidget(one, 0, { kind: 'battery', config: { x: 1 } }).head, [{ kind: 'battery', config: { x: 1 } }]);
+  assert.deepEqual(moveHeadWidget(one, 1, 1), one);
+  assert.ok(sameJson(removeHeadWidget(one, 1), bare));
+  assert.deepEqual(updateHeadWidget(one, 1, { kind: 'battery', config: { x: 1 } }).head, [{ kind: 'battery', config: { x: 1 } }]);
   assert.equal(headIndexOf(headSelection(2)), 2);
   assert.equal(headIndexOf('cpu'), undefined);
   assert.equal(headIndexOf(undefined), undefined);
-  assert.equal(selectionAfter(one, '@head:0'), '@head:0');
-  assert.equal(selectionAfter(one, '@head:1'), undefined);
-  assert.equal(selectionAfter(bare, '@head:0'), undefined);
+  assert.equal(selectionAfter(one, '@head:1'), '@head:1');
+  assert.equal(selectionAfter(one, '@head:2'), undefined);
+  assert.equal(selectionAfter(bare, '@head:0'), '@head:0');
   const full = ['a', 'b', 'c', 'd'].reduce((d, kind) => addHeadWidget(d, kind), bare);
   assert.equal(nextHeadKind(full), undefined);
 });
 
 test('mini widgets: an undo leaves the dashboard equal to what it was (the key keeps its place)', () => {
   const d = newDashboard('D', 'phone-portrait', new Set());
-  assert.ok(sameJson(moveHeadWidget(moveHeadWidget(d, 0, 1), 1, -1), d));
-  assert.ok(sameJson(addHeadWidget(removeHeadWidget(d, 1), 'battery'), d));
+  assert.ok(sameJson(moveHeadWidget(moveHeadWidget(d, 1, 1), 2, -1), d));
+  assert.ok(sameJson(addHeadWidget(removeHeadWidget(d, 2), 'battery'), d));
+});
+
+test('the connection dot moves as the others, is hidden while connected and shown again, and stays', () => {
+  const d = newDashboard('D', 'phone-portrait', new Set());
+  const moved = moveHeadWidget(d, 0, 1);
+  assert.deepEqual(moved.head, [{ kind: 'clock' }, { kind: 'dot' }, { kind: 'battery' }]);
+  assert.ok(sameJson(moveHeadWidget(moved, 1, -1), d));
+  const hidden = showConnectedDot(d, 0, false);
+  assert.deepEqual(hidden.head, [{ kind: 'dot', config: { whenConnected: false } }, { kind: 'clock' }, { kind: 'battery' }]);
+  assert.ok(sameJson(showConnectedDot(hidden, 0, true), d));
+  assert.deepEqual(showConnectedDot(moved, 1, false).head?.[1], { kind: 'dot', config: { whenConnected: false } });
+  assert.ok(sameJson(removeHeadWidget(d, 0), d));
+  assert.deepEqual(editorProblems(hidden), editorProblems(d));
 });
 
 test('selectionAfter keeps a widget that is still on some page', () => {

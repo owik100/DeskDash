@@ -378,10 +378,9 @@
   min-height: 30px;
 }
 
-.phone-gear {
-  font-size: 20px;
-  line-height: 1;
-  color: var(--muted);
+.phone-icon {
+  flex: none;
+  fill: var(--muted);
 }
 
 .phone-dot {
@@ -389,11 +388,16 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  margin-right: 4px;
   background: var(--jade);
 }
 
-/* A mini widget at the right edge of the bar (and the dashed '+'): as tall as the gear, as wide as its content. */
+/* Left out on the phone while it is connected. */
+.phone-dot.off {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+/* A mini widget at the right of the bar (the dot and the dashed '+' too): as tall as the gear, as wide as its content. */
 .phone-head-slot {
   flex: none;
   display: inline-flex;
@@ -411,6 +415,11 @@
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
+}
+
+.phone-head-slot.dot {
+  min-width: 16px;
+  padding: 0 3px;
 }
 
 .phone-head-slot.empty {

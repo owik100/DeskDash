@@ -1,12 +1,13 @@
 import type { Dashboard } from '@protocol/types';
-import { HeadKinds, findHeadKind } from '@protocol/head-kinds';
+import { DOT_KIND, HeadKinds, dotWhenConnected, findHeadKind } from '@protocol/head-kinds';
 
 import { clockFormatOf } from '../../../../mobile/lib/clock-text.ts';
-import { moveHeadWidget, removeHeadWidget, updateHeadWidget } from './model';
+import { headOf, moveHeadWidget, removeHeadWidget, showConnectedDot, updateHeadWidget } from './model';
 
 /**
  * The side panel of one mini widget in the phone's top bar: its kind (the current one and those not in use yet), the
- * clock's time format, and its place or removal. A kind the app does not know (set by a newer panel) shows as an extra
+ * clock's time format, and its place or removal. The connection dot is one too, but it stays: it can be moved, and left
+ * out while the device is connected. A kind the app does not know (set by a newer panel) shows as an extra
  * checked option, so it stays visible until another is chosen.
  */
 export function HeadWidgetPanel({
@@ -18,21 +19,38 @@ export function HeadWidgetPanel({
   index: number;
   onChange: (d: Dashboard) => void;
 }) {
-  const head = dashboard.head ?? [];
+  const head = headOf(dashboard);
   const widget = head[index];
   if (!widget) return null;
 
-  const unknown = !findHeadKind(widget.kind);
+  const dot = widget.kind === DOT_KIND;
+  const unknown = !dot && !findHeadKind(widget.kind);
   const choices = HeadKinds.filter(k => k.kind === widget.kind || !head.some(w => w.kind === k.kind));
   const format = clockFormatOf(widget.config);
 
   return (
     <section className="card side-card">
-      <h2>Mini widget</h2>
+      <h2>{dot ? 'Connection dot' : 'Mini widget'}</h2>
       <p className="muted small">
-        Small widgets at the right of the top bar, with data of the device itself, on every page. Up to 4.
+        {dot
+          ? 'Green while the device is connected to the PC, yellow while it connects, red when it cannot.'
+          : 'Small widgets in the top bar, before the buttons, with data of the device itself, on every page.'}
       </p>
-      <div role="radiogroup" aria-label="Mini widget kind">
+      {dot && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={dotWhenConnected(widget)}
+            onChange={event => onChange(showConnectedDot(dashboard, index, event.target.checked))}
+          />
+          <span>
+            <span className="strong">Show the dot when connected</span>
+            <br />
+            <span className="muted small">Off: it comes only when something is wrong, as the readings may then be old.</span>
+          </span>
+        </label>
+      )}
+      {!dot && <div role="radiogroup" aria-label="Mini widget kind">
         {choices.map(k => (
           <label key={k.kind} className="check">
             <input
@@ -56,7 +74,7 @@ export function HeadWidgetPanel({
             </span>
           </label>
         )}
-      </div>
+      </div>}
       {widget.kind === 'clock' && (
         <div role="radiogroup" aria-label="Time format">
           <p className="strong">Time format</p>
@@ -90,9 +108,11 @@ export function HeadWidgetPanel({
           onClick={() => onChange(moveHeadWidget(dashboard, index, 1))}>
           ▶
         </button>
-        <button type="button" className="danger" onClick={() => onChange(removeHeadWidget(dashboard, index))}>
-          Remove
-        </button>
+        {!dot && (
+          <button type="button" className="danger" onClick={() => onChange(removeHeadWidget(dashboard, index))}>
+            Remove
+          </button>
+        )}
       </div>
     </section>
   );

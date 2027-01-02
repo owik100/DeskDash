@@ -23,6 +23,7 @@ import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrowserPair } from '@/components/browser-pair';
+import { DashboardButton } from '@/components/dashboard-button';
 import { HeadWidgets } from '@/components/head-widgets';
 import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
@@ -37,6 +38,7 @@ import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { DashboardLook, useDashboardStyle } from '@/hooks/use-widget-style';
 import { DashboardIdContext } from '@/lib/dashboard-context';
+import type { DashboardList } from '@/lib/dashboard-switch';
 import { useConnection, useNeedsPairing } from '@/lib/desk-provider';
 import { dashboardGrid } from '@/lib/grid-layout';
 import { loadProblem, refusalProblem } from '@/lib/load-problem';
@@ -47,7 +49,7 @@ import { reminderPlan } from '@/lib/timers/reminder';
 import { onDashboard, onScreen, timers } from '@/lib/timers/use-timers';
 import { useDashboard } from '@/lib/use-dashboard';
 import { widgetRef } from '@/lib/widget-logic';
-import { alertFrameShown, connectionLight, connectionLightText } from '@/lib/connection-light';
+import { alertFrameShown } from '@/lib/connection-light';
 import { CriticalSounds } from '@/widgets/critical-sounds';
 import { LimitWatch } from '@/widgets/limit-watch';
 import { OnlineWatch } from '@/widgets/online-watch';
@@ -68,7 +70,7 @@ export default function DashboardScreen() {
 
 function DashboardContent() {
   const theme = useTheme();
-  const { state, reload } = useDashboard();
+  const { state, list, reload } = useDashboard();
   useDashboardStyle(state.status === 'ready' ? state.dashboard.style : undefined);
   const needsPairing = useNeedsPairing();
   const connection = useConnection();
@@ -129,7 +131,7 @@ function DashboardContent() {
           </>
         ) : state.status === 'ready' ? (
           // A new dashboard starts on its first page.
-          <DashboardView key={state.dashboard.id} dashboard={state.dashboard} />
+          <DashboardView key={state.dashboard.id} dashboard={state.dashboard} list={list} />
         ) : (
           <>
             <TopBar />
@@ -263,7 +265,7 @@ function lock(orientation: ScreenOrientation.OrientationLock) {
  * One dashboard: its pages switched with the bar or by swiping. Only the open page is mounted, so the server
  * sends only the data on screen, and what OnlineWatch and CriticalSounds watch on the others.
  */
-function DashboardView({ dashboard }: { dashboard: Dashboard }) {
+function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: DashboardList | null }) {
   const [pageId, setPageId] = useState(dashboard.pages[0]?.id);
   // 1: the new page comes from the right, -1: from the left, 0: no animation (first show, reload).
   const [direction, setDirection] = useState(0);
@@ -329,7 +331,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
   if (!page) {
     return (
       <>
-        <TopBar head={dashboard.head} />
+        <TopBar head={dashboard.head} list={list} />
         <Message text="This dashboard has no pages." />
       </>
     );
@@ -345,7 +347,7 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
       <LimitWatch dashboard={dashboard} />
       <SessionWatch dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
-        <TopBar head={dashboard.head} onOpenWidget={openWidget}>
+        <TopBar head={dashboard.head} list={list} onOpenWidget={openWidget}>
           <PageTitle pages={pages} index={index} onSelect={go} />
         </TopBar>
         <View style={styles.fill} onLayout={measure}>
@@ -365,53 +367,49 @@ function DashboardView({ dashboard }: { dashboard: Dashboard }) {
 }
 
 /**
- * The only line above the grid: the gear to the settings, the connection dot, the open page's name and indicator,
- * and the mini widgets at the right edge. No dashboard name and no tab bar, so the widgets get the screen. In the
- * demo the DEMO badge stands in for the gear: the settings are about a real PC, and the badge (or Back) is the way
- * out.
+ * The only line above the grid: the pages at the left, and at the right the mini widgets with the connection dot and, in the
+ * corner, the list of dashboards when there are several and the gear to the settings; the last two stay in their place
+ * whatever else is shown. No dashboard name and no tab bar, so the widgets get the screen. In the demo the DEMO badge
+ * stands in for the gear: the settings are about a real PC, and the badge (or Back) is the way out.
  */
 function TopBar({
   children,
   head,
+  list = null,
   onOpenWidget,
 }: {
   children?: ReactNode;
   head?: HeadWidget[];
+  /** The dashboards to choose from. */
+  list?: DashboardList | null;
   /** Opens the page with this widget (the running timer in the bar). */
   onOpenWidget?: (id: string) => void;
 }) {
   const theme = useTheme();
-  const connection = useConnection();
   const { demo } = useAppStart();
-  const light = connectionLight(connection);
-  const dot =
-    light === 'connected'
-      ? theme.ok
-      : light === 'connecting'
-        ? theme.warning
-        : theme.critical;
 
   return (
     <View style={styles.topBar}>
-      {!demo && (
+      <View style={styles.titleSlot}>{children}</View>
+      <HeadWidgets head={head} onOpenWidget={onOpenWidget} />
+      <DashboardButton list={list} />
+      {demo ? (
+        <DemoBadge />
+      ) : (
         <Pressable
           onPress={() => router.push('/settings')}
-          hitSlop={12}
+          hitSlop={{ top: 12, bottom: 12, left: 5, right: 12 }}
           accessibilityRole="button"
           accessibilityLabel="Settings"
           style={({ pressed }) => [styles.gear, pressed && styles.pressed]}>
           <IconSymbol name="gearshape.fill" size={22} color={theme.muted} />
         </Pressable>
       )}
-      <View style={[styles.dot, { backgroundColor: dot }]} accessibilityLabel={`Connection: ${connectionLightText(light)}`} />
-      {demo && <DemoBadge />}
-      <View style={styles.titleSlot}>{children}</View>
-      <HeadWidgets head={head} onOpenWidget={onOpenWidget} />
     </View>
   );
 }
 
-/** "Demo" next to the dot while the demo runs; a tap explains it and offers the way out. */
+/** "Demo" in the corner while the demo runs; a tap explains it and offers the way out. */
 function DemoBadge() {
   const theme = useTheme();
   const { setDemo } = useAppStart();
@@ -602,7 +600,6 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, minHeight: 34 },
   gear: { padding: 2 },
   pressed: { opacity: 0.5 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 4 },
   titleSlot: { flex: 1, minWidth: 0 },
   title: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   bar: { flex: 1 },
@@ -626,6 +623,6 @@ const styles = StyleSheet.create({
   problemButton: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 },
   outline: { borderWidth: 1 },
   problemButtonText: { fontSize: 15, fontWeight: '600' },
-  demo: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginRight: 4 },
+  demo: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   demoText: { fontSize: 11, fontWeight: '700', letterSpacing: 1 },
 });

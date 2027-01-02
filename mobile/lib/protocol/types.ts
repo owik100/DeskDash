@@ -162,7 +162,7 @@ export interface Dashboard {
   /** More covered places, as high as that one, e.g. the other foot of a stand; at most 3. */
   coveredAlso?: CoveredPlace[];
   /**
-   * Mini widgets at the right edge of the top bar, at most 4, in order (kinds: "clock", "battery"). The app hides a
+   * Mini widgets at the right of the top bar, before the buttons, at most 4, in order (kinds: "clock", "battery", "timer", and "dot", which is first when it is not named). The app hides a
    * kind it does not know. Left out or empty = none.
    */
   head?: HeadWidget[];

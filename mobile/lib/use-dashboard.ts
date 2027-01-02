@@ -7,6 +7,7 @@ import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { browserServer } from '@/lib/demo/browser-server';
+import { shownDashboard, type DashboardList } from '@/lib/dashboard-switch';
 import { DEMO_DASHBOARD, DEMO_SUMMARY } from '@/lib/demo/demo-data';
 import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
 import type { Dashboard, DashboardSummary, DeviceInfo, ErrorBody } from '@/lib/protocol/types';
@@ -30,12 +31,15 @@ export type DashboardState =
  *
  * A paired device keeps the last one (lib/saved-dashboard.ts): it shows at once when the app opens, until the server
  * answers, and stays while the PC is off or out of reach. The connection dot says so; the PC's data has no values then.
+ *
+ * list: what there was to choose from when it was last fetched, for the button that changes it; null before that.
  */
-export function useDashboard(): { state: DashboardState; reload: () => Promise<void> } {
+export function useDashboard(): { state: DashboardState; list: DashboardList | null; reload: () => Promise<void> } {
   const { serverUrl, loaded } = useServerUrl();
   const { dashboardId } = useDashboardChoice();
   const { pairing, savePairing } = usePairing();
   const [state, setState] = useState<DashboardState>({ status: 'loading' });
+  const [list, setList] = useState<DashboardList | null>(null);
   // The name the server knows this phone by: the admin panel can rename it (the server then says DashboardsChanged).
   const [serverName, setServerName] = useState<string>();
   const client = useDeskClient();
@@ -49,25 +53,30 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
       if (demo && SIMULATION) {
         // The web simulation: the dashboard opened or saved last in the panel beside it.
         const dashboard = browserServer().phoneDashboard();
+        setList(simulatedList());
         setState(dashboard ? { status: 'ready', dashboard } : { status: 'none' });
         return;
       }
       if (demo) {
         setState({ status: 'ready', dashboard: DEMO_DASHBOARD });
+        setList(null);
         return;
       }
       if (!serverUrl) {
         setState({ status: loaded ? 'noServer' : 'loading' });
+        setList(null);
         return;
       }
       try {
         const headers = authHeaders();
-        const [list, me] = await Promise.all([
+        const [items, me] = await Promise.all([
           getJson<DashboardSummary[]>(`${serverUrl}/api/dashboards`, headers, signal),
           paired ? ownDevice(serverUrl, headers, signal) : Promise.resolve(undefined),
         ]);
         if (me?.name) setServerName(me.name);
-        const chosen = list.find(d => d.id === me?.dashboardId) ?? list.find(d => d.id === dashboardId) ?? list[0];
+        const all: DashboardList = { items, assigned: me?.dashboardId };
+        setList(all);
+        const chosen = shownDashboard(all, dashboardId);
         if (!chosen) {
           setState({ status: 'none' });
           if (deviceId) void clearSavedDashboard(AsyncStorage);
@@ -127,18 +136,18 @@ export function useDashboard(): { state: DashboardState; reload: () => Promise<v
   }, [connected, load]);
 
   const reload = useCallback(() => load(), [load]);
-  return { state, reload };
+  return { state, list, reload };
 }
 
 /**
  * The server's dashboards (GET /api/dashboards) and the one set for this phone in the admin panel, for the choice
  * in Settings; null while loading or unreachable. Fetched again when the server says DashboardsChanged.
  */
-export function useDashboardList(): { items: DashboardSummary[]; assigned?: string } | null {
+export function useDashboardList(): DashboardList | null {
   const { serverUrl } = useServerUrl();
   const { pairing } = usePairing();
   const authHeaders = useAuthHeaders();
-  const [list, setList] = useState<{ url: string; items: DashboardSummary[]; assigned?: string } | null>(null);
+  const [list, setList] = useState<(DashboardList & { url: string }) | null>(null);
   const [version, setVersion] = useState(0);
   const client = useDeskClient();
   const paired = pairing !== null;
@@ -158,12 +167,15 @@ export function useDashboardList(): { items: DashboardSummary[]; assigned?: stri
     return () => controller.abort();
   }, [serverUrl, version, authHeaders, paired, demo]);
 
-  if (demo && SIMULATION) {
-    const server = browserServer();
-    return { items: server.dashboards().map(d => ({ id: d.id, name: d.name, profile: d.profile, pages: d.pages.length })), assigned: server.phoneDashboardId() };
-  }
+  if (demo && SIMULATION) return simulatedList();
   if (demo) return { items: [DEMO_SUMMARY] };
   return list && list.url === serverUrl ? { items: list.items, assigned: list.assigned } : null;
+}
+
+/** The web simulation's dashboards; the panel beside the phone decides which one it shows. */
+function simulatedList(): DashboardList {
+  const server = browserServer();
+  return { items: server.dashboards().map(d => ({ id: d.id, name: d.name, profile: d.profile, pages: d.pages.length })), assigned: server.phoneDashboardId() };
 }
 
 /**

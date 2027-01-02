@@ -15,24 +15,36 @@ import { useTheme } from '@/hooks/use-theme-preference';
 import { batteryBadge, SAMPLE_BATTERY } from '@/lib/battery-badge';
 import { clockFormatOf, clockText } from '@/lib/clock-text';
 import { useDashboardId } from '@/lib/dashboard-context';
-import { findHeadKind } from '@/lib/protocol/head-kinds';
+import { connectionLight, connectionLightText, dotShown } from '@/lib/connection-light';
+import { useConnection } from '@/lib/desk-provider';
+import { DOT_KIND, dotWhenConnected, findHeadKind, headItems } from '@/lib/protocol/head-kinds';
 import type { HeadWidget } from '@/lib/protocol/types';
 import { headText, headTimer, runningEnd, type TimerEntry } from '@/lib/timers/entries';
 import { useTicker, useTimerEntries } from '@/lib/timers/use-timers';
 
 /**
- * The mini widgets at the right edge of the top bar, in the dashboard's order. A kind this app doesn't know (a newer
- * panel, an older app) is skipped; with nothing to draw there is nothing at all.
+ * The mini widgets at the right of the top bar, before the buttons, in the dashboard's order, with the connection dot. A kind this app doesn't know (a newer
+ * panel, an older app) is skipped.
  */
 export function HeadWidgets({ head, onOpenWidget }: { head?: HeadWidget[]; onOpenWidget?: (id: string) => void }): ReactNode {
-  const items = (head ?? []).flatMap((widget, i) => {
-    const kind = findHeadKind(widget?.kind)?.kind;
+  const items = headItems(head).flatMap((widget, i) => {
+    if (widget.kind === DOT_KIND) return [<DotHead key={i} whenConnected={dotWhenConnected(widget)} />];
+    const kind = findHeadKind(widget.kind)?.kind;
     if (kind === 'clock') return [<ClockHead key={i} config={widget.config} />];
     if (kind === 'battery') return [<BatteryHead key={i} />];
     if (kind === 'timer') return [<TimerHead key={i} onOpen={onOpenWidget} />];
     return [];
   });
-  return items.length === 0 ? null : <View style={styles.widgets}>{items}</View>;
+  return <View style={styles.widgets}>{items}</View>;
+}
+
+/** The connection to the PC: green, yellow or red (lib/connection-light.ts). */
+function DotHead({ whenConnected }: { whenConnected: boolean }) {
+  const theme = useTheme();
+  const light = connectionLight(useConnection());
+  if (!dotShown(light, whenConnected)) return null;
+  const color = light === 'connected' ? theme.ok : light === 'connecting' ? theme.warning : theme.critical;
+  return <View style={[styles.dot, { backgroundColor: color }]} accessibilityLabel={`Connection: ${connectionLightText(light)}`} />;
 }
 
 /** The device's time. */
@@ -148,6 +160,7 @@ function RunningHead({ entry, onPress }: { entry: TimerEntry; onPress: () => voi
 
 const styles = StyleSheet.create({
   widgets: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   clock: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
   text: { fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },

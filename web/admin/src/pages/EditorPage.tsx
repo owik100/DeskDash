@@ -30,6 +30,7 @@ import {
   editorProblems,
   addHeadWidget,
   headIndexOf,
+  headOf,
   headSelection,
   type GridPoint,
   movePage,
@@ -250,10 +251,10 @@ export function EditorPage() {
 
   /** A change from the mini widget panel; the selection follows a moved widget and clears when it is removed. */
   function changeHead(next: Dashboard) {
-    const before = draft?.head ?? [];
-    const after = next.head ?? [];
     setDraft(next);
-    if (headIndex === undefined) return;
+    if (headIndex === undefined || !draft) return;
+    const before = headOf(draft);
+    const after = headOf(next);
     if (after.length < before.length) {
       setSelected(undefined);
       return;
@@ -449,11 +450,12 @@ export function EditorPage() {
                 const kind = nextHeadKind(draft);
                 if (kind === undefined) return;
                 edit(d => addHeadWidget(d, kind));
-                setSelected(headSelection((draft.head ?? []).length));
+                setSelected(headSelection(headOf(draft).length));
               }}
               onLayout={onLayout}
               adding={adding}
               onDropNew={add}
+              several={(list.data?.dashboards.length ?? 0) + (isNew ? 1 : 0) > 1}
             />
             {previewBuilt === false && (
               <div className="preview-fallback" role="note">

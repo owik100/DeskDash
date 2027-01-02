@@ -1,5 +1,5 @@
 /**
- * The dot next to the gear on the dashboard, as the tray's dot on the PC: green when connected, yellow while the
+ * The dot at the right of the bar above the dashboard, as the tray's dot on the PC: green when connected, yellow while the
  * first attempt runs (the app just opened or came back), red when the server can't be reached, also while the app
  * keeps trying in the background, and when there is no server or no pairing.
  */
@@ -18,6 +18,11 @@ export function connectionLight(connection: DeskConnection): ConnectionLight {
     default:
       return 'down';
   }
+}
+
+/** Whether the dot is drawn: a dashboard can leave out the green one, never the one that says the readings may be old. */
+export function dotShown(light: ConnectionLight, whenConnected: boolean): boolean {
+  return light !== 'connected' || whenConnected;
 }
 
 /** For screen readers, and the words the settings can show. */

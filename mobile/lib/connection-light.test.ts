@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { alertFrameShown, connectionLight } from './connection-light.ts';
+import { alertFrameShown, connectionLight, dotShown } from './connection-light.ts';
 
 describe('connectionLight', () => {
   it('is green when connected, yellow only for a first attempt, red otherwise', () => {
@@ -13,6 +13,15 @@ describe('connectionLight', () => {
     assert.equal(connectionLight({ status: 'refused', error: 'not paired' }), 'down');
     assert.equal(connectionLight({ status: 'noServer' }), 'down');
     assert.equal(connectionLight({ status: 'notPaired' }), 'down');
+  });
+});
+
+describe('dotShown', () => {
+  it('leaves out only the green dot, and only when asked to', () => {
+    assert.equal(dotShown('connected', true), true);
+    assert.equal(dotShown('connected', false), false);
+    assert.equal(dotShown('connecting', false), true);
+    assert.equal(dotShown('down', false), true);
   });
 });
 

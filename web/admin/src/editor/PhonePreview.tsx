@@ -3,7 +3,7 @@ import ReactGridLayout, { noCompactor, type Compactor, type Layout } from 'react
 import 'react-grid-layout/css/styles.css';
 
 import type { Dashboard, DashboardWidget, HeadWidget } from '@protocol/types';
-import { findHeadKind } from '@protocol/head-kinds';
+import { DOT_KIND, dotWhenConnected, findHeadKind } from '@protocol/head-kinds';
 import { findWidgetKind, widgetProblems } from '@protocol/widget-kinds';
 
 import { edition } from '@edition';
@@ -14,6 +14,7 @@ import { clockFormatOf, clockText, msToNextMinute } from '../../../../mobile/lib
 import { coveredHeight, coveredPlaces } from '../../../../mobile/lib/covered-bottom.ts';
 import { pageCells } from '../../../../mobile/lib/grid-layout.ts';
 import { pageBarMode, pageIndicator } from '../../../../mobile/lib/page-indicator.ts';
+import { BarIcon } from './bar-icons';
 import {
   PREVIEW_GAP as GAP,
   PREVIEW_HEAD as HEAD_HEIGHT,
@@ -21,7 +22,7 @@ import {
   previewGrid,
 } from '../../../../mobile/lib/preview-geometry.ts';
 import { AreaIcon } from './icons';
-import { MAX_WIDGETS_PER_PAGE, dropPlace, gridOf, headSelection, nextHeadKind, previewMode, type GridPoint, type NewWidget } from './model';
+import { MAX_WIDGETS_PER_PAGE, dropPlace, gridOf, headOf, headSelection, nextHeadKind, previewMode, type GridPoint, type NewWidget } from './model';
 import { widgetGroup } from './presets';
 import { swapFor, type Place } from './swap';
 
@@ -49,6 +50,8 @@ interface Props {
   /** The new widget being dragged from the list, and where it was let go. */
   adding: NewWidget | undefined;
   onDropNew: (widget: NewWidget, at: GridPoint) => void;
+  /** There are more dashboards: the phone then has the button that changes them. */
+  several: boolean;
 }
 
 /**
@@ -57,7 +60,7 @@ interface Props {
  * it is being edited; it takes no clicks). Drag a widget to move it, onto another one to change places with it, its corner
  * to resize it. A new one is dropped on it from the list (AddWidgetPanel).
  */
-export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout, adding, onDropNew }: Props) {
+export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, simple, onSelectPage, onSelect, onAddHead, onLayout, adding, onDropNew, several }: Props) {
   const grid = gridOf(dashboard);
   const metrics = previewGrid(grid.landscape, grid.columns, grid.rows, dashboard);
   const screen = { width: metrics.screenWidth };
@@ -72,7 +75,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
   const reachOf = ({ position: p }: DashboardWidget) =>
     p ? cells.box(p.row, p.column, p.rowSpan, p.columnSpan).height - (p.rowSpan * (rowHeight + GAP) - GAP) : 0;
   const page = dashboard.pages[pageIndex];
-  const head = dashboard.head ?? [];
+  const head = headOf(dashboard);
   const mode = previewMode(previewBuilt, simple);
 
   const layout = useMemo<Layout>(
@@ -148,11 +151,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
           </div>
         )}
         <div className="phone-head">
-          {/* As on the phone: the gear to the settings and the connection dot, then the pages (their names, or the open one's name with dots when they don't fit), and the mini widgets at the right edge; no dashboard name. */}
-          <span className="phone-gear" aria-hidden>
-            ⚙
-          </span>
-          <span className="phone-dot" aria-hidden />
+          {/* As on the phone: the pages at the left (their names, or the open one's name with dots when they don't fit), then the mini widgets with the connection dot, the list of dashboards when there are several and the gear to the settings; no dashboard name. */}
           <PageTitle dashboard={dashboard} pageIndex={pageIndex} onSelectPage={onSelectPage} />
           <div className="phone-head-widgets">
             {head.map((w, i) => (
@@ -169,6 +168,8 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
               </button>
             )}
           </div>
+          {several && <BarIcon name="dashboard" size={22} />}
+          <BarIcon name="settings" size={22} />
         </div>
         <div
           ref={gridBox}
@@ -341,6 +342,21 @@ function PageArrow({ by, page, onClick }: { by: 1 | -1; page: string | undefined
  * values (the phone shows the device's own). A kind this version does not know shows its name, so it can be removed.
  */
 function HeadWidgetButton({ widget, selected, onSelect }: { widget: HeadWidget; selected: boolean; onSelect: () => void }) {
+  if (widget.kind === DOT_KIND) {
+    // Here also when the phone leaves it out (an empty ring), to be turned on again.
+    const always = dotWhenConnected(widget);
+    return (
+      <button
+        type="button"
+        className={`phone-head-slot dot${selected ? ' selected' : ''}`}
+        aria-label={always ? 'Connection dot' : 'Connection dot, hidden while connected'}
+        title="Connection dot"
+        aria-pressed={selected}
+        onClick={onSelect}>
+        <span className={`phone-dot${always ? '' : ' off'}`} aria-hidden />
+      </button>
+    );
+  }
   const kind = findHeadKind(widget.kind);
   const badge = kind?.kind === 'battery' ? batteryBadge(SAMPLE_BATTERY.level, SAMPLE_BATTERY.charging) : null;
   return (
@@ -354,12 +370,12 @@ function HeadWidgetButton({ widget, selected, onSelect }: { widget: HeadWidget; 
         <ClockText config={widget.config} />
       ) : badge ? (
         <>
-          <BatteryGlyph level={SAMPLE_BATTERY.level} />
+          <BarIcon name="battery" size={22} />
           {badge.text}
         </>
       ) : kind?.kind === 'timer' ? (
         <>
-          <HourglassGlyph />
+          <BarIcon name="hourglass" size={16} />
           4:32
         </>
       ) : (
@@ -382,26 +398,6 @@ function ClockText({ config }: { config: HeadWidget['config'] }) {
       {time}
       {suffix && <span className="phone-clock-suffix">{suffix}</span>}
     </>
-  );
-}
-
-/** A flat hourglass, for the running timer (a sample time; hidden on the device while none runs). */
-function HourglassGlyph() {
-  return (
-    <svg viewBox="0 0 12 14" width={12} height={14} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M1.5 1h9 M1.5 13h9 M2.5 1v2.5L6 7l3.5-3.5V1 M2.5 13v-2.5L6 7l3.5 3.5V13" />
-    </svg>
-  );
-}
-
-/** A flat battery, 20 px wide: the outline with a nub, filled to the level. */
-function BatteryGlyph({ level }: { level: number }) {
-  return (
-    <svg viewBox="0 0 20 12" width={20} height={12} fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-      <rect x={0.75} y={0.75} width={16} height={10.5} rx={2.5} />
-      <path d="M19 4v4" strokeLinecap="round" />
-      <rect x={2.5} y={2.5} width={12.5 * level} height={7} rx={1} fill="currentColor" stroke="none" />
-    </svg>
   );
 }
 

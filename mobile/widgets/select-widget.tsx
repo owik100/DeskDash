@@ -111,19 +111,23 @@ function Select({
   );
 }
 
-/** The list of choices, as a sheet from the bottom of the screen (the media widget's app list too). */
+/** The list of choices, as a sheet from the bottom of the screen (the media widget's app list and the dashboards too). */
 export function OptionSheet({
   title,
   options,
   selected,
   accent,
+  locked,
   onChoose,
   onClose,
 }: {
   title: string;
-  options: Option[];
+  /** detail: a second, smaller line. */
+  options: (Option & { detail?: string })[];
   selected: string | null;
   accent: string;
+  /** Why nothing can be chosen now: said above the list, which is then only to look at. */
+  locked?: string;
   onChoose: (option: Option) => void;
   onClose: () => void;
 }) {
@@ -140,6 +144,7 @@ export function OptionSheet({
           { backgroundColor: theme.card, borderColor: theme.line, paddingBottom: insets.bottom + covered.beyond + 12 },
         ]}>
         <Text style={[styles.sheetTitle, { color: theme.muted }]}>{title.toUpperCase()}</Text>
+        {locked !== undefined && <Text style={[styles.locked, { color: theme.text }]}>{locked}</Text>}
         <ScrollView style={styles.list}>
           {options.map(option => {
             const isSelected = option.id === selected;
@@ -147,16 +152,21 @@ export function OptionSheet({
               <Pressable
                 key={option.id}
                 onPress={() => onChoose(option)}
+                disabled={locked !== undefined}
                 accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
+                accessibilityState={{ selected: isSelected, disabled: locked !== undefined }}
                 style={({ pressed }) => [
                   styles.row,
                   { borderColor: theme.line },
                   (pressed || isSelected) && { backgroundColor: theme.track },
+                  locked !== undefined && !isSelected && styles.off,
                 ]}>
-                <Text style={[styles.rowText, { color: theme.text }]} numberOfLines={2}>
-                  {option.label}
-                </Text>
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowLabel, { color: theme.text }]} numberOfLines={2}>
+                    {option.label}
+                  </Text>
+                  {option.detail !== undefined && <Text style={[styles.hint, { color: theme.muted }]}>{option.detail}</Text>}
+                </View>
                 {isSelected && <Text style={[styles.check, { color: accent }]}>✓</Text>}
               </Pressable>
             );
@@ -195,6 +205,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: 12,
   },
-  rowText: { flex: 1, fontSize: 16 },
+  rowText: { flex: 1, gap: 2 },
+  rowLabel: { fontSize: 16 },
+  off: { opacity: 0.45 },
+  locked: { fontSize: 14, lineHeight: 20, marginHorizontal: 8, marginBottom: 12 },
   check: { fontSize: 18, fontWeight: '700' },
 });

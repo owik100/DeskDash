@@ -21,6 +21,7 @@ import { useAuthHeaders, useConnection, useNeedsPairing } from '@/lib/desk-provi
 import { checkCodeOf, unpairSelf } from '@/lib/protocol/pair';
 import { notices } from '@/lib/timers/notices-device';
 import { useNoticeAccess } from '@/lib/timers/use-timers';
+import { assignedDashboard, LOCKED_BY_PC, shownDashboard } from '@/lib/dashboard-switch';
 import { useDashboardList } from '@/lib/use-dashboard';
 
 const TEST_TIMEOUT_MS = 5000;
@@ -390,7 +391,8 @@ function AddressForm({ onDone }: { onDone: () => void }) {
 
 /**
  * Which of the server's dashboards the phone shows: the one set in the admin panel when there is one, else a choice
- * here (hidden while the server has only one, or none).
+ * here (hidden while the server has only one, or none). The button above the dashboard does the same
+ * (components/dashboard-button.tsx).
  */
 function DashboardChooser() {
   const theme = useTheme();
@@ -398,19 +400,19 @@ function DashboardChooser() {
   const { dashboardId, setDashboardId } = useDashboardChoice();
   if (!list) return null;
 
-  const assigned = list.assigned ? list.items.find(d => d.id === list.assigned) : undefined;
+  const assigned = assignedDashboard(list);
   if (assigned) {
     return (
       <>
         <ThemedText type="defaultSemiBold" style={styles.label}>Dashboard</ThemedText>
         <ThemedText>{assigned.name}</ThemedText>
-        <ThemedText style={[styles.hint, { color: theme.muted }]}>Set for this device in the admin panel, under Devices.</ThemedText>
+        <ThemedText style={[styles.hint, { color: theme.muted }]}>{LOCKED_BY_PC}</ThemedText>
       </>
     );
   }
 
   if (list.items.length < 2) return null;
-  const selected = list.items.some(d => d.id === dashboardId) ? dashboardId : list.items[0].id;
+  const selected = shownDashboard(list, dashboardId)?.id ?? '';
   // Straight to it, also with a tap on the one already chosen.
   const show = (id: string) => {
     setDashboardId(id);

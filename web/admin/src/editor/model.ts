@@ -15,7 +15,7 @@ import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
 import { widgetStyle } from '../../../../mobile/constants/widget-styles.ts';
 import { MAX_COVERED_PLACES, coveredPlaces } from '../../../../mobile/lib/covered-bottom.ts';
 import { dashboardGrid, layoutGrid, type DashboardGrid } from '../../../../mobile/lib/grid-layout.ts';
-import { HeadKinds, MAX_HEAD_WIDGETS } from '../../../../mobile/lib/protocol/head-kinds.ts';
+import { DOT_KIND, HeadKinds, MAX_HEAD_WIDGETS, headItems } from '../../../../mobile/lib/protocol/head-kinds.ts';
 import { rateKeyOf, ratePairOf, usualSpan } from '../../../../mobile/lib/rates/span.ts';
 import {
   WidgetKinds,
@@ -182,7 +182,12 @@ export function removeCovered(dashboard: Dashboard, index: number): Dashboard {
   return places.length > 1 ? withCovered(dashboard, places.filter((_, i) => i !== index)) : dashboard;
 }
 
-/** Selection id of the mini widget at this index of `head` ('@' cannot start a widget id, so it never clashes with one). */
+/** The top bar's mini widgets with the connection dot, in order: what the indexes below count. */
+export function headOf(dashboard: Dashboard): HeadWidget[] {
+  return headItems(dashboard.head);
+}
+
+/** Selection id of the mini widget at this index of `headOf` ('@' cannot start a widget id, so it never clashes with one). */
 export function headSelection(index: number): string {
   return '@head:' + index;
 }
@@ -190,7 +195,7 @@ export function headSelection(index: number): string {
 /** Selection id of what covers the bottom of the screen (CoveredPanel); as above, no widget has it. */
 export const COVERED_SELECTION = '@covered';
 
-/** The index in `head` that a selection id points at, or undefined for anything else (a widget id, none). */
+/** The index in `headOf` that a selection id points at, or undefined for anything else (a widget id, none). */
 export function headIndexOf(selected: string | undefined): number | undefined {
   const match = selected === undefined ? null : /^@head:(\d+)$/.exec(selected);
   return match ? Number(match[1]) : undefined;
@@ -198,13 +203,17 @@ export function headIndexOf(selected: string | undefined): number | undefined {
 
 /** The first kind of the app that is not in the top bar yet; undefined when it holds the most, or every kind is there. */
 export function nextHeadKind(dashboard: Dashboard): string | undefined {
-  const head = dashboard.head ?? [];
+  const head = headOf(dashboard);
   if (head.length >= MAX_HEAD_WIDGETS) return undefined;
   return HeadKinds.find(k => !head.some(w => w.kind === k.kind))?.kind;
 }
 
-/** The dashboard with `head` as given; an empty list removes the key, so the file stays as it was without one. */
-function withHead(dashboard: Dashboard, head: HeadWidget[]): Dashboard {
+/**
+ * The dashboard with this in the top bar. A dot in its first place with nothing set is left out, as it is there anyway, and
+ * an empty list removes the key, so the file stays as it was without one.
+ */
+function withHead(dashboard: Dashboard, items: HeadWidget[]): Dashboard {
+  const head = items[0]?.kind === DOT_KIND && !items[0].config ? items.slice(1) : items;
   if (head.length === 0) {
     const { head: _old, ...rest } = dashboard;
     return rest;
@@ -214,20 +223,26 @@ function withHead(dashboard: Dashboard, head: HeadWidget[]): Dashboard {
 }
 
 export function addHeadWidget(dashboard: Dashboard, kind: string): Dashboard {
-  return withHead(dashboard, [...(dashboard.head ?? []), { kind }]);
+  return withHead(dashboard, [...headOf(dashboard), { kind }]);
 }
 
 export function updateHeadWidget(dashboard: Dashboard, index: number, widget: HeadWidget): Dashboard {
-  return withHead(dashboard, (dashboard.head ?? []).map((w, i) => (i === index ? widget : w)));
+  return withHead(dashboard, headOf(dashboard).map((w, i) => (i === index ? widget : w)));
 }
 
+/** The dot stays: it can only be turned off while the device is connected (showConnectedDot). */
 export function removeHeadWidget(dashboard: Dashboard, index: number): Dashboard {
-  return withHead(dashboard, (dashboard.head ?? []).filter((_, i) => i !== index));
+  return withHead(dashboard, headOf(dashboard).filter((w, i) => i !== index || w.kind === DOT_KIND));
+}
+
+/** The dot at this index shown all the time, or only while the device is not connected. */
+export function showConnectedDot(dashboard: Dashboard, index: number, show: boolean): Dashboard {
+  return updateHeadWidget(dashboard, index, show ? { kind: DOT_KIND } : { kind: DOT_KIND, config: { whenConnected: false } });
 }
 
 /** One place left or right; stays as it was at the ends. */
 export function moveHeadWidget(dashboard: Dashboard, index: number, delta: -1 | 1): Dashboard {
-  const head = [...(dashboard.head ?? [])];
+  const head = headOf(dashboard);
   const target = index + delta;
   if (index < 0 || index >= head.length || target < 0 || target >= head.length) return dashboard;
   [head[index], head[target]] = [head[target], head[index]];
@@ -238,7 +253,7 @@ export function moveHeadWidget(dashboard: Dashboard, index: number, delta: -1 | 
 export function selectionAfter(dashboard: Dashboard, selected: string | undefined): string | undefined {
   if (selected === undefined || selected === COVERED_SELECTION) return selected;
   const head = headIndexOf(selected);
-  if (head !== undefined) return head < (dashboard.head?.length ?? 0) ? selected : undefined;
+  if (head !== undefined) return head < headOf(dashboard).length ? selected : undefined;
   return dashboard.pages.some(p => p.widgets.some(w => w.id === selected)) ? selected : undefined;
 }
 
