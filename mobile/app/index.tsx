@@ -74,7 +74,7 @@ function DashboardContent() {
   const needsPairing = useNeedsPairing();
   const connection = useConnection();
   const { showFrame } = useConnectionAlert();
-  // The red frame (Settings → Connection alert): the dot's red, as a frame around the screen.
+  // The red frame (Settings → Screen): the dot's red, as a frame around the screen.
   const alertFrame = alertFrameShown(connection, showFrame);
   // Refused for another reason than pairing (the app and the PC are too far apart in version): no readings will come.
   const refusal = connection.status === 'refused' && !isNotPaired(connection.error) ? connection.error : null;
@@ -597,7 +597,7 @@ function Message({ text }: { text: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  // The red frame while the PC is not reached (Settings → Connection alert): over everything, taking no taps.
+  // The red frame while the PC is not reached (Settings → Screen): over everything, taking no taps.
   alertFrame: { borderWidth: 8, zIndex: 10 },
   content: { padding: PADDING, flexGrow: 1 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10, minHeight: 34 },

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useDashboardChoice } from '@/hooks/use-dashboard-choice';
 import { useTheme } from '@/hooks/use-theme-preference';
-import { dashboardSwitch, type DashboardList } from '@/lib/dashboard-switch';
+import { dashboardSwitch, type DashboardList, type DashboardSwitch } from '@/lib/dashboard-switch';
 import { useConnection } from '@/lib/desk-provider';
 import { OptionSheet } from '@/widgets/select-widget';
 
@@ -14,10 +14,8 @@ import { OptionSheet } from '@/widgets/select-widget';
  */
 export function DashboardButton({ list }: { list: DashboardList | null }) {
   const theme = useTheme();
-  const { dashboardId, setDashboardId } = useDashboardChoice();
-  const connected = useConnection().status === 'connected';
+  const choice = useDashboardSwitch(list);
   const [open, setOpen] = useState(false);
-  const choice = dashboardSwitch(list, dashboardId, connected);
   if (!choice) return null;
 
   return (
@@ -30,21 +28,36 @@ export function DashboardButton({ list }: { list: DashboardList | null }) {
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
         <IconSymbol name="square.grid.2x2" size={22} color={theme.muted} />
       </Pressable>
-      {open && (
-        <OptionSheet
-          title="Dashboard"
-          options={choice.items}
-          selected={choice.current ?? null}
-          accent={theme.accent}
-          locked={choice.locked}
-          onChoose={option => {
-            setOpen(false);
-            setDashboardId(option.id);
-          }}
-          onClose={() => setOpen(false)}
-        />
-      )}
+      {open && <DashboardSheet choice={choice} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** What there is to choose from here; null while there is nothing. */
+export function useDashboardSwitch(list: DashboardList | null): DashboardSwitch | null {
+  const { dashboardId } = useDashboardChoice();
+  const connected = useConnection().status === 'connected';
+  return dashboardSwitch(list, dashboardId, connected);
+}
+
+/** The list itself, also for the settings. onChosen: after a tap on one, also on the one already shown. */
+export function DashboardSheet({ choice, onChosen, onClose }: { choice: DashboardSwitch; onChosen?: () => void; onClose: () => void }) {
+  const theme = useTheme();
+  const { setDashboardId } = useDashboardChoice();
+  return (
+    <OptionSheet
+      title="Dashboard"
+      options={choice.items}
+      selected={choice.current ?? null}
+      accent={theme.accent}
+      locked={choice.locked}
+      onChoose={option => {
+        onClose();
+        setDashboardId(option.id);
+        onChosen?.();
+      }}
+      onClose={onClose}
+    />
   );
 }
 

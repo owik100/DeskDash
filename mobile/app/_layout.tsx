@@ -1,14 +1,15 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, type Theme } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router, usePathname, type Theme } from 'expo-router';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Pressable } from 'react-native';
 import 'react-native-reanimated';
 
 import { Intro } from '@/components/intro';
 import { AgentAsks } from '@/components/agent-asks';
 import { TimerNotices } from '@/components/timer-notices';
+import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Themes } from '@/constants/theme';
 import { AppStartProvider, useAppStart } from '@/hooks/use-app-start';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -63,6 +64,21 @@ export default function RootLayout() {
   );
 }
 
+/** Looks like the header's own way back, and leads to the dashboard. */
+function ToDashboard() {
+  const theme = Themes[useColorScheme()];
+  return (
+    <Pressable
+      onPress={() => router.replace('/')}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Back to the dashboard"
+      style={({ pressed }) => ({ paddingVertical: 8, paddingLeft: Platform.OS === 'web' ? 16 : 0, paddingRight: 16, opacity: pressed ? 0.5 : 1 })}>
+      <IconSymbol name="arrow.left" size={24} color={theme.text} />
+    </Pressable>
+  );
+}
+
 /** Inside the providers, so the theme chosen in Settings applies. */
 function Shell() {
   const colorScheme = useColorScheme();
@@ -83,7 +99,11 @@ function Shell() {
 
   return (
     <ThemeProvider value={navigationThemes[colorScheme]}>
-      <Stack>
+      <Stack
+        // A screen with nothing under it (the browser's page reloaded there) has no way back of its own.
+        screenOptions={({ navigation, route }) =>
+          navigation.getState().routes[0]?.key === route.key ? { headerLeft: () => <ToDashboard /> } : {}
+        }>
         {/* The dashboard fills the screen; settings open from the gear in its corner. */}
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />

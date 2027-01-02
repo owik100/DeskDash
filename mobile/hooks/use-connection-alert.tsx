@@ -37,7 +37,7 @@ function useSavedSwitch(key: string): [boolean, (on: boolean) => void] {
   return [on, save];
 }
 
-/** Keeps the "Connection alert" choice of Settings, the red frame around the dashboard while the PC is not reached. */
+/** Keeps the "Red frame when the connection drops" choice of Settings: the frame around the dashboard while the PC is not reached. */
 export function ConnectionAlertProvider({ children }: { children: ReactNode }) {
   const [showFrame, setShowFrame] = useSavedSwitch(CONNECTION_ALERT_KEY);
   const value = useMemo(() => ({ showFrame, setShowFrame }), [showFrame]);
