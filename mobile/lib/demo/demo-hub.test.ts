@@ -82,8 +82,8 @@ describe('demo data', () => {
 
   test('levels are marked as the server marks them: at or above', () => {
     assert.deepEqual(demoDataValue('cpu.usage', 79), { v: 79 });
-    assert.deepEqual(demoDataValue('cpu.usage', 80), { v: 80, w: { 'demo/main-cpu': 'warning', 'demo/cpu': 'warning', 'demo/cpu-chart': 'warning' } });
-    assert.deepEqual(demoDataValue('cpu.usage', 95), { v: 95, w: { 'demo/main-cpu': 'critical', 'demo/cpu': 'critical', 'demo/cpu-chart': 'critical' } });
+    assert.deepEqual(demoDataValue('cpu.usage', 80), { v: 80, w: { 'demo/main-cpu': 'warning', 'demo/cpu': 'warning' } });
+    assert.deepEqual(demoDataValue('cpu.usage', 95), { v: 95, w: { 'demo/main-cpu': 'critical', 'demo/cpu': 'critical' } });
     assert.deepEqual(demoDataValue('audio.volume', 100), { v: 100 });
   });
 });
@@ -315,6 +315,16 @@ describe('demo dashboard', () => {
     }
   });
 
+  test('fills its pages, and shows nothing twice on any of them', () => {
+    for (const page of DEMO_DASHBOARD.pages) {
+      const cells = page.widgets.reduce((sum, { position: p }) => sum + p!.rowSpan * p!.columnSpan, 0);
+      assert.equal(cells, DEMO_DASHBOARD.rows * DEMO_DASHBOARD.columns, page.id);
+      // A calendar as a month and as a list, and buttons for other apps or shortcuts, are not the same.
+      const shown = page.widgets.map(w => JSON.stringify([w.kind, w.bind.value, w.config?.look, w.config?.apps, w.config?.shortcuts]));
+      assert.equal(new Set(shown).size, shown.length, page.id);
+    }
+  });
+
   test('shows every kind of widget but the plain buttons', () => {
     const shown = new Set(DEMO_DASHBOARD.pages.flatMap(page => page.widgets.map(widget => widget.kind)));
     assert.deepEqual(WidgetKinds.map(k => k.kind).filter(kind => !shown.has(kind)), ['buttons', 'swap']);
@@ -433,9 +443,9 @@ describe('the demo network', () => {
     assert.equal(minute[0]['net.adapter'], 'Ethernet');
   });
 
-  test('the dashboard has a Network page with the chart', () => {
+  test('the dashboard has a System page with the chart', () => {
     const page = DEMO_DASHBOARD.pages.find(p => p.id === 'net');
-    assert.equal(page?.name, 'Network');
+    assert.equal(page?.name, 'System');
     const chart = page?.widgets.find(w => w.id === 'network');
     assert.equal(chart?.kind, 'chart');
     assert.deepEqual(chart?.bind, { value: 'net.down', detail1: 'net.up' });
