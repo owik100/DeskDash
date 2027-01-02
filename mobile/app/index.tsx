@@ -3,13 +3,12 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as NavigationBar from 'expo-navigation-bar';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { setStatusBarHidden } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
   AppState,
   BackHandler,
-  PanResponder,
   Platform,
   Pressable,
   RefreshControl,
@@ -17,9 +16,9 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
-import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrowserPair } from '@/components/browser-pair';
@@ -27,6 +26,7 @@ import { DashboardButton } from '@/components/dashboard-button';
 import { HeadWidgets } from '@/components/head-widgets';
 import { HiddenBar, useHiddenBar } from '@/components/hidden-bar';
 import { PageGrid } from '@/components/page-grid';
+import { PageSlide, usePageSwipe } from '@/components/page-slide';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { BROWSER_CLIENT } from '@/constants/browser-client';
@@ -57,8 +57,6 @@ import { OnlineWatch } from '@/widgets/online-watch';
 import { SessionWatch } from '@/widgets/session-watch';
 
 const PADDING = 12;
-/** A horizontal drag this long (px) turns the page. */
-const SWIPE = 60;
 
 /** In the dashboard's widget style (DashboardLook), so the screen and its widgets match. */
 export default function DashboardScreen() {
@@ -121,10 +119,11 @@ function DashboardContent() {
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: theme.bg }]} edges={['top', 'bottom', 'left', 'right']}>
-      {/* A page fills the screen and does not scroll; the scroll view is there for pull-to-refresh. */}
+      {/* A page fills the screen and does not scroll; the scroll view is there for pull-to-refresh. That is off while the
+          PC is connected: it then tells of every change itself, and Android gave a swipe that began a little downwards to it. */}
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}>
+        refreshControl={<RefreshControl enabled={connection.status !== 'connected'} refreshing={refreshing} onRefresh={refresh} tintColor={theme.muted} />}>
         {refusal ? (
           <>
             <TopBar />
@@ -283,7 +282,7 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
   // Without the bar above it the grid fills the screen; the bar comes over it (components/hidden-bar.tsx).
   const barHidden = dashboard.hideTopBar === true;
   const bar = useHiddenBar(barHidden);
-  const hideBar = bar.hide;
+  const { width: screenWidth } = useWindowDimensions();
 
   const go = useCallback(
     (to: number) => {
@@ -314,24 +313,7 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
     return onDashboard.show(pages.flatMap(refs), key => go(pages.findIndex(p => refs(p).includes(key))));
   }, [dashboard.id, pages, go]);
 
-  // Made again when the page changes (between gestures), so it always turns from the current page.
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        // A touch anywhere else puts the hidden bar away again, and goes on to the widget under it.
-        onStartShouldSetPanResponderCapture: () => {
-          hideBar();
-          return false;
-        },
-        // Only a clearly horizontal drag; vertical ones stay with pull-to-refresh, touches with the widgets.
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
-        onPanResponderRelease: (_e, g) => {
-          if (g.dx <= -SWIPE) go(index + 1);
-          else if (g.dx >= SWIPE) go(index - 1);
-        },
-      }),
-    [go, index, hideBar],
-  );
+  const swipe = usePageSwipe({ pageId: page?.id, index, count: pages.length, width: screenWidth, go, onTouch: bar.hide });
 
   const measure = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -352,7 +334,6 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
       <PageTitle pages={pages} index={index} onSelect={go} />
     </TopBar>
   );
-  const entering = direction === 0 ? undefined : (direction > 0 ? SlideInRight : SlideInLeft).duration(220);
 
   return (
     // Widgets find their status from the server under this dashboard's id.
@@ -361,17 +342,17 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
       <OnlineWatch dashboard={dashboard} />
       <LimitWatch dashboard={dashboard} />
       <SessionWatch dashboard={dashboard} />
-      <View style={styles.fill} {...swipe.panHandlers}>
+      <View style={styles.fill} {...swipe.handlers}>
         {!barHidden && topBar}
         <View style={styles.fill} onLayout={measure}>
           {area && (
-            <Animated.View key={page.id} entering={entering} style={styles.layer}>
+            <PageSlide key={page.id} id={page.id} from={direction} width={screenWidth} drag={swipe.drag} style={styles.layer}>
               {page.widgets.length === 0 ? (
                 <Message text="This page has no widgets yet." />
               ) : (
                 <PageGrid page={page} columns={grid.columns} rows={grid.rows} width={area.width} height={area.height} covered={covered} />
               )}
-            </Animated.View>
+            </PageSlide>
           )}
         </View>
       </View>
