@@ -104,9 +104,8 @@ export function DevicesPage() {
         </div>
         {data && !data.fileError && (
           <button type="button" className="primary action-button" onClick={startPairing}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
-              <path d="M11 18.5h2" />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+              <path d="M12 5v14M5 12h14" />
             </svg>
             Pair a device
           </button>

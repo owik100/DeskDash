@@ -646,6 +646,96 @@ a.link {
   border-color: var(--critical);
 }
 
+/* A dropdown: an arrow of our own, in a grey that fits both themes. */
+select.input {
+  appearance: none;
+  padding-right: 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237f8497' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.2l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 14px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+select.input:hover:not(:disabled, :focus) {
+  border-color: color-mix(in srgb, var(--muted) 55%, var(--line));
+}
+
+select.input:disabled {
+  cursor: default;
+}
+
+/* Its list in the panel's look where the browser can (Chrome and Edge); elsewhere the system's own. */
+@supports (appearance: base-select) {
+  select.input,
+  select.input::picker(select) {
+    appearance: base-select;
+  }
+
+  select.input {
+    /* As wide as what is chosen now, not as its longest choice: so it jumps less. */
+    min-width: 150px;
+    max-width: 100%;
+    align-items: center;
+    white-space: nowrap;
+    /* A long name ends before the arrow. */
+    overflow: clip;
+    overflow-clip-margin: content-box;
+  }
+
+  select.input::picker-icon {
+    display: none;
+  }
+
+  select.input::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+  }
+
+  select.input optgroup {
+    color: var(--muted);
+  }
+
+  select.input option {
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 0;
+    padding: 7px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+  }
+
+  select.input option:hover,
+  select.input option:focus-visible {
+    background: var(--track);
+    outline: none;
+  }
+
+  select.input option:checked {
+    font-weight: 600;
+  }
+
+  select.input option:disabled {
+    color: var(--faint);
+    background: none;
+    cursor: default;
+  }
+
+  select.input option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--accent);
+  }
+}
+
 .input.narrow {
   width: 120px;
 }
