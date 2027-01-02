@@ -278,6 +278,23 @@ const soundAfter: NumberOption = {
   step: 1,
 };
 
+/** For a kind that shows one of several things at a time (widgets/use-rotation.ts). */
+const rotate = (help: string): ChoiceOption => ({
+  type: 'choice',
+  name: 'rotate',
+  label: 'Change by itself',
+  help,
+  default: 'off',
+  // In seconds.
+  choices: [
+    { value: 'off', label: 'Off' },
+    { value: '15', label: 'Every 15 s' },
+    { value: '30', label: 'Every 30 s' },
+    { value: '60', label: 'Every minute' },
+    { value: '300', label: 'Every 5 min' },
+  ],
+});
+
 /** A speed in bits (Mb/s, as the network card and the internet provider count) or in bytes (MB/s, as downloads show). */
 const rate: ChoiceOption = {
   type: 'choice',
@@ -750,21 +767,7 @@ export const WidgetKinds: readonly WidgetKind[] = [
     defaultSize: { columns: 4, rows: 3 },
     options: [
       deviceColor,
-      {
-        type: 'choice',
-        name: 'rotate',
-        label: 'Change by itself',
-        help: 'To the next feed. A tap on the name of the feed changes it too.',
-        default: 'off',
-        // In seconds.
-        choices: [
-          { value: 'off', label: 'Off' },
-          { value: '15', label: 'Every 15 s' },
-          { value: '30', label: 'Every 30 s' },
-          { value: '60', label: 'Every minute' },
-          { value: '300', label: 'Every 5 min' },
-        ],
-      },
+      rotate('To the next feed. A tap on the name of the feed changes it too.'),
       {
         type: 'choice',
         name: 'opens',
@@ -785,12 +788,17 @@ export const WidgetKinds: readonly WidgetKind[] = [
     name: 'Channel',
     forKeys: ['channel.*.stats'],
     description:
-      'How many people subscribe to a YouTube channel, yours or any other, from the internet. A bigger card also has its views and videos. It needs your own free key from Google, once.',
-    binds: [{ name: 'value', label: 'Channel', target: 'key', types: ['object'], required: true, unlisted: true }],
+      'How many people subscribe to a YouTube channel, yours or any other, from the internet. A bigger card also has its views and videos. Up to five channels in one widget, changed by a tap or by themselves. It needs your own free key from Google, once.',
+    binds: [
+      { name: 'value', label: 'Channel', target: 'key', types: ['object'], required: true, unlisted: true },
+      // More channels to change to (lib/channels/channel.ts CHANNEL_SLOTS).
+      ...[2, 3, 4, 5].map((n): BindSlot => ({ name: `channel${n}`, label: `Channel ${n}`, target: 'key', types: ['object'], required: false, unlisted: true })),
+    ],
     minSize: { columns: 1, rows: 1 },
     defaultSize: { columns: 2, rows: 2 },
     options: [
       deviceColor,
+      rotate('To the next channel. A tap on the card changes it too.'),
       { type: 'boolean', name: 'views', label: 'Views', help: 'Of all its videos, when the card has room.', default: true },
       { type: 'boolean', name: 'videos', label: 'Videos', help: 'How many it has, when the card has room.', default: true },
     ],

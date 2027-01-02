@@ -3,6 +3,7 @@
  * them. No React here: tested under Node (feed.test.ts).
  */
 import type { JsonValue } from '../protocol/types';
+import { keysIn } from '../rotation.ts';
 import { lineOf, widthOf, type Room } from '../rates/rate-card.ts';
 
 /** Times in ms. */
@@ -26,16 +27,7 @@ export const FEED_SLOTS = ['value', 'feed2', 'feed3', 'feed4', 'feed5'] as const
 
 /** The data keys of a widget's feeds, each once. */
 export function feedKeysOf(bind: Readonly<Record<string, string>>): string[] {
-  return [...new Set(FEED_SLOTS.flatMap(slot => bind[slot] || []))];
-}
-
-/** The feed that comes by itself after this one: the next with news (`news`, one for each feed); this one when no other has any. */
-export function nextWithNews(news: readonly boolean[], from: number): number {
-  for (let step = 1; step < news.length; step++) {
-    const next = (from + step) % news.length;
-    if (news[next]) return next;
-  }
-  return from;
+  return keysIn(FEED_SLOTS, bind);
 }
 
 const isObject = (value: JsonValue | undefined): value is Record<string, JsonValue> => value !== null && typeof value === 'object' && !Array.isArray(value);

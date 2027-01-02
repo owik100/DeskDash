@@ -3,11 +3,20 @@
  * every service: what differs is in SERVICES. No React here: tested under Node (channel.test.ts).
  */
 import type { JsonValue } from '../protocol/types';
+import { keysIn } from '../rotation.ts';
+
+/** The slots of a widget's channels, in the order they are shown. */
+export const CHANNEL_SLOTS = ['value', 'channel2', 'channel3', 'channel4', 'channel5'] as const;
+
+/** The data keys of a widget's channels, each once. */
+export const channelKeysOf = (bind: Readonly<Record<string, string>>): string[] => keysIn(CHANNEL_SLOTS, bind);
 
 export interface ChannelReport {
   /** Where the channel is: "youtube". */
   service: string;
   name: string;
+  /** The page a tap on the service opens: the channel's, or the service's own. */
+  link: string | null;
   /** null: the channel hides them. */
   followers: number | null;
   /** null: not known. */
@@ -16,8 +25,8 @@ export interface ChannelReport {
 }
 
 /** What each service calls itself and those who follow a channel there, one and many. */
-const SERVICES: Record<string, { name: string; followers: readonly [string, string] }> = {
-  youtube: { name: 'YouTube', followers: ['subscriber', 'subscribers'] },
+const SERVICES: Record<string, { name: string; home: string; followers: readonly [string, string] }> = {
+  youtube: { name: 'YouTube', home: 'https://www.youtube.com/', followers: ['subscriber', 'subscribers'] },
 };
 
 export const serviceName = (service: string): string => SERVICES[service]?.name ?? service;
@@ -27,9 +36,10 @@ const count = (value: JsonValue | undefined) => (typeof value === 'number' && Nu
 /** The report from a data value; null when there is none or the value is not one. */
 export function readChannel(value: JsonValue | undefined): ChannelReport | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
-  const { service, name, followers, views, videos } = value as Record<string, JsonValue>;
+  const { service, name, link, followers, views, videos } = value as Record<string, JsonValue>;
   if (typeof service !== 'string' || !service || typeof name !== 'string') return null;
-  return { service, name: name || serviceName(service), followers: count(followers), views: count(views), videos: count(videos) };
+  const page = typeof link === 'string' && link.startsWith('https://') ? link : (SERVICES[service]?.home ?? null);
+  return { service, name: name || serviceName(service), link: page, followers: count(followers), views: count(views), videos: count(videos) };
 }
 
 const UNITS = [

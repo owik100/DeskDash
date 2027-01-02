@@ -4,15 +4,15 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme-preference';
-import { useDashboardId, usePageLive } from '@/lib/dashboard-context';
 import { WAITING_FOR_PC, useWaitingFor } from '@/lib/desk-provider';
-import { AGE_GAP, ROW_GAP, SWITCH_GAP, TOP_GAP, feedCard, feedKeysOf, hasSwitch, nextWithNews, readFeed, smallOf, type FeedCard, type FeedRow } from '@/lib/feeds/feed';
+import { AGE_GAP, ROW_GAP, SWITCH_GAP, TOP_GAP, feedCard, feedKeysOf, hasSwitch, readFeed, smallOf, type FeedCard, type FeedRow } from '@/lib/feeds/feed';
 import { openLink } from '@/lib/open-link';
 import { optionBoolean, optionString } from '@/lib/protocol/widget-kinds';
 import { lineOf } from '@/lib/rates/rate-card';
 import { useAction } from '@/lib/use-action';
 import { useData } from '@/lib/use-data';
 import { widgetTitle } from '@/lib/widget-logic';
+import { useRotation } from '@/widgets/use-rotation';
 import { WidgetCard, cardInner } from '@/widgets/widget-card';
 import { widgetAccent, type WidgetProps } from '@/widgets/widget-props';
 
@@ -22,9 +22,6 @@ const FADE_MS = 250;
 /** How long a headline says that it opened on the PC, or why it did not. */
 const OPENED_MS = 2500;
 const FAILED_MS = 4000;
-
-/** The feed each widget showed last (dashboard/widget → data key), so it is still there after a look at another page. */
-const lastShown = new Map<string, string>();
 
 interface Said {
   link: string;
@@ -80,28 +77,9 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
   // As many as there are slots, always: hooks can't be called in a loop of any length.
   const feeds = [useFeed(keys[0]), useFeed(keys[1]), useFeed(keys[2]), useFeed(keys[3]), useFeed(keys[4])];
   const several = keys.length > 1;
-  const memory = `${useDashboardId()}/${widget.id}`;
-  const [picked, setPicked] = useState(() => lastShown.get(memory));
-  const index = Math.max(0, keys.indexOf(picked ?? ''));
+  const { index, showNext } = useRotation(widget, keys, keys.map((_, i) => (feeds[i].feed?.items.length ?? 0) > 0));
   const key: string | undefined = keys[index];
   const { feed, stale } = feeds[index];
-  const show = useCallback(
-    (next: string) => {
-      lastShown.set(memory, next);
-      setPicked(next);
-    },
-    [memory],
-  );
-
-  // Counted again from every change, by a tap too.
-  const seconds = Number(optionString(widget, 'rotate')) || 0;
-  const following = keys[nextWithNews(keys.map((_, i) => (feeds[i].feed?.items.length ?? 0) > 0), index)];
-  const live = usePageLive();
-  useEffect(() => {
-    if (!live || seconds === 0 || following === undefined || following === key) return;
-    const timer = setTimeout(() => show(following), seconds * 1000);
-    return () => clearTimeout(timer);
-  }, [live, seconds, key, following, show]);
 
   // By the minute: the ages.
   const now = useNow('minute').getTime();
@@ -141,7 +119,7 @@ export const FeedWidget = memo(function FeedWidget({ widget, width, height }: Wi
           font={card?.small ?? smallOf(inner.width)}
           accent={accent}
           old={stale}
-          several={several ? { count: keys.length, index, onNext: () => show(keys[(index + 1) % keys.length]) } : undefined}
+          several={several ? { count: keys.length, index, onNext: showNext } : undefined}
         />
       )}
       {card ? (

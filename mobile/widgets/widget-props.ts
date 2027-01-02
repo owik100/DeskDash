@@ -16,7 +16,7 @@ export interface WidgetProps {
 export function widgetAccent(widget: DashboardWidget, theme: ThemeTokens): string {
   const key = widget.bind.value ?? '';
   const area = AreaAccents.find(a => a.match(key));
-  const fallback = area ? theme.palette[area.color] : theme.accent;
+  const fallback = themeColor(area?.color, theme, theme.accent);
   // Read from config directly, not through the kind's options: a placeholder for an unknown kind has it too.
   const configured = widget.config?.accent;
   return themeColor(typeof configured === 'string' ? configured : undefined, theme, fallback);

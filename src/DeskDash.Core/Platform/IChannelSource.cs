@@ -27,10 +27,11 @@ public sealed class ChannelException(string message, Exception? inner = null) : 
 /// <param name="ServiceId">The service's own id of the channel, which never changes.</param>
 public sealed record FoundChannel(string ServiceId, string Name);
 
+/// <param name="Link">The channel's page: a tap on the service's icon opens it, as YouTube wants where its icon is shown.</param>
 /// <param name="Followers">Subscribers on YouTube, which rounds them down to three digits; null when the channel hides them.</param>
 /// <param name="Views">Null when the service does not say.</param>
 /// <param name="Videos">Null when the service does not say.</param>
-public sealed record ChannelReport(string Name, long? Followers, long? Views, long? Videos)
+public sealed record ChannelReport(string Name, Uri Link, long? Followers, long? Views, long? Videos)
 {
     /// <summary>The value of the channel's data key; the time is in Unix seconds.</summary>
     public JsonObject ToJson(string service, DateTimeOffset at) => new()
@@ -38,6 +39,7 @@ public sealed record ChannelReport(string Name, long? Followers, long? Views, lo
         ["at"] = at.ToUnixTimeSeconds(),
         ["service"] = service,
         ["name"] = Name,
+        ["link"] = Link.AbsoluteUri,
         ["followers"] = Followers,
         ["views"] = Views,
         ["videos"] = Videos,

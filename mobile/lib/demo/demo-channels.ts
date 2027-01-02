@@ -14,5 +14,5 @@ export function demoChannel(key: string, t: number): JsonValue | undefined {
   if (!found) return undefined;
   // New ones every 15 minutes, as often as the server asks; the views start again after a year.
   const quarters = Math.floor(t / 900) % 35_000;
-  return { at: Math.floor(t / 900) * 900, service: found.service, name: found.name, followers: found.followers, views: found.views + quarters * 23, videos: found.videos };
+  return { at: Math.floor(t / 900) * 900, service: found.service, name: found.name, link: null, followers: found.followers, views: found.views + quarters * 23, videos: found.videos };
 }

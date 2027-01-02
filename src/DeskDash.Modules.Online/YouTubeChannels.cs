@@ -101,7 +101,7 @@ public sealed partial class YouTubeChannels : IChannelSource, IDisposable
     {
         var numbers = channel.GetProperty("statistics");
         var hidden = numbers.TryGetProperty("hiddenSubscriberCount", out var flag) && flag.ValueKind == JsonValueKind.True;
-        return new ChannelReport(Title(channel), hidden ? null : Count(numbers, "subscriberCount"), Count(numbers, "viewCount"), Count(numbers, "videoCount"));
+        return new ChannelReport(Title(channel), new Uri($"https://www.youtube.com/channel/{Id(channel)}"), hidden ? null : Count(numbers, "subscriberCount"), Count(numbers, "viewCount"), Count(numbers, "videoCount"));
     }
 
     /// <summary>Numbers come as texts: "123000".</summary>

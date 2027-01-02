@@ -1,24 +1,23 @@
 import type { DashboardWidget } from '@protocol/types';
 
-import { serviceName } from '../../../../mobile/lib/channels/channel.ts';
+import { CHANNEL_SLOTS, channelKeysOf, serviceName } from '../../../../mobile/lib/channels/channel.ts';
 import type { ChannelChoice, YouTubeSettings } from '../admin-types';
 import { SETTINGS_ADDRESS } from '../sections';
 import { useAdmin } from '../use-admin';
-import { setBind } from './model';
+import { setChannels } from './model';
 import { SourceFields } from './SourceFields';
 
-/** The channel of a channel widget, and the way to the key its numbers need. */
+/** The channels of a channel widget, and the way to the key its numbers need. */
 export function ChannelFields({ widget, onChange }: { widget: DashboardWidget; onChange: (widget: DashboardWidget) => void }) {
   const { data: youTube } = useAdmin<YouTubeSettings>('/api/admin/youtube');
-  const key = widget.bind.value;
   return (
     <SourceFields<ChannelChoice>
       api="/api/admin/channels"
       one="channel"
       many="channels"
-      keys={key === undefined ? [] : [key]}
-      most={1}
-      onChange={next => onChange(setBind(widget, 'value', next[0]))}
+      keys={channelKeysOf(widget.bind)}
+      most={CHANNEL_SLOTS.length}
+      onChange={next => onChange(setChannels(widget, next))}
       hostOf={hostOf}
       placeholder="youtube.com/@name"
       addressLabel="Address of a YouTube channel, or its @name"

@@ -81,6 +81,7 @@ describe('the Auto color', () => {
     assert.equal(autoAccent('cpu.usage', 'basic'), 'var(--iris)');
     assert.equal(autoAccent('net.down', 'neon'), 'var(--lime)');
     assert.equal(autoAccent('obs.now', 'basic'), 'var(--rose)');
+    assert.match(autoAccent('channel.1f0a22b3c4d5.stats', 'basic'), /^#[0-9a-f]{6}$/, 'a color of its own, not of the palette');
     // No area: Basic takes the text ink (white on dark), Neon its blue accent.
     assert.equal(autoAccent('youtube.subs', 'basic'), 'var(--ink)');
     assert.equal(autoAccent('youtube.subs', undefined), 'var(--ink)');

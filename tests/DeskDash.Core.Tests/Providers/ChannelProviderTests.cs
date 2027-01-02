@@ -61,14 +61,14 @@ namespace DeskDash.Core.Tests.Providers
         public async Task AllAreAskedForInOneRequest_AndOneThatIsGoneKeepsNoneBack()
         {
             var (one, two, gone) = (Add("one"), Add("two"), Add("gone"));
-            _source.Fixed = id => id == "UCgone" ? null : new ChannelReport(id[2..], id == "UCtwo" ? null : 123_000, 4_567_890, 12);
+            _source.Fixed = id => id == "UCgone" ? null : new ChannelReport(id[2..], new Uri($"https://example.com/{id}"), id == "UCtwo" ? null : 123_000, 4_567_890, 12);
             _demand.Subscribe("phone", [one.Key, two.Key, gone.Key, "channel.000000000000.stats"]);
 
             await Refresh();
 
             _source.Requests.Should().Be(1);
             string Expected(string name, string followers) =>
-                $$"""{"at":{{_time.Now.ToUnixTimeSeconds()}},"service":"youtube","name":"{{name}}","followers":{{followers}},"views":4567890,"videos":12}""";
+                $$"""{"at":{{_time.Now.ToUnixTimeSeconds()}},"service":"youtube","name":"{{name}}","link":"https://example.com/UC{{name}}","followers":{{followers}},"views":4567890,"videos":12}""";
             _store.Get(one.Key)!.Value!.ToJsonString().Should().Be(Expected("one", "123000"));
             _store.Get(two.Key)!.Value!.ToJsonString().Should().Be(Expected("two", "null"));
             _store.Get(gone.Key)!.Value.Should().BeNull();

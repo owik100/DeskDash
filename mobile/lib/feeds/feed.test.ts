@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 
 import { lineOf } from '../rates/rate-card.ts';
 import type { JsonValue } from '../protocol/types';
-import { ROW_GAP, SWITCH_GAP, TOP_GAP, ageText, feedCard, feedKeysOf, hasSwitch, linesOf, nextWithNews, readFeed, type Feed, type FeedCard } from './feed.ts';
+import { ROW_GAP, SWITCH_GAP, TOP_GAP, ageText, feedCard, feedKeysOf, hasSwitch, linesOf, readFeed, type Feed, type FeedCard } from './feed.ts';
 
 const NOW = Date.UTC(2026, 11, 24, 15);
 const HOUR = 3_600_000;
@@ -77,10 +77,6 @@ test('the feeds of a widget in their order, each once, and the next one with new
   assert.deepEqual(feedKeysOf({ value: 'a', feed3: 'c', feed2: 'b', other: 'x' }), ['a', 'b', 'c']);
   assert.deepEqual(feedKeysOf({ value: 'a', feed2: 'a' }), ['a']);
   assert.deepEqual(feedKeysOf({}), []);
-  assert.equal(nextWithNews([true, true, true], 2), 0);
-  assert.equal(nextWithNews([true, false, true], 0), 2, 'past one without news');
-  assert.equal(nextWithNews([true, false, false], 0), 0);
-  assert.equal(nextWithNews([], 0), 0);
 });
 
 describe('feedCard', () => {

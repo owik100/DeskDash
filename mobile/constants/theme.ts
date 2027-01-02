@@ -44,7 +44,7 @@ export function schemePalette(palette: Record<PaletteName, Record<Scheme, string
 export const PaletteOrder: readonly PaletteName[] = ['iris', 'rose', 'sky', 'lime', 'orchid', 'jade', 'violet', 'teal'];
 
 /** Accent by the area of the data key, used when the widget's config sets none. First match wins. */
-export const AreaAccents: { match: (key: string) => boolean; color: PaletteName }[] = [
+export const AreaAccents: { match: (key: string) => boolean; color: PaletteName | `#${string}` }[] = [
   { match: key => key.endsWith('.temp'), color: 'orchid' },
   { match: key => key.startsWith('cpu.'), color: 'iris' },
   { match: key => key.startsWith('gpu.'), color: 'jade' },
@@ -67,8 +67,9 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('crypto.'), color: 'clay' },
   // The orange of the feed sign.
   { match: key => key.startsWith('feed.'), color: 'clay' },
-  // Not rose, near the red of YouTube: it is kept for what records or streams.
-  { match: key => key.startsWith('channel.'), color: 'violet' },
+  // A red for YouTube, the user's wish: close to critical, but a channel has no levels. Not a name of the palette, which
+  // has no red to choose for other widgets.
+  { match: key => key.startsWith('channel.'), color: '#dc3a3f' },
   // The first of the order: a widget's other calendars take the next ones (lib/calendars/agenda.ts).
   { match: key => key.startsWith('calendar.'), color: 'iris' },
   // Green as a charged battery; the system (uptime) in the blue of the audio, as only rose is left, kept off data.

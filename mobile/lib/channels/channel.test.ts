@@ -3,15 +3,17 @@ import { describe, it } from 'node:test';
 
 import type { JsonValue } from '../protocol/types';
 import { PART_GAP, SIDE_GAP, lineOf, rateLineOf, widthOf } from '../rates/rate-card.ts';
-import { channelCard, type ChannelTexts } from './channel-card.ts';
-import { channelSaid, countText, followersText, followersWord, readChannel, serviceName, statTexts } from './channel.ts';
+import { channelCard, serviceText, type ChannelTexts } from './channel-card.ts';
+import { channelKeysOf, channelSaid, countText, followersText, followersWord, readChannel, serviceName, statTexts } from './channel.ts';
 
-const VALUE = { at: 1_800_000_000, service: 'youtube', name: 'Example', followers: 123_000, views: 34_567_890, videos: 412 };
+const VALUE = { at: 1_800_000_000, service: 'youtube', name: 'Example', link: 'https://www.youtube.com/channel/UCx', followers: 123_000, views: 34_567_890, videos: 412 };
 
 describe('a channel', () => {
   it('is read from its value, and anything else is none', () => {
-    assert.deepEqual(readChannel(VALUE), { service: 'youtube', name: 'Example', followers: 123_000, views: 34_567_890, videos: 412 });
-    assert.deepEqual(readChannel({ service: 'youtube', name: '', followers: null, views: -1 }), { service: 'youtube', name: 'YouTube', followers: null, views: null, videos: null });
+    assert.deepEqual(readChannel(VALUE), { service: 'youtube', name: 'Example', link: VALUE.link, followers: 123_000, views: 34_567_890, videos: 412 });
+    assert.deepEqual(readChannel({ service: 'youtube', name: '', followers: null, views: -1 }), { service: 'youtube', name: 'YouTube', link: 'https://www.youtube.com/', followers: null, views: null, videos: null });
+    assert.equal(readChannel({ ...VALUE, link: 'javascript:alert(1)' })!.link, 'https://www.youtube.com/');
+    assert.equal(readChannel({ service: 'other', name: 'x' })!.link, null);
     for (const value of [undefined, null, 5, 'x', [], {}, { name: 'x' }, { service: '', name: 'x' }] as (JsonValue | undefined)[]) assert.equal(readChannel(value), null);
   });
 
@@ -42,16 +44,18 @@ describe('a channel', () => {
 });
 
 describe('channelCard', () => {
-  const TEXTS: ChannelTexts = { name: 'Example Studio', service: '● YouTube', followers: '45.6M', word: 'subscribers', stats: ['34.5M views', '412 videos'] };
+  const TEXTS: ChannelTexts = { name: 'Example Studio', service: 'YouTube', icon: true, channels: 1, followers: '45.6M', word: 'subscribers', stats: ['34.5M views', '412 videos'] };
   const LONG: ChannelTexts = { ...TEXTS, name: 'A channel with a name that goes on and on and on', followers: '9,999' };
 
   it('fits in the card whatever its size', () => {
-    for (const texts of [TEXTS, LONG, { ...TEXTS, stats: [] }]) {
+    for (const texts of [TEXTS, LONG, { ...TEXTS, stats: [] }, { ...TEXTS, channels: 5 }, { ...TEXTS, icon: false, channels: 3 }]) {
       for (let width = 64; width <= 760; width += 5) for (let height = 34; height <= 760; height += 5) {
         const card = channelCard({ width, height }, texts);
         const name = `${width} x ${height}: ${JSON.stringify(card)}`;
         const line = lineOf(card.text);
         const { at, lines } = card.more;
+        // Without an icon the name of the service may lose its end on the narrowest, as the name of the channel does.
+        if (texts.icon || width >= 90) assert.ok(widthOf(serviceText(texts, card.service), card.text) <= width, name);
         const top = (card.pair ? line : 0) + rateLineOf(card.rate) + (card.change === 'under' ? line : 0) + (card.note === undefined ? 0 : line);
         assert.ok(top + (at === 'under' ? PART_GAP + lines.length * line : 0) <= height, name);
         const left = at === 'beside' ? widthOf(texts.followers, card.rate) + SIDE_GAP : 0;
@@ -60,6 +64,18 @@ describe('channelCard', () => {
         assert.ok(lines.length === 0 || lines.some(text => text === texts.word || text.includes(texts.stats[0]) || text === texts.stats[1]), name);
       }
     }
+  });
+
+  it('has the icon always, and the name of the service and a dot for each channel where they fit', () => {
+    const line = (width: number, channels: number, icon = true) => channelCard({ width, height: 142 }, { ...TEXTS, channels, icon }).service;
+    assert.deepEqual(line(146, 1), { named: true, dots: 0 });
+    assert.deepEqual(line(320, 5), { named: true, dots: 5 });
+    assert.deepEqual(line(146, 2), { named: true, dots: 2 });
+    assert.deepEqual(line(110, 5), { named: false, dots: 5 });
+    assert.deepEqual(line(62, 1), { named: false, dots: 0 });
+    assert.deepEqual(line(62, 5), { named: false, dots: 0 });
+    assert.deepEqual(line(62, 5, false), { named: true, dots: 0 });
+    assert.deepEqual(channelKeysOf({ value: 'a', channel3: 'c', channel2: 'b', feed2: 'x' }), ['a', 'b', 'c']);
   });
 
   it('says whose numbers they are on every usual card, and more on a bigger one', () => {

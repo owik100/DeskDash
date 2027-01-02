@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
 import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
-import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, appIdsOf, itemIdsOf, setApps, setItems, setCalendars, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, appIdsOf, itemIdsOf, setApps, setItems, setCalendars, setChannels, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
@@ -241,6 +241,19 @@ describe('the Online widgets', () => {
     assert.equal(widgetGroup(channel), 'Channels');
     assert.deepEqual(kindChoices(channel, () => undefined).map(k => k.kind), ['channel']);
     assert.deepEqual(resetWidget(setOption(channel, 'views', false), startOf(ONLINE_PRESETS, channel)), channel);
+  });
+
+  it('a channel widget takes up to five channels in their order, and changes by itself only with more than one', () => {
+    const keys = Array.from({ length: 6 }, (_, i) => `channel.00000000000${i}.stats`);
+    const one = setChannels({ id: 'c', ...ONLINE_PRESETS.find(p => p.id === 'online.channel')!.widget }, keys.slice(0, 1));
+    const all = setChannels(one, keys);
+    assert.deepEqual(all.bind, { value: keys[0], channel2: keys[1], channel3: keys[2], channel4: keys[3], channel5: keys[4] });
+    assert.deepEqual(widgetProblems(all), []);
+    assert.deepEqual(resetWidget(setOption(all, 'rotate', '30'), startOf(ONLINE_PRESETS, all)), all);
+    assert.deepEqual(setChannels(all, [keys[2]]).bind, { value: keys[2] });
+    const shown = (w: typeof one) => findWidgetKind('channel')!.options.filter(o => optionShown(o, w, undefined)).map(o => o.name);
+    assert.deepEqual(shown(one), ['accent', 'views', 'videos']);
+    assert.deepEqual(shown(all), ['accent', 'rotate', 'views', 'videos']);
   });
 
   it('a news widget takes up to five feeds in their order, and changes by itself only with more than one', () => {

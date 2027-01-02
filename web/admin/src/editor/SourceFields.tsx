@@ -69,10 +69,7 @@ export function SourceFields<T extends Source>({
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // With one place, another takes it: there is nothing to make room for.
-  const single = most === 1;
-  const full = !single && keys.length >= most;
-  const withNew = (key: string) => (single ? [key] : [...keys, key]);
+  const full = keys.length >= most;
   const shown = keys.join();
   const groups = useMemo(() => {
     const others = (sources ?? []).filter(s => !shown.split(',').includes(s.key));
@@ -111,7 +108,7 @@ export function SourceFields<T extends Source>({
       const added = await adminFetch<T>(api, { method: 'POST', json: { url } });
       setSources(list => [...(list ?? []).filter(s => s.id !== added.id), added]);
       setAddress('');
-      if (!keys.includes(added.key)) onChange(withNew(added.key));
+      if (!keys.includes(added.key)) onChange([...keys, added.key]);
     });
   }
 
@@ -139,9 +136,9 @@ export function SourceFields<T extends Source>({
           <DataPicker
             value=""
             groups={groups}
-            empty={keys.length > 0 ? (single ? 'Change…' : 'Add another…') : sources?.length === 0 ? 'Add one below' : optional ? 'None' : 'Choose…'}
+            empty={keys.length > 0 ? 'Add another…' : sources?.length === 0 ? 'Add one below' : optional ? 'None' : 'Choose…'}
             invalid={keys.length === 0 && !optional}
-            onPick={picked => picked && onChange(withNew(picked))}
+            onPick={picked => picked && onChange([...keys, picked])}
           />
         )}
         {keys.length > 0 && (

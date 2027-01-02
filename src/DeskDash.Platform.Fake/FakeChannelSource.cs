@@ -55,6 +55,6 @@ public sealed class FakeChannelSource(TimeProvider time) : IChannelSource
     private ChannelReport MadeUp(string id)
     {
         var hours = time.GetUtcNow().ToUnixTimeSeconds() / 3600 % 10_000;
-        return new ChannelReport(id[2..], 120_000 + hours / 10 * 100, 34_500_000 + hours * 900, 412);
+        return new ChannelReport(id[2..], new Uri($"https://www.youtube.com/channel/{Uri.EscapeDataString(id)}"), 120_000 + hours / 10 * 100, 34_500_000 + hours * 900, 412);
     }
 }

@@ -40,8 +40,8 @@ namespace DeskDash.Server.Tests.Platform
 
             reports.Should().BeEquivalentTo(new Dictionary<string, ChannelReport>
             {
-                [Id] = new("YouTube", 45_600_000, 3_456_789_012, 789),
-                ["UChidden"] = new("Quiet", null, 12, 1),
+                [Id] = new("YouTube", new Uri($"https://www.youtube.com/channel/{Id}"), 45_600_000, 3_456_789_012, 789),
+                ["UChidden"] = new("Quiet", new Uri("https://www.youtube.com/channel/UChidden"), null, 12, 1),
             });
             var request = api.Asked.Should().ContainSingle().Subject;
             request.RequestUri!.Query.Should().Contain($"id={Id}%2CUChidden").And.Contain("part=snippet,statistics").And.NotContain("my-key");

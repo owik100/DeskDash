@@ -9,6 +9,7 @@ import type { CatalogKey, CoveredPlace, Dashboard, DashboardPage, DashboardWidge
 
 import { CALENDAR_SLOTS, calendarKeysOf } from '../../../../mobile/lib/calendars/agenda.ts';
 import { MAX_WIDGET_APPS } from '../../../../mobile/lib/apps/apps.ts';
+import { CHANNEL_SLOTS, channelKeysOf } from '../../../../mobile/lib/channels/channel.ts';
 import { FEED_SLOTS, feedKeysOf } from '../../../../mobile/lib/feeds/feed.ts';
 import { AreaAccents } from '../../../../mobile/constants/theme.ts';
 import { airKeyOf, weatherKeyOf } from '../../../../mobile/lib/air/air.ts';
@@ -509,7 +510,7 @@ export function resetWidget(widget: DashboardWidget, start?: NewWidget): Dashboa
  */
 export function autoAccent(key: string | undefined, style: string | undefined): string {
   const area = AreaAccents.find(a => a.match(key ?? ''));
-  if (area) return `var(--${area.color})`;
+  if (area) return area.color.startsWith('#') ? area.color : `var(--${area.color})`;
   return widgetStyle(style).colors?.dark?.accent !== undefined ? 'var(--accent)' : 'var(--ink)';
 }
 
@@ -558,7 +559,7 @@ export function optionShown(option: WidgetOption, widget: DashboardWidget, info:
   // Hands have no 24 hours; the rings have the time in digits in the middle.
   if (option.name === 'format') return !['numbers', 'bars', 'minimal'].includes(String(c?.face));
   if (option.name === 'span') return c?.chart !== false;
-  if (option.name === 'rotate') return feedKeysOf(widget.bind).length > 1;
+  if (option.name === 'rotate') return (widget.kind === 'channel' ? channelKeysOf : feedKeysOf)(widget.bind).length > 1;
   // Without a chart the change is of the last day anyway.
   if (option.name === 'changeOver') return c?.chart !== false && c?.change !== false;
   if (option.name === 'dateFormat') return c?.date !== false;
@@ -605,6 +606,11 @@ export function setPlace(widget: DashboardWidget, place: { name: string; key: st
 /** The widget with these news feeds, in this order; more than it can have are left out. */
 export function setFeeds(widget: DashboardWidget, keys: readonly string[]): DashboardWidget {
   return FEED_SLOTS.reduce((next, slot, i) => setBind(next, slot, keys[i]), widget);
+}
+
+/** The widget with these channels, in this order; more than it can have are left out. */
+export function setChannels(widget: DashboardWidget, keys: readonly string[]): DashboardWidget {
+  return CHANNEL_SLOTS.reduce((next, slot, i) => setBind(next, slot, keys[i]), widget);
 }
 
 /** What a widget can have chosen from a list the PC keeps: the name of the option with their ids. */
