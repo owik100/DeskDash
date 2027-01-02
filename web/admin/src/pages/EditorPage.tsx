@@ -30,6 +30,7 @@ import {
   editorProblems,
   addHeadWidget,
   headIndexOf,
+  hideTopBar,
   headOf,
   headSelection,
   type GridPoint,
@@ -384,6 +385,19 @@ export function EditorPage() {
                     {style.name}
                   </option>
                 ))}
+              </select>
+            </Field>
+            <Field label="Top bar">
+              <select
+                className="input"
+                title="The line with the pages, the time and the buttons. Hidden, it leaves its room to the widgets; a tap on the line at the top of the screen shows it."
+                value={draft.hideTopBar ? 'hidden' : 'shown'}
+                onChange={event => {
+                  const hide = event.target.value === 'hidden';
+                  edit(d => hideTopBar(d, hide));
+                }}>
+                <option value="shown">Always shown</option>
+                <option value="hidden">Hidden until tapped</option>
               </select>
             </Field>
             {/* Opens beside the phone, where a widget's options do. */}

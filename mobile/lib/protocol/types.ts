@@ -162,6 +162,11 @@ export interface Dashboard {
   /** More covered places, as high as that one, e.g. the other foot of a stand; at most 3. */
   coveredAlso?: CoveredPlace[];
   /**
+   * The top bar is away, so the pages get its room; a tap on the line at the top of the screen shows it over them for a
+   * moment (components/hidden-bar.tsx). Left out: false.
+   */
+  hideTopBar?: boolean;
+  /**
    * Mini widgets at the right of the top bar, before the buttons, at most 4, in order (kinds: "clock", "battery", "timer", and "dot", which is first when it is not named). The app hides a
    * kind it does not know. Left out or empty = none.
    */

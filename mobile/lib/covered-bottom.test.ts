@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 
 import { MAX_COVERED_BOTTOM, coveredHeight, coveredPart, coveredPlaces, type CoveredOptions } from './covered-bottom.ts';
 import { pageCells } from './grid-layout.ts';
-import { previewGrid } from './preview-geometry.ts';
+import { PREVIEW_HEAD, previewGrid } from './preview-geometry.ts';
 
 describe('coveredHeight', () => {
   test('percent of the height, kept in the range', () => {
@@ -91,6 +91,22 @@ describe('the cells of a page with a covered part', () => {
       const at = pageCells({ width, height: 325, columns: 8, rows: 4, gap: 8, covered: part });
       const ends = [0, 1, 2, 3, 4, 5, 6, 7].map(c => Math.round(at.box(3, c, 1, 1).top + at.box(3, c, 1, 1).height));
       assert.deepEqual(ends, [305, 305, 305, 325, 325, 305, 305, 305], `${width} wide`);
+    }
+  });
+});
+
+describe('the preview without the top bar', () => {
+  test('is as high as with it, and its rows are those of the phone', () => {
+    for (const [landscape, columns, rows, screen] of [[false, 4, 8, 852], [true, 8, 4, 393]] as const) {
+      for (const coveredBottom of [0, 10]) {
+        const shown = previewGrid(landscape, columns, rows, { coveredBottom });
+        const hidden = previewGrid(landscape, columns, rows, { coveredBottom, hideTopBar: true });
+        assert.equal(hidden.height, shown.height + PREVIEW_HEAD);
+        assert.equal(hidden.cellWidth, shown.cellWidth);
+        assert.equal(hidden.covered?.height, shown.covered?.height);
+        const cell = (screen - coveredHeight(coveredBottom, screen) - 24 - (rows - 1) * 8) / rows;
+        assert.ok(Math.abs(hidden.rowHeight - cell) <= 1.5, `${landscape ? 'landscape' : 'portrait'} ${coveredBottom}: ${hidden.rowHeight}, the phone ${cell}`);
+      }
     }
   });
 });

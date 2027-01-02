@@ -61,7 +61,14 @@ public sealed record Dashboard
     public IReadOnlyList<CoveredPlace>? CoveredAlso { get; init; }
 
     /// <summary>
-    /// Mini widgets at the right edge of the top bar, in order, at most <see cref="DashboardRules.MaxHeadWidgets"/>.
+    /// The client keeps the top bar away, so the pages get its room, and shows it over them when it is asked for.
+    /// Left out: false, the bar is always there.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool HideTopBar { get; init; }
+
+    /// <summary>
+    /// Mini widgets at the right of the top bar, before the buttons, in order, at most <see cref="DashboardRules.MaxHeadWidgets"/>.
     /// Left out when there are none.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

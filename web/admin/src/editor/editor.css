@@ -370,6 +370,31 @@
   background: var(--bg);
 }
 
+/* The top bar of a dashboard that hides it: above the phone, and the line that opens it on the phone. */
+.phone-bar-away {
+  margin: 0 auto 10px;
+}
+
+.phone-bar-away .phone-head {
+  margin-bottom: 4px;
+}
+
+.phone-bar-away p {
+  margin: 0;
+}
+
+.phone-handle {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 2px;
+  background: var(--muted);
+  opacity: 0.6;
+}
+
 .phone-head {
   display: flex;
   align-items: center;

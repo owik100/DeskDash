@@ -25,6 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrowserPair } from '@/components/browser-pair';
 import { DashboardButton } from '@/components/dashboard-button';
 import { HeadWidgets } from '@/components/head-widgets';
+import { HiddenBar, useHiddenBar } from '@/components/hidden-bar';
 import { PageGrid } from '@/components/page-grid';
 import { StartScreen } from '@/components/start-screen';
 import { IconSymbol } from '@/components/ui/icon-symbol';
@@ -279,6 +280,10 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
   const grid = dashboardGrid(dashboard);
   // Nothing is drawn on the part of the screen the dashboard says is covered (the edge of a stand).
   const covered = useCoveredPart(dashboard);
+  // Without the bar above it the grid fills the screen; the bar comes over it (components/hidden-bar.tsx).
+  const barHidden = dashboard.hideTopBar === true;
+  const bar = useHiddenBar(barHidden);
+  const hideBar = bar.hide;
 
   const go = useCallback(
     (to: number) => {
@@ -313,6 +318,11 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
   const swipe = useMemo(
     () =>
       PanResponder.create({
+        // A touch anywhere else puts the hidden bar away again, and goes on to the widget under it.
+        onStartShouldSetPanResponderCapture: () => {
+          hideBar();
+          return false;
+        },
         // Only a clearly horizontal drag; vertical ones stay with pull-to-refresh, touches with the widgets.
         onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > 2 * Math.abs(g.dy),
         onPanResponderRelease: (_e, g) => {
@@ -320,7 +330,7 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
           else if (g.dx >= SWIPE) go(index - 1);
         },
       }),
-    [go, index],
+    [go, index, hideBar],
   );
 
   const measure = useCallback((e: LayoutChangeEvent) => {
@@ -337,6 +347,11 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
     );
   }
 
+  const topBar = (
+    <TopBar head={dashboard.head} list={list} onOpenWidget={openWidget}>
+      <PageTitle pages={pages} index={index} onSelect={go} />
+    </TopBar>
+  );
   const entering = direction === 0 ? undefined : (direction > 0 ? SlideInRight : SlideInLeft).duration(220);
 
   return (
@@ -347,9 +362,7 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
       <LimitWatch dashboard={dashboard} />
       <SessionWatch dashboard={dashboard} />
       <View style={styles.fill} {...swipe.panHandlers}>
-        <TopBar head={dashboard.head} list={list} onOpenWidget={openWidget}>
-          <PageTitle pages={pages} index={index} onSelect={go} />
-        </TopBar>
+        {!barHidden && topBar}
         <View style={styles.fill} onLayout={measure}>
           {area && (
             <Animated.View key={page.id} entering={entering} style={styles.layer}>
@@ -362,6 +375,7 @@ function DashboardView({ dashboard, list }: { dashboard: Dashboard; list: Dashbo
           )}
         </View>
       </View>
+      {barHidden && <HiddenBar state={bar}>{topBar}</HiddenBar>}
     </DashboardIdContext.Provider>
   );
 }

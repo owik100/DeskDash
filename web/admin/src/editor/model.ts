@@ -167,6 +167,11 @@ export function addCovered(dashboard: Dashboard): Dashboard {
   return withCovered(dashboard, [...places, { from, to: from + width }].sort((a, b) => a.from - b.from));
 }
 
+/** The top bar away or always there, as at first; then the key is left out. */
+export function hideTopBar(dashboard: Dashboard, hide: boolean): Dashboard {
+  return { ...dashboard, hideTopBar: hide || undefined };
+}
+
 /** The covered bottom in short, for the editor's bar. */
 export function coveredText(dashboard: Dashboard): string {
   if (!dashboard.coveredBottom) return 'Nothing';

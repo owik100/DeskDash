@@ -17,9 +17,9 @@ import { pageBarMode, pageIndicator } from '../../../../mobile/lib/page-indicato
 import { BarIcon } from './bar-icons';
 import {
   PREVIEW_GAP as GAP,
-  PREVIEW_HEAD as HEAD_HEIGHT,
   PREVIEW_PADDING as PADDING,
   previewGrid,
+  previewHead,
 } from '../../../../mobile/lib/preview-geometry.ts';
 import { AreaIcon } from './icons';
 import { MAX_WIDGETS_PER_PAGE, dropPlace, gridOf, headOf, headSelection, nextHeadKind, previewMode, type GridPoint, type NewWidget } from './model';
@@ -69,7 +69,8 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
   const gridHeight = metrics.height;
   const covered = metrics.covered;
   // Drawn as it is, also where it takes nothing of the grid (a narrow foot at the edge).
-  const hidden = coveredHeight(dashboard.coveredBottom, HEAD_HEIGHT + gridHeight + 2 * PADDING);
+  const screenHeight = previewHead(dashboard) + gridHeight + 2 * PADDING;
+  const hidden = coveredHeight(dashboard.coveredBottom, screenHeight);
   const cells = pageCells({ width: gridWidth, height: gridHeight, columns: grid.columns, rows: grid.rows, gap: GAP, covered });
   /** How far the widget goes under the last row, beside the covered part, where the grid library knows no row. */
   const reachOf = ({ position: p }: DashboardWidget) =>
@@ -127,7 +128,7 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
   if (mode === 'build') {
     return (
       <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
-        <div className="phone-screen phone-screen-bare" style={{ height: HEAD_HEIGHT + gridHeight + 2 * PADDING }}>
+        <div className="phone-screen phone-screen-bare" style={{ height: screenHeight }}>
           <iframe
             className="phone-screen-fill"
             src={EMBED_URL}
@@ -140,109 +141,123 @@ export function PhonePreview({ dashboard, pageIndex, selectedId, previewBuilt, s
     );
   }
 
-  return (
-    <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
-      <div className="phone-screen" style={{ padding: PADDING }}>
-        {hidden > 0 && (
-          <div className="phone-covered" aria-hidden>
-            {coveredPlaces(dashboard).map(({ from, to }, i) => (
-              <span key={i} style={{ height: hidden, left: `${from}%`, width: `${to - from}%` }} />
-            ))}
-          </div>
+  const bar = (
+    <div className="phone-head">
+      {/* As on the phone: the pages at the left (their names, or the open one's name with dots when they don't fit), then the mini widgets with the connection dot, the list of dashboards when there are several and the gear to the settings; no dashboard name. */}
+      <PageTitle dashboard={dashboard} pageIndex={pageIndex} onSelectPage={onSelectPage} />
+      <div className="phone-head-widgets">
+        {head.map((w, i) => (
+          <HeadWidgetButton
+            key={i}
+            widget={w}
+            selected={selectedId === headSelection(i)}
+            onSelect={() => onSelect(headSelection(i))}
+          />
+        ))}
+        {nextHeadKind(dashboard) !== undefined && (
+          <button type="button" className="phone-head-slot empty" aria-label="Add a mini widget" onClick={onAddHead}>
+            +
+          </button>
         )}
-        <div className="phone-head">
-          {/* As on the phone: the pages at the left (their names, or the open one's name with dots when they don't fit), then the mini widgets with the connection dot, the list of dashboards when there are several and the gear to the settings; no dashboard name. */}
-          <PageTitle dashboard={dashboard} pageIndex={pageIndex} onSelectPage={onSelectPage} />
-          <div className="phone-head-widgets">
-            {head.map((w, i) => (
-              <HeadWidgetButton
-                key={i}
-                widget={w}
-                selected={selectedId === headSelection(i)}
-                onSelect={() => onSelect(headSelection(i))}
-              />
-            ))}
-            {nextHeadKind(dashboard) !== undefined && (
-              <button type="button" className="phone-head-slot empty" aria-label="Add a mini widget" onClick={onAddHead}>
-                +
-              </button>
-            )}
-          </div>
-          {several && <BarIcon name="dashboard" size={22} />}
-          <BarIcon name="settings" size={22} />
+      </div>
+      {several && <BarIcon name="dashboard" size={22} />}
+      <BarIcon name="settings" size={22} />
+    </div>
+  );
+
+  return (
+    <div className="phone-place">
+      {/* Hidden on the phone: above it, still to be set up and to change the page with. */}
+      {dashboard.hideTopBar && (
+        <div className="phone-bar-away" style={{ width: gridWidth }}>
+          {bar}
+          <p className="muted small">On the device this bar comes with a tap on the line at the top of the screen.</p>
         </div>
-        <div
-          ref={gridBox}
-          className={`phone-grid${swap ? ' swapping' : ''}`}
-          style={{ width: gridWidth, height: gridHeight }}
-          // A click on the empty grid clears the selection; clicks on tiles stop here.
-          onClick={() => onSelect(undefined)}
-          onDragOver={event => {
-            if (!adding) return;
-            // Taken anywhere: where there is no room the list says so.
-            event.preventDefault();
-            event.dataTransfer.dropEffect = 'copy';
-            setOver(pointOf(event));
-          }}
-          onDragLeave={event => {
-            if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(undefined);
-          }}
-          onDrop={event => {
-            if (!adding) return;
-            event.preventDefault();
-            setOver(undefined);
-            onDropNew(adding, pointOf(event));
-          }}>
-          {/* One row each, also where a widget would reach the bottom: a wider one over them may end higher. */}
-          <div className="phone-cells" aria-hidden>
-            {Array.from({ length: grid.rows * grid.columns }, (_, n) => (
-              <span key={n} style={{ ...cells.box(Math.floor(n / grid.columns), n % grid.columns, 1, 1), height: rowHeight }} />
-            ))}
-          </div>
-          {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
-          {mode === 'app' && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
-          {newPlace && <div className="swap-place" style={cells.box(newPlace.row, newPlace.column, newPlace.rowSpan, newPlace.columnSpan)} aria-hidden />}
-          {swap?.map(p => (
-            <div key={p.i} className="swap-place" style={cells.box(p.y, p.x, p.h, p.w)} aria-hidden />
-          ))}
-          <ReactGridLayout
-            key={page.id}
-            layout={layout}
-            width={gridWidth}
-            autoSize={false}
-            style={{ height: gridHeight - (covered?.height ?? 0) }}
-            gridConfig={{ cols: grid.columns, rowHeight, margin: [GAP, GAP], containerPadding: [0, 0], maxRows: grid.rows }}
-            dragConfig={{ bounded: true, threshold: 4 }}
-            resizeConfig={{ handles: ['se'] }}
-            compactor={COMPACTOR}
-            onDrag={(_layout, old, _new, _place, _event, tile) => {
-              const next = swapAt(old?.i, tile);
-              // Most moves of the mouse change nothing.
-              setSwap(shown => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
+      )}
+      <div className={`phone${grid.landscape ? ' landscape' : ''}`} style={{ width: screen.width + 24 }}>
+        <div className="phone-screen" style={{ padding: PADDING }}>
+          {hidden > 0 && (
+            <div className="phone-covered" aria-hidden>
+              {coveredPlaces(dashboard).map(({ from, to }, i) => (
+                <span key={i} style={{ height: hidden, left: `${from}%`, width: `${to - from}%` }} />
+              ))}
+            </div>
+          )}
+          {!dashboard.hideTopBar && bar}
+          {dashboard.hideTopBar && <span className="phone-handle" aria-hidden />}
+          <div
+            ref={gridBox}
+            className={`phone-grid${swap ? ' swapping' : ''}`}
+            style={{ width: gridWidth, height: gridHeight }}
+            // A click on the empty grid clears the selection; clicks on tiles stop here.
+            onClick={() => onSelect(undefined)}
+            onDragOver={event => {
+              if (!adding) return;
+              // Taken anywhere: where there is no room the list says so.
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+              setOver(pointOf(event));
             }}
-            onDragStop={(dropped, old, _new, _place, _event, tile) => {
-              const places = swapAt(old?.i, tile);
-              setSwap(undefined);
-              if (!places) return;
-              refused.current = dropped;
-              onLayout(layout.map(l => ({ ...l, ...places.find(p => p.i === l.i) })));
+            onDragLeave={event => {
+              if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setOver(undefined);
             }}
-            onLayoutChange={next => {
-              if (next !== refused.current) onLayout(next);
+            onDrop={event => {
+              if (!adding) return;
+              event.preventDefault();
+              setOver(undefined);
+              onDropNew(adding, pointOf(event));
             }}>
-            {page.widgets.map(w => (
-              <div
-                key={w.id}
-                className={`tile-slot${w.id === selectedId ? ' selected' : ''}`}
-                style={{ '--reach': `${reachOf(w)}px` } as CSSProperties}
-                onClick={event => {
-                  event.stopPropagation();
-                  onSelect(w.id);
-                }}>
-                {mode === 'simple' ? <SimpleTile widget={w} /> : <TileFrame widget={w} />}
-              </div>
+            {/* One row each, also where a widget would reach the bottom: a wider one over them may end higher. */}
+            <div className="phone-cells" aria-hidden>
+              {Array.from({ length: grid.rows * grid.columns }, (_, n) => (
+                <span key={n} style={{ ...cells.box(Math.floor(n / grid.columns), n % grid.columns, 1, 1), height: rowHeight }} />
+              ))}
+            </div>
+            {/* Over the cells: the app draws its own (app/embed.tsx); the simple preview has no app, only the names. */}
+            {mode === 'app' && <AppFrame dashboard={dashboard} pageIndex={pageIndex} width={gridWidth} height={gridHeight} />}
+            {newPlace && <div className="swap-place" style={cells.box(newPlace.row, newPlace.column, newPlace.rowSpan, newPlace.columnSpan)} aria-hidden />}
+            {swap?.map(p => (
+              <div key={p.i} className="swap-place" style={cells.box(p.y, p.x, p.h, p.w)} aria-hidden />
             ))}
-          </ReactGridLayout>
+            <ReactGridLayout
+              key={page.id}
+              layout={layout}
+              width={gridWidth}
+              autoSize={false}
+              style={{ height: gridHeight - (covered?.height ?? 0) }}
+              gridConfig={{ cols: grid.columns, rowHeight, margin: [GAP, GAP], containerPadding: [0, 0], maxRows: grid.rows }}
+              dragConfig={{ bounded: true, threshold: 4 }}
+              resizeConfig={{ handles: ['se'] }}
+              compactor={COMPACTOR}
+              onDrag={(_layout, old, _new, _place, _event, tile) => {
+                const next = swapAt(old?.i, tile);
+                // Most moves of the mouse change nothing.
+                setSwap(shown => (JSON.stringify(shown) === JSON.stringify(next) ? shown : next));
+              }}
+              onDragStop={(dropped, old, _new, _place, _event, tile) => {
+                const places = swapAt(old?.i, tile);
+                setSwap(undefined);
+                if (!places) return;
+                refused.current = dropped;
+                onLayout(layout.map(l => ({ ...l, ...places.find(p => p.i === l.i) })));
+              }}
+              onLayoutChange={next => {
+                if (next !== refused.current) onLayout(next);
+              }}>
+              {page.widgets.map(w => (
+                <div
+                  key={w.id}
+                  className={`tile-slot${w.id === selectedId ? ' selected' : ''}`}
+                  style={{ '--reach': `${reachOf(w)}px` } as CSSProperties}
+                  onClick={event => {
+                    event.stopPropagation();
+                    onSelect(w.id);
+                  }}>
+                  {mode === 'simple' ? <SimpleTile widget={w} /> : <TileFrame widget={w} />}
+                </div>
+              ))}
+            </ReactGridLayout>
+          </div>
         </div>
       </div>
     </div>

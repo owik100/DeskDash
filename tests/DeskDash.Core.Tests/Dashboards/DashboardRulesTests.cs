@@ -193,6 +193,18 @@ namespace DeskDash.Core.Tests.Dashboards
         }
 
         [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void HideTopBar_IsKept_AndWrittenOnlyWhenSet(bool hide)
+        {
+            var result = Read($$"""{ "id": "d", "name": "D", "hideTopBar": {{(hide ? "true" : "false")}}, "pages": [ { "id": "p", "name": "P" } ] }""");
+
+            result.Errors.Should().BeEmpty();
+            result.Dashboard!.HideTopBar.Should().Be(hide);
+            System.Text.Json.JsonSerializer.Serialize(result.Dashboard, DashboardJson.Options).Contains("hideTopBar").Should().Be(hide);
+        }
+
+        [Theory]
         [InlineData(0)]
         [InlineData(20)]
         public void CoveredBottom_IsKept_AndWrittenOnlyWhenSet(int percent)

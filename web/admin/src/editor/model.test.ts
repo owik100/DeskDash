@@ -19,6 +19,7 @@ import {
   headIndexOf,
   headOf,
   headSelection,
+  hideTopBar,
   kindChoices,
   movePage,
   moveHeadWidget,
@@ -641,6 +642,14 @@ describe('the weather as extra data', () => {
     assert.deepEqual(add(onlyAir.dashboard, 'weather').shows, [LONDON, 'London']);
     assert.deepEqual(add(onlyAir.dashboard, 'gauge', undefined, 'cpu.usage').shows, ['cpu.usage', undefined]);
   });
+});
+
+test('the top bar is hidden and shown again, and then the dashboard is as it was', () => {
+  const d = newDashboard('D', 'phone-portrait', new Set());
+  const hidden = hideTopBar(d, true);
+  assert.equal(hidden.hideTopBar, true);
+  assert.deepEqual(editorProblems(hidden), editorProblems(d));
+  assert.ok(sameJson(hideTopBar(hidden, false), d));
 });
 
 describe('the covered bottom', () => {
