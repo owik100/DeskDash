@@ -8,6 +8,7 @@ import type {
   HelloMessage,
   HistoryMessage,
   JsonValue,
+  MouseStep,
   WelcomeMessage,
 } from './types';
 
@@ -530,13 +531,22 @@ export class DeskClient {
   // Actions
 
   /** Runs an action on the server. Never throws: a problem comes back as { ok: false, error, code }. */
-  async action(id: string, value?: JsonValue): Promise<ActionResult> {
+  action(id: string, value?: JsonValue): Promise<ActionResult> {
+    return this.run('Action', id, value === undefined ? null : { value });
+  }
+
+  /** Moves the PC's pointer and clicks. Steps of calls made one after another are done in that order. Never throws either. */
+  mouse(steps: MouseStep[]): Promise<ActionResult> {
+    return this.run('Mouse', steps);
+  }
+
+  private async run(method: string, ...args: unknown[]): Promise<ActionResult> {
     if (this.state.status !== 'connected') {
       return { ok: false, error: 'Not connected to the server', code: 'notConnected' };
     }
 
     try {
-      return await this.hub.invoke<ActionResult>('Action', id, value === undefined ? null : { value });
+      return await this.hub.invoke<ActionResult>(method, ...args);
     } catch (error) {
       const refusal = serverError(error);
       return refusal

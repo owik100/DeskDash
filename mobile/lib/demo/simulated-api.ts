@@ -91,6 +91,8 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
       strongActions: true,
       answersAgents: false,
       approvesAgents: false,
+      // No PC to move the mouse of: the touchpad says what it would do.
+      controlsMouse: true,
     };
     return ok({ devices: [device], file: 'devices.json' });
   }

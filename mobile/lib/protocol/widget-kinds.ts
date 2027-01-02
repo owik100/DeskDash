@@ -724,6 +724,32 @@ export const WidgetKinds: readonly WidgetKind[] = [
     ],
   },
   {
+    kind: 'touchpad',
+    name: 'Touchpad',
+    description:
+      "The PC's mouse under your finger: one finger moves the pointer, two scroll. A tap clicks, with two fingers the right button and with three the middle one; a tap and then a drag drags. Three buttons under it when the card has room. Each device has to be allowed it first: Devices → Permissions → Mouse.",
+    binds: [],
+    minSize: { columns: 2, rows: 1 },
+    defaultSize: { columns: 4, rows: 3 },
+    options: [
+      { ...accent, help: 'Of a button that is down.' },
+      {
+        type: 'choice',
+        name: 'speed',
+        label: 'Pointer speed',
+        help: 'A quick finger takes the pointer further than a slow one. The pointer speed in Windows counts too.',
+        default: 'normal',
+        choices: [
+          { value: 'slow', label: 'Slow' },
+          { value: 'normal', label: 'Normal' },
+          { value: 'fast', label: 'Fast' },
+        ],
+      },
+      { type: 'boolean', name: 'reverseScroll', label: 'Reverse scrolling', help: 'The page goes against your fingers, not with them: fingers down scroll down.', default: false },
+      { type: 'boolean', name: 'buttons', label: 'Buttons', help: 'Left, middle and right under the pad, when the card has room.', default: true },
+    ],
+  },
+  {
     kind: 'obs',
     name: 'OBS',
     forKeys: [OBS_KEY],

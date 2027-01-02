@@ -21,6 +21,8 @@ const PATHS: Record<Area, string> = {
   apps: 'M10 5H4v15h15v-6 M4 9h5 M14 4h6v6 M20 4l-9 9',
   // A keyboard.
   shortcuts: 'M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z M7 10h.01 M10.3 10h.01 M13.7 10h.01 M17 10h.01 M8 14h8',
+  // A mouse with its wheel.
+  mouse: 'M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6z M12 7v4',
   // A dot in a ring with waves at both sides: recording and on air.
   obs: 'M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5 M7.8 7.8a6 6 0 0 0 0 8.4 M16.2 7.8a6 6 0 0 1 0 8.4 M4.6 4.6a10.5 10.5 0 0 0 0 14.8 M19.4 4.6a10.5 10.5 0 0 1 0 14.8',
   // A window of a terminal with its prompt.

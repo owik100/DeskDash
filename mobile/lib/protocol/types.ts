@@ -75,6 +75,10 @@ export interface ActionResult {
   code?: ActionErrorCode | 'notConnected';
 }
 
+/** A step of the PC's mouse (the hub's Mouse): px to the right and down; the wheel to the right and up, 120 for a notch. */
+export type MouseStep = { do: 'move' | 'scroll'; x: number; y: number } | { do: 'press' | 'release'; button: MouseButton };
+export type MouseButton = 'left' | 'middle' | 'right';
+
 // GET /api/catalog
 
 export type CapabilityState = 'available' | 'needsSetup' | 'unsupported';
@@ -238,4 +242,6 @@ export interface DeviceInfo {
   answersAgents?: boolean;
   /** Whether it may allow what those programs want to do, such as a command; left out by an older server. */
   approvesAgents?: boolean;
+  /** Whether it may move the PC's pointer and click; left out by an older server. */
+  controlsMouse?: boolean;
 }

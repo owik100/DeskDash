@@ -32,11 +32,12 @@ describe('the descriptions', () => {
     }
   });
 
-  test('a kind of the device needs no data, every other kind needs some, but the calendar, a plain month without any', () => {
+  test('a kind of the device needs no data, every other kind needs some, but the calendar, a plain month without any, and the touchpad, which shows none', () => {
     for (const kind of WidgetKinds) {
-      assert.equal(kind.binds.some(b => b.required), !kind.device && kind.kind !== 'calendar', kind.kind);
+      assert.equal(kind.binds.some(b => b.required), !kind.device && !['calendar', 'touchpad'].includes(kind.kind), kind.kind);
     }
     assert.deepEqual(widgetProblems(widget('calendar')), []);
+    assert.deepEqual(widgetProblems(widget('touchpad')), []);
   });
 
   test('defaults fit their options, and every option without one says what is used instead', () => {

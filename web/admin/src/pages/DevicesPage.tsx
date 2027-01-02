@@ -23,6 +23,9 @@ const PAIRING_REFRESH_MS = 1_500;
 const BROWSER_WARNING =
   "Let this browser open apps, press keyboard shortcuts and control OBS on this PC?\n\nA browser is protected less than the DeskDash app: it doesn't check this PC's certificate by itself, and anyone who uses it can open the apps and press the shortcuts you added, and start a stream.";
 
+const MOUSE_WARNING =
+  "Let this browser move the mouse of this PC and click?\n\nAnyone who uses it can then click anything on the screen here. A browser is protected less than the DeskDash app.";
+
 const CLAUDE_WARNING =
   "Let this browser answer Claude Code, Codex and OpenCode on this PC?\n\nIt sees their questions, which say what you work on, and they go on with its answers. A browser is protected less than the DeskDash app.";
 
@@ -182,7 +185,7 @@ export function DevicesPage() {
   );
 }
 
-type Allowed = Partial<Pick<AdminDevice, 'strongActions' | 'answersAgents' | 'approvesAgents'>>;
+type Allowed = Partial<Pick<AdminDevice, 'strongActions' | 'controlsMouse' | 'answersAgents' | 'approvesAgents'>>;
 
 /** What the device may do on this PC besides showing data, sound and media: a switch for each, under its row. */
 function Permissions({ device, onChange }: { device: AdminDevice; onChange: (allowed: Allowed) => void }) {
@@ -201,6 +204,15 @@ function Permissions({ device, onChange }: { device: AdminDevice; onChange: (all
           className="switch"
           checked={device.strongActions}
           onChange={event => turn({ strongActions: event.target.checked }, BROWSER_WARNING)}
+        />
+      </Setting>
+      <Setting id={`${device.id}-mouse`} label="Mouse" description="Move the pointer, click and scroll with the Touchpad widget. It can then click anything on the screen of this PC.">
+        <input
+          id={`${device.id}-mouse`}
+          type="checkbox"
+          className="switch"
+          checked={device.controlsMouse}
+          onChange={event => turn({ controlsMouse: event.target.checked }, MOUSE_WARNING)}
         />
       </Setting>
       <Setting id={`${device.id}-claude`} label="AI questions" description="See the questions of Claude Code, Codex and OpenCode and answer them.">

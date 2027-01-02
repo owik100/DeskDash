@@ -50,6 +50,8 @@ namespace DeskDash.Core.Tests.Devices
             _access.AccessTo(ActionClass.Light, ClientIdentity.Viewer).Should().Be(ActionAccess.ReadOnly);
             _access.AccessTo(ActionClass.Strong, asPhone).Should().Be(ActionAccess.Allowed);
             _access.AccessTo(ActionClass.Strong, asBrowser).Should().Be(ActionAccess.TurnedOff);
+            _access.AccessToMouse(asPhone).Should().Be(ActionAccess.TurnedOff, "the app needs it turned on too");
+            _access.AccessToMouse(ClientIdentity.Viewer).Should().Be(ActionAccess.ReadOnly);
 
             _devices.Update(phone.Id, "Pixel 7", null, strongActions: false);
             _devices.Update(browser.Id, "Safari", null, strongActions: true);

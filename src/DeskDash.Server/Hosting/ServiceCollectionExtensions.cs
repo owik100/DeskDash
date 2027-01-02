@@ -118,6 +118,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, ObsMuteAction>();
         services.AddSingleton<IActionHandler, ObsSceneAction>();
         services.AddSingleton<ActionDispatcher>();
+        services.AddSingleton<Core.Input.MouseControl>();
 
         // How long one GET /api/data keeps on-demand sources running: "Demand": { "HttpLeaseSeconds": 30 }.
         services.AddSingleton(sp => new DemandTracker(

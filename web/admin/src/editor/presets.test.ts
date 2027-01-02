@@ -182,6 +182,21 @@ describe('the shortcuts widget', () => {
   });
 });
 
+describe('the touchpad', () => {
+  it('is offered when the PC takes keys, with nothing to choose, and turns into no other kind', () => {
+    assert.ok(!presetsFrom(catalog).some(p => p.id === 'pc.touchpad'));
+    const presets = presetsFrom({ ...catalog, actions: [...catalog.actions, action('shortcuts.press')] });
+    const ready = presets.find(p => p.id === 'pc.touchpad')!;
+    assert.deepEqual([ready.source, ready.group, areaOf(ready.group), widgetGroup(ready.widget)], ['PC', 'Mouse', 'mouse', 'Mouse']);
+    assert.deepEqual(searchPresets(presets, 'touchpad').map(p => p.id), ['pc.touchpad']);
+    const widget = { id: 't', ...ready.widget };
+    assert.deepEqual(widgetProblems(widget), []);
+    assert.deepEqual(kindChoices(widget, () => undefined).map(k => k.kind), ['touchpad']);
+    assert.deepEqual(resetWidget(setOption(widget, 'speed', 'fast'), startOf(presets, widget)), widget);
+    assert.ok(!kindChoices({ id: 'c', kind: 'value', bind: { value: 'cpu.usage' } }, () => undefined).some(k => k.kind === 'touchpad'));
+  });
+});
+
 describe('the Online widgets', () => {
   it('are added with at most the city to choose, and are found by the search', () => {
     const all = [...presetsFrom(catalog), ...ONLINE_PRESETS, ...DEVICE_PRESETS];

@@ -115,6 +115,17 @@ export const ONLINE_PRESETS: readonly Preset[] = [
   },
 ];
 
+/** The PC's mouse: no data of the catalog. Offered where the PC takes keys: it takes the mouse there too. */
+const TOUCHPAD: Preset = {
+  id: 'pc.touchpad',
+  source: 'PC',
+  group: 'Mouse',
+  label: 'Touchpad',
+  description: findWidgetKind('touchpad')?.description,
+  state: 'available',
+  widget: { kind: 'touchpad', bind: {} },
+};
+
 /** The ready-made widgets that live on the device: there whatever the PC has, also when its catalog did not load. */
 export const DEVICE_PRESETS: readonly Preset[] = [
   {
@@ -196,13 +207,13 @@ export function startOf(presets: readonly Preset[], widget: NewWidget): NewWidge
     const kept = Object.fromEntries(Object.entries(widget.config ?? {}).filter(([name]) => name === 'apps' || name === 'shortcuts'));
     return ready && Object.keys(kept).length > 0 ? { ...ready, config: { ...ready.config, ...kept } } : ready;
   }
-  return DEVICE_PRESETS.find(p => p.widget.kind === widget.kind && p.widget.config?.picture === widget.config?.picture)?.widget;
+  return [TOUCHPAD, ...DEVICE_PRESETS].find(p => p.widget.kind === widget.kind && p.widget.config?.picture === widget.config?.picture)?.widget;
 }
 
 /** The heading of a widget on a page, for its icon: its data's area, or the Online or Device heading of its kind. */
 export function widgetGroup(widget: NewWidget): string {
   const key = widget.bind.value;
-  return (key ? undefined : [...ONLINE_PRESETS, ...DEVICE_PRESETS].find(p => p.widget.kind === widget.kind)?.group) ?? keyGroup(key ?? '');
+  return (key ? undefined : [TOUCHPAD, ...ONLINE_PRESETS, ...DEVICE_PRESETS].find(p => p.widget.kind === widget.kind)?.group) ?? keyGroup(key ?? '');
 }
 
 const ORDER: CapabilityState[] = ['available', 'needsSetup', 'unsupported'];
@@ -315,6 +326,7 @@ export function presetsFrom(catalog: Pick<Catalog, 'keys' | 'actions'>, gpuNames
   };
   addByAction('apps.open', APPS_KEY, 'apps', 'Open apps');
   addByAction('shortcuts.press', SHORTCUTS_KEY, 'shortcuts', 'Keyboard shortcuts, cut, copy and paste');
+  if (actions.has('shortcuts.press')) presets.push(TOUCHPAD);
   addByAction('obs.setRecord', OBS_KEY, 'obs', 'Recording, stream, scenes and sound');
 
   reading('net.down', 'Download', '↓ Download');
@@ -410,7 +422,7 @@ export function keyGroup(key: string, gpuNames: Readonly<Record<string, string>>
 }
 
 /** The area of a heading, for its icon: "GPU 0 · RTX 4060" → gpu, "Disk C:" → disk; other for Other and the unknown. */
-export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'shortcuts' | 'obs' | 'sessions' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'channels' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
+export type Area = 'cpu' | 'gpu' | 'memory' | 'audio' | 'microphone' | 'media' | 'apps' | 'shortcuts' | 'mouse' | 'obs' | 'sessions' | 'network' | 'disk' | 'system' | 'battery' | 'weather' | 'rates' | 'news' | 'channels' | 'calendar' | 'claude' | 'codex' | 'opencode' | 'time' | 'reminders' | 'other';
 
 export function areaOf(group: string): Area {
   if (group === 'CPU') return 'cpu';
@@ -421,6 +433,7 @@ export function areaOf(group: string): Area {
   if (group === 'Media') return 'media';
   if (group === 'Apps') return 'apps';
   if (group === 'Shortcuts') return 'shortcuts';
+  if (group === 'Mouse') return 'mouse';
   if (group === 'OBS') return 'obs';
   if (group === 'AI sessions') return 'sessions';
   if (group === 'Network') return 'network';

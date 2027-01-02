@@ -124,6 +124,9 @@ export class DemoHub implements HubLike {
         if (result.ok) this.later(() => this.send([...this.subscribed], false));
         return result as T;
       }
+      case 'Mouse':
+        // Nothing moves.
+        return { ok: true } satisfies ActionResult as T;
       default:
         throw new Error(`Method does not exist: ${method}`);
     }

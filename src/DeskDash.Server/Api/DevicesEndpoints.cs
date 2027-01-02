@@ -13,13 +13,13 @@ public static class DevicesEndpoints
     {
         app.MapGet("/api/devices/me", (HttpContext context) =>
                 DeviceAccessFilter.IdentityOf(context)?.Device is { } device
-                    ? Results.Ok(new DeviceInfoDto(device.Id, device.Name, device.DashboardId, device.StrongActions, device.AnswersAgents, device.ApprovesAgents))
+                    ? Results.Ok(new DeviceInfoDto(device.Id, device.Name, device.DashboardId, device.StrongActions, device.AnswersAgents, device.ApprovesAgents, device.ControlsMouse))
                     : Results.NotFound(new ErrorDto("Only a paired device has this: send its token.")))
             .WithTags("Devices")
             .WithName("GetOwnDevice")
             .WithSummary("The paired device asking: its id, name and the dashboard set for it in the admin panel")
             .WithDescription("dashboardId is left out when the panel sets none: the device shows the one it chooses. " +
-                "strongActions: whether it may open programs, press keyboard shortcuts and control OBS on the PC; answersAgents: whether it may answer the questions of the AI programs on it; approvesAgents: whether it may allow what they want to do. When the panel changes any of these, the device's " +
+                "strongActions: whether it may open programs, press keyboard shortcuts and control OBS on the PC; answersAgents: whether it may answer the questions of the AI programs on it; approvesAgents: whether it may allow what they want to do; controlsMouse: whether it may move the PC's pointer and click. When the panel changes any of these, the device's " +
                 "connections get DashboardsChanged.")
             .AddEndpointFilter(DeviceAccessFilter.Reading(app.ServiceProvider))
             .Produces<DeviceInfoDto>()
@@ -71,4 +71,5 @@ public sealed record DeviceInfoDto(
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? DashboardId,
     bool StrongActions,
     bool AnswersAgents,
-    bool ApprovesAgents);
+    bool ApprovesAgents,
+    bool ControlsMouse);

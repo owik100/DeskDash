@@ -124,6 +124,11 @@ public sealed class DeviceAccessFilter : IEndpointFilter
         _ => ReadOnly,
     };
 
+    /// <summary>Why the client may not use the mouse, or null when it may.</summary>
+    public static string? MouseRefusal(ActionAccess access) => access == ActionAccess.TurnedOff
+        ? "Go to Devices in DeskDash on your PC and turn on Mouse under Permissions."
+        : ActionRefusal(access);
+
     private const string ReadOnly = "This connection can only read data, not run actions.";
 
     /// <summary>The token of "Authorization: Bearer &lt;token&gt;", or null.</summary>

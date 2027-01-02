@@ -103,6 +103,8 @@ export interface AdminDevice {
   answersAgents: boolean;
   /** Whether it may allow what those programs want to do, such as a command: no until turned on. */
   approvesAgents: boolean;
+  /** Whether it may move the pointer of this PC and click: no until turned on. */
+  controlsMouse: boolean;
 }
 
 export interface AdminDevices {

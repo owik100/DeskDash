@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 
 import { DeskClient, PROTOCOL_VERSION, isDataKey, type HubLike } from './client.ts';
-import type { ActionResult, DataMessage, HistoryMessage, WelcomeMessage } from './types';
+import type { ActionResult, DataMessage, HistoryMessage, MouseStep, WelcomeMessage } from './types';
 
 // Run with: npm test (Node strips the types itself; no React Native here).
 
@@ -43,7 +43,7 @@ class FakeHub implements HubLike {
       return this.hello as T;
     }
     if (method === 'Subscribe' && this.subscribeError) throw this.subscribeError;
-    if (method === 'Action') return this.actionResult as T;
+    if (method === 'Action' || method === 'Mouse') return this.actionResult as T;
     return undefined as T;
   }
 
@@ -699,6 +699,15 @@ describe('actions', () => {
     hub.actionResult = { ok: false, error: 'Value must be 0-100', code: 'invalidArguments' };
 
     assert.deepEqual(await client.action('audio.setVolume', 500), hub.actionResult);
+  });
+
+  test('steps of the mouse go as they are, and its answers come back as those of actions', async () => {
+    await connected();
+    hub.actionResult = { ok: false, error: 'The PC is locked', code: 'failed' };
+    const steps: MouseStep[] = [{ do: 'move', x: 3, y: -1 }, { do: 'press', button: 'left' }];
+
+    assert.deepEqual(await client.mouse(steps), hub.actionResult);
+    assert.deepEqual(hub.argsOf('Mouse'), [[steps]]);
   });
 
   test('without a connection an action fails at once, without throwing', async () => {

@@ -38,6 +38,7 @@ import { TwitchChannelFields, YouTubeChannelFields } from './ChannelFields';
 import { FeedFields } from './FeedFields';
 import { RateFields } from './RateFields';
 import { ShortcutsFields } from './ShortcutsFields';
+import { TouchpadNote } from './TouchpadNote';
 import { groupedKeys, startLevels, type KeyGroup } from './presets';
 import { AnswerNote } from '../claude-fields';
 import { ObsNote } from '../obs-fields';
@@ -248,6 +249,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, cities, style, s
             )}
             {widget.kind === 'apps' && <AppsFields key={widget.id} widget={widget} onChange={onChange} />}
             {widget.kind === 'shortcuts' && <ShortcutsFields key={widget.id} widget={widget} onChange={onChange} />}
+            {widget.kind === 'touchpad' && <TouchpadNote />}
             {widget.kind === 'obs' && <ObsNote />}
             {widget.kind === 'sessions' && <AnswerNote />}
             {widget.kind === 'feed' && <FeedFields key={widget.id} widget={widget} onChange={onChange} />}

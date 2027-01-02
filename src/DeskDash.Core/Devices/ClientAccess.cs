@@ -70,6 +70,12 @@ public sealed class ClientAccess
 
         return identity.Device is { } device && _devices.Find(device.Id) is { StrongActions: true } ? ActionAccess.Allowed : ActionAccess.TurnedOff;
     }
+
+    /// <summary>Whether the client may move the pointer and click: a switch of its own in the panel, looked up now too.</summary>
+    public ActionAccess AccessToMouse(ClientIdentity identity) =>
+        !identity.CanRunActions ? ActionAccess.ReadOnly
+        : identity.Device is { } device && _devices.Find(device.Id) is { ControlsMouse: true } ? ActionAccess.Allowed
+        : ActionAccess.TurnedOff;
 }
 
 public enum ActionAccess
@@ -79,7 +85,7 @@ public enum ActionAccess
     /// <summary>A viewer: reads data only.</summary>
     ReadOnly,
 
-    /// <summary>A strong action, from a device not allowed them in the panel.</summary>
+    /// <summary>A strong action or the mouse, from a device not allowed it in the panel.</summary>
     TurnedOff,
 }
 

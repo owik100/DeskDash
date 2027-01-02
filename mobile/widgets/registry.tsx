@@ -23,6 +23,7 @@ import { ReminderWidget } from '@/widgets/reminder-widget';
 import { StopwatchWidget } from '@/widgets/stopwatch-widget';
 import { SwapWidget } from '@/widgets/swap-widget';
 import { TimerWidget } from '@/widgets/timer-widget';
+import { TouchpadWidget } from '@/widgets/touchpad-widget';
 import { ToggleWidget } from '@/widgets/toggle-widget';
 import { ValueWidget } from '@/widgets/value-widget';
 import { WeatherWidget } from '@/widgets/weather-widget';
@@ -41,6 +42,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   media: MediaWidget,
   apps: AppsWidget,
   shortcuts: ShortcutsWidget,
+  touchpad: TouchpadWidget,
   obs: ObsWidget,
   sessions: SessionsWidget,
   weather: WeatherWidget,

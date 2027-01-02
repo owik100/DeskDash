@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         services.AddSingleton<ILinkOpener, WindowsLinkOpener>();
         services.AddSingleton<IKeyboard, WindowsKeyboard>();
+        services.AddSingleton<IMouse, WindowsMouse>();
         services.AddSingleton<IAppLauncher>(sp => new WindowsAppLauncher(sp.GetService<TimeProvider>() ?? TimeProvider.System));
         return services;
     }

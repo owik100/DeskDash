@@ -143,7 +143,7 @@ public static class AdminDevicesEndpoints
         try
         {
             var before = devices.Find(id);
-            if (devices.Update(id, body.Name, body.DashboardId, body.StrongActions, body.AnswersAgents, body.ApprovesAgents) is not { } updated)
+            if (devices.Update(id, body.Name, body.DashboardId, body.StrongActions, body.AnswersAgents, body.ApprovesAgents, body.ControlsMouse) is not { } updated)
             {
                 return NotFound(id);
             }
@@ -155,7 +155,7 @@ public static class AdminDevicesEndpoints
             }
 
             // The phone reads GET /api/devices/me again: it shows the dashboard set here, and its new name.
-            var allowed = before?.StrongActions != updated.StrongActions || before?.AnswersAgents != updated.AnswersAgents || before?.ApprovesAgents != updated.ApprovesAgents;
+            var allowed = before?.StrongActions != updated.StrongActions || before?.AnswersAgents != updated.AnswersAgents || before?.ApprovesAgents != updated.ApprovesAgents || before?.ControlsMouse != updated.ControlsMouse;
             if ((renamed || allowed || before?.DashboardId != updated.DashboardId) && clients.ConnectionsOf(id) is { Count: > 0 } connections)
             {
                 await hub.Clients.Clients(connections).DashboardsChanged();
@@ -230,6 +230,7 @@ public sealed record AdminDevicesDto(
 /// <param name="StrongActions">Whether it may open programs on this PC: yes for an app and no for a browser until changed.</param>
 /// <param name="AnswersAgents">Whether it may answer the questions of the AI programs on this PC: no until changed.</param>
 /// <param name="ApprovesAgents">Whether it may allow what the AI programs on this PC want to do: no until changed.</param>
+/// <param name="ControlsMouse">Whether it may move the pointer of this PC and click: no until changed.</param>
 public sealed record AdminDeviceDto(
     string Id,
     string Name,
@@ -242,12 +243,13 @@ public sealed record AdminDeviceDto(
     string Kind = "app",
     bool StrongActions = false,
     bool AnswersAgents = false,
-    bool ApprovesAgents = false)
+    bool ApprovesAgents = false,
+    bool ControlsMouse = false)
 {
     /// <param name="connection">Its oldest open connection, or null.</param>
     public static AdminDeviceDto From(PairedDevice device, ConnectedClient? connection) =>
-        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address, connection?.App, connection?.Protocol, ApiNames.Of(device.Kind), device.StrongActions, device.AnswersAgents, device.ApprovesAgents);
+        new(device.Id, device.Name, device.DashboardId, device.PairedAt, connection is not null, connection?.Address, connection?.App, connection?.Protocol, ApiNames.Of(device.Kind), device.StrongActions, device.AnswersAgents, device.ApprovesAgents, device.ControlsMouse);
 }
 
-/// <summary>Body of PUT /api/admin/devices/{id}; dashboardId null or "" for none, strongActions, answersAgents and approvesAgents left out to leave them as they are.</summary>
-public sealed record DeviceChangeDto(string? Name, string? DashboardId, bool? StrongActions = null, bool? AnswersAgents = null, bool? ApprovesAgents = null);
+/// <summary>Body of PUT /api/admin/devices/{id}; dashboardId null or "" for none, strongActions, answersAgents, approvesAgents and controlsMouse left out to leave them as they are.</summary>
+public sealed record DeviceChangeDto(string? Name, string? DashboardId, bool? StrongActions = null, bool? AnswersAgents = null, bool? ApprovesAgents = null, bool? ControlsMouse = null);

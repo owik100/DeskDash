@@ -45,6 +45,14 @@ public sealed record PairedDevice(string Id, string Name, string TokenHash, stri
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ApprovesAgents { get; init; }
+
+    /// <summary>
+    /// Whether it may move the pointer of this computer and click. Apart from <see cref="StrongActions"/> and off until the
+    /// panel turns it on, for the app too (user's decision 2027-01-02): a mouse reaches everything on the screen, not only
+    /// what is on a list.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ControlsMouse { get; init; }
 }
 
 /// <summary>A device just paired, with its token: the only time the token exists outside the device.</summary>

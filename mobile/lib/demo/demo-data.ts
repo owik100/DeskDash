@@ -76,10 +76,11 @@ export const DEMO_DASHBOARD: Dashboard = {
       id: 'work',
       name: 'Work',
       widgets: [
-        { id: 'apps-all', kind: 'apps', bind: { value: 'apps.list' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 }, config: { apps: ['demo-1', 'demo-2', 'demo-3', 'demo-4', 'demo-5', 'demo-6', 'demo-7', 'demo-8'] } },
-        { id: 'keys-edit', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 3, column: 0, rowSpan: 3, columnSpan: 4 }, config: { shortcuts: ['demo-k1', 'demo-k2', 'demo-k3', 'demo-k4', 'demo-k5', 'demo-k6'] } },
-        { id: 'keys-screen', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 6, column: 0, rowSpan: 2, columnSpan: 2 }, config: { accent: 'violet', shortcuts: ['demo-k7', 'demo-k8'] } },
-        { id: 'mic', kind: 'toggle', title: 'Mic', bind: { value: 'mic.muted', set: 'mic.setMute' }, position: { row: 6, column: 2, rowSpan: 2, columnSpan: 2 }, config: { onLabel: 'Muted', offLabel: 'On' } },
+        { id: 'apps-all', kind: 'apps', bind: { value: 'apps.list' }, position: { row: 0, column: 0, rowSpan: 2, columnSpan: 4 }, config: { apps: ['demo-1', 'demo-2', 'demo-3', 'demo-4', 'demo-5', 'demo-6', 'demo-7', 'demo-8'] } },
+        { id: 'keys-edit', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 2, column: 0, rowSpan: 2, columnSpan: 4 }, config: { shortcuts: ['demo-k1', 'demo-k2', 'demo-k3', 'demo-k4', 'demo-k5', 'demo-k6'] } },
+        { id: 'touchpad', kind: 'touchpad', bind: {}, position: { row: 4, column: 0, rowSpan: 3, columnSpan: 4 } },
+        { id: 'keys-screen', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 7, column: 0, rowSpan: 1, columnSpan: 2 }, config: { accent: 'violet', shortcuts: ['demo-k7', 'demo-k8'] } },
+        { id: 'mic', kind: 'toggle', title: 'Mic', bind: { value: 'mic.muted', set: 'mic.setMute' }, position: { row: 7, column: 2, rowSpan: 1, columnSpan: 2 }, config: { onLabel: 'Muted', offLabel: 'On' } },
       ],
     },
     {

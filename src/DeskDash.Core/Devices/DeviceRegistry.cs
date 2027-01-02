@@ -117,9 +117,11 @@ public sealed class DeviceRegistry
     /// <param name="strongActions">Whether it may run strong actions; null leaves it as it is.</param>
     /// <param name="answersAgents">Whether it may answer AI programs; null leaves it as it is.</param>
     /// <param name="approvesAgents">Whether it may allow what AI programs want to do; null leaves it as it is.</param>
+    /// <param name="controlsMouse">Whether it may move the pointer and click; null leaves it as it is.</param>
     /// <exception cref="InvalidDataException">devices.json can't be read.</exception>
     /// <exception cref="IOException">devices.json can't be written.</exception>
-    public PairedDevice? Update(string id, string name, string? dashboardId, bool? strongActions = null, bool? answersAgents = null, bool? approvesAgents = null)
+    public PairedDevice? Update(
+        string id, string name, string? dashboardId, bool? strongActions = null, bool? answersAgents = null, bool? approvesAgents = null, bool? controlsMouse = null)
     {
         lock (_gate)
         {
@@ -138,6 +140,7 @@ public sealed class DeviceRegistry
                 StrongActionsChoice = strongActions ?? device.StrongActionsChoice,
                 AnswersAgents = answersAgents ?? device.AnswersAgents,
                 ApprovesAgents = approvesAgents ?? device.ApprovesAgents,
+                ControlsMouse = controlsMouse ?? device.ControlsMouse,
             };
             var changed = devices.ToList();
             changed[index] = updated;

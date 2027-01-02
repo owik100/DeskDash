@@ -1,6 +1,8 @@
 using System.Text.Json;
 using DeskDash.Core.Actions;
 using DeskDash.Core.Devices;
+using DeskDash.Core.Input;
+using DeskDash.Core.Platform;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Server.Api;
 using DeskDash.Server.Hosting;
@@ -12,7 +14,8 @@ namespace DeskDash.Server.Transports.SignalR;
 /// SignalR hub at /hubs/desk for the phone and the admin panel. A client calls <see cref="Hello"/> first, with its
 /// token (a paired device's, or the viewer token of the admin panel), then
 /// <see cref="Subscribe"/> to the keys of its visible widgets: it gets their current values at once and then
-/// only changes, through the client method "Data". <see cref="Action"/> runs an action and returns its result.
+/// only changes, through the client method "Data". <see cref="Action"/> runs an action and returns its result, <see cref="Mouse"/> moves
+/// the pointer.
 /// </summary>
 public sealed class DeskHub : Hub<IDeskClient>
 {
@@ -22,6 +25,7 @@ public sealed class DeskHub : Hub<IDeskClient>
     private readonly DemandTracker _demand;
     private readonly SignalRBroadcaster _broadcaster;
     private readonly ActionDispatcher _actions;
+    private readonly MouseControl _mouse;
     private readonly ConnectedClients _clients;
     private readonly ClientAccess _access;
     private readonly LiveSettings _live;
@@ -32,6 +36,7 @@ public sealed class DeskHub : Hub<IDeskClient>
         DemandTracker demand,
         SignalRBroadcaster broadcaster,
         ActionDispatcher actions,
+        MouseControl mouse,
         ConnectedClients clients,
         ClientAccess access,
         LiveSettings live,
@@ -43,6 +48,7 @@ public sealed class DeskHub : Hub<IDeskClient>
         _demand = demand;
         _broadcaster = broadcaster;
         _actions = actions;
+        _mouse = mouse;
         _clients = clients;
         _time = time;
         _logger = logger;
@@ -207,8 +213,41 @@ public sealed class DeskHub : Hub<IDeskClient>
         return ActionResultDto.From(outcome);
     }
 
+    /// <summary>
+    /// Moves the pointer of this computer and clicks: [{ "do": "move", "x": 4, "y": -2 }, { "do": "press", "button": "left" }],
+    /// in this order. Not an action: a finger sends dozens of these a second, and the next come before the first is
+    /// answered. What the client holds is let go when it disconnects.
+    /// </summary>
+    public ActionResultDto Mouse(MouseStepDto[]? steps)
+    {
+        RequireHello();
+        RequireBrowserAllowed();
+        if (DeviceAccessFilter.MouseRefusal(_access.AccessToMouse((ClientIdentity)Context.Items[IdentityItem]!)) is { } refusal)
+        {
+            _mouse.Release(ClientId);
+            throw new HubException(refusal);
+        }
+
+        var read = steps?.Select(s => s?.Read()).ToList() ?? [];
+        if (read.Count is 0 or > MouseControl.MaxSteps || read.Contains(null))
+        {
+            throw new HubException($"Mouse needs 1 to {MouseControl.MaxSteps} steps: {{ do: move or scroll, x, y }} or {{ do: press or release, button: left, middle or right }}");
+        }
+
+        try
+        {
+            _mouse.Do(ClientId, [.. read.Select(s => s!.Value)]);
+            return ActionResultDto.From(ActionOutcome.Success);
+        }
+        catch (PlatformException ex)
+        {
+            return ActionResultDto.From(ActionOutcome.Fail(ActionErrorCode.Failed, ex.Message));
+        }
+    }
+
     public override Task OnDisconnectedAsync(Exception? exception)
     {
+        _mouse.Release(ClientId);
         _demand.RemoveClient(ClientId);
         _clients.Remove(Context.ConnectionId);
         if (Context.Items.TryGetValue(DeviceItem, out var device))

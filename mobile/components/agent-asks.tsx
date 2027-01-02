@@ -5,15 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TimerAlerts } from '@/components/timer-alerts';
 import { useDemo } from '@/hooks/use-app-start';
 import { useCoveredBottom } from '@/hooks/use-covered-bottom';
-import { usePairing } from '@/hooks/use-pairing';
 import { useServerUrl } from '@/hooks/use-server-url';
 import { useTheme } from '@/hooks/use-theme-preference';
 import { ALLOW, ASKS_KEY, DENY, askLook, choose, nothingChosen, readAsks, shownAsks, type AgentAsk, type AskOption, type Chosen } from '@/lib/ai-sessions/asks';
 import { appName } from '@/lib/ai-sessions/sessions';
-import { useAuthHeaders, useConnection, useDeskClient } from '@/lib/desk-provider';
+import { useAuthHeaders } from '@/lib/desk-provider';
 import type { ErrorBody, JsonValue } from '@/lib/protocol/types';
 import { useData } from '@/lib/use-data';
-import { getJson, ownDevice } from '@/lib/use-dashboard';
+import { getJson } from '@/lib/use-dashboard';
+import { useOwnDevice } from '@/lib/use-own-device';
 import { startRinging, stopRinging } from '@/widgets/ringer';
 
 const TIMEOUT_MS = 8000;
@@ -122,30 +122,11 @@ export function AgentAsks() {
   );
 }
 
-/** What the panel lets this device answer, empty: nothing; asked again when it connects and when the panel changes something. */
+/** What the panel lets this device answer, empty: nothing. */
 function useMayAnswer(): '' | 'questions' | 'permissions' | 'both' {
-  const { serverUrl } = useServerUrl();
-  const paired = usePairing().pairing !== null;
-  const authHeaders = useAuthHeaders();
-  const client = useDeskClient();
-  const connected = useConnection().status === 'connected';
-  const [allowed, setAllowed] = useState<ReturnType<typeof useMayAnswer>>('');
-  useEffect(() => {
-    if (!serverUrl || !paired || !connected) return;
-    const controller = new AbortController();
-    const ask = async () => {
-      const me = await ownDevice(serverUrl, authHeaders(), controller.signal);
-      const [questions, permissions] = [me?.answersAgents === true, me?.approvesAgents === true];
-      if (!controller.signal.aborted) setAllowed(questions && permissions ? 'both' : questions ? 'questions' : permissions ? 'permissions' : '');
-    };
-    void ask();
-    const stop = client?.onDashboardsChanged(() => void ask());
-    return () => {
-      controller.abort();
-      stop?.();
-    };
-  }, [serverUrl, paired, connected, authHeaders, client]);
-  return paired ? allowed : '';
+  const me = useOwnDevice();
+  const [questions, permissions] = [me?.answersAgents === true, me?.approvesAgents === true];
+  return questions && permissions ? 'both' : questions ? 'questions' : permissions ? 'permissions' : '';
 }
 
 /** The ids of ai.asks in one text, so nothing is read again while they are the same. */

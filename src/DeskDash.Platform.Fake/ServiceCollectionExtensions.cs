@@ -58,6 +58,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAppLauncher>(sp => sp.GetRequiredService<FakeAppLauncher>());
         services.AddSingleton<FakeKeyboard>();
         services.AddSingleton<IKeyboard>(sp => sp.GetRequiredService<FakeKeyboard>());
+        services.AddSingleton<FakeMouse>();
+        services.AddSingleton<IMouse>(sp => sp.GetRequiredService<FakeMouse>());
         services.AddSingleton<FakeObsController>(sp => new FakeObsController(TimeProvider.System));
         services.AddSingleton<IObsController>(sp => sp.GetRequiredService<FakeObsController>());
         services.AddSingleton<FakeFolderOpener>();
