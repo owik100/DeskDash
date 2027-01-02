@@ -126,6 +126,17 @@ public sealed record AddAppDto(string? Target, string? Name, string? Arguments);
 /// <summary>Body of PUT /api/admin/apps/{id}; arguments null or "" for none.</summary>
 public sealed record AppChangeDto(string? Name, string? Arguments);
 
+/// <summary>A keyboard shortcut devices may press: { "id": "1f0a22b3c4d5", "name": "Mute", "keys": "Ctrl+Shift+M", "icon": "mic-off" }.</summary>
+/// <param name="Icon">The name of a picture the app has; left out when it has none.</param>
+public sealed record ShortcutDto(
+    string Id,
+    string Name,
+    string Keys,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Icon);
+
+/// <summary>Body of POST /api/admin/shortcuts and PUT /api/admin/shortcuts/{id}.</summary>
+public sealed record SaveShortcutDto(string? Name, string? Keys, string? Icon);
+
 /// <summary>A calendar added: { "id": "1f0a22b3c4d5", "name": "Home", "host": "calendar.google.com", "key": "calendar.1f0a22b3c4d5.events", "lost": false }.</summary>
 /// <param name="Lost">Its address can't be decrypted on this PC: it has to be added again.</param>
 public sealed record CalendarDto(string Id, string Name, string Host, string Key, bool Lost);

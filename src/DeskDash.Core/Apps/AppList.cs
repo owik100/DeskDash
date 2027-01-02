@@ -65,16 +65,7 @@ public sealed class AppList(string path, ILogger<AppList> logger) : SavedList<Sa
 
     protected override void Write(Stream stream, IReadOnlyList<SavedApp> items) => JsonSerializer.Serialize(stream, new AppsFile(items), JsonOptions);
 
-    private static string CleanName(string name)
-    {
-        var clean = new string([.. name.Select(c => char.IsControl(c) ? ' ' : c)]).Trim();
-        if (clean.Length > MaxNameLength)
-        {
-            clean = clean[..MaxNameLength].TrimEnd();
-        }
-
-        return clean.Length == 0 ? "App" : clean;
-    }
+    private static string CleanName(string name) => CleanName(name, MaxNameLength, "App");
 
     private static string? CleanArguments(string target, string? arguments) =>
         AppTarget.TakesArguments(target) && !string.IsNullOrWhiteSpace(arguments) ? arguments.Trim() : null;

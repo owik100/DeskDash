@@ -1,5 +1,6 @@
 import { Palette } from '../../constants/theme.ts';
 import { APPS_KEY, MAX_WIDGET_APPS } from '../apps/apps.ts';
+import { SHORTCUTS_KEY } from '../shortcuts/shortcuts.ts';
 import { ClockFaces } from '../clock-dial.ts';
 import { ClockZones, DEVICE_ZONE, DateFormats } from '../clock-text.ts';
 import { SESSIONS_KEY } from '../ai-sessions/sessions.ts';
@@ -116,7 +117,7 @@ export interface PickedItemsOption extends OptionBase {
   count: number;
 }
 
-/** Items chosen for the widget from a list the PC keeps, by id, in the order they are shown: its apps. The editor has a field of its own for them. */
+/** Items chosen for the widget from a list the PC keeps, by id, in the order they are shown: its apps or shortcuts. The editor has a field of its own for them. */
 export interface ItemsOption extends OptionBase {
   type: 'items';
   /** None: the widget asks for them. */
@@ -687,6 +688,22 @@ export const WidgetKinds: readonly WidgetKind[] = [
       { type: 'items', name: 'apps', label: 'Apps', otherwise: 'None: the card asks for them', most: MAX_WIDGET_APPS },
       { type: 'boolean', name: 'names', label: 'Names', help: 'Under the icons or beside them, when the card has room.', default: true },
       { type: 'boolean', name: 'hold', label: 'Hold to open', help: 'A short tap opens nothing, so a program is not opened by accident.', default: false },
+    ],
+  },
+  {
+    kind: 'shortcuts',
+    name: 'Shortcuts',
+    forKeys: [SHORTCUTS_KEY],
+    description:
+      'Buttons that press keyboard shortcuts on the PC: cut, copy and paste, a screenshot, mute in a call or any keys you choose. The window in front on the PC gets them. One button on a small card, up to twelve on a bigger one.',
+    binds: [{ name: 'value', label: 'Shortcuts', target: 'key', types: ['list'], required: true, unlisted: true }],
+    minSize: { columns: 1, rows: 1 },
+    defaultSize: { columns: 2, rows: 2 },
+    options: [
+      { ...accent, help: 'Of the icons.', otherwise: 'Blue' },
+      { type: 'items', name: 'shortcuts', label: 'Shortcuts', otherwise: 'None: the card asks for them', most: MAX_WIDGET_APPS },
+      { type: 'boolean', name: 'names', label: 'Names', help: 'Under the icons or beside them, when the card has room.', default: true },
+      { type: 'boolean', name: 'hold', label: 'Hold to press', help: 'A short tap presses nothing, so no keys are pressed by accident.', default: false },
     ],
   },
   {

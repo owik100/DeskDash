@@ -1220,6 +1220,59 @@
   min-width: 0;
 }
 
+/* A shortcut: its picture, its modifiers and its icons to choose. */
+.shortcut-picture {
+  overflow: hidden;
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.shortcut-picture svg,
+.shortcut-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: auto;
+}
+
+.shortcut-keys,
+.shortcut-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.shortcut-caption {
+  flex: 1 1 100%;
+  margin-top: 4px;
+}
+
+.shortcut-key,
+.shortcut-icon {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.shortcut-icon {
+  width: 28px;
+  padding: 0;
+}
+
+.shortcut-key.on,
+.shortcut-icon.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* The color a calendar has in its widget. */
 .source-dot {
   flex: none;

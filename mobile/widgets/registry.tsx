@@ -12,6 +12,7 @@ import { ObsWidget } from '@/widgets/obs-widget';
 import { PlaceholderWidget } from '@/widgets/placeholder-widget';
 import { PlanLimitsWidget } from '@/widgets/plan-limits-widget';
 import { SelectWidget } from '@/widgets/select-widget';
+import { ShortcutsWidget } from '@/widgets/shortcuts-widget';
 import { SessionsWidget } from '@/widgets/sessions-widget';
 import { SliderWidget } from '@/widgets/slider-widget';
 import { PomodoroWidget } from '@/widgets/pomodoro-widget';
@@ -38,6 +39,7 @@ const widgets: Record<string, ComponentType<WidgetProps>> = {
   swap: SwapWidget,
   media: MediaWidget,
   apps: AppsWidget,
+  shortcuts: ShortcutsWidget,
   obs: ObsWidget,
   sessions: SessionsWidget,
   weather: WeatherWidget,

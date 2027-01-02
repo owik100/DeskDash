@@ -179,7 +179,7 @@ export function AppsFields({ widget, onChange }: { widget: DashboardWidget; onCh
         )}
         {full && <span className="muted small">{MAX_WIDGET_APPS} apps are the most one widget can have.</span>}
         {ids.length > 1 && <span className="muted small">A card too small for all of them shows the first ones.</span>}
-        {noneAllowed && <span className="warning-text small">None of your devices may open apps: turn on Apps and OBS in Devices → Permissions.</span>}
+        {noneAllowed && <span className="warning-text small">None of your devices may open apps: turn on Apps, shortcuts and OBS in Devices → Permissions.</span>}
       </Field>
       {listError && <p className="field-error">{listError}</p>}
       <Field label="Add by file or address" group>
@@ -242,7 +242,7 @@ function AppPicture({ app }: { app: AdminApp }) {
   );
 }
 
-function IconButton({ label, title, path, danger, onClick }: { label: string; title: string; path: string; danger?: boolean; onClick: () => void }) {
+export function IconButton({ label, title, path, danger, onClick }: { label: string; title: string; path: string; danger?: boolean; onClick: () => void }) {
   return (
     <button type="button" className={danger ? 'icon-button danger-icon' : 'icon-button'} aria-label={label} title={title} onClick={onClick}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

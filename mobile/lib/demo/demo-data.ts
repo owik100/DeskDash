@@ -245,6 +245,18 @@ export const DEMO_DASHBOARD: Dashboard = {
       ],
     },
     {
+      id: 'shortcuts',
+      name: 'Shortcuts',
+      widgets: [
+        { id: 'keys-edit', kind: 'shortcuts', title: 'Editing', bind: { value: 'shortcuts.list' }, position: { row: 0, column: 0, rowSpan: 3, columnSpan: 4 }, config: { shortcuts: ['demo-k1', 'demo-k2', 'demo-k3', 'demo-k4', 'demo-k5', 'demo-k6'] } },
+        { id: 'keys-call', kind: 'shortcuts', title: 'Call', bind: { value: 'shortcuts.list' }, position: { row: 3, column: 0, rowSpan: 2, columnSpan: 2 }, config: { accent: 'rose', shortcuts: ['demo-k9', 'demo-k10'] } },
+        { id: 'keys-screenshot', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 3, column: 2, rowSpan: 2, columnSpan: 2 }, config: { accent: 'jade', shortcuts: ['demo-k7'] } },
+        { id: 'keys-desktop', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 5, column: 0, rowSpan: 1, columnSpan: 2 }, config: { accent: 'violet', shortcuts: ['demo-k8'] } },
+        { id: 'keys-run', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 5, column: 2, rowSpan: 1, columnSpan: 1 }, config: { shortcuts: ['demo-k11'] } },
+        { id: 'keys-copy', kind: 'shortcuts', bind: { value: 'shortcuts.list' }, position: { row: 5, column: 3, rowSpan: 1, columnSpan: 1 }, config: { shortcuts: ['demo-k2'], names: false } },
+      ],
+    },
+    {
       id: 'obs',
       name: 'OBS',
       widgets: [
@@ -449,6 +461,7 @@ export const DEMO_CATALOG: Catalog = {
       state: 'available',
     },
     { id: 'apps.open', description: 'Open an app or a web page on the PC: the id of one added in the panel; an app that runs already comes to the front', value: { type: 'string' }, state: 'available' },
+    { id: 'shortcuts.press', description: 'Press a keyboard shortcut on the PC: the id of one added in the panel; the window in front gets it', value: { type: 'string' }, state: 'available' },
     { id: 'obs.setStream', description: 'Start (true) or stop (false) the stream in OBS', value: { type: 'bool' }, state: 'available' },
     { id: 'obs.setRecord', description: 'Start (true) or stop (false) the recording in OBS', value: { type: 'bool' }, state: 'available' },
     { id: 'obs.setPause', description: 'Pause (true) the recording in OBS or go on with it (false)', value: { type: 'bool' }, state: 'available' },

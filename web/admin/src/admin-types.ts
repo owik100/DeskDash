@@ -97,7 +97,7 @@ export interface AdminDevice {
   protocol?: number;
   /** "browser" for a browser session; absent (or "app") for a native app. */
   kind?: 'app' | 'browser';
-  /** Whether it may open apps and control OBS on this PC: at first yes for an app, no for a browser. */
+  /** Whether it may open apps, press keyboard shortcuts and control OBS on this PC: at first yes for an app, no for a browser. */
   strongActions: boolean;
   /** Whether it may answer the questions of the AI programs on this PC: no until turned on. */
   answersAgents: boolean;
@@ -320,6 +320,16 @@ export interface AdminApp {
   ownIcon: boolean;
   /** The app or the file is gone from this PC. */
   missing: boolean;
+}
+
+/** One of GET /api/admin/shortcuts, and the answer of POST and PUT: a keyboard shortcut devices may press on this PC. */
+export interface AdminShortcut {
+  id: string;
+  name: string;
+  /** "Ctrl+Shift+M" (mobile/lib/shortcuts/keys.ts). */
+  keys: string;
+  /** A picture of mobile/lib/shortcuts/icons.ts; none: the key itself. */
+  icon?: string | null;
 }
 
 /** One of GET /api/admin/apps/installed: an app of the Start menu. */

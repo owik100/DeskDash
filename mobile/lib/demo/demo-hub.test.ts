@@ -16,6 +16,7 @@ import { DemoHub } from './demo-hub.ts';
 import { demoRate } from './demo-rates.ts';
 import { demoCalendar } from './demo-calendars.ts';
 import { demoFeed } from './demo-feeds.ts';
+import { DEMO_SHORTCUTS, demoShortcuts } from './demo-shortcuts.ts';
 import { demoAir, demoWeather } from './demo-weather.ts';
 import { simulatedAnswer } from './simulated-api.ts';
 import { SimulatedServer } from './simulation.ts';
@@ -60,7 +61,7 @@ describe('demo data', () => {
         for (const [slot, key] of Object.entries(widget.bind)) {
           const bound = findWidgetKind(widget.kind)?.binds.find(bind => bind.name === slot);
           if (bound?.target === 'key' && bound.unlisted) {
-            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000) ?? demoApps(key) ?? demoObs(key, T0 / 1000), `${key} has no value`);
+            assert.ok(demoWeather(key, T0 / 1000) ?? demoAir(key, T0 / 1000) ?? demoRate(key, T0 / 1000) ?? demoFeed(key, T0 / 1000) ?? demoCalendar(key, T0 / 1000) ?? demoApps(key) ?? demoShortcuts(key) ?? demoObs(key, T0 / 1000), `${key} has no value`);
           } else if (bound?.target === 'action') {
             assert.ok(DEMO_CATALOG.actions.some(action => action.id === key), `${widget.id}: no action ${key}`);
           } else {
@@ -121,6 +122,15 @@ describe('DemoHub', () => {
     await settle();
     assert.deepEqual(running(), ['demo-1', 'demo-2', 'demo-6']);
     assert.equal((await client.action('apps.open', 'nope')).ok, false);
+  });
+
+  test('a shortcut of its own is taken, another is not, and its widgets have only those', async () => {
+    const { client } = await demoClient(['shortcuts.list']);
+    assert.deepEqual(await client.action('shortcuts.press', 'demo-k2'), { ok: true });
+    assert.equal((await client.action('shortcuts.press', 'Ctrl+C')).ok, false);
+    for (const widget of DEMO_DASHBOARD.pages.flatMap(page => page.widgets).filter(w => w.kind === 'shortcuts')) {
+      for (const id of widget.config!.shortcuts as string[]) assert.ok(DEMO_SHORTCUTS.some(s => s.id === id), id);
+    }
   });
 
   test('its OBS does what it is told', async () => {

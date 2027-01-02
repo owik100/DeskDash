@@ -1,6 +1,6 @@
 /**
  * The apps and web pages the PC lets a device open (DeskDash.Core AppsProvider, the data key apps.list), checked, and how
- * a card of any size shows the ones a widget has. No React here: tested under Node (apps.test.ts).
+ * a card of any size shows the ones a widget has; keyboard shortcuts fill a card the same way. No React here: tested under Node (apps.test.ts).
  */
 import type { PaletteName } from '../../constants/theme.ts';
 import type { JsonValue } from '../protocol/types';
@@ -33,8 +33,8 @@ export function readApps(value: JsonValue | undefined): PcApp[] | null {
   });
 }
 
-/** The apps of a widget in its order; one taken off the PC's list is left out. */
-export function appsOf(all: readonly PcApp[], ids: readonly string[]): PcApp[] {
+/** The apps (or the shortcuts) of a widget in its order; one taken off the PC's list is left out. */
+export function appsOf<T extends { id: string }>(all: readonly T[], ids: readonly string[]): T[] {
   return ids.flatMap(id => all.find(app => app.id === id) ?? []);
 }
 

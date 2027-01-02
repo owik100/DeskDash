@@ -21,7 +21,7 @@ const REFRESH_MS = 5_000;
 const PAIRING_REFRESH_MS = 1_500;
 
 const BROWSER_WARNING =
-  "Let this browser open apps and control OBS on this PC?\n\nA browser is protected less than the DeskDash app: it doesn't check this PC's certificate by itself, and anyone who uses it can open the apps you added and start a stream.";
+  "Let this browser open apps, press keyboard shortcuts and control OBS on this PC?\n\nA browser is protected less than the DeskDash app: it doesn't check this PC's certificate by itself, and anyone who uses it can open the apps and press the shortcuts you added, and start a stream.";
 
 const CLAUDE_WARNING =
   "Let this browser answer Claude Code, Codex and OpenCode on this PC?\n\nIt sees their questions, which say what you work on, and they go on with its answers. A browser is protected less than the DeskDash app.";
@@ -184,7 +184,7 @@ function Permissions({ device, onChange }: { device: AdminDevice; onChange: (all
   };
   return (
     <div className="device-permissions" role="group" aria-label={`Permissions of ${device.name}`}>
-      <Setting id={`${device.id}-apps`} label="Apps and OBS" description="Open the apps you added in the editor, and start and stop recording and streaming in OBS.">
+      <Setting id={`${device.id}-apps`} label="Apps, shortcuts and OBS" description="Open the apps and press the keyboard shortcuts you added in the editor, and start and stop recording and streaming in OBS.">
         <input
           id={`${device.id}-apps`}
           type="checkbox"

@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import type { CatalogAction, CatalogKey } from '@protocol/types';
 
 import { DEVICE_PRESETS, ONLINE_PRESETS, areaOf, groupExpanded, groupedKeys, presetsFrom, searchGroups, searchPresets, shortCardName, startLevels, startOf, widgetGroup } from './presets.ts';
-import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, appIdsOf, setApps, setCalendars, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
+import { addWidget, kindChoices, newDashboard, optionShown, resetWidget, setOption, appIdsOf, itemIdsOf, setApps, setItems, setCalendars, setFeeds, setPlace, optionFor, setRatePair } from './model.ts';
 import { findWidgetKind, widgetProblems } from '../../../../mobile/lib/protocol/widget-kinds.ts';
 
 const key = (k: string, type: CatalogKey['type'], extra: Partial<CatalogKey> = {}): CatalogKey => ({
@@ -159,6 +159,26 @@ describe('the apps widget', () => {
     assert.deepEqual(setApps(two, []), empty);
     assert.deepEqual(kindChoices(two, () => undefined).map(k => k.kind), ['apps']);
     assert.deepEqual(findWidgetKind('apps')!.options.filter(o => optionShown(o, two, undefined)).map(o => o.name), ['accent', 'names', 'hold']);
+  });
+});
+
+describe('the shortcuts widget', () => {
+  const presses = { ...catalog, actions: [...catalog.actions, action('shortcuts.press')] };
+
+  it('is offered when the PC can press keys, and keeps its shortcuts when it is reset', () => {
+    assert.ok(!presetsFrom(catalog).some(p => p.id === 'shortcuts.list'));
+    const presets = presetsFrom(presses);
+    const ready = presets.find(p => p.id === 'shortcuts.list')!;
+    assert.deepEqual([ready.source, ready.group, areaOf(ready.group), widgetGroup(ready.widget)], ['PC', 'Shortcuts', 'shortcuts', 'Shortcuts']);
+    assert.ok(searchPresets(presets, 'paste').some(p => p.id === 'shortcuts.list'));
+    const empty = { id: 's', ...ready.widget };
+    assert.deepEqual(widgetProblems(empty), ['Shortcuts: choose at least one.']);
+    const two = setItems(empty, 'shortcuts', ['b', 'a', 'b']);
+    assert.deepEqual(itemIdsOf(two, 'shortcuts'), ['b', 'a']);
+    assert.deepEqual(appIdsOf(two), []);
+    assert.deepEqual(widgetProblems(two), []);
+    assert.deepEqual(resetWidget(setOption(two, 'hold', true), startOf(presets, two)), two);
+    assert.deepEqual(findWidgetKind('shortcuts')!.options.filter(o => optionShown(o, two, undefined)).map(o => o.name), ['accent', 'names', 'hold']);
   });
 });
 

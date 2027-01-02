@@ -3,6 +3,7 @@ using DeskDash.Platform.Windows.Apps;
 using DeskDash.Platform.Windows.Audio;
 using DeskDash.Platform.Windows.Disks;
 using DeskDash.Platform.Windows.Hardware;
+using DeskDash.Platform.Windows.Input;
 using DeskDash.Platform.Windows.Media;
 using DeskDash.Platform.Windows.Network;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMediaController, WindowsMediaController>();
         services.AddSingleton<IFolderOpener, WindowsFolderOpener>();
         services.AddSingleton<ILinkOpener, WindowsLinkOpener>();
+        services.AddSingleton<IKeyboard, WindowsKeyboard>();
         services.AddSingleton<IAppLauncher>(sp => new WindowsAppLauncher(sp.GetService<TimeProvider>() ?? TimeProvider.System));
         return services;
     }

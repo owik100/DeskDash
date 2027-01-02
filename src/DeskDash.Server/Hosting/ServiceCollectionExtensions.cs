@@ -10,6 +10,7 @@ using DeskDash.Core.Feeds;
 using DeskDash.Core.Obs;
 using DeskDash.Core.Platform;
 using DeskDash.Core.Providers;
+using DeskDash.Core.Shortcuts;
 using DeskDash.Core.Subscriptions;
 using DeskDash.Modules.Obs;
 using DeskDash.Modules.Online;
@@ -68,6 +69,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(sp => new AppList(sp.GetRequiredService<AppPaths>().AppsFile, sp.GetRequiredService<ILogger<AppList>>()));
         services.AddSingleton(sp => new AppIcons(sp.GetRequiredService<IAppLauncher>(), sp.GetRequiredService<AppPaths>().AppIconsDirectory));
         services.AddSingleton<IDataProvider, AppsProvider>();
+        services.AddSingleton(sp => new ShortcutList(sp.GetRequiredService<AppPaths>().ShortcutsFile, sp.GetRequiredService<ILogger<ShortcutList>>()));
+        services.AddSingleton<IDataProvider, ShortcutsProvider>();
         services.AddSingleton(sp => new ObsAccessStore(
             sp.GetRequiredService<AppPaths>().ObsFile,
             sp.GetRequiredService<ISecretProtector>(),
@@ -107,6 +110,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IActionHandler, MediaSetVolumeAction>();
         services.AddSingleton<IActionHandler, OpenArticleAction>();
         services.AddSingleton<IActionHandler, OpenAppAction>();
+        services.AddSingleton<IActionHandler, PressShortcutAction>();
         services.AddSingleton<IActionHandler, ObsStreamAction>();
         services.AddSingleton<IActionHandler, ObsRecordAction>();
         services.AddSingleton<IActionHandler, ObsPauseAction>();

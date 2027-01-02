@@ -152,6 +152,15 @@ describe('simulatedAnswer', () => {
     assert.equal(ask(fresh(), 'PUT', `/api/admin/apps/${apps[0].id}/icon`).status, 409);
   });
 
+  test('the shortcuts to choose from, and a word on why no other can be added', () => {
+    const shortcuts = ask(fresh(), 'GET', '/api/admin/shortcuts').body as { id: string }[];
+    const body = ask(fresh(), 'GET', '/api/data?keys=shortcuts.list').body as { values: { 'shortcuts.list': { v: { id: string }[] } } };
+    assert.deepEqual(body.values['shortcuts.list'].v.map(s => s.id), shortcuts.map(s => s.id));
+    assert.equal(ask(fresh(), 'POST', '/api/admin/shortcuts', { keys: 'F5' }).status, 502);
+    assert.equal(ask(fresh(), 'PUT', `/api/admin/shortcuts/${shortcuts[0].id}`, { keys: 'F5' }).status, 409);
+    assert.equal(ask(fresh(), 'DELETE', `/api/admin/shortcuts/${shortcuts[0].id}`).status, 409);
+  });
+
   test('the feeds to choose from, each with news, and a word on why no other can be added', () => {
     const feeds = ask(fresh(), 'GET', '/api/admin/feeds').body as { id: string; key: string }[];
     assert.ok(feeds.length > 0);

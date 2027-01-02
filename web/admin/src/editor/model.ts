@@ -449,9 +449,10 @@ export const LEVEL_OPTIONS: readonly string[] = ['warning', 'critical', 'blink',
 /**
  * Options the editor does not show for now (user's decision 2026-12-05): the unit comes from the data, an own one
  * is not needed yet. The phone still reads them from a file, so a hand-set unit keeps working. The name of a weather
- * widget's city goes with the city, so it is not typed. The apps have a field of their own (AppsFields).
+ * widget's city goes with the city, so it is not typed. The apps and the shortcuts have a
+ * field of their own (AppsFields, ShortcutsFields).
  */
-const HIDDEN_OPTIONS = new Set(['unit', 'place', 'apps']);
+const HIDDEN_OPTIONS = new Set(['unit', 'place', 'apps', 'shortcuts']);
 
 /**
  * Whether the panel shows the option: not the hidden ones; blinking and the sound only with a critical level, the
@@ -532,16 +533,23 @@ export function setFeeds(widget: DashboardWidget, keys: readonly string[]): Dash
   return FEED_SLOTS.reduce((next, slot, i) => setBind(next, slot, keys[i]), widget);
 }
 
-/** The ids of the apps of an apps widget, in its order. */
-export function appIdsOf(widget: DashboardWidget): string[] {
-  const ids = widget.config?.apps;
+/** What a widget can have chosen from a list the PC keeps: the name of the option with their ids. */
+export type ItemsName = 'apps' | 'shortcuts';
+
+/** The ids of the apps or shortcuts of a widget, in its order. */
+export function itemIdsOf(widget: DashboardWidget, name: ItemsName): string[] {
+  const ids = widget.config?.[name];
   return Array.isArray(ids) ? [...new Set(ids.filter((id): id is string => typeof id === 'string'))] : [];
 }
 
-/** The widget with these apps, in this order; more than it can have are left out. */
-export function setApps(widget: DashboardWidget, ids: readonly string[]): DashboardWidget {
-  return setOption(widget, 'apps', ids.length > 0 ? [...new Set(ids)].slice(0, MAX_WIDGET_APPS) : undefined);
+/** The widget with these apps or shortcuts, in this order; more than it can have are left out. */
+export function setItems(widget: DashboardWidget, name: ItemsName, ids: readonly string[]): DashboardWidget {
+  return setOption(widget, name, ids.length > 0 ? [...new Set(ids)].slice(0, MAX_WIDGET_APPS) : undefined);
 }
+
+export const appIdsOf = (widget: DashboardWidget): string[] => itemIdsOf(widget, 'apps');
+
+export const setApps = (widget: DashboardWidget, ids: readonly string[]): DashboardWidget => setItems(widget, 'apps', ids);
 
 /** The widget with these calendars, in this order; more than it can have are left out. */
 export function setCalendars(widget: DashboardWidget, keys: readonly string[]): DashboardWidget {

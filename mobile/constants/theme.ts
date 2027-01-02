@@ -53,6 +53,7 @@ export const AreaAccents: { match: (key: string) => boolean; color: PaletteName 
   { match: key => key.startsWith('net.'), color: 'lime' },
   // The dot on an app that runs.
   { match: key => key.startsWith('apps.'), color: 'jade' },
+  { match: key => key.startsWith('shortcuts.'), color: 'iris' },
   // What records or streams is red everywhere, and only then.
   { match: key => key.startsWith('obs.'), color: 'rose' },
   { match: key => key.startsWith('disk.'), color: 'teal' },

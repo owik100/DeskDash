@@ -5,6 +5,7 @@ import { demoAppImage } from './demo-app-pictures.ts';
 import { DEMO_APPS, demoApps } from './demo-apps.ts';
 import { DEMO_CALENDARS, demoCalendar } from './demo-calendars.ts';
 import { DEMO_FEEDS, demoFeed } from './demo-feeds.ts';
+import { DEMO_SHORTCUTS, demoShortcuts } from './demo-shortcuts.ts';
 import { DEMO_COINS, DEMO_CURRENCIES, demoRate } from './demo-rates.ts';
 import { demoObs } from './demo-obs.ts';
 import { DEMO_CITIES, demoAir, demoWeather, findDemoCities } from './demo-weather.ts';
@@ -42,6 +43,7 @@ const CITIES_NOTICE = `DeskDash on your PC finds any city. The simulation knows 
 const FEEDS_NOTE = 'The simulation reads no sites: it has only its own made-up feeds. DeskDash on your PC takes any address.';
 const CALENDARS_NOTE = 'The simulation reads no calendars: it has only its own made-up ones. DeskDash on your PC takes any iCal address.';
 const APPS_NOTE = 'The simulation opens nothing: it has only its own made-up apps. DeskDash on your PC takes any program or web page.';
+const SHORTCUTS_NOTE = 'The simulation presses nothing: it has only its own shortcuts. DeskDash on your PC takes any keys.';
 const OBS_NOTE = 'The simulation has only a made-up OBS. DeskDash on your PC connects to the real one.';
 const CLAUDE_NOTE = 'The simulation has no Claude Code. DeskDash on your PC adds itself to the real one.';
 const NOT_FOUND: SimulatedAnswer = { status: 404, body: { error: 'Not part of the simulation.' } };
@@ -107,6 +109,9 @@ export function simulatedAnswer(server: SimulatedServer, method: string, path: s
   }
   if (route === 'GET /api/admin/apps/installed') return ok([]);
   if (route === 'POST /api/admin/apps') return { status: 502, body: { error: APPS_NOTE } };
+  if (route === 'GET /api/admin/shortcuts') return ok(DEMO_SHORTCUTS.map(({ icon, ...s }) => (icon ? { ...s, icon } : s)));
+  if (route === 'POST /api/admin/shortcuts') return { status: 502, body: { error: SHORTCUTS_NOTE } };
+  if ((method === 'PUT' || method === 'DELETE') && parts.length === 4 && parts[1] === 'admin' && parts[2] === 'shortcuts') return { status: 409, body: { error: 'The shortcuts of the simulation stay as they are.' } };
   if (route === 'GET /api/admin/obs') return ok({ port: 4455, hasPassword: true, state: 'ready' });
   if (route === 'GET /api/admin/claude') return ok({ state: 'off', file: 'settings.json' });
   if (route === 'PUT /api/admin/claude') return { status: 502, body: { error: CLAUDE_NOTE } };
@@ -148,7 +153,7 @@ function data(keys: string, now: number, server: SimulatedServer): Record<string
     if (wanted.some(w => (w.endsWith('*') ? key.startsWith(w.slice(0, -1)) : key === w))) values[key] = { v: value };
   }
   for (const key of wanted) {
-    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000)) ?? demoApps(key) ?? demoObs(key, Math.floor(now / 1000));
+    const online = demoWeather(key, Math.floor(now / 1000)) ?? demoAir(key, Math.floor(now / 1000)) ?? demoRate(key, Math.floor(now / 1000)) ?? demoFeed(key, Math.floor(now / 1000)) ?? demoCalendar(key, Math.floor(now / 1000)) ?? demoApps(key) ?? demoShortcuts(key) ?? demoObs(key, Math.floor(now / 1000));
     if (online !== undefined) values[key] = { v: online };
   }
   return values;

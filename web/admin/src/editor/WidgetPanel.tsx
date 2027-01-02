@@ -36,6 +36,7 @@ import { AppsFields } from './AppsFields';
 import { CalendarFields } from './CalendarFields';
 import { FeedFields } from './FeedFields';
 import { RateFields } from './RateFields';
+import { ShortcutsFields } from './ShortcutsFields';
 import { groupedKeys, startLevels, type KeyGroup } from './presets';
 import { AnswerNote } from '../claude-fields';
 import { ObsNote } from '../obs-fields';
@@ -245,6 +246,7 @@ export function WidgetPanel({ widget, catalog, gpuNames, start, cities, style, s
               <RateFields widget={widget} onChange={onChange} />
             )}
             {widget.kind === 'apps' && <AppsFields key={widget.id} widget={widget} onChange={onChange} />}
+            {widget.kind === 'shortcuts' && <ShortcutsFields key={widget.id} widget={widget} onChange={onChange} />}
             {widget.kind === 'obs' && <ObsNote />}
             {widget.kind === 'sessions' && <AnswerNote />}
             {widget.kind === 'feed' && <FeedFields key={widget.id} widget={widget} onChange={onChange} />}
@@ -693,7 +695,7 @@ function OptionField({
       return <HiddenItemsField option={option} widget={widget} onChange={onChange} />;
     case 'pickedItems':
       return <PickedItemsField option={option} widget={widget} onChange={onChange} />;
-    // The apps: AppsFields, under Data.
+    // The apps and the shortcuts: AppsFields and ShortcutsFields, under Data.
     case 'items':
       return null;
   }
